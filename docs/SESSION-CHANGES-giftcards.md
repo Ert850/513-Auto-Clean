@@ -203,3 +203,14 @@ What he decided, and what changed:
 
 - Stripe's Adaptive Pricing shows a buyer outside the US the gift card price in their own currency (the live checkout offered EUR or USD from Spain). Emmett kept it on after the go-live. The card's value and the amount 513 receives stay in US dollars; Stripe charges the buyer the conversion.
 - Side effect seen on the live checkout: a buyer who picks another currency doesn't see Amazon Pay, which is US dollars only. US buyers are unaffected.
+
+## November 28: gift card note on the home page (Emmett: corner pop-up, wording option 2)
+
+- **What:** a small card in the bottom right of the home page during the sale: "Gift cards, 20% off", "Give a detail this holiday season. Good for any service, through December 25.", Shop gift cards, and ×. On phones (under 768 px) it's one line under Book Now: title, a smaller button, ×. Options considered: `docs/GIFT-HERO-OPTIONS-*.png`, `docs/GIFT-HERO-CORNER.png`.
+- **Where it comes from:** `giftHomeNote()` in `web/scripts/gift-cards.mjs`, written by `render-giftcards.mjs` between `GIFTCARDS:HOMENOTE` markers in `index.html` only. The percent and end date come from `config/gift-cards.json`; nothing in any mode but "sale". `script.js` `giftNote()` shows it on the sale's dates only (`saleOn`, the checkout's own test), 2.5 s after load; × hides it for good on that browser (`ac-gift-note-closed`). "Good for any service" is what the gift card terms say.
+- **Rules it follows, all measured, never by width:**
+  - beside the analytics choice (`.consent`) at once, and waits only while the two would overlap (about 720 to 920 px wide, where the choice spreads across the bottom). First version waited for the choice to be answered everywhere; Emmett: no need, they share the bottom at most widths.
+  - on phones, only where it fits under the hero's Book Now (at 320 x 700 it waits for about a 100 px scroll);
+  - on phones it steps aside when the bottom bar (Book Now, Contact Us) slides up, and comes back above it.
+- **Tested:** `gift-cards.test.ts` (wording from the setting, empty outside sale mode, no ad-blocked names, index.html only). Headless Chrome at 1440x790, 1024x700, 820x1000, 375x812, 320x700 with a real-size stand-in analytics choice: 49 checks pass (shows or waits correctly, inside the window, no sideways scroll, Book Now in view, × closes and stays closed after reload, steps aside for the phone bar, no console errors).
+- **To test live:** open the home page in a private window. The note slides in after about 2.5 s next to the analytics choice on a laptop. On a phone it's one line at the bottom, and it disappears while the bottom bar is up. × keeps it closed on reload. It's gone after December 25, and never shows when `mode` isn't "sale".

@@ -12,9 +12,49 @@
      The same test the checkout charges by (saleOn, config/gift-cards.json):
      the page was built for its own day, and the date may have moved on. */
   var AP = window.ACPricing;
+  var GIFT_NOTE_DELAY = 2500; // ms after load, so it arrives after the hero, not with it
   if (AP && AP.saleOn && AP.GIFT_CARDS) {
     var giftSale = AP.saleOn(AP.GIFT_CARDS, Date.now());
     document.querySelectorAll('.tb-gift-sale').forEach(function (e) { e.hidden = !giftSale; });
+    setTimeout(function () { giftNote(giftSale); }, GIFT_NOTE_DELAY);
+  }
+
+  /* The home page's gift card note (config/gift-cards.json, render-giftcards.mjs).
+     It shows at once, beside the analytics choice (js/analytics.js .consent),
+     and waits only while the two would actually overlap: between about 720
+     and 920 px wide the choice spreads under it (Emmett, November 28). On a
+     phone it also waits while it would cover the hero's Book Now (320 x 700).
+     Closing it is remembered on this browser. */
+  function giftNote(on) {
+    var note = document.querySelector('[data-gift-note]');
+    if (!note || !on) return;
+    var KEY = 'ac-gift-note-closed';
+    try { if (localStorage.getItem(KEY)) return; } catch (e) { /* private mode: show it */ }
+    note.querySelector('.gift-note-x').addEventListener('click', function () {
+      note.classList.remove('in');
+      setTimeout(function () { note.hidden = true; }, 300);
+      try { localStorage.setItem(KEY, '1'); } catch (e) { /* not remembered */ }
+    });
+    var book = document.querySelector('.hero-cta .btn-primary');
+    var recheck = 0;
+    function hits(a, b) { return !(a.bottom <= b.top || a.top >= b.bottom || a.right <= b.left || a.left >= b.right); }
+    function place() {
+      var n = note.getBoundingClientRect();
+      var c = document.querySelector('.consent');
+      var blocked = !!(c && !c.hidden && hits(n, c.getBoundingClientRect()));
+      var ok = !blocked;
+      // The choice closes without a scroll or resize: look again until it's gone.
+      if (blocked && !recheck) recheck = setTimeout(function () { recheck = 0; place(); }, 500);
+      if (ok && book && window.innerWidth < 768) {
+        var r = book.getBoundingClientRect();
+        ok = r.bottom <= 0 || r.bottom <= window.innerHeight - note.offsetHeight - 16;
+      }
+      note.classList.toggle('in', ok);
+    }
+    note.hidden = false;
+    requestAnimationFrame(function () { requestAnimationFrame(place); });
+    window.addEventListener('scroll', place, { passive: true });
+    window.addEventListener('resize', place);
   }
 
   /* ---------- Header shadow on scroll + mobile bar ---------- */

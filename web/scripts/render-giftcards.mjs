@@ -7,7 +7,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { GIFT_PAGE, giftCalc, giftHead, giftTerms, giftTiers, loadGiftCards, viewAt } from "./gift-cards.mjs";
+import { GIFT_PAGE, giftCalc, giftHead, giftHomeNote, giftTerms, giftTiers, loadGiftCards, viewAt } from "./gift-cards.mjs";
 import { SITE } from "./site-urls.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -32,6 +32,9 @@ if (cfg.mode !== "off") {
   page = region(page, GIFT_PAGE, "TERMS", `\n      ${giftTerms(v)}\n      `);
   fs.writeFileSync(path.join(root, GIFT_PAGE), page);
 }
+
+// The home page's corner note during the sale (empty in any other mode).
+fs.writeFileSync(path.join(root, "index.html"), region(read("index.html"), "index.html", "HOMENOTE", cfg.mode === "off" ? "" : giftHomeNote(viewAt(cfg))));
 
 const entry = cfg.mode === "off" ? "" : `\n  <url>\n    <loc>${SITE}/gift-cards</loc>\n    <changefreq>weekly</changefreq>\n    <priority>0.7</priority>\n  </url>\n  `;
 fs.writeFileSync(path.join(root, "sitemap.xml"), region(read("sitemap.xml"), "sitemap.xml", "SITEMAP", entry));
