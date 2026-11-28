@@ -220,3 +220,9 @@ What he decided, and what changed:
 - Phones (under 768 px) show the hero's Contact Us again, beside View Services under Book Now. It had been hidden on phones since November 14 (`.hero-cta .hero-contact { display: none }`, removed); the existing two-column phone grid places it. Under 360 px the grid is one column, so the three buttons stack, as before.
 - Checked in headless Chrome: at 375 x 812, View Services and Contact Us share a row (668 to 731 px), no button text clipped, and Book Now didn't move. At 320 x 700 they stack. The gift card note (746 px down at 375) stays below the row. 54 home page checks pass; 963 tests pass.
 - **To test live:** a phone at the top of the home page shows Book Now, then View Services and Contact Us side by side.
+
+## November 29: the gift card note says when the discount ends (Elijah)
+
+- Elijah: "Good for any service, through Dec 25" read as if the detail had to be done by then. The note now says "Give a detail this holiday season. Good for any service. Discount ends December 25." (date from `config/gift-cards.json`). The card itself is good for its printed years.
+- The note is one line taller on laptops (183 px, was 159); still clear of the analytics choice and the hero buttons. 963 tests and 54 home page checks pass.
+- **Wording rule:** a sale's end date sits next to the discount, never next to what the card is good for.

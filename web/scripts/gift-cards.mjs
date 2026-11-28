@@ -215,7 +215,7 @@ export function giftHomeNote(v) {
 <aside class="gift-note" data-gift-note aria-label="Gift card sale" hidden>
   <svg class="gift-note-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="8" width="18" height="13" rx="1.5"/><path d="M3 12h18M12 8v13M12 8c-2-4-6-4-6-1.5S9 8 12 8zm0 0c2-4 6-4 6-1.5S15 8 12 8z"/></svg>
   <p class="gift-note-title">Gift cards, ${v.sale.percentOff}% off</p>
-  <p class="gift-note-sub">Give a detail this holiday season. Good for any service, through ${longDay(v.sale.ends)}.</p>
+  <p class="gift-note-sub">Give a detail this holiday season. Good for any service. Discount ends ${longDay(v.sale.ends)}.</p>
   <a class="btn btn-primary gift-note-go" href="${GIFT_PAGE}">Shop gift cards</a>
   <button type="button" class="gift-note-x" aria-label="Close">&times;</button>
 </aside>
