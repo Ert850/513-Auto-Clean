@@ -194,7 +194,7 @@ describe("home page gift card note (Emmett, November 28: corner pop-up, wording 
   it("says the percent and the end date from the setting, and nothing outside mode sale", () => {
     const note = giftHomeNote(during);
     expect(note).toContain("Gift cards, 20% off");
-    expect(note).toContain("Give a detail this holiday season. Good for any service, through December 25.");
+    expect(note).toContain("Give a detail this holiday season. Good for any service. Discount ends December 25.");
     expect(note).toContain('href="gift-cards.html"');
     expect(note).toContain(" hidden>");
     expect(giftHomeNote(regular)).toBe("");
