@@ -214,3 +214,9 @@ What he decided, and what changed:
   - on phones it steps aside when the bottom bar (Book Now, Contact Us) slides up, and comes back above it.
 - **Tested:** `gift-cards.test.ts` (wording from the setting, empty outside sale mode, no ad-blocked names, index.html only). Headless Chrome at 1440x790, 1024x700, 820x1000, 375x812, 320x700 with a real-size stand-in analytics choice: 49 checks pass (shows or waits correctly, inside the window, no sideways scroll, Book Now in view, × closes and stays closed after reload, steps aside for the phone bar, no console errors).
 - **To test live:** open the home page in a private window. The note slides in after about 2.5 s next to the analytics choice on a laptop. On a phone it's one line at the bottom, and it disappears while the bottom bar is up. × keeps it closed on reload. It's gone after December 25, and never shows when `mode` isn't "sale".
+
+## November 28: Contact Us back in the phone hero (Emmett)
+
+- Phones (under 768 px) show the hero's Contact Us again, beside View Services under Book Now. It had been hidden on phones since November 14 (`.hero-cta .hero-contact { display: none }`, removed); the existing two-column phone grid places it. Under 360 px the grid is one column, so the three buttons stack, as before.
+- Checked in headless Chrome: at 375 x 812, View Services and Contact Us share a row (668 to 731 px), no button text clipped, and Book Now didn't move. At 320 x 700 they stack. The gift card note (746 px down at 375) stays below the row. 54 home page checks pass; 963 tests pass.
+- **To test live:** a phone at the top of the home page shows Book Now, then View Services and Contact Us side by side.
