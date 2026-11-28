@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 // @ts-expect-error plain ESM build scripts
-import { buyLabel, buyLine, cardFace, tierName, viewAt, giftCalc, giftHead, giftPages, giftTerms, giftTiers, giftTopLink, loadGiftCards } from "../../scripts/gift-cards.mjs";
+import { buyLabel, buyLine, cardFace, tierName, viewAt, giftCalc, giftHead, giftHomeNote, giftPages, giftTerms, giftTiers, giftTopLink, loadGiftCards } from "../../scripts/gift-cards.mjs";
 // @ts-expect-error plain ESM build scripts
 import { CHROME_PAGES, valuesFor } from "../../scripts/chrome.mjs";
 
@@ -187,5 +187,28 @@ describe("gift card page", () => {
         expect(built).toContain(`<h2 class="sr-only">${t.h2.textContent}</h2>`);
       }
     }
+  });
+});
+
+describe("home page gift card note (Emmett, November 28: corner pop-up, wording option 2)", () => {
+  it("says the percent and the end date from the setting, and nothing outside mode sale", () => {
+    const note = giftHomeNote(during);
+    expect(note).toContain("Gift cards, 20% off");
+    expect(note).toContain("Give a detail this holiday season. Good for any service, through December 25.");
+    expect(note).toContain('href="gift-cards.html"');
+    expect(note).toContain(" hidden>");
+    expect(giftHomeNote(regular)).toBe("");
+    expect(giftHomeNote(viewAt(as("off")))).toBe("");
+    expect(note).not.toMatch(/—/);
+    // Names an ad blocker hides (CLAUDE.md): never ad-, banner, promo, popup.
+    expect(note).not.toMatch(/class="[^"]*\b(ad-|ads|banner|promo|popup|sponsor)/);
+  });
+
+  it("is built into index.html from the current setting, and only there", () => {
+    const home = read("index.html");
+    const region = home.slice(home.indexOf("<!-- GIFTCARDS:HOMENOTE:START -->"), home.indexOf("<!-- GIFTCARDS:HOMENOTE:END -->"));
+    expect(region).toContain(cfg.mode === "sale" ? `Gift cards, ${cfg.sale.percentOff}% off` : "GIFTCARDS:HOMENOTE:START");
+    if (cfg.mode !== "sale") expect(region).not.toContain("data-gift-note");
+    for (const p of CHROME_PAGES.filter((f: string) => f !== "index.html" && fs.existsSync(path.join(root, f)))) expect(read(p)).not.toContain("data-gift-note");
   });
 });

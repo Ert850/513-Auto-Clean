@@ -321,10 +321,7 @@ section { padding-block: clamp(40px, 5vw, 72px); position: relative; }
 .hero-cta { display: flex; flex-wrap: wrap; gap: .65rem; margin-bottom: 1.1rem; }
 /* Elijah's second line under the hero, closer to the first (November 14). */
 .hero-sub2 { margin-top: -.5rem; }
-/* Phones: Book Now and View Services in the hero; the bottom bar carries Contact Us (Emmett, November 14).
-   By class, never by href: the published link is /contact (site-urls.mjs), and
-   Netlify's link rewriting had already stopped a[href="contact.html"] matching. */
-@media (max-width: 767.98px) { .hero-cta .hero-contact { display: none; } }
+/* Phones show all three hero buttons again: Contact Us beside View Services (Emmett, November 28; hidden November 14 to 28). */
 
 /* The four service buttons under the hero (config/home-services.json). */
 .svc-pick { background: var(--paper); padding: clamp(28px, 5vh, 48px) 0 clamp(20px, 3vh, 32px); }
@@ -1907,6 +1904,46 @@ main > .bookpage:first-child { padding-block: clamp(16px, 2.2vw, 30px); }
 .topbar .tb-gift-sale { display: none; }
 @media (min-width: 420px) { .topbar .tb-gift-sale { display: inline; } }
 .topbar .tb-gift-sale[hidden], .gc [hidden] { display: none !important; }
+
+/* The home page's gift card note during the sale (render-giftcards.mjs, script.js giftNote).
+   Bottom right, so it never covers the hero's buttons on a laptop; one line on a phone,
+   under Book Now. Waits for the analytics choice (.consent) instead of sharing the corner. */
+.gift-note {
+  position: fixed; right: 1.25rem; bottom: 1.25rem; z-index: 80;
+  width: min(22rem, calc(100vw - 2rem));
+  display: grid; grid-template-columns: auto 1fr; column-gap: .8rem; align-items: start;
+  padding: 1rem 2.4rem 1rem 1rem;
+  background: #fff; color: var(--text); border-radius: var(--r-md); box-shadow: var(--shadow-lg);
+  opacity: 0; transform: translateY(1rem); visibility: hidden; pointer-events: none;
+  transition: opacity .3s var(--ease), transform .3s var(--ease), visibility 0s .3s;
+}
+.gift-note[hidden] { display: none; }
+.gift-note.in { opacity: 1; transform: none; visibility: visible; pointer-events: auto; transition-delay: 0s; }
+.gift-note-ic { grid-row: 1 / 4; width: 26px; height: 26px; color: var(--red); margin-top: .1rem; }
+.gift-note-title { margin: 0 0 .15rem; font-weight: 700; }
+.gift-note-sub { margin: 0 0 .7rem; font-size: .9rem; color: var(--text-soft); }
+.gift-note-go { justify-self: start; padding: .55rem 1.1rem; font-size: .9rem; }
+.gift-note-x {
+  position: absolute; top: .55rem; right: .45rem; padding: .25rem .5rem;
+  background: none; border: 0; color: var(--text-soft); font-size: 1.4rem; line-height: 1; cursor: pointer;
+}
+@media (max-width: 767.98px) {
+  .gift-note {
+    left: .75rem; right: .75rem; bottom: .75rem; width: auto;
+    grid-template-columns: auto 1fr auto; align-items: center; padding: .55rem 2.3rem .55rem .8rem;
+  }
+  .gift-note-ic { grid-row: auto; width: 22px; height: 22px; margin: 0; }
+  .gift-note-title { margin: 0; font-size: .95rem; }
+  .gift-note-sub { display: none; }
+  .gift-note-go { padding: .45rem .85rem; font-size: .85rem; white-space: nowrap; }
+  .gift-note-x { top: 50%; transform: translateY(-50%); }
+}
+/* The phone's bottom bar (Book Now, Contact Us) takes the same spot after the hero: the note steps aside. */
+html.nav-burger:has(.mobile-bar.show) .gift-note.in { opacity: 0; transform: translateY(1rem); visibility: hidden; pointer-events: none; transition-delay: 0s, 0s, .3s; }
+@media (max-width: 719.98px) {
+  html:has(.mobile-bar.show) .gift-note.in { opacity: 0; transform: translateY(1rem); visibility: hidden; pointer-events: none; transition-delay: 0s, 0s, .3s; }
+}
+@media (prefers-reduced-motion: reduce) { .gift-note { transition: none; } }
 .gc-layout { display: grid; gap: 1.15rem; }
 .gc-tiers { display: grid; gap: 1.15rem; }
 @media (min-width: 640px) { .gc-tiers { grid-template-columns: repeat(2, 1fr); } }
