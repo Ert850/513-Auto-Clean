@@ -57,7 +57,7 @@
         enrolling = true;
         drawQr(j.uri);
         $('admKey').textContent = j.key;
-        $('admCodeLabel').textContent = '6-digit code from Google Authenticator';
+        $('admCodeLabel').textContent = '6-digit code from your authenticator app';
         show('admCode');
         say('Welcome, ' + (j.name || 'there') + '. One-time setup below.');
       } else if (j.step === 'code') {
@@ -75,7 +75,7 @@
     var qr = window.qrcode(0, 'M');
     qr.addData(uri);
     qr.make();
-    box.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 12, scalable: true, alt: 'QR code to set up Google Authenticator' });
+    box.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 12, scalable: true, alt: 'QR code to set up your authenticator app' });
   }
 
   // ---- step 2: the code ----

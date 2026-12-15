@@ -138,6 +138,7 @@ describe("sign-in and the team list", () => {
     expect(add).toMatchObject({ ok: true, emailed: true });
     expect(mails[0].to).toBe("kris@gmail.com");
     expect(mails[0].html).toContain("https://www.513autoclean.com/admin");
+    expect(mails[0].html).toMatch(/Microsoft Authenticator.*Duo Mobile/);
     expect((await owner({ action: "invite", name: "Kris", email: "kris@gmail.com", role: "detailer" })).error).toBe("already_on_list");
 
     const kris = browser();

@@ -3,7 +3,8 @@ import crypto from "node:crypto";
 /**
  * The team portal's building blocks (/admin, docs/ADMIN-PORTAL.md):
  * Google sign-in checked on the server, a 6-digit authenticator code (TOTP,
- * RFC 6238) as the second step, signed cookies, and the approved list.
+ * RFC 6238: Google Authenticator, Microsoft Authenticator, Duo Mobile and any
+ * other standard app read the same QR code) as the second step, signed cookies, and the approved list.
  *
  * Nothing here is customer data. The approved list lives in a Netlify Blobs
  * store; each person's authenticator secret is encrypted with a key derived
@@ -182,9 +183,9 @@ export function inviteEmail({ name, inviter, role, link }) {
     html: `<p>Hi ${first},</p>
 <p>${inviter} added you to the 513 Auto Clean team portal, where you'll find ${what}. Setting it up takes about two minutes:</p>
 <ol>
-<li>On your phone, install <b>Google Authenticator</b> (free on the App Store and Google Play).</li>
+<li>On your phone, get an authenticator app if you don't have one: <b>Google Authenticator</b>, <b>Microsoft Authenticator</b> or <b>Duo Mobile</b> all work (free on the App Store and Google Play).</li>
 <li>Open <a href="${link}">${link}</a> and tap <b>Sign in with Google</b>. Use this Gmail address.</li>
-<li>Scan the QR code the page shows with Google Authenticator, then type the 6-digit code it gives you.</li>
+<li>Scan the QR code the page shows with the app, then type the 6-digit code it gives you.</li>
 </ol>
 <p>After that, signing in is your Google account plus the 6-digit code, and it remembers you for ${SESSION_DAYS} days.</p>
 <p>Questions? Just reply to this email.</p>`,

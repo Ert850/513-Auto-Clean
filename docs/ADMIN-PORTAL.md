@@ -5,7 +5,7 @@ Branch `admin-portal`, December 15. The first piece of the admin panel in `docs/
 ## How signing in works
 
 1. **Google.** "Sign in with Google" (basic sign-in only: name and email, no Gmail or Calendar access, so the Google app needs no review). The server checks the token with Google and looks the address up on the approved list. Not on the list: turned away.
-2. **A 6-digit code** from Google Authenticator (or any authenticator app).
+2. **A 6-digit code** from an authenticator app. Google Authenticator, Microsoft Authenticator, Duo Mobile, Authy and 1Password all work: they read the same standard QR code (TOTP, 6 digits, 30 seconds).
    - First sign-in: the page shows a QR code to scan, plus the key to type in by hand on the same phone. The first correct code turns it on.
    - Every sign-in after: Google, then the code.
 3. A signed, HttpOnly cookie keeps them signed in for 30 days. Removing someone, or resetting their code, signs them out on their next request.
@@ -14,12 +14,12 @@ Five wrong codes in a row lock that person's code step for 15 minutes.
 
 ## Adding a person (the owner)
 
-Team section: name, Gmail address, role (Detailer or Owner), **Add and send invite**. They get an email with the link and three steps (install Google Authenticator, sign in with Google, scan the code). If the email can't go, the page says so and shows the link to send yourself. Each person's row has Resend invite (not set up yet), Reset code (lost phone) and Remove.
+Team section: name, Gmail address, role (Detailer or Owner), **Add and send invite**. They get an email with the link and three steps (get an authenticator app, sign in with Google, scan the code). If the email can't go, the page says so and shows the link to send yourself. Each person's row has Resend invite (not set up yet), Reset code (lost phone) and Remove.
 
 - **Owner:** the team list and every tool (gift card lookup for now).
 - **Detailer:** their own page (a placeholder until My jobs and the guides are built).
 
-The owner in `ADMIN_OWNER_EMAIL` is always on the list and can't be removed. If that owner loses their phone, another owner can reset the code; Google Authenticator also backs codes up to the Google account when sync is on.
+The owner in `ADMIN_OWNER_EMAIL` is always on the list and can't be removed. If that owner loses their phone, another owner can reset the code; Google Authenticator and Microsoft Authenticator can back codes up to the person's account, and Duo Mobile has its own backup, so a new phone often keeps working.
 
 ## Setup (Netlify and Google Cloud, once)
 
