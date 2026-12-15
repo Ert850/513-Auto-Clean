@@ -226,3 +226,8 @@ What he decided, and what changed:
 - Elijah: "Good for any service, through Dec 25" read as if the detail had to be done by then. The note now says "Give a detail this holiday season. Good for any service. Discount ends December 25." (date from `config/gift-cards.json`). The card itself is good for its printed years.
 - The note is one line taller on laptops (183 px, was 159); still clear of the analytics choice and the hero buttons. 963 tests and 54 home page checks pass.
 - **Wording rule:** a sale's end date sits next to the discount, never next to what the card is good for.
+
+## December 15: "Discount ends Dec 25." so the note's wording fits two lines (Emmett)
+
+- The month is short in the note only (`shortDay()` in `gift-cards.mjs`, still from `config/gift-cards.json`): "Give a detail this holiday season. Good for any service. Discount ends Dec 25." It took three lines on laptops; now two at 1440, 1024 and 820 (note 159 px tall again). Phones are unchanged (no wording there).
+- 963 tests pass; home page check at 1440x790, 1024x700, 820x1000, 375x812 and 320x700 passes (with a real-size analytics choice stand-in).
