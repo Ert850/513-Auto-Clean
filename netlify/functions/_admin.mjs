@@ -1,0 +1,192 @@
+import crypto from "node:crypto";
+
+/**
+ * The team portal's building blocks (/admin, docs/ADMIN-PORTAL.md):
+ * Google sign-in checked on the server, a 6-digit authenticator code (TOTP,
+ * RFC 6238) as the second step, signed cookies, and the approved list.
+ *
+ * Nothing here is customer data. The approved list lives in a Netlify Blobs
+ * store; each person's authenticator secret is encrypted with a key derived
+ * from ADMIN_SESSION_SECRET, so the store alone can't produce codes.
+ */
+
+export const ROLES = ["owner", "detailer"];
+export const SESSION_DAYS = 30;
+export const PRE_AUTH_MINUTES = 10;
+export const SESSION_COOKIE = "ac_admin";
+export const PRE_AUTH_COOKIE = "ac_admin_pre";
+const ISSUER = "513 Auto Clean";
+
+// ---- small helpers -------------------------------------------------------
+
+export const normEmail = (e) => (typeof e === "string" ? e.trim().toLowerCase() : "");
+export const isEmail = (e) => /^[^\s@]{1,64}@[^\s@]{1,190}\.[a-z]{2,24}$/i.test(e || "");
+export const cleanName = (n) => (typeof n === "string" ? n.replace(/[<>"]/g, "").trim().slice(0, 60) : "");
+
+const b64url = (buf) => Buffer.from(buf).toString("base64url");
+const fromB64url = (s) => Buffer.from(s, "base64url");
+
+function key(secret, purpose) {
+  return crypto.createHash("sha256").update(`${purpose}:${secret}`).digest();
+}
+
+// ---- signed tokens (cookies) ---------------------------------------------
+
+/** `payload.sig`, HMAC-SHA256 over the JSON payload. `exp` is ms since epoch. */
+export function signToken(payload, secret) {
+  const body = b64url(JSON.stringify(payload));
+  const sig = b64url(crypto.createHmac("sha256", key(secret, "cookie")).update(body).digest());
+  return `${body}.${sig}`;
+}
+
+export function readToken(token, secret, now = Date.now()) {
+  if (typeof token !== "string" || !token.includes(".")) return null;
+  const [body, sig] = token.split(".");
+  const want = crypto.createHmac("sha256", key(secret, "cookie")).update(body).digest();
+  const got = fromB64url(sig || "");
+  if (got.length !== want.length || !crypto.timingSafeEqual(got, want)) return null;
+  try {
+    const p = JSON.parse(fromB64url(body).toString("utf8"));
+    return p && typeof p.exp === "number" && p.exp > now ? p : null;
+  } catch {
+    return null;
+  }
+}
+
+export function cookieHeader(name, value, maxAgeSec) {
+  return `${name}=${value}; Path=/; Max-Age=${maxAgeSec}; HttpOnly; Secure; SameSite=Strict`;
+}
+
+export function readCookie(event, name) {
+  const raw = event?.headers?.cookie || event?.headers?.Cookie || "";
+  for (const part of raw.split(";")) {
+    const i = part.indexOf("=");
+    if (i > 0 && part.slice(0, i).trim() === name) return part.slice(i + 1).trim();
+  }
+  return "";
+}
+
+// ---- encryption of authenticator secrets ----------------------------------
+
+export function seal(text, secret) {
+  const iv = crypto.randomBytes(12);
+  const c = crypto.createCipheriv("aes-256-gcm", key(secret, "totp"), iv);
+  const enc = Buffer.concat([c.update(text, "utf8"), c.final()]);
+  return `${b64url(iv)}.${b64url(c.getAuthTag())}.${b64url(enc)}`;
+}
+
+export function unseal(sealed, secret) {
+  try {
+    const [iv, tag, enc] = sealed.split(".").map(fromB64url);
+    const d = crypto.createDecipheriv("aes-256-gcm", key(secret, "totp"), iv);
+    d.setAuthTag(tag);
+    return Buffer.concat([d.update(enc), d.final()]).toString("utf8");
+  } catch {
+    return null;
+  }
+}
+
+// ---- TOTP (what Google Authenticator and every other app uses) ------------
+
+const B32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+
+export function newTotpSecret() {
+  const bytes = crypto.randomBytes(20);
+  let bits = "";
+  for (const b of bytes) bits += b.toString(2).padStart(8, "0");
+  let out = "";
+  for (let i = 0; i + 5 <= bits.length; i += 5) out += B32[parseInt(bits.slice(i, i + 5), 2)];
+  return out;
+}
+
+function b32decode(s) {
+  let bits = "";
+  for (const ch of s.replace(/=+$/, "").toUpperCase()) {
+    const v = B32.indexOf(ch);
+    if (v < 0) return null;
+    bits += v.toString(2).padStart(5, "0");
+  }
+  const out = [];
+  for (let i = 0; i + 8 <= bits.length; i += 8) out.push(parseInt(bits.slice(i, i + 8), 2));
+  return Buffer.from(out);
+}
+
+export function totpAt(secret, unixSec) {
+  const k = b32decode(secret);
+  if (!k) return null;
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(unixSec / 30)));
+  const h = crypto.createHmac("sha1", k).update(counter).digest();
+  const o = h[h.length - 1] & 0xf;
+  const n = ((h[o] & 0x7f) << 24) | (h[o + 1] << 16) | (h[o + 2] << 8) | h[o + 3];
+  return String(n % 1_000_000).padStart(6, "0");
+}
+
+/** Accepts the code for now or one 30-second step either side (phone clocks drift). */
+export function checkTotp(secret, code, now = Date.now()) {
+  const c = String(code || "").replace(/\s/g, "");
+  if (!/^\d{6}$/.test(c)) return false;
+  const t = Math.floor(now / 1000);
+  return [-30, 0, 30].some((d) => totpAt(secret, t + d) === c);
+}
+
+export function otpauthUri(secret, email) {
+  const label = encodeURIComponent(`${ISSUER}:${email}`);
+  return `otpauth://totp/${label}?secret=${secret}&issuer=${encodeURIComponent(ISSUER)}&algorithm=SHA1&digits=6&period=30`;
+}
+
+// ---- Google sign-in ---------------------------------------------------------
+
+/**
+ * Checks a Google ID token with Google's tokeninfo endpoint. Accepts it only
+ * for this site's client id, from Google, unexpired, with a verified email.
+ * Only the basic sign-in scopes are used, so the OAuth app needs no review.
+ */
+export async function verifyGoogle(credential, clientId, fetchImpl = fetch) {
+  if (typeof credential !== "string" || credential.length > 4096 || !clientId) return null;
+  const res = await fetchImpl(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`, {
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!res.ok) return null;
+  const t = await res.json();
+  const okIss = t.iss === "accounts.google.com" || t.iss === "https://accounts.google.com";
+  const okExp = Number(t.exp) * 1000 > Date.now();
+  const okMail = t.email_verified === true || t.email_verified === "true";
+  if (t.aud !== clientId || !okIss || !okExp || !okMail) return null;
+  return { email: normEmail(t.email), name: cleanName(t.name || "") };
+}
+
+// ---- the approved list ------------------------------------------------------
+
+/**
+ * `{ [email]: { name, role, status, invitedAt, invitedBy, totp, pending } }`.
+ * The owner in ADMIN_OWNER_EMAIL is always on it, so the portal can never
+ * lock its owner out, and that entry can't be removed or demoted.
+ */
+export function withOwner(people, ownerEmail) {
+  const list = { ...(people || {}) };
+  const owner = normEmail(ownerEmail);
+  if (owner) list[owner] = { name: "Owner", status: "invited", ...list[owner], role: "owner" };
+  return list;
+}
+
+export function publicPerson(email, p, ownerEmail = "") {
+  return { email, name: p.name || "", role: p.role, status: p.totp ? "active" : "invited", invitedAt: p.invitedAt || "", fixed: email === normEmail(ownerEmail) };
+}
+
+export function inviteEmail({ name, inviter, role, link }) {
+  const first = name.split(" ")[0] || "there";
+  const what = role === "owner" ? "the owner tools" : "your jobs and the detailer guides";
+  return {
+    subject: "You're invited to the 513 Auto Clean team portal",
+    html: `<p>Hi ${first},</p>
+<p>${inviter} added you to the 513 Auto Clean team portal, where you'll find ${what}. Setting it up takes about two minutes:</p>
+<ol>
+<li>On your phone, install <b>Google Authenticator</b> (free on the App Store and Google Play).</li>
+<li>Open <a href="${link}">${link}</a> and tap <b>Sign in with Google</b>. Use this Gmail address.</li>
+<li>Scan the QR code the page shows with Google Authenticator, then type the 6-digit code it gives you.</li>
+</ol>
+<p>After that, signing in is your Google account plus the 6-digit code, and it remembers you for ${SESSION_DAYS} days.</p>
+<p>Questions? Just reply to this email.</p>`,
+  };
+}
