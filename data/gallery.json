@@ -20,6 +20,70 @@
   ],
   "pairs": [
     {
+      "slug": "infiniti-floor",
+      "caption": "Back floor, Basic Interior",
+      "altBefore": "Before: food, wrappers and crumbs on the back floor mat",
+      "altAfter": "After: back floor mat and carpet cleared and cleaned",
+      "services": [
+        "basic-interior"
+      ],
+      "video": null,
+      "widths": [
+        420,
+        760,
+        1120
+      ],
+      "source": "2026-09-08 Basic Interior, pair 07"
+    },
+    {
+      "slug": "audi-seat",
+      "caption": "Back seat, Basic Interior",
+      "altBefore": "Before: crumbs, marks and spills on a leather back seat",
+      "altAfter": "After: the same leather back seat, wiped down and vacuumed",
+      "services": [
+        "basic-interior"
+      ],
+      "video": null,
+      "widths": [
+        420,
+        760,
+        1120
+      ],
+      "source": "2026-07-06 Basic Interior, pair 03"
+    },
+    {
+      "slug": "crv-cargo",
+      "caption": "Cargo area, Full Interior",
+      "altBefore": "Before: dirt and debris on the cargo carpet of a Honda CR-V",
+      "altAfter": "After: the same cargo carpet, cleaned, with vacuum lines",
+      "services": [
+        "full-interior"
+      ],
+      "video": null,
+      "widths": [
+        420,
+        760,
+        1120
+      ],
+      "source": "2026-05-30 Full Interior, pair 04"
+    },
+    {
+      "slug": "audi-cargo",
+      "caption": "Cargo mat, Basic Interior",
+      "altBefore": "Before: dirt, hair and leaves on a rubber cargo mat",
+      "altAfter": "After: the same cargo mat, washed",
+      "services": [
+        "basic-interior"
+      ],
+      "video": null,
+      "widths": [
+        420,
+        760,
+        1120
+      ],
+      "source": "2026-07-06 Basic Interior, pair 01"
+    },
+    {
       "slug": "pethair",
       "caption": "Pet hair removal, Full Interior",
       "altBefore": "Before: heavy pet hair on the floor and carpet",
