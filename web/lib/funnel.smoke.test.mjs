@@ -1482,6 +1482,25 @@ describe("an ad page's one offer (config/ad-offers.json)", () => {
     expect(sent.some((r) => r.url.includes("web3forms"))).toBe(false);
   });
 
+  it("a short-notice request says one thing: request sent, not confirmed", async () => {
+    const { env } = load({ status: 200, body: { owner: true, calendar: { ok: true } } });
+    toReview(env); // the first time offered is short notice
+    const real = Date.now;
+    Date.now = () => real() + 5000;
+    try {
+      change(env, { dataset: { consentbox: "terms" }, checked: true });
+      click(env, { id: "bkNext" });
+      await new Promise((ok) => setTimeout(ok, 50));
+    } finally { Date.now = real; }
+    const done = env.lookup("bkBody").innerHTML;
+    expect(env.lookup("bkTitle").textContent).toBe("Request sent");
+    expect(env.lookup("bkTitleSub").hidden).toBe(true);
+    expect(env.lookup("bkNav").innerHTML).toContain("Request sent");
+    expect(done).toContain("It is not confirmed until we reply. Your total is");
+    expect(done).toContain("<dt>Service</dt><dd>Full Interior</dd>");
+    expect(done).not.toContain("<dt>Vehicle</dt>");
+  });
+
   it("is nowhere on the normal form", () => {
     const env = loadFunnel();
     env.window.ACFunnel.open();

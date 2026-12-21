@@ -29,19 +29,18 @@ function photo(pair, side) {
   const base = `images/ba-${pair.slug}-${side}`;
   const alt = side === "before" ? pair.altBefore : pair.altAfter;
   return `<figure>
-          <picture><source type="image/webp" srcset="${base}-420.webp 420w, ${base}-760.webp 760w" sizes="(min-width: 1000px) 260px, 45vw" /><img src="${base}-760.jpg" alt="${esc(alt)}" width="760" height="570" loading="lazy" /></picture>
+          <picture><source type="image/webp" srcset="${base}-420.webp 420w, ${base}-760.webp 760w" sizes="(min-width: 1000px) 260px, 45vw" /><img src="${base}-760.jpg" alt="${esc(alt)}" width="760" height="570" /></picture>
           <figcaption>${side === "before" ? "Before" : "After"}</figcaption>
         </figure>`;
 }
 
 const hour = (min) => `${min / 60 > 12 ? min / 60 - 12 : min / 60}${min >= 720 ? "pm" : "am"}`;
 
-/** Everything that can go on top of the offer price, from the pricing rules. */
+/** What travel and the timing fees add, from the pricing rules. The page's own line above says tax. */
 export function extras(r = DEFAULT_RULES) {
   const s = r.surcharge, days = r.window.minLeadDays;
   const soon = days < 1 ? "" : days === 1 ? "today" : days === 2 ? "today or tomorrow" : `the next ${days} days`;
   return [
-    "Sales tax, at your county's rate",
     `Travel: free for the first ${r.mileage.freeMinutes} minutes of drive time, then by the drive`,
     `Starts before ${hour(s.earlyBeforeMinutes)} or from ${hour(s.lateFromMinutes)}: ${s.timeOfDayBp / 100}%`,
     ...(soon ? [`Booking for ${soon}: ${s.priorityBp / 100}%`] : []),

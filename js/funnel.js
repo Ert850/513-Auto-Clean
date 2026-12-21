@@ -7624,7 +7624,7 @@
     state.vehicles.forEach(function (v, i) {
       var size = v.size ? P.vehicleSize(v.size) : null;
       var names = v.packageIds.map(function (id) { return OFFER ? OFFER.name : packageName(P.findPackage(id)); }).filter(Boolean);
-      var label = state.vehicles.length > 1 ? 'Vehicle ' + (i + 1) : 'Vehicle';
+      var label = state.vehicles.length > 1 ? 'Vehicle ' + (i + 1) : OFFER ? 'Service' : 'Vehicle';
       add(label, [v.label, size && size.label, names.join(' + ')].filter(Boolean).join(', '));
       if (v.addons.length) {
         add('Add-ons', v.addons.map(function (a) {
@@ -7684,6 +7684,8 @@
     el('bkBar').style.width = '100%';
     var asked = isInquiry() || (state.slot && shortNotice(state.slot)) || state.unconfirmed;
     el('bkTitle').textContent = asked ? 'Request sent' : "You're fully confirmed";
+    // The checkout's own line ("... and you are booked") would contradict a request.
+    if (OFFER) el('bkTitleSub').hidden = true;
     el('bkNext').hidden = true;
     el('bkBack').hidden = true;
     el('bkTotal').hidden = true;
@@ -7702,7 +7704,7 @@
     // Nothing is left in the footer on Done (an empty strip on phones).
     root.querySelector('.bk-modal').classList.add('is-done');
     el('bkNav').innerHTML = '<span class="bk-nav-done">' +
-      (isInquiry() || state.unconfirmed ? 'Request sent' : 'Booked') + ' &middot; ' +
+      (isInquiry() || state.unconfirmed || (OFFER && asked) ? 'Request sent' : 'Booked') + ' &middot; ' +
       esc(longWhen(Date.now(), true).replace(/^[A-Za-z]+, /, '')) +
       '</span>';
 
@@ -7728,8 +7730,8 @@
           : shortNotice(state.slot)
           ? 'We have your short-notice request for <b>' +
               longWhen(state.slot) +
-              '</b>. It is not confirmed until we reply, which depends on whether a detailer can take it. ' +
-              'We will be in touch as fast as we can. Your total is <b>' + $(quote.totalCents) + '</b>' + travelWord(quote) + '.'
+              '</b>. It is not confirmed until we reply' + (OFFER ? '. ' : ', which depends on whether a detailer can take it. ' +
+              'We will be in touch as fast as we can. ') + 'Your total is <b>' + $(quote.totalCents) + '</b>' + travelWord(quote) + '.'
           : state.unconfirmed
           // The calendar could not be confirmed (validation cycle 1, November
           // 16): the title says "Request sent", so the body says request too.

@@ -18,6 +18,12 @@ Book now, then contact, address, time, review, Confirm. It is the site's own boo
 - The calendar always holds the time the **largest** size needs (`extraMin`, from the catalog), so a big vehicle can't run into the next job. The calendar entry says the size was not asked.
 - Sales tax, travel past the free minutes, and the early, late and rush fees are still added. The page lists them under the button, from the pricing rules, and the review shows the full total before Confirm.
 
+## Fixes after the first review, December 21
+
+- Photos are now pairs Elijah approved, right under the Book now card: back-seat-toys, audi-seat, civic-back-floor. Captions come from the gallery and name the service actually done, so none says steam.
+- After a short-notice request the form says "Request sent" and "not confirmed until we reply" everywhere, and the receipt says "Service", not "Vehicle". Offer pages only.
+- "Tax and travel are added. You see the full total before you confirm." leads the added costs, with travel and the early, late and rush percentages listed under it.
+
 ## How the price is kept
 
 - The browser sends the offer's id, never a price. `validateWire` (`web/lib/pricing/wire.ts`) refuses an offer that is off or unknown (`offer_unavailable`), or a cart that isn't one vehicle with exactly that package and nothing else (`offer_mismatch`). `priceFromWire` checks again.

@@ -48,11 +48,18 @@
       <!-- Opens the site's booking form at its checkout (js/funnel.js mountOffer). -->
       <button type="button" class="btn btn-primary btn-lg btn-block" data-lo-book>Book now</button>
       <noscript><p>Call or text <a href="tel:+15132792915">(513) 279-2915</a> to book this.</p></noscript>
-      <h3>Added to the {{price}}</h3>
+      <p class="lo-adds">Tax and travel are added. You see the full total before you confirm.</p>
       <ul>
           {{extras}}
       </ul>
-      <p class="lo-next">You see the full total before you confirm.</p>
+    </div>
+
+    <div class="lo-photos">
+      <div class="lo-pair">
+        {{before}}
+        {{after}}
+      </div>
+      <p class="lo-cap">{{caption}}</p>
     </div>
 
     <div class="lo-more">
@@ -64,14 +71,6 @@
       <ul class="lo-no">
           {{notincluded}}
       </ul>
-    </div>
-
-    <div class="lo-photos">
-      <div class="lo-pair">
-        {{before}}
-        {{after}}
-      </div>
-      <p class="lo-cap">{{caption}}</p>
     </div>
   </div>
 </main>

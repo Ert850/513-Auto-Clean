@@ -161,13 +161,15 @@ describe("the pages", () => {
     expect(html).not.toContain('rel="canonical"');
     expect(html).not.toContain("data-bk-sizestep");
     // What can go on top is said before the form opens.
-    for (const w of ["Sales tax", "Travel:", "Starts before 10am or from 6pm: 20%", "Booking for today or tomorrow: 20%"]) expect(html).toContain(w);
+    for (const w of ["Tax and travel are added. You see the full total before you confirm.", "Travel:", "Starts before 10am or from 6pm: 20%", "Booking for today or tomorrow: 20%"]) expect(html).toContain(w);
     const links = [...html.matchAll(/<a\b[^>]*href="([^"]*)"/g)].map((m) => m[1]);
     expect(new Set(links)).toEqual(new Set(["#booking", "tel:+15132792915", "privacy.html", "terms.html"]));
     const usual = findPackage(o.packageId)!.priceCents;
     expect(html).toContain(`<strong>$${o.priceCents / 100}</strong>`);
     expect(html.includes("<s>")).toBe(o.priceCents < usual);
     if (o.priceCents < usual) expect(html).toContain(`<s>$${usual / 100}</s>`);
+    // The Audi was a Basic Interior: no photo is described as steam work.
+    expect(/lo-photos[\s\S]*?lo-more/.exec(html)![0]).not.toMatch(/steam/i);
     const words = html.replace(/<!--[\s\S]*?-->/g, "").replace(/<[^>]*>/g, " ");
     expect(words).not.toMatch(/\u2014|&mdash;|ozone|\bremov|100%|\bbest\b|#1|licensed|insured|hurry|only \d+ left/i);
     expect(read("web/templates/offer.html")).not.toMatch(/\$\d/);

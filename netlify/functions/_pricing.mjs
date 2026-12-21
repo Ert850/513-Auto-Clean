@@ -761,7 +761,7 @@ var ad_offers_default = {
       active: false,
       lead: "A full interior detail at your home or work.",
       includes: ["int-vac-deep", "int-shampoo", "int-mats-dress", "int-leather", "int-glass", "int-jams"],
-      photo: "sonic-interior"
+      photo: "back-seat-toys"
     },
     {
       id: "full-interior-steam",
@@ -772,7 +772,7 @@ var ad_offers_default = {
       active: false,
       lead: "A full interior detail with steam, at your home or work.",
       includes: ["int-steam-full", "int-vac-deep", "int-shampoo", "int-mats-dress", "int-leather", "int-glass", "int-jams"],
-      photo: "jeep-cargo"
+      photo: "audi-seat"
     },
     {
       id: "standard-interior",
@@ -782,7 +782,7 @@ var ad_offers_default = {
       active: false,
       lead: "A straightforward interior clean at your home or work.",
       includes: ["int-blowout", "int-mats-clean", "int-surfaces"],
-      photo: "crv-interior"
+      photo: "civic-back-floor"
     }
   ]
 };
