@@ -94,6 +94,12 @@ export interface PricingRules {
    */
   linkedVehicleSameDayBp: number;
   linkedVehicleOtherDayBp: number;
+  /**
+   * Whether that rate combines with a promo code. true: both come off, as
+   * today. false: only the bigger of the two. Elijah's decision, open since
+   * December 21; this one value switches the form and the server.
+   */
+  linkedVehicleStacksWithPromo: boolean;
   /** Applied per vehicle rather than once per booking. See quote.ts. */
   comboPerVehicle: boolean;
   /** Hourly rate for add-ons. */
@@ -182,6 +188,7 @@ export const DEFAULT_RULES: PricingRules = {
   additionalVehicleDiscountBp: 1000, // 10% off everything at 2+ vehicles
   linkedVehicleSameDayBp: 2000, // 20% off a second vehicle booked for the same day
   linkedVehicleOtherDayBp: 1000, // 10% off a second vehicle booked for another day
+  linkedVehicleStacksWithPromo: true, // both come off; false: only the bigger one
   addonRateCents: 5000, // $50/hr
   addonMinHours: 1,
   depositBp: 0, // no deposit; a card on file confirms the slot

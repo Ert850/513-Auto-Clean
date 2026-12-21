@@ -305,6 +305,9 @@
       ? RULES.linkedVehicleSameDayBp : RULES.linkedVehicleOtherDayBp;
   }
 
+  /** A booked time earns one discounted vehicle; a booking that had the discount earns none (_linked.mjs). */
+  function earnsLinked() { return Boolean(state.slot && _key && !state.linked); }
+
   function surchargeCtx() {
     if (state.slot) {
       // Derived from the slot, never from the checkbox. The checkbox only
@@ -6989,7 +6992,7 @@
       // vehicle changes, so everything else stays put.
       var keep = { address: state.address, contact: state.contact, access: state.access,
         // The booking this one follows, for the second-vehicle rate (linkedBp).
-        linked: state.slot && _key ? { key: _key, slot: state.slot } : null };
+        linked: earnsLinked() ? { key: _key, slot: state.slot } : null };
       // This booking's answers go before the next one starts, and the next
       // booking gets its own key, so its emails never merge with this one.
       sendPrep(true);
@@ -7001,11 +7004,13 @@
       state.contact = keep.contact;
       state.access = keep.access;
       state.linked = keep.linked;
+      // They have booked: no "you didn't finish" email for this one.
+      state.hasBooked = true;
       state.step = 0;
       return render();
     }
     // Cancelling is a clear no: no follow-up for this booking.
-    if (t.id === 'bkLeaveDrop') { clearDraft(); state.noFollowUp = true; return close(); }
+    if (t.id === 'bkLeaveDrop') { clearDraft(); state.noFollowUp = true; forgetCaptured(); return close(); }
     if (t.id === 'bkFresh') { clearDraft(); reset(); return render(); }
   }
 
@@ -7381,7 +7386,14 @@
         })
       })
         .then(function (r) {
-          if (r.status === 409) return { taken: true, saved: false, confirmed: false };
+          // Refused, nothing written: the time was taken, or the second-vehicle
+          // rate no longer applies (netlify/functions/_linked.mjs).
+          if (r.status === 409) {
+            return r.json().catch(function () { return {}; }).then(function (j) {
+              var off = Boolean(j && j.error === 'linked_off');
+              return { taken: !off, linkedOff: off, saved: false, confirmed: false };
+            });
+          }
           return r.json().then(function (j) {
             var ok = Boolean(r.ok && j);
             return {
@@ -7411,6 +7423,14 @@
     turnstileReady().then(sendConfirmation).then(function (res) {
       // A Turnstile token is good once: a retry or a second Confirm needs a new one.
       spendTurnstile();
+      // The price without the discount is on screen before they confirm again.
+      if (res.linkedOff) {
+        state.linked = null;
+        state.sending = false;
+        el('bkNext').disabled = false;
+        render();
+        return flash('The second-vehicle discount can\u2019t be used on this booking, so the price now shows without it. Nothing is booked yet: check the total, then confirm again.');
+      }
       if (!res.taken) return sendRecord(quote, msg, res);
       // The server found the time booked by someone else since it was checked:
       // nothing was written or sent. Back to Time, with the times still open.
@@ -7598,6 +7618,7 @@
   function done(quote) {
     state.done = true;
     clearDraft();
+    forgetCaptured();
     track(isInquiry() ? 'booking_request' : 'booking_complete', {
       value: Math.round(quote.totalCents) / 100,
       currency: 'USD',
@@ -7679,9 +7700,10 @@
         '<button type="button" class="bk-done-copy" id="bkDoneCopy">Copy my booking link</button>' +
         // Owner, December 21: the second vehicle is offered here, after the
         // booking, not on Extras. The rate is RULES' and the server's.
-        '<button type="button" class="bk-done-again" id="bkDoneAgain" title="' +
-          esc(pctOf(RULES.linkedVehicleSameDayBp) + ' off when it\u2019s the same day, ' + pctOf(RULES.linkedVehicleOtherDayBp) + ' off on another day. Your details carry over.') +
-          '">Book another vehicle, up to ' + pctOf(RULES.linkedVehicleSameDayBp) + ' off</button>' +
+        '<button type="button" class="bk-done-again" id="bkDoneAgain"' + (earnsLinked()
+          ? ' title="' + esc(pctOf(RULES.linkedVehicleSameDayBp) + ' off when it\u2019s the same day, ' + pctOf(RULES.linkedVehicleOtherDayBp) + ' off on another day. Your details carry over.') +
+            '">Book another vehicle, up to ' + pctOf(RULES.linkedVehicleSameDayBp) + ' off'
+          : '>Book another vehicle') + '</button>' +
       '</div>' +
       // A booked time is settled; only a request waits on us (validation,
       // November 11: this line contradicted "You are booked in").
@@ -7959,6 +7981,7 @@
   function open() {
     if (!host) return;
     reset();
+    holdFollowUp();
     // A new booking gets a new key. Kept, a second booking in the same visit
     // carried the first one's key: JobsSync counted it as a duplicate, and the
     // retry check would have dropped it (final review, November 13).
@@ -8053,8 +8076,8 @@
           '<button type="button" class="bk-leave-drop" id="bkLeaveDrop">Discard this quote</button>' +
         '</div>' +
         '<p class="bk-leave-note">Keeping it stores your answers in this browser only, for ' +
-          DRAFT_DAYS + ' days.' + (P.isLive('checkoutFollowUp') && onCheckout() && canFollowUp()
-            ? ' The contact details you gave at checkout reach us, so we can follow up once about this booking.'
+          DRAFT_DAYS + ' days.' + (P.isLive('checkoutFollowUp') && state.step > 0 && canFollowUp()
+            ? ' The contact details you gave reach us, so we can follow up once about this booking.'
             : ' They never reach us until you book.') + '</p>' +
       '</div>';
 
@@ -8079,6 +8102,7 @@
       'My quote: ' + url + '\n\nMy question: ';
 
     saveDraft();
+    state.asking = true;
     close();
     toQuestionForm(msg);
   }
@@ -8095,6 +8119,7 @@
     var msg = 'Please tell me when ' + interestNames().join(' and ') + ' opens. I would like to be one of the first.\n\n' +
       (size ? 'My vehicle: ' + size.label + ' (' + size.examples + ')\n\n' : '') +
       'Anything else: ';
+    state.asking = true;
     close();
     toQuestionForm(msg);
   }
@@ -8162,33 +8187,63 @@
   function resumeLink() {
     try { return P.quoteUrl(quotePayload(), location.origin + location.pathname); } catch (e) { return ''; }
   }
-  /** "a Full Interior", for the follow-up email's first line. */
-  function pickedWords() {
-    var v = state.vehicles[0];
-    var p = v && v.packageIds.length ? P.findPackage(v.packageIds[0]) : null;
-    return p ? p.name : '';
+  function toCapture(payload) {
+    var body = JSON.stringify(payload);
+    var sent = navigator.sendBeacon && navigator.sendBeacon('/api/cart-capture', new Blob([body], { type: 'application/json' }));
+    if (!sent) fetch('/api/cart-capture', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body, keepalive: true }).catch(function () {});
+  }
+
+  /**
+   * What was last sent in this visit: { k: contact and cart, e: email }. In
+   * sessionStorage so another page of the site knows it too, and in memory
+   * for private windows.
+   */
+  var _captured = null;
+  function lastCaptured() {
+    try { return JSON.parse(sessionStorage.getItem('ac-captured')) || _captured || {}; } catch (e) { return _captured || {}; }
+  }
+  /** Booked, or said no: nothing sent earlier may start again. */
+  function forgetCaptured() {
+    _captured = null;
+    try { sessionStorage.removeItem('ac-captured'); } catch (e) { /* nothing to do */ }
+  }
+  /** Back in the form: the "you didn't finish" email waits until they leave again. */
+  function holdFollowUp() {
+    var e = lastCaptured().e;
+    if (e) toCapture({ contact: { email: e }, reopened: true });
   }
 
   function captureUnfinished(reason) {
     try {
       // While Confirm is still sending, this is a booking, not an abandoned one.
-      if (!P.isLive('checkoutFollowUp') || state.done || state.sending || state.noFollowUp || (state.step === 0 && !onCheckout())) return;
+      if (!P.isLive('checkoutFollowUp') || state.done || state.sending || state.noFollowUp) return;
+      if (state.step === 0) {
+        // Came back and left at once: the wait starts over.
+        var was = lastCaptured().e;
+        if (was && !state.hasBooked && !state.asking) toCapture({ contact: { email: was }, again: true });
+        return;
+      }
       var c = state.contact;
       var digits = String(c.phone || '').replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '');
       var email = String(c.email || '').trim();
       if (!canFollowUp()) return;
       var lines = draftSummary();
       var key = [c.name, digits, email, lines.join('|')].join('#');
-      try { if (sessionStorage.getItem('ac-captured') === key) return; sessionStorage.setItem('ac-captured', key); } catch (e) { /* private mode: send anyway */ }
-      var body = JSON.stringify({
+      // Has booked, or left to ask us something: Elijah hears, they get no email.
+      var noEmail = Boolean(state.hasBooked || state.asking);
+      if (lastCaptured().k === key) {
+        if (email && !noEmail) toCapture({ contact: { email: email }, again: true });
+        return;
+      }
+      _captured = { k: key, e: noEmail ? '' : email };
+      try { sessionStorage.setItem('ac-captured', JSON.stringify(_captured)); } catch (e) { /* private mode: memory has it */ }
+      toCapture({
         contact: { name: c.name, phone: c.phone, email: c.email },
         summary: lines.join('\n'), reason: reason, source: source(), heard: state.heard,
-        // For the customer's own follow-up email (cart-followup.mjs): a link
-        // that reopens the form with these picks, and what they were booking.
-        resume: resumeLink(), picked: pickedWords()
+        // For the customer's own follow-up email: a link that reopens the form
+        // with these picks. The server rebuilds it from the ids alone.
+        resume: resumeLink(), noEmail: noEmail
       });
-      var sent = navigator.sendBeacon && navigator.sendBeacon('/api/cart-capture', new Blob([body], { type: 'application/json' }));
-      if (!sent) fetch('/api/cart-capture', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body, keepalive: true }).catch(function () {});
       track('checkout_left', { reason: reason });
     } catch (e) { /* a follow-up must never get in the way of leaving */ }
   }
@@ -8387,6 +8442,8 @@
       // Answers typed on Done and never sent still reach us when the tab closes.
       if (state.done) sendPrep(true);
     });
+    // The back button can bring the page back with the form still open.
+    window.addEventListener('pageshow', function (e) { if (e.persisted && host && !host.hidden) holdFollowUp(); });
     host.innerHTML = SHELL;
     root = host;
 

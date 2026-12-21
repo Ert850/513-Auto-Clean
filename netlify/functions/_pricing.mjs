@@ -819,6 +819,8 @@ var DEFAULT_RULES = {
   // 20% off a second vehicle booked for the same day
   linkedVehicleOtherDayBp: 1e3,
   // 10% off a second vehicle booked for another day
+  linkedVehicleStacksWithPromo: true,
+  // both come off; false: only the bigger one
   addonRateCents: 5e3,
   // $50/hr
   addonMinHours: 1,
@@ -1641,14 +1643,19 @@ function quote(cart, r, taxTable = SEED_TAX_TABLE, year = (/* @__PURE__ */ new D
     "additional_vehicle_discount",
     cart.vehicles.length + " vehicles, " + r.additionalVehicleDiscountBp / 100 + "% off"
   ) : 0;
-  const linkedVehicleDiscountCents = cart.linkedVehicleBp ? takePercent(
-    cart.linkedVehicleBp,
+  const linkedBp = cart.linkedVehicleBp ?? 0;
+  const promoWorthCents = !promoLookup.promo ? 0 : promoLookup.promo.percentBp ? Math.round(serviceListCents * promoLookup.promo.percentBp / 1e4) : promoDiscountCents(promoLookup.promo, serviceListCents);
+  const oneOnly = linkedBp > 0 && promoWorthCents > 0 && !r.linkedVehicleStacksWithPromo;
+  const linkedWins = Math.round(serviceListCents * linkedBp / 1e4) >= promoWorthCents;
+  const linkedVehicleDiscountCents = linkedBp > 0 && !(oneOnly && !linkedWins) ? takePercent(
+    linkedBp,
     "additional_vehicle_discount",
-    "Another vehicle, " + cart.linkedVehicleBp / 100 + "% off"
+    "Another vehicle, " + linkedBp / 100 + "% off"
   ) : 0;
   const promoBp = promoLookup.promo?.percentBp ?? 0;
   let promoDiscountCents2 = 0;
-  if (promoLookup.promo && promoBp > 0) {
+  if (oneOnly && linkedWins) {
+  } else if (promoLookup.promo && promoBp > 0) {
     promoDiscountCents2 = takePercent(promoBp, "promo_discount", promoLookup.promo.label);
   } else if (promoLookup.promo) {
     promoDiscountCents2 = promoDiscountCents(promoLookup.promo, serviceListCents);
@@ -3723,6 +3730,147 @@ function parseArrival(search) {
   return null;
 }
 
+// ../config/followup.json
+var followup_default = {
+  _read_me: [
+    "The automatic email to someone who started a booking and left (netlify/functions/_followup.mjs). A change goes live on the next deploy; a mistake fails the build.",
+    "delayMinutes: how long after they leave it goes. Coming back to the form stops the clock; leaving again starts it over.",
+    "expireMinutes: an email still not sent this long after it was due is dropped, never sent late.",
+    "quietDays: at most one email per address in this many days, and none for this many days after that address books.",
+    "linkDays: how long the email's finish link works. The email says this number.",
+    "perIpPerDay: emails one visitor's connection can cause in a day. perDay: the most this site sends in a day, whoever asks."
+  ],
+  delayMinutes: 5,
+  expireMinutes: 60,
+  quietDays: 30,
+  linkDays: 14,
+  perIpPerDay: 3,
+  perDay: 20
+};
+
+// lib/booking/quoteLink.ts
+var QUOTE_VERSION = 1;
+var QUOTE_TTL_HOURS = 24;
+function toBase64Url(bytes) {
+  let bin = "";
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+function fromBase64Url(text) {
+  const padded = text.replace(/-/g, "+").replace(/_/g, "/");
+  const bin = atob(padded + "=".repeat((4 - padded.length % 4) % 4));
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+var QUOTE_NOTE_MAX = 500;
+var QUOTE_LABEL_MAX = 60;
+function encodeQuote(payload) {
+  const trimmed = {
+    ...payload,
+    ...Array.isArray(payload.vs) ? { vs: payload.vs.map((v) => v && v.l ? { ...v, l: v.l.slice(0, QUOTE_LABEL_MAX) } : v) } : {},
+    ...typeof payload.nt === "string" ? { nt: payload.nt.slice(0, QUOTE_NOTE_MAX) } : {}
+  };
+  const json = JSON.stringify(trimmed);
+  return toBase64Url(new TextEncoder().encode(json));
+}
+var ttlHours = (payload) => typeof payload.h === "number" && payload.h > 0 ? payload.h : QUOTE_TTL_HOURS;
+function decodeQuote(text, nowMs = Date.now()) {
+  if (!text) return { ok: false, reason: "empty" };
+  let payload;
+  try {
+    payload = JSON.parse(new TextDecoder().decode(fromBase64Url(text)));
+  } catch {
+    return { ok: false, reason: "This link is damaged. Ask us to send a fresh one." };
+  }
+  if (!payload || typeof payload !== "object" || !Array.isArray(payload.vs)) {
+    return { ok: false, reason: "This link is damaged. Ask us to send a fresh one." };
+  }
+  if (payload.v !== QUOTE_VERSION) {
+    return { ok: false, reason: "This link is from an older version of our booking page. Ask us for a new one." };
+  }
+  if (typeof payload.ts !== "number" || !Number.isFinite(payload.ts)) {
+    return { ok: false, reason: "This link is damaged. Ask us to send a fresh one." };
+  }
+  const ageHours = (nowMs - payload.ts * 1e3) / 36e5;
+  if (ageHours < -2) {
+    return { ok: false, reason: "This link is not valid yet. Check your device's clock." };
+  }
+  if (ageHours > ttlHours(payload)) {
+    return {
+      ok: false,
+      ageHours,
+      reason: `This quote was put together ${Math.round(ageHours / 24) || 1} day${ageHours > 48 ? "s" : ""} ago and has expired. Prices and times move, so ask us for a fresh one.`
+    };
+  }
+  return { ok: true, payload, ageHours };
+}
+function quoteUrl(payload, base = "https://513autoclean.com/") {
+  return `${base.replace(/#.*$/, "")}#q=${encodeQuote(payload)}`;
+}
+
+// lib/booking/followup.ts
+function readFollowup(from) {
+  const n = (field) => {
+    const v = from[field];
+    if (typeof v !== "number" || !Number.isInteger(v) || v < 1) {
+      throw new Error(`config/followup.json: ${field}: must be a whole number, 1 or more`);
+    }
+    return v;
+  };
+  return {
+    delayMinutes: n("delayMinutes"),
+    expireMinutes: n("expireMinutes"),
+    quietDays: n("quietDays"),
+    linkDays: n("linkDays"),
+    perIpPerDay: n("perIpPerDay"),
+    perDay: n("perDay")
+  };
+}
+var FOLLOWUP = readFollowup(followup_default);
+function greetingName(typed) {
+  const first = String(typed ?? "").trim().split(/\s+/)[0] ?? "";
+  return new RegExp("^\\p{L}[\\p{L}\\p{M}'\\u2019-]{0,19}$", "u").test(first) ? first : "";
+}
+function finishLink(resume, { email, name, site, nowMs = Date.now() }) {
+  const plain = { url: `${site}/book`, packageName: "" };
+  const frag = /#q=([A-Za-z0-9_-]+)$/.exec(String(resume ?? "").slice(0, 8e3));
+  const got = frag ? decodeQuote(frag[1], nowMs) : null;
+  if (!got?.ok || !got.payload) return plain;
+  const p = got.payload;
+  const vs = [];
+  for (const v of p.vs.slice(0, 6)) {
+    if (!v || typeof v !== "object") continue;
+    const ids = (Array.isArray(v.p) ? v.p : []).filter((id) => typeof id === "string" && findPackage(id)).slice(0, 4);
+    if (!ids.length) continue;
+    const addons = (Array.isArray(v.a) ? v.a : []).filter((a) => Array.isArray(a) && findAddon(a[0])?.tiers.some((t) => t.id === a[1])).map((a) => [a[0], a[1]]).slice(0, 20);
+    vs.push({
+      ...typeof v.z === "string" && vehicleSize(v.z) ? { z: v.z } : {},
+      ...v.i === "interior" || v.i === "exterior" || v.i === "both" ? { i: v.i } : {},
+      p: ids,
+      ...addons.length ? { a: addons } : {},
+      ...typeof v.c === "string" && findCorrectionTier(v.c) ? { c: v.c } : {},
+      ...typeof v.t === "string" && findCoatingTerm(v.t) ? { t: v.t } : {},
+      ...v.g ? { g: 1 } : {}
+    });
+  }
+  const first = vs[0]?.p?.[0];
+  if (!first) return plain;
+  const promo = typeof p.pc === "string" ? findPromo(p.pc).promo : null;
+  return {
+    url: quoteUrl({
+      v: p.v,
+      ts: Math.floor(nowMs / 1e3),
+      h: FOLLOWUP.linkDays * 24,
+      vs,
+      ct: [name, "", email],
+      ...typeof p.sl === "number" && p.sl > nowMs ? { sl: Math.round(p.sl) } : {},
+      ...promo ? { pc: promo.code } : {}
+    }, `${site}/book`),
+    packageName: findPackage(first).name
+  };
+}
+
 // lib/travel/zipGeo.ts
 var ZIP_GEO = [
   // Cincinnati core
@@ -3955,6 +4103,7 @@ export {
   CORRECTION_TIERS,
   DEFAULT_RULES,
   DRAFT_KEEP_DAYS,
+  FOLLOWUP,
   GIFT_CARDS,
   HOURS,
   JOBS_SYNC_DETAILER,
@@ -3993,8 +4142,10 @@ export {
   expiresOn,
   findAddon,
   findPackage,
+  finishLink,
   giftCardProblems,
   giftOffer,
+  greetingName,
   hoursText,
   isCancelledCopy,
   isJob,

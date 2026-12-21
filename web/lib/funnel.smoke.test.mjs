@@ -1369,3 +1369,52 @@ describe("help me choose a time", () => {
     expect(inq).toContain("!state.slot");
   });
 });
+
+describe("what the form reports when someone leaves (December 21)", () => {
+  /** Every /api/cart-capture body the form sends, in order. */
+  const watch = () => {
+    const env = loadFunnel();
+    const sent = [];
+    const reads = [];
+    env.window.navigator.sendBeacon = (url, blob) => { reads.push(blob.text().then((t) => sent.push(JSON.parse(t)))); return url === "/api/cart-capture"; };
+    return { env, all: async () => { await Promise.all(reads); return sent; } };
+  };
+  const start = (env) => {
+    env.window.ACFunnel.open();
+    startDetails(env);
+    click(env, { dataset: { size: "small" } });
+    click(env, { dataset: { intent: "interior" } });
+  };
+
+  it("leaving sends the picks once; coming back holds the email; leaving again starts the wait over", async () => {
+    const { env, all } = watch();
+    start(env);
+    env.window.ACFunnel.close();
+    start(env);
+    env.window.ACFunnel.close();
+    env.window.ACFunnel.open();
+    env.window.ACFunnel.close();
+    const s = await all();
+    expect(s.map((b) => (b.reopened ? "back" : b.again ? "left again" : "left"))).toEqual(["left", "back", "left again", "back", "left again"]);
+    expect(s[0]).toMatchObject({ contact: { name: "Ada", email: "ada@example.com" }, noEmail: false });
+    expect(s[1].contact).toEqual({ email: "ada@example.com" });
+  });
+
+  it("nothing starts again after a clear no", async () => {
+    const { env, all } = watch();
+    start(env);
+    env.window.ACFunnel.close();
+    start(env);
+    click(env, { id: "bkLeaveDrop" });
+    env.window.ACFunnel.open();
+    env.window.ACFunnel.close();
+    expect((await all()).map((b) => Boolean(b.reopened))).toEqual([false, true]);
+  });
+
+  it("someone who leaves to ask a question gets no email", async () => {
+    const { env, all } = watch();
+    start(env);
+    click(env, { id: "bkLeaveAsk" });
+    expect(await all()).toMatchObject([{ noEmail: true }]);
+  });
+});

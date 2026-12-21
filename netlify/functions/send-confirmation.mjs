@@ -4,8 +4,9 @@ import { priceFromWire, validateWire, findPackage, findAddon, vehicleSize, isLiv
 const SHORT_NOTICE_MS = SCHEDULING.shortNoticeHours * 3_600_000;
 /** The drive allowed for when it could not be measured, as the booking form allows. */
 const DRIVE_FALLBACK_MIN = SCHEDULING.driveFallbackMinutes;
-import { blockFeeFor, detailerFor, homeFor, inTime, linkedVehicleBp, slotStatus, timeFeeWaived } from "./_detailers.mjs";
-import { cancelFollowup } from "./_followup.mjs";
+import { blockFeeFor, detailerFor, homeFor, inTime, slotStatus, timeFeeWaived } from "./_detailers.mjs";
+import { markBooked } from "./_followup.mjs";
+import { linkedVehicle, releaseLinked } from "./_linked.mjs";
 import { createBookingEvent, findBookingEvent, gcalAuthMode, gcalConfigured } from "./_gcal.mjs";
 import { MASTER_CALENDAR, copyBookingToMaster, masterCalendarId, mwarn } from "./_mastercal.mjs";
 import { addressLine, measureRoundTrip, measuredOneWayMinutes } from "./_routes.mjs";
@@ -326,7 +327,7 @@ export function askedFor(prefer) {
 // extras: where they came from and which A/B test versions they saw. Tests are
 // counted from these emails (docs/AB-TESTING.md), and a booking that never
 // reached the calendar has no event to read them from (validation cycle 2).
-export function ownerEmail({ contact, when, priced, kind, cart, detailer, asked, notes, consent = {}, calendarFail = "", unchecked = "", extras = {}, dropped = [] }) {
+export function ownerEmail({ contact, when, priced, kind, cart, detailer, asked, notes, consent = {}, calendarFail = "", unchecked = "", extras = {}, dropped = [], linkedCheck = "" }) {
   const a = cart?.address ?? {};
   const where = [a.line1, a.city, a.region, a.zip].filter(Boolean).join(", ");
   const soon = kind === "booking" && cart?.slot && cart.slot - Date.now() < SHORT_NOTICE_MS;
@@ -334,7 +335,7 @@ export function ownerEmail({ contact, when, priced, kind, cart, detailer, asked,
     subject:
       // "HELP ME DECIDE" first, because it is the one that needs something
       // from him before the day rather than just turning up.
-      `${calendarFail ? "NOT ON THE CALENDAR, " : unchecked ? "CHECK THE TIME, " : dropped.length ? "CHECK THE PRICE, " : ""}${kind === "advice" ? "HELP ME DECIDE" : kind === "inquiry" ? "REQUEST" : soon ? "SHORT NOTICE REQUEST" : "BOOKING"}, ${contact.name}, ` +
+      `${calendarFail ? "NOT ON THE CALENDAR, " : unchecked ? "CHECK THE TIME, " : dropped.length || linkedCheck ? "CHECK THE PRICE, " : ""}${kind === "advice" ? "HELP ME DECIDE" : kind === "inquiry" ? "REQUEST" : soon ? "SHORT NOTICE REQUEST" : "BOOKING"}, ${contact.name}, ` +
       `${kind === "advice" ? "no package yet" : $(priced?.totalCents ?? 0)}${when ? `, ${when}` : ""}`,
     // Elijah's inbox preview (November 13): price, job, date and time, place.
     html: ((title, inner) => SHELL(title, inner, [
@@ -352,6 +353,9 @@ export function ownerEmail({ contact, when, priced, kind, cart, detailer, asked,
         : "") +
       (dropped.length
         ? `<p style="margin:0 0 14px;padding:10px 12px;background:#fdf3e3;border-left:3px solid #f0a93f"><strong>CHECK THE PRICE:</strong> vehicle ${dropped.join(" and ")} had nothing chosen, so ${dropped.length > 1 ? "they were" : "it was"} left out of this booking. Their screen may have shown a lower multi-vehicle price; the total here is the real one. Confirm it with them.</p>`
+        : "") +
+      (linkedCheck
+        ? `<p style="margin:0 0 14px;padding:10px 12px;background:#fdf3e3;border-left:3px solid #f0a93f"><strong>CHECK THE PRICE:</strong> ${esc(linkedCheck)}.</p>`
         : "") +
       (unchecked
         ? `<p style="margin:0 0 14px;padding:10px 12px;background:#fdf3e3;border-left:3px solid #f0a93f"><strong>CHECK THIS TIME:</strong> ${esc(unchecked)}. It is on the calendar. Make sure nothing else is booked then, and confirm it with them: their email says we will confirm.</p>`
@@ -731,13 +735,19 @@ export async function handler(event) {
   const detailer = detailerFor(payload?.detailer, cart);
   // Out of time is the same as unmeasured: the form's fallback drive (_detailers.mjs inTime).
   const measured = await inTime(measuredOneWayMinutes(cart, homeFor(detailer))).catch(() => null);
+  const key = text(payload?.idempotencyKey, 120);
+  // The second-vehicle rate, one per first booking (_linked.mjs). Refused:
+  // nothing is written, and the form shows the price without it before asking
+  // again. Never after someone has paid: then it goes through, with a note.
+  const linked = await linkedVehicle(cart, { event, key, kind, claim: true });
+  if (linked.state === "refused" && !payInFull) return json(409, { error: "linked_off" });
   const priced = priceFromWire(cart, {
     measuredOneWayMinutes: measured,
     nowMs: Date.now(),
     payInFull,
     timeOfDayWaived: timeFeeWaived(detailer, cart.slot),
     blockFeeBp: await blockFeeFor(detailer, cart.slot, payload?.timeFeeBp),
-    linkedVehicleBp: await linkedVehicleBp(cart),
+    linkedVehicleBp: linked.bp,
   });
   const when = whenLabel(cart.slot);
   const ctx = { contact, when, priced, kind, cart, slot: cart.slot ?? null, detailer, measured, consent, textsOk: consent.sms === true };
@@ -774,7 +784,7 @@ export async function handler(event) {
       ? { ok: false, reason: "no_time" }
       : await writeCalendar({
           contact, cart, priced, extras, payInFull, kind,
-          key: text(payload?.idempotencyKey, 120),
+          key,
           detailer,
           measuredMin: measured,
           // The form offered standard hours because it could not read the calendar.
@@ -790,17 +800,18 @@ export async function handler(event) {
   const calendarOut = { ...calendar, auth: gcalAuthMode() };
 
   if (calendar.duplicate) {
+    await markBooked(event, contact.email);
     return json(200, { sent: false, duplicate: true, calendar: calendarOut });
   }
   // Someone else has the time now: no event, no emails. The form reopens
   // Time with the times still open (js/funnel.js record).
   if (calendar.taken) {
+    await releaseLinked(cart, { event, key });
     return json(409, { error: "slot_taken", taken: true });
   }
-  const key = text(payload?.idempotencyKey, 120);
   const done = async (mail) => {
-    // They booked: the queued "you didn't finish" email must not go (_followup.mjs).
-    await cancelFollowup(contact.email);
+    // They booked: no "you didn't finish" email (_followup.mjs).
+    await markBooked(event, contact.email);
     await copyToMaster({ calendar, written, detailer });
     bookingLine({ key, detailer, written, calendar, noTime, ...mail });
   };
@@ -812,6 +823,11 @@ export async function handler(event) {
   ctx.calendarFail = noTime || calendar.ok ? "" : String(calendar.reason || "write failed");
   ctx.dropped = checked.booking.droppedVehicles || [];
   ctx.unchecked = calendar.unchecked || "";
+  ctx.linkedCheck = linked.state === "check"
+    ? "this was booked as a second vehicle, and the site could not confirm the first booking it follows. The total here has the second-vehicle discount they were shown. Find their first booking before the job"
+    : linked.state === "refused"
+      ? "they paid for this as a second vehicle, but the first booking was not found or its discount was already used, so the total here is without it"
+      : "";
 
   // Elijah's copy first. If only one of the two can get through, it has to be
   // the one that means the job happens. So his email can't say whether the

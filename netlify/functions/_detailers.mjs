@@ -12,8 +12,7 @@
  * job they do, so a request cannot pick a calendar or claim a waiver.
  * Anything else is the owner.
  */
-import { parseDetailers, waivesFeeAt, canDo, wireNeeds, loadWindow, blockFeeAt, localMinutesOfDay, DEFAULT_RULES, checkRange, slotStillFree, cincinnatiDay } from "./_pricing.mjs";
-import { findBookingEvent, gcalConfigured } from "./_gcal.mjs";
+import { parseDetailers, waivesFeeAt, canDo, wireNeeds, loadWindow, blockFeeAt, localMinutesOfDay, DEFAULT_RULES, checkRange, slotStillFree } from "./_pricing.mjs";
 import { readPersonal } from "./personal-busy.mjs";
 
 /*
@@ -50,32 +49,6 @@ export function ownerFeeCalendars(env = process.env) {
   const busyOnly = String(env.GOOGLE_BUSY_ONLY_CALENDAR_IDS || "").split(",").map((x) => x.trim()).filter(Boolean);
   const ids = [env.GOOGLE_CALENDAR_ID || OWNER_CALENDAR, env.GOOGLE_OWNER_AVAILABILITY_ID || OWNER_AVAILABILITY];
   return ids.filter((id, i) => id && !busyOnly.includes(id) && ids.indexOf(id) === i);
-}
-
-/**
- * The rate off a second vehicle booked from the Done screen (owner, December
- * 21), as basis points for priceFromWire's `linkedVehicleBp`, or 0.
- *
- * Granted only when the first booking is found on a bookings calendar by its
- * key: the request says which booking it follows, never what it is worth.
- * Same Cincinnati day as that booking is the higher rate. A calendar that
- * can't be read in time grants nothing; the booking still goes through.
- */
-export async function linkedVehicleBp(cart, env = process.env) {
-  const link = cart?.linkedBooking;
-  if (!link?.key || !link.slot || !cart.slot || !gcalConfigured()) return 0;
-  const { crew } = parseDetailers(env.DETAILERS);
-  const calendars = [...new Set(["", ...crew.filter((d) => !d.owner).map((d) => d.bookingsCalendarId).filter(Boolean)])];
-  for (const calendarId of calendars) {
-    const ev = await inTime(findBookingEvent({ key: link.key, calendarId, aroundMs: link.slot })).catch(() => null);
-    if (!ev) continue;
-    const start = Date.parse(ev.start?.dateTime ?? ev.start?.date ?? "");
-    if (!Number.isFinite(start)) return 0;
-    return cincinnatiDay(start) === cincinnatiDay(cart.slot)
-      ? DEFAULT_RULES.linkedVehicleSameDayBp
-      : DEFAULT_RULES.linkedVehicleOtherDayBp;
-  }
-  return 0;
 }
 
 /**

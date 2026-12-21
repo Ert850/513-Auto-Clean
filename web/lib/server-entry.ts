@@ -57,8 +57,8 @@ export interface PriceOptions {
    */
   payInFull?: boolean;
   /**
-   * The second-vehicle rate, set by send-confirmation only after it found
-   * the linked first booking on the calendar. Never read from the request.
+   * The second-vehicle rate, decided by the server (_linked.mjs). Never
+   * read from the request.
    */
   linkedVehicleBp?: number;
   /**
@@ -283,6 +283,7 @@ export {
   vehicleSize,
 };
 export { BOOK_LINK_PARAMS, BOOK_INTENTS, arrivalQuery, parseArrival } from "./booking/bookLinks.js";
+export { FOLLOWUP, finishLink, greetingName } from "./booking/followup.js";
 export { zipGeo } from "./travel/zipGeo.js";
 export { cincinnatiDay, CHECKOUT_METHODS, coverTable, coverage, dollarsToCents, expiresOn, giftCardProblems, giftOffer, GIFT_CARDS, maxTaxRateBp, saleEndedNext, saleOn, salePriceCents, SIZE_WORDS } from "./catalog/giftCards.js";
 export { VEHICLE_SIZES } from "./catalog/seed.js";

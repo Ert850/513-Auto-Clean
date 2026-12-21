@@ -64,8 +64,8 @@
   schedule = "*/10 * * * *"
 
 # The unfinished-booking emails to customers, sent 5 to 7 minutes after they
-# leave (netlify/functions/_followup.mjs). Does nothing while FOLLOWUP_SECRET
-# or MAIL_POSTAL_ADDRESS is unset.
+# leave (netlify/functions/_followup.mjs), on the published site only. Does
+# nothing while FOLLOWUP_SECRET or MAIL_POSTAL_ADDRESS is unset.
 [functions."cart-followup"]
   schedule = "*/2 * * * *"
 

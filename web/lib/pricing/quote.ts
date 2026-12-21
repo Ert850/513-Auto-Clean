@@ -309,11 +309,20 @@ export function quote(
         )
       : 0;
 
-  const linkedVehicleDiscountCents = cart.linkedVehicleBp
+  // The second-vehicle rate and a code: both, or only the bigger one
+  // (rules.linkedVehicleStacksWithPromo).
+  const linkedBp = cart.linkedVehicleBp ?? 0;
+  const promoWorthCents = !promoLookup.promo ? 0
+    : promoLookup.promo.percentBp ? Math.round((serviceListCents * promoLookup.promo.percentBp) / 10_000)
+    : promoValueCents(promoLookup.promo, serviceListCents);
+  const oneOnly = linkedBp > 0 && promoWorthCents > 0 && !r.linkedVehicleStacksWithPromo;
+  const linkedWins = Math.round((serviceListCents * linkedBp) / 10_000) >= promoWorthCents;
+
+  const linkedVehicleDiscountCents = linkedBp > 0 && !(oneOnly && !linkedWins)
     ? takePercent(
-        cart.linkedVehicleBp,
+        linkedBp,
         "additional_vehicle_discount",
-        "Another vehicle, " + cart.linkedVehicleBp / 100 + "% off",
+        "Another vehicle, " + linkedBp / 100 + "% off",
       )
     : 0;
 
@@ -321,7 +330,9 @@ export function quote(
   // itself. Percentage codes join the stack.
   const promoBp = promoLookup.promo?.percentBp ?? 0;
   let promoDiscountCents = 0;
-  if (promoLookup.promo && promoBp > 0) {
+  if (oneOnly && linkedWins) {
+    // The second-vehicle rate is worth more: the code adds nothing.
+  } else if (promoLookup.promo && promoBp > 0) {
     promoDiscountCents = takePercent(promoBp, "promo_discount", promoLookup.promo.label);
   } else if (promoLookup.promo) {
     promoDiscountCents = promoValueCents(promoLookup.promo, serviceListCents);
