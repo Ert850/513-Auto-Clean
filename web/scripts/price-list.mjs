@@ -45,7 +45,7 @@ out();
 out(`- **Prices are per vehicle, before Ohio or Kentucky sales tax and before travel.**`);
 out(`- **Vehicle size:** ${sizes.map(([l, ex, c]) => `${l} (${ex}) ${c ? "+" + usd(c) : "no extra"}`).join("; ")}.`);
 out(`- **Travel:** the first ${R.mileage.freeMinutes} minutes of drive time are free; after that the site works out the fee from the address before booking.`);
-out(`- **More than one vehicle:** ${R.additionalVehicleDiscountBp / 100}% off each extra vehicle. **Interior and exterior together:** ${usd(R.comboDiscountCents)} off per vehicle.`);
+out(`- **More than one vehicle:** ${R.additionalVehicleDiscountBp / 100}% off each vehicle after the first, in one visit (${R.additionalVehicleSeparateVisitBp / 100}% if it needs its own visit). A discount code never adds to that on the same vehicle: the bigger one applies. **Interior and exterior together:** ${usd(R.comboDiscountCents)} off per vehicle.`);
 out(`- **Add-ons are booked with a package.** A single job on its own (one stain, a spill, odor) is quoted by text or call: see "Spot and restoration jobs".`);
 out(`- **Nothing is charged up front;** customers pay when the detail is finished.`);
 out();

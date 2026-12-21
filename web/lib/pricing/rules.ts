@@ -77,29 +77,13 @@ export interface PricingRules {
   /** Discount when one vehicle gets both an interior and an exterior package. */
   comboDiscountCents: number;
   /**
-   * Off the WHOLE booking once there are two or more vehicles, including the
-   * first one.
-   *
-   * Deliberately not "off the extra vehicle only". A customer adding a second
-   * car should watch the price they had already accepted come down, which is
-   * what makes the upsell feel like a saving rather than an addition.
+   * Off each vehicle after the first, from that vehicle's own price (owner,
+   * December 21; it was 10% off the whole booking). Where a code is worth
+   * more on that vehicle, the code applies there instead: never both. The
+   * lower rate is for vehicles that need a separate visit.
    */
   additionalVehicleDiscountBp: number;
-  /**
-   * A second vehicle booked from the Done screen as its own booking (owner,
-   * December 21: "Big discount to book another vehicle (up to 20% off!)").
-   * Off THAT booking only; the first one stays as it was booked. Same
-   * Cincinnati day as the first booking takes the higher rate. The server
-   * grants it only after finding the first booking on the calendar.
-   */
-  linkedVehicleSameDayBp: number;
-  linkedVehicleOtherDayBp: number;
-  /**
-   * Whether that rate combines with a promo code. true: both come off, as
-   * today. false: only the bigger of the two. Elijah's decision, open since
-   * December 21; this one value switches the form and the server.
-   */
-  linkedVehicleStacksWithPromo: boolean;
+  additionalVehicleSeparateVisitBp: number;
   /** Applied per vehicle rather than once per booking. See quote.ts. */
   comboPerVehicle: boolean;
   /** Hourly rate for add-ons. */
@@ -185,10 +169,8 @@ export const DEFAULT_RULES: PricingRules = {
   },
   comboDiscountCents: 2500, // $25 for interior and exterior together
   comboPerVehicle: true,
-  additionalVehicleDiscountBp: 1000, // 10% off everything at 2+ vehicles
-  linkedVehicleSameDayBp: 2000, // 20% off a second vehicle booked for the same day
-  linkedVehicleOtherDayBp: 1000, // 10% off a second vehicle booked for another day
-  linkedVehicleStacksWithPromo: true, // both come off; false: only the bigger one
+  additionalVehicleDiscountBp: 2000, // 20% off each vehicle after the first, same visit
+  additionalVehicleSeparateVisitBp: 1000, // 10% when it needs its own visit
   addonRateCents: 5000, // $50/hr
   addonMinHours: 1,
   depositBp: 0, // no deposit; a card on file confirms the slot

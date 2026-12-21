@@ -813,14 +813,10 @@ var DEFAULT_RULES = {
   comboDiscountCents: 2500,
   // $25 for interior and exterior together
   comboPerVehicle: true,
-  additionalVehicleDiscountBp: 1e3,
-  // 10% off everything at 2+ vehicles
-  linkedVehicleSameDayBp: 2e3,
-  // 20% off a second vehicle booked for the same day
-  linkedVehicleOtherDayBp: 1e3,
-  // 10% off a second vehicle booked for another day
-  linkedVehicleStacksWithPromo: true,
-  // both come off; false: only the bigger one
+  additionalVehicleDiscountBp: 2e3,
+  // 20% off each vehicle after the first, same visit
+  additionalVehicleSeparateVisitBp: 1e3,
+  // 10% when it needs its own visit
   addonRateCents: 5e3,
   // $50/hr
   addonMinHours: 1,
@@ -1630,51 +1626,37 @@ function quote(cart, r, taxTable = SEED_TAX_TABLE, year = (/* @__PURE__ */ new D
     lines.push(...vLines);
   });
   const serviceListCents = lines.reduce((s, l) => s + l.amountCents, 0);
+  const listOf = (vi) => lines.reduce((s, l) => l.vehicleIndex === vi ? s + l.amountCents : s, 0);
+  const vehicleList = cart.vehicles.map((_, vi) => listOf(vi));
+  const percentOf = (cents, bp) => Math.max(0, Math.round(cents * bp / 1e4));
   const promoLookup = cart.promoCode ? findPromo(cart.promoCode, { serviceCents: serviceListCents }) : { promo: null, rejected: null };
-  const takePercent = (bp, kind, label) => {
-    if (bp <= 0 || serviceListCents <= 0) return 0;
-    const cents = Math.round(serviceListCents * bp / 1e4);
-    if (cents <= 0) return 0;
-    lines.push({ kind, label, vehicleIndex: null, amountCents: -cents, durationMin: 0 });
+  const discount = (kind, label, cents) => {
+    if (cents > 0) lines.push({ kind, label, vehicleIndex: null, amountCents: -cents, durationMin: 0 });
     return cents;
   };
-  const multiVehicleDiscountCents = cart.vehicles.length > 1 ? takePercent(
-    r.additionalVehicleDiscountBp,
-    "additional_vehicle_discount",
-    cart.vehicles.length + " vehicles, " + r.additionalVehicleDiscountBp / 100 + "% off"
-  ) : 0;
-  const linkedBp = cart.linkedVehicleBp ?? 0;
-  const promoWorthCents = !promoLookup.promo ? 0 : promoLookup.promo.percentBp ? Math.round(serviceListCents * promoLookup.promo.percentBp / 1e4) : promoDiscountCents(promoLookup.promo, serviceListCents);
-  const oneOnly = linkedBp > 0 && promoWorthCents > 0 && !r.linkedVehicleStacksWithPromo;
-  const linkedWins = Math.round(serviceListCents * linkedBp / 1e4) >= promoWorthCents;
-  const linkedVehicleDiscountCents = linkedBp > 0 && !(oneOnly && !linkedWins) ? takePercent(
-    linkedBp,
-    "additional_vehicle_discount",
-    "Another vehicle, " + linkedBp / 100 + "% off"
-  ) : 0;
   const promoBp = promoLookup.promo?.percentBp ?? 0;
+  const extraBp = (cart.visits ?? 1) > 1 ? r.additionalVehicleSeparateVisitBp : r.additionalVehicleDiscountBp;
+  const codeOnExtras = promoBp > extraBp;
+  let multiVehicleDiscountCents = 0;
+  if (!codeOnExtras) {
+    vehicleList.forEach((cents, vi) => {
+      if (vi > 0) {
+        multiVehicleDiscountCents += discount(
+          "additional_vehicle_discount",
+          "Vehicle " + (vi + 1) + ", " + extraBp / 100 + "% off",
+          percentOf(cents, extraBp)
+        );
+      }
+    });
+  }
   let promoDiscountCents2 = 0;
-  if (oneOnly && linkedWins) {
-  } else if (promoLookup.promo && promoBp > 0) {
-    promoDiscountCents2 = takePercent(promoBp, "promo_discount", promoLookup.promo.label);
-  } else if (promoLookup.promo) {
-    promoDiscountCents2 = promoDiscountCents(promoLookup.promo, serviceListCents);
-    if (promoDiscountCents2 > 0) {
-      lines.push({
-        kind: "promo_discount",
-        label: promoLookup.promo.label,
-        vehicleIndex: null,
-        amountCents: -promoDiscountCents2,
-        durationMin: 0
-      });
-    }
+  if (promoLookup.promo) {
+    const firstOnly = vehicleList.length > 1 && !codeOnExtras;
+    const worth = promoBp > 0 ? (codeOnExtras ? vehicleList : vehicleList.slice(0, 1)).reduce((s, cents) => s + percentOf(cents, promoBp), 0) : promoDiscountCents(promoLookup.promo, vehicleList[0] ?? 0);
+    promoDiscountCents2 = discount("promo_discount", promoLookup.promo.label + (firstOnly ? " (vehicle 1)" : ""), worth);
   }
   const payInFullSavingsCents = serviceListCents > 0 ? Math.round(serviceListCents * r.payInFullDiscountBp / 1e4) : 0;
-  const payInFullDiscountCents = cart.payInFull ? takePercent(
-    r.payInFullDiscountBp,
-    "pay_in_full_discount",
-    "Paid in full, " + r.payInFullDiscountBp / 100 + "% off"
-  ) : 0;
+  const payInFullDiscountCents = cart.payInFull ? discount("pay_in_full_discount", "Paid in full, " + r.payInFullDiscountBp / 100 + "% off", payInFullSavingsCents) : 0;
   const serviceSubtotalCents = lines.reduce((s, l) => s + l.amountCents, 0);
   const serviceDurationMin = lines.reduce((s, l) => s + l.durationMin, 0);
   const bd = cart.surchargeContext ? computeSurcharge(cart.surchargeContext, r.surcharge) : { timeOfDayBp: 0, priorityBp: 0, appliedBp: 0, capped: false };
@@ -1714,7 +1696,7 @@ function quote(cart, r, taxTable = SEED_TAX_TABLE, year = (/* @__PURE__ */ new D
     });
   }
   const totalCents = taxableBase + t.taxCents;
-  const grossBeforeMultiCents = multiVehicleDiscountCents + linkedVehicleDiscountCents > 0 ? quote({ ...cart, linkedVehicleBp: 0 }, { ...r, additionalVehicleDiscountBp: 0 }, taxTable, year).totalCents : totalCents;
+  const grossBeforeMultiCents = multiVehicleDiscountCents > 0 ? quote(cart, { ...r, additionalVehicleDiscountBp: 0, additionalVehicleSeparateVisitBp: 0 }, taxTable, year).totalCents : totalCents;
   const depositCents = Math.round(totalCents * r.depositBp / 1e4);
   return {
     promoCode: promoLookup.promo ? promoLookup.promo.code : null,
@@ -1739,7 +1721,7 @@ function quote(cart, r, taxTable = SEED_TAX_TABLE, year = (/* @__PURE__ */ new D
     payAfterEligible: totalCents <= r.payAfterMaxCents,
     serviceDurationMin,
     grossBeforeMultiCents,
-    multiVehicleDiscountCents: multiVehicleDiscountCents + linkedVehicleDiscountCents
+    multiVehicleDiscountCents
   };
 }
 
@@ -1981,15 +1963,6 @@ function validateWire(body, opts) {
     if (code === null) return fail("bad_promo", "That promo code is too long to be one of ours.");
     promoCode = code || null;
   }
-  let linkedBooking = null;
-  const rawLinked = cart["linkedBooking"];
-  if (rawLinked && typeof rawLinked === "object") {
-    const lk = rawLinked["key"];
-    const ls = rawLinked["slot"];
-    if (typeof lk === "string" && /^[A-Za-z0-9_-]{8,80}$/.test(lk) && typeof ls === "number" && Number.isFinite(ls) && ls > 0) {
-      linkedBooking = { key: lk, slot: Math.round(ls) };
-    }
-  }
   let source = null;
   if (typeof cart["source"] === "string") source = sourceKey(cart["source"]) || null;
   let address = null;
@@ -2053,7 +2026,6 @@ function validateWire(body, opts) {
     ...promoCode ? { promoCode } : {},
     ...source ? { source } : {},
     ...address ? { address } : {},
-    ...linkedBooking ? { linkedBooking } : {},
     payInFull
   };
   return { ok: true, booking: { cart: clean, contact, consent, kind, payInFull, ...droppedVehicles.length ? { droppedVehicles } : {} } };
@@ -4053,8 +4025,7 @@ function priceFromWire(wire, opts = {}) {
     zip: wire.zip ?? null,
     ...payInFull ? { payInFull: true } : {},
     ...wire.promoCode ? { promoCode: wire.promoCode } : {},
-    ...wire.visits ? { visits: Math.max(1, Math.min(wire.visits, wire.vehicles.length || 1)) } : {},
-    ...opts.linkedVehicleBp ? { linkedVehicleBp: opts.linkedVehicleBp } : {}
+    ...wire.visits ? { visits: Math.max(1, Math.min(wire.visits, wire.vehicles.length || 1)) } : {}
   };
   const q = quote(cart, DEFAULT_RULES, SEED_TAX_TABLE);
   return {

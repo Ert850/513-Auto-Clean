@@ -31,8 +31,7 @@ export function openStore(name, { live }) {
 
 /**
  * For a function that still exports `handler`. Reads of a changed or deleted
- * key can be up to 60 seconds old, so callers here only write, or read keys
- * that are written once.
+ * key can be up to 60 seconds old, so callers here only write.
  */
 export function lambdaStore(name, event) {
   connectLambda(event);

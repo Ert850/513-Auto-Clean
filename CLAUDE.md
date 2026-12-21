@@ -325,7 +325,8 @@ Read this before changing anything. Every rule below came from a real bug or an 
 - **Logs never carry customer data** (November 26): a provider's error text goes through `redact()` (`send-confirmation.mjs`; Resend's answer can name the address it refused), and each booking writes one `[booking]` line with its key and outcomes only. Elijah's email goes before the customer's on purpose, so a failed customer email shows in that line, not in his email.
 - **A function that uses Netlify Blobs has a default export and no `handler` export** (December 21, `_store.mjs`). A `handler` function gets no Blobs settings until `connectLambda(event)`, and never strong reads: the unfinished-booking email couldn't send, and a test with a fake store hid it. Test through `web/lib/blobsNetlify.ts` (the real package), never a mock. Open stores through `_store.mjs`: `getStore` is shared by previews and the live site.
 - **An email to an address someone typed carries nothing else they typed** (December 21): catalog ids and one checked first name only (`web/lib/booking/followup.ts`).
-- **"Couldn't check" is never treated as "no"** where a price is shown (December 21): the customer keeps the price they saw and Elijah is told, or nothing is booked until they've seen the new one.
+- **One discount per vehicle, the bigger one** (Elijah, December 21): the first vehicle takes a code, each one after it takes the extra-vehicle rate or the code, never both (`quote.ts`). A new discount joins that comparison, it doesn't stack.
+- **A button that turns into Confirm under the same finger ignores the first 0.8 s** (`CONFIRM_HOLD_MS`, December 21): a double tap on Continue must not book.
 - **Every booking write is idempotent by its booking key** (`findBookingEvent` before `createBookingEvent`), and every booking gets a fresh key (`open()` clears `_key`). A retry must never make a second event or a second set of emails.
 
 ## Print (November 11)
