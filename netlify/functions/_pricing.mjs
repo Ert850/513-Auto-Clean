@@ -782,7 +782,7 @@ var ad_offers_default = {
       active: false,
       lead: "A straightforward interior clean at your home or work.",
       includes: ["int-blowout", "int-mats-clean", "int-surfaces"],
-      photo: "civic-back-floor"
+      photo: "infiniti-floor"
     }
   ]
 };

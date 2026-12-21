@@ -20,7 +20,7 @@ Book now, then contact, address, time, review, Confirm. It is the site's own boo
 
 ## Fixes after the first review, December 21
 
-- Photos are now pairs Elijah approved, right under the Book now card: back-seat-toys, audi-seat, civic-back-floor. Captions are the gallery's without the package name ("Back seat", "Back floor"), so none names a service the page doesn't sell. The gallery itself is unchanged.
+- Photos are now pairs Elijah approved, right under the Book now card: back-seat-toys, audi-seat, infiniti-floor (a Basic Interior job, like the package that page sells). Captions are the gallery's without the package name ("Back seat", "Back floor"), so none names a service the page doesn't sell. The gallery itself is unchanged.
 - After a short-notice request the form says "Request sent" and "not confirmed until we reply" everywhere, and the receipt says "Service", not "Vehicle". Offer pages only.
 - "Tax and travel are added. You see the full total before you confirm." leads the added costs, with travel and the early, late and rush percentages listed under it.
 
