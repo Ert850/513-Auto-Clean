@@ -18,7 +18,7 @@ const cart = (over: Partial<CartInput> = {}): CartInput => ({
 /** What the form shows: the bar's struck price, its label, and "You saved" with its note. */
 function shown(c: CartInput) {
   const q = quote(c, R);
-  const none = quote({ ...c, promoCode: null, payInFull: false }, { ...R, additionalVehicleDiscountBp: 0, comboDiscountCents: 0, payInFullDiscountBp: 0 });
+  const none = quote({ ...c, promoCode: null, payInFull: false }, { ...R, additionalVehicleDiscountBp: 0, additionalVehicleSeparateVisitBp: 0, comboDiscountCents: 0, payInFullDiscountBp: 0 });
   const s = savingSummary(q, none.totalCents);
   return { q, struck: none.totalCents, label: barLabel(q), saved: s.cents, note: s.note };
 }

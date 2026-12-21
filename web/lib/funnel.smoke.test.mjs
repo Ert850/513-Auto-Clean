@@ -648,12 +648,12 @@ describe("the booking funnel opens", () => {
     // Every add-on is listed, under the same kind of heading: nothing folded.
     expect(extras, "the rest are listed in full").toContain("More extras");
     expect(extras, "nothing is folded away").not.toContain("<details class=\"bk-allextras");
-    // Owner, December 21: a second vehicle is offered on Done, not here.
+    // Owner, December 21: a second vehicle is offered at the end of the review, not here.
     expect(extras, "no second-vehicle line on Extras").not.toContain("bkAddVeh");
     expect(fresh.lookup("bkNav").innerHTML, "no Vehicles step any more").not.toContain("Vehicles");
     // The way past is one tap, and says so (the stub DOM keeps no button text).
     expect(fs.readFileSync(path.join(ROOT, "js/funnel.js"), "utf8"))
-      .toContain("s.id === 'addons' ? 'Continue to checkout'");
+      .toContain("state.adding ? 'Continue to review' : 'Continue to checkout'");
 
     click(fresh, { id: "bkNext" });   // past extras, to the checkout
     toTime(fresh);

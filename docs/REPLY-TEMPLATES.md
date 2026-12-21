@@ -28,8 +28,8 @@ page cannot, so it is the one to check.
 | Basic Exterior | $125 | 2 hrs |
 | Full Exterior | $245 | 4 hrs |
 
-**Discounts:** interior and exterior together takes **$25 off**. Two or more
-vehicles booked together takes **10% off everything**. Paying in full takes
+**Discounts:** interior and exterior together takes **$25 off**. Each
+vehicle after the first is **20% off** when we detail them in one visit. Paying in full takes
 another **5% off**.
 
 **Travel:** the first 10 minutes of drive time are free, then it is priced on

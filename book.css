@@ -930,12 +930,11 @@ button.bk-tl-s {
   cursor: pointer; text-decoration: underline; text-underline-offset: 3px;
 }
 @media (hover: hover) { .bk-addveh:hover { color: var(--red-deep); } }
-/* Extras: a second vehicle, as one slim light card at the top. Light on
-   purpose, so it is seen before scrolling without competing with the
-   add-ons or with Continue. */
+/* The review's last line: another vehicle, as one slim light card, quieter
+   than Confirm in the bar below it. */
 .bk-morevehs {
   display: flex; flex-wrap: wrap; align-items: center; gap: .3rem 1rem;
-  margin: 0 0 1.1rem; padding: .6rem .9rem;
+  margin: 1.1rem 0 0; padding: .6rem .9rem;
   background: var(--paper-2); border: 1.5px solid var(--line); border-radius: var(--r-md);
 }
 .bk-morevehs-l { flex: 1; min-width: 14rem; margin: 0; font-size: .86rem; line-height: 1.5; color: var(--text-soft); }

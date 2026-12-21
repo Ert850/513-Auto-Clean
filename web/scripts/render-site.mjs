@@ -224,7 +224,7 @@ ${panel("exterior")}
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
       <div class="svc-offers">
         <p>Booking interior <em>and</em> exterior together? Take <strong>${money(DEFAULT_RULES.comboDiscountCents)} off automatically${fold ? "." : " when you book together."}</strong></p>
-        <p>Have multiple vehicles? <strong>Get ${DEFAULT_RULES.additionalVehicleDiscountBp / 100}% off everything</strong> when you book them together!</p>
+        <p>Have multiple vehicles? <strong>Get ${DEFAULT_RULES.additionalVehicleDiscountBp / 100}% off each one after the first</strong> when we detail them in one visit!</p>
       </div>${
         // services.html: the banner ends the first screen, so it says where
         // the page goes next. The add-ons section follows straight after it.
@@ -317,7 +317,7 @@ function faqPriceText() {
     `Packages start at ${money(cheapest)}. Pricing depends on the package, add-ons, ` +
     `and travel distance, all confirmed before we book, with no surprise upsells. ` +
     `Book interior and exterior together and you save ${money(DEFAULT_RULES.comboDiscountCents)} automatically, ` +
-    `and booking two or more vehicles at once takes ${DEFAULT_RULES.additionalVehicleDiscountBp / 100}% off everything.`
+    `and each vehicle after the first is ${DEFAULT_RULES.additionalVehicleDiscountBp / 100}% off when we detail them in one visit.`
   );
 }
 

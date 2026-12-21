@@ -57,11 +57,6 @@ export interface PriceOptions {
    */
   payInFull?: boolean;
   /**
-   * The second-vehicle rate, decided by the server (_linked.mjs). Never
-   * read from the request.
-   */
-  linkedVehicleBp?: number;
-  /**
    * No early or late fee: the detailer taking this start works those hours
    * anyway. Decided by the server from its own DETAILERS setting, never from
    * a request body.
@@ -191,7 +186,6 @@ export function priceFromWire(wire: WireCart, opts: PriceOptions = {}): PricedCa
     ...(payInFull ? { payInFull: true } : {}),
     ...(wire.promoCode ? { promoCode: wire.promoCode } : {}),
     ...(wire.visits ? { visits: Math.max(1, Math.min(wire.visits, wire.vehicles.length || 1)) } : {}),
-    ...(opts.linkedVehicleBp ? { linkedVehicleBp: opts.linkedVehicleBp } : {}),
   };
 
   const q = quote(cart, DEFAULT_RULES, SEED_TAX_TABLE);

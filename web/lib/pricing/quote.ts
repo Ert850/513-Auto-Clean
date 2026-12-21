@@ -83,13 +83,6 @@ export interface CartInput {
    * is charged twice.
    */
   visits?: number;
-  /**
-   * The rate off a second vehicle booked from the Done screen
-   * (linkedVehicleSameDayBp or linkedVehicleOtherDayBp). The browser shows
-   * it from the times it knows; the server sets it only after finding the
-   * first booking on the calendar, so a request can never claim it.
-   */
-  linkedVehicleBp?: number;
 }
 
 export type LineKind =
@@ -270,78 +263,52 @@ export function quote(
     lines.push(...vLines);
   });
 
-  /* ---------------- percentage discounts: STACKED, NOT COMPOUNDED ----------
+  /* ---------------- percentage discounts ----------
    *
-   * Every percentage comes off the SAME base, the service list price after
-   * the flat interior-and-exterior discount. Two vehicles, a code and paying
-   * in full is 10 + 10 + 5 = 25% off, not 0.9 x 0.9 x 0.95 = 23.05%.
+   * Every percentage comes off list price, after the flat interior-and-
+   * exterior discount, never off what another discount left behind.
    *
-   * They used to be applied in sequence, each to whatever the previous one
-   * left, and the pay-in-full one came off the grand total AFTER travel and
-   * tax. Three different bases, so no combination added up to the numbers on
-   * the buttons, and the last one discounted a pass-through travel cost and
-   * then charged tax on money nobody paid.
-   *
-   * Each rate also gets its own line, because a customer who is given three
-   * discounts should be able to see three discounts.
+   * PER VEHICLE, THE BIGGER ONE, NEVER BOTH (owner, December 21). The first
+   * vehicle takes the code. Each vehicle after it takes the extra-vehicle
+   * rate off its own price, or the code where the code is worth more. A flat
+   * dollar code comes off the first vehicle, up to its price. Paying in full
+   * is not a competing offer: it comes off on top, from the same list price.
    */
   const serviceListCents = lines.reduce((s, l) => s + l.amountCents, 0);
+  const listOf = (vi: number) => lines.reduce((s, l) => (l.vehicleIndex === vi ? s + l.amountCents : s), 0);
+  const vehicleList = cart.vehicles.map((_, vi) => listOf(vi));
+  const percentOf = (cents: number, bp: number) => Math.max(0, Math.round((cents * bp) / 10_000));
 
   const promoLookup: PromoResult = cart.promoCode
     ? findPromo(cart.promoCode, { serviceCents: serviceListCents })
     : { promo: null, rejected: null };
 
-  /** One rate off one base. Returns what it is worth, and records the line. */
-  const takePercent = (bp: number, kind: LineKind, label: string): number => {
-    if (bp <= 0 || serviceListCents <= 0) return 0;
-    const cents = Math.round((serviceListCents * bp) / 10_000);
-    if (cents <= 0) return 0;
-    lines.push({ kind, label, vehicleIndex: null, amountCents: -cents, durationMin: 0 });
+  const discount = (kind: LineKind, label: string, cents: number): number => {
+    if (cents > 0) lines.push({ kind, label, vehicleIndex: null, amountCents: -cents, durationMin: 0 });
     return cents;
   };
 
-  const multiVehicleDiscountCents =
-    cart.vehicles.length > 1
-      ? takePercent(
-          r.additionalVehicleDiscountBp,
-          "additional_vehicle_discount",
-          cart.vehicles.length + " vehicles, " + r.additionalVehicleDiscountBp / 100 + "% off",
-        )
-      : 0;
-
-  // The second-vehicle rate and a code: both, or only the bigger one
-  // (rules.linkedVehicleStacksWithPromo).
-  const linkedBp = cart.linkedVehicleBp ?? 0;
-  const promoWorthCents = !promoLookup.promo ? 0
-    : promoLookup.promo.percentBp ? Math.round((serviceListCents * promoLookup.promo.percentBp) / 10_000)
-    : promoValueCents(promoLookup.promo, serviceListCents);
-  const oneOnly = linkedBp > 0 && promoWorthCents > 0 && !r.linkedVehicleStacksWithPromo;
-  const linkedWins = Math.round((serviceListCents * linkedBp) / 10_000) >= promoWorthCents;
-
-  const linkedVehicleDiscountCents = linkedBp > 0 && !(oneOnly && !linkedWins)
-    ? takePercent(
-        linkedBp,
-        "additional_vehicle_discount",
-        "Another vehicle, " + linkedBp / 100 + "% off",
-      )
-    : 0;
-
-  // A flat-money code cannot be a percentage of anything, so it comes off as
-  // itself. Percentage codes join the stack.
   const promoBp = promoLookup.promo?.percentBp ?? 0;
+  const extraBp = (cart.visits ?? 1) > 1 ? r.additionalVehicleSeparateVisitBp : r.additionalVehicleDiscountBp;
+  const codeOnExtras = promoBp > extraBp;
+
+  let multiVehicleDiscountCents = 0;
+  if (!codeOnExtras) {
+    vehicleList.forEach((cents, vi) => {
+      if (vi > 0) {
+        multiVehicleDiscountCents += discount("additional_vehicle_discount",
+          "Vehicle " + (vi + 1) + ", " + extraBp / 100 + "% off", percentOf(cents, extraBp));
+      }
+    });
+  }
+
   let promoDiscountCents = 0;
-  if (oneOnly && linkedWins) {
-    // The second-vehicle rate is worth more: the code adds nothing.
-  } else if (promoLookup.promo && promoBp > 0) {
-    promoDiscountCents = takePercent(promoBp, "promo_discount", promoLookup.promo.label);
-  } else if (promoLookup.promo) {
-    promoDiscountCents = promoValueCents(promoLookup.promo, serviceListCents);
-    if (promoDiscountCents > 0) {
-      lines.push({
-        kind: "promo_discount", label: promoLookup.promo.label,
-        vehicleIndex: null, amountCents: -promoDiscountCents, durationMin: 0,
-      });
-    }
+  if (promoLookup.promo) {
+    const firstOnly = vehicleList.length > 1 && !codeOnExtras;
+    const worth = promoBp > 0
+      ? (codeOnExtras ? vehicleList : vehicleList.slice(0, 1)).reduce((s, cents) => s + percentOf(cents, promoBp), 0)
+      : promoValueCents(promoLookup.promo, vehicleList[0] ?? 0);
+    promoDiscountCents = discount("promo_discount", promoLookup.promo.label + (firstOnly ? " (vehicle 1)" : ""), worth);
   }
 
   // What paying in full is worth, whether or not they chose it: the prompt
@@ -349,8 +316,7 @@ export function quote(
   const payInFullSavingsCents =
     serviceListCents > 0 ? Math.round((serviceListCents * r.payInFullDiscountBp) / 10_000) : 0;
   const payInFullDiscountCents = cart.payInFull
-    ? takePercent(r.payInFullDiscountBp, "pay_in_full_discount",
-        "Paid in full, " + r.payInFullDiscountBp / 100 + "% off")
+    ? discount("pay_in_full_discount", "Paid in full, " + r.payInFullDiscountBp / 100 + "% off", payInFullSavingsCents)
     : 0;
 
   const serviceSubtotalCents = lines.reduce((s, l) => s + l.amountCents, 0);
@@ -403,8 +369,8 @@ export function quote(
   // struck-through figure is a true like-for-like comparison rather than a
   // service subtotal sitting next to a total that includes travel and tax.
   const grossBeforeMultiCents =
-    multiVehicleDiscountCents + linkedVehicleDiscountCents > 0
-      ? quote({ ...cart, linkedVehicleBp: 0 }, { ...r, additionalVehicleDiscountBp: 0 }, taxTable, year).totalCents
+    multiVehicleDiscountCents > 0
+      ? quote(cart, { ...r, additionalVehicleDiscountBp: 0, additionalVehicleSeparateVisitBp: 0 }, taxTable, year).totalCents
       : totalCents;
 
   // Normally zero: deposits were removed to cut booking friction, and a card
@@ -425,6 +391,6 @@ export function quote(
     payAfterEligible: totalCents <= r.payAfterMaxCents,
     serviceDurationMin,
     grossBeforeMultiCents,
-    multiVehicleDiscountCents: multiVehicleDiscountCents + linkedVehicleDiscountCents,
+    multiVehicleDiscountCents,
   };
 }

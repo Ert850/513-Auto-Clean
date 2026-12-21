@@ -1,7 +1,6 @@
 import Stripe from "stripe";
 import { MAX_BOOKING_CENTS, driveTooFar, isLive, priceFromWire, validateWire } from "./_pricing.mjs";
 import { blockFeeFor, detailerFor, homeFor, timeFeeWaived } from "./_detailers.mjs";
-import { linkedVehicle } from "./_linked.mjs";
 import { measuredOneWayMinutes } from "./_routes.mjs";
 import { limited } from "./_ratelimit.mjs";
 import { verifyTurnstile } from "./_turnstile.mjs";
@@ -127,8 +126,7 @@ export async function handler(event) {
   // ...and the fee its OPEN block sets in their calendar (fee standard B).
   const timeOfDayWaived = timeFeeWaived(who, cart.slot);
   const blockFeeBp = await blockFeeFor(who, cart.slot, payload?.timeFeeBp);
-  const linked = await linkedVehicle(cart, { event, key: payload?.idempotencyKey, kind: checked.booking.kind });
-  const priced = priceFromWire(cart, { measuredOneWayMinutes: measured, nowMs: Date.now(), payInFull, timeOfDayWaived, blockFeeBp, linkedVehicleBp: linked.bp });
+  const priced = priceFromWire(cart, { measuredOneWayMinutes: measured, nowMs: Date.now(), payInFull, timeOfDayWaived, blockFeeBp });
   if (priced.rejected.length) {
     return json(400, { error: "unknown_items", rejected: priced.rejected });
   }

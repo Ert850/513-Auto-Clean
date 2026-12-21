@@ -152,7 +152,7 @@
     { id: 'intent',   tab: 'Service',  title: 'What does it need?',        auto: true,  render: rIntent,  valid: vIntent,  sum: sIntent },
     { id: 'package',  tab: 'Package',  title: 'Choose your package',       auto: true,  render: rPackage, valid: vPackage, sum: sPackage, skip: advising },
     { id: 'addons',   tab: 'Extras',   title: 'Anything extra?',           auto: false, render: rAddons,  valid: vAddons,  sum: sAddons,  skip: advising },
-    // No Vehicles step: adding a second vehicle is one line on Extras.
+    // No Vehicles step: adding a second vehicle is one line at the end of the review.
     // WHERE BEFORE TIME (owner, November 10): the times offered depend on the
     // drive there and the weather at that address, so the address comes first.
     // The fee is measured again for the time picked, because traffic matters.
@@ -288,25 +288,9 @@
       zip: state.address.zip || null,
       payInFull: state.payInFull,
       promoCode: state.promoCode || null,
-      visits: state.separateTimes ? pricedVehicles().length : 1,
-      linkedVehicleBp: linkedBp()
+      visits: state.separateTimes ? pricedVehicles().length : 1
     };
   }
-
-  /**
-   * A second vehicle booked from Done (owner, December 21): the rate the
-   * server grants once it finds the first booking. Same Cincinnati day as
-   * that booking is the higher rate; before a time is picked, the lower one.
-   */
-  function linkedBp() {
-    var l = state.linked;
-    if (!l || !l.slot) return 0;
-    return state.slot && P.cincinnatiDay(state.slot) === P.cincinnatiDay(l.slot)
-      ? RULES.linkedVehicleSameDayBp : RULES.linkedVehicleOtherDayBp;
-  }
-
-  /** A booked time earns one discounted vehicle; a booking that had the discount earns none (_linked.mjs). */
-  function earnsLinked() { return Boolean(state.slot && _key && !state.linked); }
 
   function surchargeCtx() {
     if (state.slot) {
@@ -631,7 +615,7 @@
     }
     var s = step();
     return html + '<section class="bk-sec' + (grew ? ' bk-sec-in' : '') + '" data-sec="' + s.id + '">' +
-      '<h3 class="bk-sec-h">' + esc(s.title) + '</h3>' + s.render() + '</section>';
+      '<h3 class="bk-sec-h">' + esc(s.id === 'size' && state.active > 0 ? 'How big is this vehicle?' : s.title) + '</h3>' + s.render() + '</section>';
   }
 
   /*
@@ -933,6 +917,8 @@
     var key = state.slot + ':' + dur;
     if (state.slotDur === dur || slotCheckFor === key) return;
     slotCheckFor = key;
+    // Not checked for this length yet: Confirm asks again if this hasn't answered.
+    state.checkedSlot = null;
     verifySlot().then(function (free) {
       if (slotCheckFor !== key) return;
       slotCheckFor = null;
@@ -1005,9 +991,14 @@
     cue.style.transform = stuck ? 'translateY(-' + pin.offsetHeight + 'px)' : '';
   }
 
+  /** When the review last opened: Confirm waits this long after it (bkNext in onClick). */
+  var reviewAt = 0, wasReview = false, CONFIRM_HOLD_MS = 800;
+  function onReview() { return onCheckout() && ckOpenId() === 'review'; }
+
   function render() {
     if (state.done) return;
     clearPromoRate();
+    if (onCheckout()) state.adding = false;
     // A checkout step is always drawn as the checkout page (a resumed draft
     // or an old quote link can land on Where or Time).
     if (onCheckout() && state.step !== LAST) state.step = LAST;
@@ -1040,7 +1031,8 @@
       sub.innerHTML = state.vehicles.map(function (v, i) {
         return i === state.active ? '' : esc(vehicleLine(v, i));
       }).filter(Boolean).join(' · ') +
-        (state.active > 0 ? ' · <button type="button" class="bk-vehback" data-vehback>Back to vehicle ' + state.active + '</button>' : '');
+        (state.active > 0 ? ' · <button type="button" class="bk-vehback" data-vehback>' +
+          (state.adding ? 'Don\u2019t add this vehicle' : 'Back to vehicle ' + state.active) + '</button>' : '');
       sub.hidden = false;
     } else if (sub) { sub.textContent = s.sub || ''; sub.hidden = !s.sub; }
     renderNav();
@@ -1061,13 +1053,16 @@
     var back = el('bkBack');
     back.hidden = state.step === 0 && !(multi && state.active > 0);
 
+    if (onReview() && !wasReview) reviewAt = Date.now();
+    wasReview = onReview();
+
     var next = el('bkNext');
     next.hidden = s.auto || (onCheckout() && ckNextIdle());
     next.querySelector('span').textContent =
       onCheckout() && ckOpenId() !== 'review' ? 'Continue'
         : s.id === 'pay'
         ? (isInquiry() ? 'Send request' : state.payInFull ? 'Pay and confirm' : 'Confirm booking')
-        : s.id === 'addons' ? 'Continue to checkout'
+        : s.id === 'addons' ? (state.adding ? 'Continue to review' : 'Continue to checkout')
         : 'Continue';
 
     if (state.resumed) {
@@ -1868,6 +1863,8 @@
    * filled in.
    */
   function rStart() {
+    // Another vehicle on this booking: they have told us who they are.
+    if (state.active > 0) return rSize();
     var c = state.contact;
     return '<div class="bk-row2 bk-start">' +
       '<div class="bk-field"><label for="bkStartName">Your name</label>' +
@@ -2407,12 +2404,10 @@
     var recIds = recs.map(function (a) { return a.id; });
     var pkg = v.packageIds.map(function (id) { return (P.findPackage(id) || {}).name; }).filter(Boolean).join(' and ');
 
-    // The second vehicle first, as one slim line: worth seeing before anyone
-    // scrolls, and quiet enough not to compete with the extras or Continue.
     // No examples here: a fixed list named pet hair on exterior jobs, and
     // wheels on packages that already include them (owner, November 12).
     // The line under "View additional options" names real ones.
-    var html = '<p class="bk-sub">Optional. Extras are for specific needs. Skip this if your car does not need them.</p>' + (state.vehicles.length > 1 ? moreVehicles() : '');
+    var html = '<p class="bk-sub">Optional. Extras are for specific needs. Skip this if your car does not need them.</p>' + '';
 
     // Hidden until asked for (owner, November 10: do not flood the page).
     // Open by itself once something is added, so a choice is never hidden.
@@ -2449,17 +2444,15 @@
   }
 
   /**
-   * A second vehicle, as one slim line at the top of Extras (it used to be a
-   * whole screen, then a line at the very bottom). Shows the real saving, and
-   * lists the vehicles once there is more than one.
+   * Another vehicle on this booking, at the end of the review (owner,
+   * December 21: "just before the customer confirms, so it is one cart").
+   * One plain line and a button; the vehicles, each with Remove, once there
+   * is more than one. The saving is in the price table above.
    */
   function moreVehicles() {
-    var pct = RULES.additionalVehicleDiscountBp / 100;
-    var now = q();
+    var pct = pctOf(state.separateTimes ? RULES.additionalVehicleSeparateVisitBp : RULES.additionalVehicleDiscountBp);
     if (state.vehicles.length > 1) {
       return '<div class="bk-morevehs many">' +
-        '<p class="bk-morevehs-l"><b>' + pct + '% off everything, saving ' + $(now.grossBeforeMultiCents - now.totalCents) +
-        '.</b> The discount came off your first vehicle too.</p>' +
         '<div class="bk-vehs">' + state.vehicles.map(function (v, i) {
           var names = v.packageIds.map(function (id) { return (P.findPackage(id) || {}).name; }).filter(Boolean);
           var size = v.size ? P.vehicleSize(v.size) : null;
@@ -2469,17 +2462,10 @@
             '<button type="button" class="bk-clear" data-delveh="' + i + '">Remove</button>' +
             '</div>';
         }).join('') + '</div>' +
-        '<button type="button" class="bk-addveh" id="bkAddVeh">Add another vehicle</button></div>';
+        '<button type="button" class="bk-addveh" id="bkAddVeh">Add another vehicle, ' + pct + ' off</button></div>';
     }
-    var withTwo = P.quote(
-      Object.assign({}, cart(), { vehicles: cart().vehicles.concat(cart().vehicles) }),
-      RULES
-    );
     return '<div class="bk-morevehs">' +
-      // Emmett's words, November 15 ("Take 10% off both, $50.67 on one like
-      // this" read as a saving on one vehicle; the figure is the saving on both).
-      '<p class="bk-morevehs-l"><b>Another vehicle at this address?</b> Take ' + pct + '%, which would currently save ' +
-      $(withTwo.grossBeforeMultiCents - withTwo.totalCents) + '. We only drive out once.</p>' +
+      '<p class="bk-morevehs-l"><b>Have another vehicle?</b> Add it to this visit and take ' + pct + ' off its price.</p>' +
       '<button type="button" class="bk-addveh" id="bkAddVeh">Add a vehicle</button></div>';
   }
   function vAddons() { return null; }
@@ -2490,8 +2476,7 @@
     return 'Vehicle ' + (i + 1) + ': ' + ([size && size.label].concat(names).filter(Boolean).join(', ') || 'nothing chosen yet');
   }
   /**
-   * Back from the vehicle being built to the one before it, on Extras, where
-   * "Add a vehicle" was. A vehicle that is not finished (no size, service or
+   * Back from the vehicle being built to the one before it, on Extras. A vehicle that is not finished (no size, service or
    * package, a half-chosen "both", or Help me decide) is dropped on the way:
    * only the active vehicle is checked before checkout, so keeping it would
    * book it unfinished (validation, November 16). Help me decide is a setting
@@ -2500,6 +2485,13 @@
    */
   function backToVehicle() {
     var i = state.active;
+    // "Don't add this vehicle", from the review: gone, and back to the review.
+    if (state.adding) {
+      state.vehicles.splice(i, 1);
+      state.active = 0;
+      state.browse = false;
+      return go(LAST);
+    }
     if (state.advice || vSize() || vIntent() || vPackage()) {
       state.vehicles.splice(i, 1);
       state.advice = false;
@@ -2857,8 +2849,8 @@
         '<i>Only if they cannot be done in one visit. It means driving out twice, so travel is charged ' +
         'twice and you would pay ' + $(P.mileageFeeCents(
           state.address.zip ? P.estimateOneWayMinutes(state.address.zip) || 0 : 0, RULES.mileage
-        )) + ' extra. Same day back to back is usually easier for everyone, and keeps the ' +
-        (RULES.additionalVehicleDiscountBp / 100) + '% either way.</i></span></label>';
+        )) + ' extra. One visit is usually easier for everyone, and takes ' + pctOf(RULES.additionalVehicleDiscountBp) +
+        ' off each vehicle after the first instead of ' + pctOf(RULES.additionalVehicleSeparateVisitBp) + '.</i></span></label>';
     }
 
     // No "I need it soon" box: the rush days are marked on the
@@ -6044,6 +6036,10 @@
     // for its token on every booking once TURNSTILE_SECRET_KEY is set.
     if (CFG.turnstileSiteKey) html += '<div id="bkTurnstile" class="bk-turnstile"></div>';
 
+    // Last thing before Confirm (owner, December 21): one booking, one total,
+    // and nobody confirms before they have seen it.
+    if (!state.advice && state.payState !== 'paid') html += moreVehicles();
+
     html += '<div class="bk-msg" id="bkMsg" role="status" aria-live="polite"></div>';
 
     setTimeout(function () { mountTurnstile(0); }, 0);
@@ -6167,7 +6163,6 @@
       arrivalLateMin: state.slot && state.slotLateMin ? state.slotLateMin : 0,
       priority: state.priority,
       promoCode: state.promoCode || null,
-      linkedBooking: state.linked && state.linked.key ? { key: state.linked.key, slot: state.linked.slot } : null,
       // Only for the rush fee rules (config/rush-fee.json), which the server
       // applies again itself: "golf" from "golf / print / qr".
       source: source().split('/')[0].trim().toLowerCase() || null,
@@ -6479,7 +6474,7 @@
     var c = cart();
     c.promoCode = null;
     c.payInFull = false;
-    return P.quote(c, Object.assign({}, RULES, { additionalVehicleDiscountBp: 0, comboDiscountCents: 0, payInFullDiscountBp: 0 }));
+    return P.quote(c, Object.assign({}, RULES, { additionalVehicleDiscountBp: 0, additionalVehicleSeparateVisitBp: 0, comboDiscountCents: 0, payInFullDiscountBp: 0 }));
   }
 
   /** What every discount is worth, with its note (web/lib/pricing/savings.ts). */
@@ -6941,20 +6936,25 @@
     if (t.id === 'bkAddVeh') {
       // The vehicle being left has to be finished: only the active one is
       // checked before checkout (validation pass, November 16).
+      // Confirm already pressed: the booking on its way must be the one on screen.
+      if (state.sending || el('bkNext').disabled) return;
       var unfinished = firstProblem();
       if (unfinished) { showProblem(unfinished); return; }
       state.browse = false;
+      state.adding = true;
       state.vehicles.push(newVehicle());
       state.active = state.vehicles.length - 1;
       return go(0);
     }
     if (t.dataset.vehback !== undefined) return backToVehicle();
     if (t.dataset.delveh) {
+      if (state.sending || el('bkNext').disabled) return;
       var gone = Number(t.dataset.delveh);
       state.vehicles.splice(gone, 1);
       // The vehicles after the removed one move up one place, the active one included.
       if (gone < state.active) state.active--;
       state.active = Math.min(state.active, state.vehicles.length - 1);
+      if (state.vehicles.length < 2) state.separateTimes = false;
       return render();
     }
 
@@ -6964,7 +6964,12 @@
       if (inCheckout(want) ? reachNow >= LOC_I : want <= reachNow) return go(want);
       return;
     }
-    if (t.id === 'bkNext') return advance();
+    if (t.id === 'bkNext') {
+      // The bar's button has just turned from Continue into Confirm under
+      // their thumb: a double tap must not book (owner, December 21).
+      if (onReview() && Date.now() - reviewAt < CONFIRM_HOLD_MS) return;
+      return advance();
+    }
     if (t.id === 'bkBack') return goBack();
     if (t.id === 'bkClose' || t.id === 'bkScrim') return requestClose();
     if (t.id === 'bkLeaveStay') { state.leaving = false; return renderLeave(); }
@@ -6990,9 +6995,7 @@
     if (t.id === 'bkDoneAgain') {
       // Same person, same address, same day if they picked one. Only the
       // vehicle changes, so everything else stays put.
-      var keep = { address: state.address, contact: state.contact, access: state.access,
-        // The booking this one follows, for the second-vehicle rate (linkedBp).
-        linked: earnsLinked() ? { key: _key, slot: state.slot } : null };
+      var keep = { address: state.address, contact: state.contact, access: state.access };
       // This booking's answers go before the next one starts, and the next
       // booking gets its own key, so its emails never merge with this one.
       sendPrep(true);
@@ -7003,7 +7006,6 @@
       state.address = keep.address;
       state.contact = keep.contact;
       state.access = keep.access;
-      state.linked = keep.linked;
       // They have booked: no "you didn't finish" email for this one.
       state.hasBooked = true;
       state.step = 0;
@@ -7386,14 +7388,7 @@
         })
       })
         .then(function (r) {
-          // Refused, nothing written: the time was taken, or the second-vehicle
-          // rate no longer applies (netlify/functions/_linked.mjs).
-          if (r.status === 409) {
-            return r.json().catch(function () { return {}; }).then(function (j) {
-              var off = Boolean(j && j.error === 'linked_off');
-              return { taken: !off, linkedOff: off, saved: false, confirmed: false };
-            });
-          }
+          if (r.status === 409) return { taken: true, saved: false, confirmed: false };
           return r.json().then(function (j) {
             var ok = Boolean(r.ok && j);
             return {
@@ -7423,14 +7418,6 @@
     turnstileReady().then(sendConfirmation).then(function (res) {
       // A Turnstile token is good once: a retry or a second Confirm needs a new one.
       spendTurnstile();
-      // The price without the discount is on screen before they confirm again.
-      if (res.linkedOff) {
-        state.linked = null;
-        state.sending = false;
-        el('bkNext').disabled = false;
-        render();
-        return flash('The second-vehicle discount can\u2019t be used on this booking, so the price now shows without it. Nothing is booked yet: check the total, then confirm again.');
-      }
       if (!res.taken) return sendRecord(quote, msg, res);
       // The server found the time booked by someone else since it was checked:
       // nothing was written or sent. Back to Time, with the times still open.
@@ -7698,12 +7685,7 @@
       '<div class="bk-done-acts">' +
         '<button type="button" class="bk-done-fix" id="bkDoneAsk">Something needs changing</button>' +
         '<button type="button" class="bk-done-copy" id="bkDoneCopy">Copy my booking link</button>' +
-        // Owner, December 21: the second vehicle is offered here, after the
-        // booking, not on Extras. The rate is RULES' and the server's.
-        '<button type="button" class="bk-done-again" id="bkDoneAgain"' + (earnsLinked()
-          ? ' title="' + esc(pctOf(RULES.linkedVehicleSameDayBp) + ' off when it\u2019s the same day, ' + pctOf(RULES.linkedVehicleOtherDayBp) + ' off on another day. Your details carry over.') +
-            '">Book another vehicle, up to ' + pctOf(RULES.linkedVehicleSameDayBp) + ' off'
-          : '>Book another vehicle') + '</button>' +
+        '<button type="button" class="bk-done-again" id="bkDoneAgain">Book another vehicle</button>' +
       '</div>' +
       // A booked time is settled; only a request waits on us (validation,
       // November 11: this line contradicted "You are booked in").
