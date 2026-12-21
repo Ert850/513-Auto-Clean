@@ -63,7 +63,9 @@ export function offerHtml(offer) {
     extras: list(extras()),
     before: photo(pair, "before"),
     after: photo(pair, "after"),
-    caption: esc(pair.caption),
+    // Only what the photo shows: the gallery's caption also names the package
+    // that job was, which may not be the one this page sells.
+    caption: esc(pair.caption.split(",")[0]),
     head: renderPart("HEAD", {}),
     scripts: renderPart("SCRIPTS", {}),
   };

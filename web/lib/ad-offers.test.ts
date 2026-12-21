@@ -170,6 +170,7 @@ describe("the pages", () => {
     if (o.priceCents < usual) expect(html).toContain(`<s>$${usual / 100}</s>`);
     // The Audi was a Basic Interior: no photo is described as steam work.
     expect(/lo-photos[\s\S]*?lo-more/.exec(html)![0]).not.toMatch(/steam/i);
+    expect(/class="lo-cap">([^<]*)</.exec(html)![1]).toMatch(/^Back (seat|floor)$/);
     const words = html.replace(/<!--[\s\S]*?-->/g, "").replace(/<[^>]*>/g, " ");
     expect(words).not.toMatch(/\u2014|&mdash;|ozone|\bremov|100%|\bbest\b|#1|licensed|insured|hurry|only \d+ left/i);
     expect(read("web/templates/offer.html")).not.toMatch(/\$\d/);
