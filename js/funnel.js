@@ -5639,8 +5639,8 @@
     // for us to offer one.
     if (state.advice && state.slot) {
       out.push('<li><b>Your time is held.</b> ' +
-        (calendar ? 'It came off our live calendar as you picked it, so it is yours.' : 'We will confirm it shortly.') +
-        ' We are holding ' + Math.round(P.ADVICE_HOLD_MIN / 60) + ' hours for it.</li>');
+        (calendar ? '' : 'We will confirm it shortly. ') +
+        'We are holding ' + Math.round(P.ADVICE_HOLD_MIN / 60) + ' hours for it.</li>');
       out.push('<li><b>We work out the package with you.</b> Either beforehand, from what you have told ' +
         'us, or on the day when we can see the vehicle. You hear the price before we start.</li>');
       out.push('<li><b>You decide, and you can still say no.</b> If nothing we suggest is worth it to ' +
@@ -5657,7 +5657,7 @@
       out.push('<li><b>We come back with a time.</b> Usually within a few hours, ' +
         (email ? 'by email' : 'by text or email, whichever you said') +
         '. Nothing is booked and nothing is charged until you say yes to it.</li>');
-      out.push('<li><b>Say yes and it is yours.</b> That is the point the time is held and these terms start.</li>');
+      out.push('<li><b>Once you confirm</b>, your time is held for you and the booking is yours.</li>');
     } else if (state.slot && shortNotice(state.slot)) {
       // Short notice is a request until a detailer accepts it (owner,
       // November 10), and the screen and the email say so too (session
@@ -5667,7 +5667,7 @@
     } else if (calendar) {
       // The calendar is live, so the slot really was taken when they picked
       // it. Saying somebody will confirm it by hand would be wrong.
-      out.push('<li><b>Your time is booked.</b> It came off our live calendar as you picked it, so it is yours.' +
+      out.push('<li><b>Your time is booked and confirmed.</b> We\'re looking forward to seeing you.' +
         (email ? ' A confirmation is in your inbox now.' : '') + '</li>');
       // Inside a day, the calendar is still right but nobody may have read a
       // phone between this booking and the van needing to leave. Saying so is

@@ -61,3 +61,11 @@ Asked by Elijah (owner) on December 21. Preview first; he approves the merge.
 - The box above Confirm now says "Nothing to pay today. You pay once the detail is finished. You're good to go." It was longer and read like a sales pitch ("Send it and the time is yours").
 - "Nothing is taken beforehand" and "After you book, a few quick questions help us get ready" are gone from this box. Short-notice and request bookings still say they wait for our reply.
 - **To test:** open a booking to the last step with a normal time, then with a short-notice time.
+
+## Site wording in Elijah's words (December 21)
+
+- After a booking: "Your time is booked and confirmed. We're looking forward to seeing you."
+- After a request: "Once you confirm, your time is held for you and the booking is yours."
+- Package intro on the home and services pages: "Pick the best package for you. Every detail is done with care, by hand, at your home or office."
+- "It came off our live calendar as you picked it" is gone from the held-time line too.
+- He kept the Full Interior line and "No upsells, no pressure" as they were.
