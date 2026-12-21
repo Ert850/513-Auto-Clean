@@ -28,7 +28,7 @@ Asked by Elijah (owner) on December 21. Preview first; he approves the merge.
 - **No discount after booking.** Done says "Book another vehicle", with the details carried over and the normal price. A 10% offer there for another day needed the server to look up the first booking and remember who had used it; Elijah asked for simpler, so that code is gone.
 - **The server works out every price itself** from the vehicles sent, in the same code as the form. A request can't name a discount (`two-vehicles.test.ts`).
 
-- **Four new before and after pairs lead the home page gallery** (Elijah approved the pictures December 21): `infiniti-floor`, `audi-seat`, `crv-cargo`, `audi-cargo`. Each after is moved, rotated and scaled onto its before, both are cut to the same 4:3 frame, and both get the same light noise softening. Nothing in the photos was retouched.
+- **Eight new before and after pairs lead the home page gallery** (Elijah approved the pictures December 21): `infiniti-floor`, `back-seat-toys`, `camry-trunk`, `crv-front`, `civic-back-floor`, `audi-seat`, `crv-cargo`, `audi-cargo`. `crv-front` has no service tag because Elijah wants it as a general example, not tied to a package. Each after is moved, rotated and scaled onto its before, both are cut to the same 4:3 frame, and both get the same light noise softening. Nothing in the photos was retouched.
 
 ## What to test on the preview
 

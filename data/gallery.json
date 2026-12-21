@@ -36,6 +36,68 @@
       "source": "2026-09-08 Basic Interior, pair 07"
     },
     {
+      "slug": "back-seat-toys",
+      "caption": "Back seat, Full Interior",
+      "altBefore": "Before: toys, napkins and crumbs across a back seat and floor",
+      "altAfter": "After: the same back seat and floor, cleared and cleaned",
+      "services": [
+        "full-interior"
+      ],
+      "video": null,
+      "widths": [
+        420,
+        760,
+        1120
+      ],
+      "source": "2026-07-09 job folder, 1000007048 and 1000007054"
+    },
+    {
+      "slug": "camry-trunk",
+      "caption": "Trunk, Full Interior",
+      "altBefore": "Before: leaves, crumbs and a dried spill on a Toyota Camry trunk mat",
+      "altAfter": "After: the same trunk mat, cleaned",
+      "services": [
+        "full-interior"
+      ],
+      "video": null,
+      "widths": [
+        420,
+        760,
+        1120
+      ],
+      "source": "2026-08-23 Full Interior, IMG_0537 and IMG_0552"
+    },
+    {
+      "slug": "crv-front",
+      "caption": "Heavily soiled front seat and floor, Honda CR-V",
+      "altBefore": "Before: dirt and debris on the seat, console and floor mat of a Honda CR-V",
+      "altAfter": "After: the same seat, console and floor mat, cleaned",
+      "services": [],
+      "video": null,
+      "widths": [
+        420,
+        760,
+        1120
+      ],
+      "source": "2026-06-02 job folder, IMG_8445 and IMG_8460"
+    },
+    {
+      "slug": "civic-back-floor",
+      "caption": "Back floor, Full Interior",
+      "altBefore": "Before: grass and dirt on the back floor of a sedan",
+      "altAfter": "After: the same back floor, vacuumed and cleaned",
+      "services": [
+        "full-interior"
+      ],
+      "video": null,
+      "widths": [
+        420,
+        760,
+        1120
+      ],
+      "source": "2026-09-20 Full Interior, pair 03"
+    },
+    {
       "slug": "audi-seat",
       "caption": "Back seat, Basic Interior",
       "altBefore": "Before: crumbs, marks and spills on a leather back seat",
