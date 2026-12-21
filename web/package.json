@@ -7,6 +7,7 @@
     "build:locations": "node scripts/render-locations.mjs",
     "build:services": "node scripts/render-services.mjs",
     "build:giftcards": "node scripts/render-giftcards.mjs",
+    "build:offers": "node scripts/render-offers.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",

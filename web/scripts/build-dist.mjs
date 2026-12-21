@@ -25,6 +25,7 @@ import { SEED_CATALOG, businessPhone, hoursText } from "../../netlify/functions/
 import { routeDist } from "./book-links.mjs";
 import { distPages, isPreviewBuild, unreviewedPairs } from "./locations.mjs";
 import { GIFT_TOOL_PAGES, giftPages, loadGiftCards } from "./gift-cards.mjs";
+import { offerDistPages } from "./offers.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const dist = path.join(root, "dist");
@@ -59,6 +60,8 @@ const FILES = [
   // the card's own page and Elijah's lookup page, which stay either way.
   ...giftPages(),
   ...GIFT_TOOL_PAGES,
+  // Ad offer pages: only the ones switched on, plus the rest on previews.
+  ...offerDistPages(),
 ];
 const DIRS = ["js", "data"];
 

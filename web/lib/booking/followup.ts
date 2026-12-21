@@ -11,6 +11,7 @@
  */
 import raw from "../../../config/followup.json" with { type: "json" };
 import { findAddon, findCoatingTerm, findCorrectionTier } from "../catalog/addons.js";
+import { liveOffer } from "../catalog/offers.js";
 import { findPackage, vehicleSize } from "../catalog/seed.js";
 import { findPromo } from "../pricing/promos.js";
 import { decodeQuote, quoteUrl, type QuotePayload } from "./quoteLink.js";
@@ -84,6 +85,9 @@ export function finishLink(
   const first = vs[0]?.p?.[0];
   if (!first) return plain;
 
+  // Someone who came from an ad goes back to that page and price, while it's on.
+  const live = liveOffer(p.of);
+  const offer = live && live.packageId === first ? live : null;
   const promo = typeof p.pc === "string" ? findPromo(p.pc).promo : null;
   return {
     url: quoteUrl({
@@ -94,7 +98,8 @@ export function finishLink(
       ct: [name, "", email],
       ...(typeof p.sl === "number" && p.sl > nowMs ? { sl: Math.round(p.sl) } : {}),
       ...(promo ? { pc: promo.code } : {}),
-    }, `${site}/book`),
-    packageName: findPackage(first)!.name,
+      ...(offer ? { of: offer.id } : {}),
+    }, `${site}/${offer ? offer.page : "book"}`),
+    packageName: offer ? offer.name : findPackage(first)!.name,
   };
 }

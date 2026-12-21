@@ -28,6 +28,7 @@ import {
   vehicleSize,
   upgradeLegacy,
 } from "./catalog/seed.js";
+import { liveOffer } from "./catalog/offers.js";
 import { componentsOf } from "./catalog/types.js";
 import { DEFAULT_RULES } from "./pricing/rules.js";
 import { SEED_TAX_TABLE } from "./pricing/tax.js";
@@ -167,6 +168,11 @@ export function priceFromWire(wire: WireCart, opts: PriceOptions = {}): PricedCa
   const priority = wire.slot ? slotNeedsPriority(wire.slot, nowMs, rushWin) : false;
   const payInFull = opts.payInFull ?? false;
 
+  // validateWire has already refused an offer that is off. Checked again here
+  // because this is the function that names the price.
+  const offer = wire.offer ? liveOffer(wire.offer) : undefined;
+  if (wire.offer && !offer) rejected.push(`offer not available ${wire.offer}`);
+
   const cart: CartInput = {
     vehicles,
     // A measured drive wins. The ZIP band estimate is the fallback for a
@@ -185,6 +191,7 @@ export function priceFromWire(wire: WireCart, opts: PriceOptions = {}): PricedCa
     zip: wire.zip ?? null,
     ...(payInFull ? { payInFull: true } : {}),
     ...(wire.promoCode ? { promoCode: wire.promoCode } : {}),
+    ...(offer ? { offer } : {}),
     ...(wire.visits ? { visits: Math.max(1, Math.min(wire.visits, wire.vehicles.length || 1)) } : {}),
   };
 
@@ -281,3 +288,4 @@ export { FOLLOWUP, finishLink, greetingName } from "./booking/followup.js";
 export { zipGeo } from "./travel/zipGeo.js";
 export { cincinnatiDay, CHECKOUT_METHODS, coverTable, coverage, dollarsToCents, expiresOn, giftCardProblems, giftOffer, GIFT_CARDS, maxTaxRateBp, saleEndedNext, saleOn, salePriceCents, SIZE_WORDS } from "./catalog/giftCards.js";
 export { VEHICLE_SIZES } from "./catalog/seed.js";
+export { OFFERS } from "./catalog/offers.js";

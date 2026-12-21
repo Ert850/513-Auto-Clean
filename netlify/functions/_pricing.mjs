@@ -742,6 +742,103 @@ function findCoatingTerm(id) {
   return COATING_TERMS.find((t) => t.id === id);
 }
 
+// ../config/ad-offers.json
+var ad_offers_default = {
+  _read_me: [
+    "One-offer booking pages for paid ads: one page, one service, one price. web/scripts/render-offers.mjs builds each page from web/templates/offer.html; the form, the price and the server all read this file.",
+    "active: false means OFF. The page isn't published on the live site (previews still show it) and the server refuses the offer. Set it to true and deploy to start; back to false to stop.",
+    "Each offer: id (never change it once an ad runs), page (the address: lp-full-interior is 513autoclean.com/lp-full-interior; it must start with lp-), name (what the ad calls it), package (the service it books, an id from the price list), priceDollars (the offer price; leave it out to charge the package's normal price), lead (one line under the heading), includes (which of the package's own checklist lines to show), photo (a before and after pair already in the gallery).",
+    "The usual price is never typed here: it is the package's own price in the price list. An offer must cost less than that, or the build stops.",
+    "The price is the same for every size of vehicle (owner, December 21), so the page doesn't ask the size and the calendar holds the time a large one needs. Travel, tax and early, late or rush times are added the same way as on any booking. Promo codes, extras and second vehicles don't combine with an offer."
+  ],
+  offers: [
+    {
+      id: "full-interior",
+      page: "lp-full-interior",
+      name: "Full Interior",
+      package: "full-interior",
+      priceDollars: 199,
+      active: false,
+      lead: "A full interior detail at your home or work.",
+      includes: ["int-vac-deep", "int-shampoo", "int-mats-dress", "int-leather", "int-glass", "int-jams"],
+      photo: "sonic-interior"
+    },
+    {
+      id: "full-interior-steam",
+      page: "lp-full-interior-steam",
+      name: "Full Interior with Steam",
+      package: "full-steam-interior",
+      priceDollars: 299,
+      active: false,
+      lead: "A full interior detail with steam, at your home or work.",
+      includes: ["int-steam-full", "int-vac-deep", "int-shampoo", "int-mats-dress", "int-leather", "int-glass", "int-jams"],
+      photo: "jeep-cargo"
+    },
+    {
+      id: "standard-interior",
+      page: "lp-standard-interior",
+      name: "Standard Interior",
+      package: "basic-interior",
+      active: false,
+      lead: "A straightforward interior clean at your home or work.",
+      includes: ["int-blowout", "int-mats-clean", "int-surfaces"],
+      photo: "crv-interior"
+    }
+  ]
+};
+
+// lib/catalog/offers.ts
+var FIELDS = ["id", "page", "name", "package", "priceDollars", "active", "lead", "includes", "photo"];
+function checkOffers(input) {
+  const bad = (where, what) => {
+    throw new Error(`config/ad-offers.json: ${where}: ${what}`);
+  };
+  const list = input?.offers;
+  if (!Array.isArray(list)) return bad("offers", "must be a list");
+  const ids = /* @__PURE__ */ new Set();
+  const pages = /* @__PURE__ */ new Set();
+  return list.map((entry, i) => {
+    const o = entry ?? {};
+    const where = typeof o["id"] === "string" ? o["id"] : `offer ${i + 1}`;
+    for (const k of Object.keys(o)) if (!FIELDS.includes(k)) bad(where, `unknown field "${k}" (use ${FIELDS.join(", ")})`);
+    const text = (k) => {
+      const v = o[k];
+      return typeof v === "string" && v.trim() ? v.trim() : bad(where, `needs ${k}`);
+    };
+    const id = text("id");
+    const page = text("page");
+    if (!/^[a-z0-9-]{1,40}$/.test(id)) bad(where, "id must be lowercase letters, digits and dashes");
+    if (!/^lp-[a-z0-9-]+$/.test(page)) bad(where, "page must start with lp-");
+    if (ids.has(id) || pages.has(page)) bad(where, "this id or page is listed twice");
+    ids.add(id);
+    pages.add(page);
+    if (typeof o["active"] !== "boolean") bad(where, "active must be true or false");
+    const pkg = findPackage(text("package")) ?? bad(where, `no package called "${String(o["package"])}"`);
+    if (pkg.comingSoon) bad(where, `${pkg.name} can't be booked yet`);
+    const usd = o["priceDollars"];
+    if (usd !== void 0 && !(typeof usd === "number" && usd > 0 && usd * 100 < pkg.priceCents)) {
+      bad(where, `priceDollars must be above 0 and below the usual price ($${pkg.priceCents / 100}); leave it out to charge the usual price`);
+    }
+    const includes = o["includes"];
+    if (!Array.isArray(includes) || !includes.length) return bad(where, "includes must list at least one checklist line");
+    for (const c2 of includes) if (!pkg.componentIds.includes(c2)) bad(where, `"${String(c2)}" is not part of ${pkg.name}`);
+    return {
+      id,
+      page,
+      name: text("name"),
+      packageId: pkg.id,
+      priceCents: usd === void 0 ? pkg.priceCents : Math.round(usd * 100),
+      extraMin: Math.max(...VEHICLE_SIZES.map((s) => s.extraMin)),
+      active: o["active"],
+      lead: text("lead"),
+      includes,
+      photo: text("photo")
+    };
+  });
+}
+var OFFERS = checkOffers(ad_offers_default);
+var liveOffer = (id) => OFFERS.find((o) => o.id === id && o.active);
+
 // lib/catalog/types.ts
 function componentsOf(pkg, catalog) {
   return pkg.componentIds.map((id) => catalog.components[id]).filter((c2) => c2 !== void 0);
@@ -1557,13 +1654,23 @@ function quote(cart, r, taxTable = SEED_TAX_TABLE, year = (/* @__PURE__ */ new D
   cart.vehicles.forEach((vehicle, vi) => {
     const vLines = [];
     for (const pkg of vehicle.packages) {
+      const offer = vi === 0 && cart.offer?.packageId === pkg.id ? cart.offer : null;
       vLines.push({
         kind: "package",
-        label: pkg.name,
+        label: offer?.name ?? pkg.name,
         vehicleIndex: vi,
         amountCents: pkg.priceCents,
-        durationMin: pkg.durationMin
+        durationMin: pkg.durationMin + (offer?.extraMin ?? 0)
       });
+      if (offer && offer.priceCents < pkg.priceCents) {
+        vLines.push({
+          kind: "offer_discount",
+          label: "Offer price",
+          vehicleIndex: vi,
+          amountCents: offer.priceCents - pkg.priceCents,
+          durationMin: 0
+        });
+      }
     }
     for (const a of vehicle.addons) {
       vLines.push({
@@ -1603,7 +1710,7 @@ function quote(cart, r, taxTable = SEED_TAX_TABLE, year = (/* @__PURE__ */ new D
       }
     }
     const anyWork = vLines.length > 0;
-    if (anyWork && vehicle.sizeUpchargeCents && vehicle.sizeUpchargeCents > 0) {
+    if (anyWork && !cart.offer && vehicle.sizeUpchargeCents && vehicle.sizeUpchargeCents > 0) {
       vLines.push({
         kind: "size_upcharge",
         label: "Size, " + (vehicle.sizeLabel ?? "vehicle").toLowerCase() + " vehicle",
@@ -1629,7 +1736,7 @@ function quote(cart, r, taxTable = SEED_TAX_TABLE, year = (/* @__PURE__ */ new D
   const listOf = (vi) => lines.reduce((s, l) => l.vehicleIndex === vi ? s + l.amountCents : s, 0);
   const vehicleList = cart.vehicles.map((_, vi) => listOf(vi));
   const percentOf = (cents, bp) => Math.max(0, Math.round(cents * bp / 1e4));
-  const promoLookup = cart.promoCode ? findPromo(cart.promoCode, { serviceCents: serviceListCents }) : { promo: null, rejected: null };
+  const promoLookup = cart.promoCode && !cart.offer ? findPromo(cart.promoCode, { serviceCents: serviceListCents }) : { promo: null, rejected: null };
   const discount = (kind, label, cents) => {
     if (cents > 0) lines.push({ kind, label, vehicleIndex: null, amountCents: -cents, durationMin: 0 });
     return cents;
@@ -1963,6 +2070,18 @@ function validateWire(body, opts) {
     if (code === null) return fail("bad_promo", "That promo code is too long to be one of ours.");
     promoCode = code || null;
   }
+  let offer;
+  if (cart["offer"] !== void 0 && cart["offer"] !== null) {
+    const o = liveOffer(cart["offer"]);
+    if (!o) return fail("offer_unavailable", "This offer isn't available right now.");
+    const v = vehicles[0];
+    if (kind === "advice" || vehicles.length !== 1 || v.packageIds?.join() !== o.packageId || v.addons?.length || v.correction) {
+      return fail("offer_mismatch", "This offer covers one vehicle and one service.");
+    }
+    offer = o.id;
+    delete v.sizeId;
+    promoCode = null;
+  }
   let source = null;
   if (typeof cart["source"] === "string") source = sourceKey(cart["source"]) || null;
   let address = null;
@@ -2024,6 +2143,7 @@ function validateWire(body, opts) {
     ...arrivalLateMin ? { arrivalLateMin } : {},
     ...visits !== void 0 ? { visits } : {},
     ...promoCode ? { promoCode } : {},
+    ...offer ? { offer } : {},
     ...source ? { source } : {},
     ...address ? { address } : {},
     payInFull
@@ -3828,6 +3948,8 @@ function finishLink(resume, { email, name, site, nowMs = Date.now() }) {
   }
   const first = vs[0]?.p?.[0];
   if (!first) return plain;
+  const live = liveOffer(p.of);
+  const offer = live && live.packageId === first ? live : null;
   const promo = typeof p.pc === "string" ? findPromo(p.pc).promo : null;
   return {
     url: quoteUrl({
@@ -3837,9 +3959,10 @@ function finishLink(resume, { email, name, site, nowMs = Date.now() }) {
       vs,
       ct: [name, "", email],
       ...typeof p.sl === "number" && p.sl > nowMs ? { sl: Math.round(p.sl) } : {},
-      ...promo ? { pc: promo.code } : {}
-    }, `${site}/book`),
-    packageName: findPackage(first).name
+      ...promo ? { pc: promo.code } : {},
+      ...offer ? { of: offer.id } : {}
+    }, `${site}/${offer ? offer.page : "book"}`),
+    packageName: offer ? offer.name : findPackage(first).name
   };
 }
 
@@ -4007,6 +4130,8 @@ function priceFromWire(wire, opts = {}) {
   );
   const priority = wire.slot ? slotNeedsPriority(wire.slot, nowMs, rushWin) : false;
   const payInFull = opts.payInFull ?? false;
+  const offer = wire.offer ? liveOffer(wire.offer) : void 0;
+  if (wire.offer && !offer) rejected.push(`offer not available ${wire.offer}`);
   const cart = {
     vehicles,
     // A measured drive wins. The ZIP band estimate is the fallback for a
@@ -4025,6 +4150,7 @@ function priceFromWire(wire, opts = {}) {
     zip: wire.zip ?? null,
     ...payInFull ? { payInFull: true } : {},
     ...wire.promoCode ? { promoCode: wire.promoCode } : {},
+    ...offer ? { offer } : {},
     ...wire.visits ? { visits: Math.max(1, Math.min(wire.visits, wire.vehicles.length || 1)) } : {}
   };
   const q = quote(cart, DEFAULT_RULES, SEED_TAX_TABLE);
@@ -4085,6 +4211,7 @@ export {
   MASTER_CALENDAR,
   MAX_BOOKING_CENTS,
   MAX_ONE_WAY_MINUTES,
+  OFFERS,
   REPO_PHONE,
   SCHEDULING,
   SEED_CATALOG,

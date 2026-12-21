@@ -63,6 +63,8 @@ export interface QuotePayload {
   sl?: number;
   /** Promo code. */
   pc?: string;
+  /** The ad page's offer id (config/ad-offers.json). */
+  of?: string;
   /** Interest in services that are not bookable yet. */
   in?: string[];
   /** Notes about the vehicle or the parking. */

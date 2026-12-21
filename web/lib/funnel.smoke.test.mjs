@@ -126,8 +126,9 @@ function makeDom() {
   return { window, document, lookup };
 }
 
-function loadFunnel(hash = "", config = null) {
+function loadFunnel(hash = "", config = null, prep = null) {
   const { window, document, lookup } = makeDom();
+  if (prep) prep(window, document);
   window.location.hash = hash;
   // js/config.js is not loaded here, so the funnel sees no keys at all, which
   // is exactly the state the live site is in today. Pass a config to render
@@ -1417,5 +1418,73 @@ describe("what the form reports when someone leaves (December 21)", () => {
     start(env);
     click(env, { id: "bkLeaveAsk" });
     expect(await all()).toMatchObject([{ noEmail: true }]);
+  });
+});
+
+describe("an ad page's one offer (config/ad-offers.json)", () => {
+  const load = (reply, id = "full-interior") => {
+    const sent = [];
+    const env = loadFunnel("", null, (window, document) => {
+      document.documentElement.getAttribute = (n) => (n === "data-offer" ? id : null);
+      // Confirm races the server against a long timer, which must not win here.
+      window.setTimeout = (fn, ms) => { if (ms !== 15000) fn(); return 0; };
+      window.fetch = (url, init) => {
+        sent.push({ url: String(url), body: init && typeof init.body === "string" ? JSON.parse(init.body) : null });
+        return Promise.resolve(String(url).includes("send-confirmation") && reply
+          ? { ok: reply.status === 200, status: reply.status, json: () => Promise.resolve(reply.body) }
+          : { ok: false, status: 404, json: () => Promise.resolve({}) });
+      };
+    });
+    return { env, sent };
+  };
+  const toReview = (env) => {
+    env.window.ACFunnel.open();
+    toTime(env);
+    const slot = /data-slot="(\d+)"/.exec(env.lookup("bkSlots").innerHTML)[1];
+    click(env, { dataset: { slot } });
+    if (!env.lookup("bkBody").innerHTML.includes("bkTerms")) click(env, { id: "bkNext" });
+    return env.lookup("bkBody").innerHTML;
+  };
+
+  it("opens at the contact details: no size, service, package or extras", () => {
+    const { env } = load();
+    env.window.ACFunnel.open();
+    const contact = env.lookup("bkBody").innerHTML;
+    expect(contact).toContain("bkPhone");
+    expect(contact).not.toMatch(/bkSms|bkMarketing|data-size|bkStartName|data-intent|data-pkg|data-addon/);
+  });
+
+  it("reviews at the offer price, with the terms and no upsell", () => {
+    const { env } = load();
+    const html = toReview(env);
+    expect(html).toContain("Offer price");
+    expect(html).toContain("bkTerms");
+    expect(html).not.toMatch(/bkPromo|bkAddVeh|data-revrow|data-media|bkHeard|bkCovered/);
+  });
+
+  it("won't send without the terms, and sends the offer's id with no price", async () => {
+    const { env, sent } = load({ status: 400, body: { error: "offer_unavailable" } });
+    toReview(env);
+    const real = Date.now;
+    Date.now = () => real() + 5000; // past Confirm's double-tap hold
+    try {
+      click(env, { id: "bkNext" });
+      expect(sent.some((r) => r.url.includes("send-confirmation"))).toBe(false);
+      change(env, { dataset: { consentbox: "terms" }, checked: true });
+      click(env, { id: "bkNext" });
+      await new Promise((ok) => setTimeout(ok, 20));
+    } finally { Date.now = real; }
+    const req = sent.find((r) => r.url.includes("send-confirmation"));
+    expect(req.body.cart.offer).toBe("full-interior");
+    expect(JSON.stringify(req.body.cart)).not.toMatch(/cents|price/i);
+    // Refused: said so, and nothing went out by the back-up email either.
+    expect(env.lookup("bkMsg").innerHTML).toContain("nothing was booked");
+    expect(sent.some((r) => r.url.includes("web3forms"))).toBe(false);
+  });
+
+  it("is nowhere on the normal form", () => {
+    const env = loadFunnel();
+    env.window.ACFunnel.open();
+    expect(env.lookup("bkBody").innerHTML).toContain("bkStartName");
   });
 });

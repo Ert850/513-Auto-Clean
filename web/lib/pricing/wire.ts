@@ -17,6 +17,7 @@
  * Pure: no I/O, no clock. The caller passes `nowMs`.
  */
 import { findAddon, findCoatingTerm, findCorrectionTier, isSelectable } from "../catalog/addons.js";
+import { liveOffer } from "../catalog/offers.js";
 import { LEGACY_PACKAGES, findPackage, upgradeLegacy, vehicleSize } from "../catalog/seed.js";
 import { MAX_ONE_WAY_MINUTES } from "../travel/zipRanges.js";
 import { sourceKey } from "./rush.js";
@@ -63,6 +64,8 @@ export interface WireCart {
   /** IGNORED on the server. Derived from the payment mode. */
   payInFull?: boolean;
   promoCode?: string | null;
+  /** The ad page's offer, by id (config/ad-offers.json). Its price is looked up here, never sent. */
+  offer?: string;
   /**
    * Where the visit arrived from, "golf" for 513autoclean.com/golf. Only the
    * rush fee rules read it (config/rush-fee.json). Anyone can type the
@@ -403,6 +406,24 @@ export function validateWire(body: unknown, opts: ValidateOptions): WireValidati
     promoCode = code || null;
   }
 
+  /* ---- a one-offer ad page ----
+   * Only an offer that is on, and only for exactly what it sells: anything
+   * else is refused, so nobody is booked at a price they were not shown. */
+  let offer: string | undefined;
+  if (cart["offer"] !== undefined && cart["offer"] !== null) {
+    const o = liveOffer(cart["offer"]);
+    if (!o) return fail("offer_unavailable", "This offer isn't available right now.");
+    const v = vehicles[0]!;
+    // A request for a time (inquiry) is fine: nothing is charged for one.
+    if (kind === "advice" || vehicles.length !== 1 || v.packageIds?.join() !== o.packageId || v.addons?.length || v.correction) {
+      return fail("offer_mismatch", "This offer covers one vehicle and one service.");
+    }
+    offer = o.id;
+    // One price for every size, and time held for the largest: a size sent anyway means nothing.
+    delete v.sizeId;
+    promoCode = null;
+  }
+
   /* ---- arrival source, for the rush fee rules ---- */
   let source: string | null = null;
   if (typeof cart["source"] === "string") source = sourceKey(cart["source"]) || null;
@@ -472,6 +493,7 @@ export function validateWire(body: unknown, opts: ValidateOptions): WireValidati
     ...(arrivalLateMin ? { arrivalLateMin } : {}),
     ...(visits !== undefined ? { visits } : {}),
     ...(promoCode ? { promoCode } : {}),
+    ...(offer ? { offer } : {}),
     ...(source ? { source } : {}),
     ...(address ? { address } : {}),
     payInFull,

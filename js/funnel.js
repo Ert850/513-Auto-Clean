@@ -23,6 +23,36 @@
   var IN_PERSON = P.IN_PERSON;
   var DAY = 86400000;
 
+  /*
+   * A ONE-OFFER AD PAGE (config/ad-offers.json, web/scripts/offers.mjs):
+   * <html data-offer="full-interior">. The same form with the service already
+   * chosen, asking only what a booking can't do without. Null everywhere else.
+   * The price here is for show: the server looks the offer up itself.
+   */
+  var OFFER = P.findOffer(document.documentElement.getAttribute('data-offer')) || null;
+  /** What this page sells, whatever a saved draft, a link or a reset left behind. */
+  function holdOffer() {
+    if (!OFFER) return;
+    var v = state.vehicles[0] || newVehicle();
+    // One price for every size, so the size isn't asked (owner, December 21).
+    v.size = null;
+    v.intent = P.findPackage(OFFER.packageId).category;
+    v.packageIds = [OFFER.packageId];
+    v.addons = [];
+    v.correctionTier = null;
+    state.vehicles = [v];
+    state.active = 0;
+    state.advice = state.browse = state.separateTimes = false;
+    state.promoCode = '';
+    state.interest = [];
+    // Not asked here, so nobody has agreed to be filmed.
+    state.consent.media = false;
+    // Nothing to choose, so there is only the checkout.
+    state.step = LAST;
+  }
+  /** A package's name as the customer knows it: the ad's name on an ad page. */
+  function nameOf(id) { return OFFER ? OFFER.name : (P.findPackage(id) || {}).name; }
+
   /* ================= state ================= */
 
   function newVehicle() {
@@ -148,10 +178,10 @@
   var STEPS = [
     // Name and email come first (owner, December 21), above the sizes on the
     // same screen, so an unfinished booking can be followed up from the start.
-    { id: 'size',     tab: 'Vehicle',  title: 'Let\u2019s get started',      auto: true,  render: rStart,   valid: vStart,   sum: sSize },
-    { id: 'intent',   tab: 'Service',  title: 'What does it need?',        auto: true,  render: rIntent,  valid: vIntent,  sum: sIntent },
-    { id: 'package',  tab: 'Package',  title: 'Choose your package',       auto: true,  render: rPackage, valid: vPackage, sum: sPackage, skip: advising },
-    { id: 'addons',   tab: 'Extras',   title: 'Anything extra?',           auto: false, render: rAddons,  valid: vAddons,  sum: sAddons,  skip: advising },
+    { id: 'size',     tab: 'Vehicle',  title: 'Let\u2019s get started',      auto: true,  render: rStart,   valid: vStart,   sum: sSize, skip: onOffer },
+    { id: 'intent',   tab: 'Service',  title: 'What does it need?',        auto: true,  render: rIntent,  valid: vIntent,  sum: sIntent, skip: onOffer },
+    { id: 'package',  tab: 'Package',  title: 'Choose your package',       auto: true,  render: rPackage, valid: vPackage, sum: sPackage, skip: noChoices },
+    { id: 'addons',   tab: 'Extras',   title: 'Anything extra?',           auto: false, render: rAddons,  valid: vAddons,  sum: sAddons,  skip: noChoices },
     // No Vehicles step: adding a second vehicle is one line at the end of the review.
     // WHERE BEFORE TIME (owner, November 10): the times offered depend on the
     // drive there and the weather at that address, so the address comes first.
@@ -187,6 +217,8 @@
 
   /** True while the customer has asked us to pick the package for them. */
   function advising() { return state.advice; }
+  function onOffer() { return Boolean(OFFER); }
+  function noChoices() { return advising() || onOffer(); }
 
   /* Short summaries under each tab, so someone can see at a glance what they
      already answered and jump straight back to it. */
@@ -288,6 +320,7 @@
       zip: state.address.zip || null,
       payInFull: state.payInFull,
       promoCode: state.promoCode || null,
+      offer: OFFER,
       visits: state.separateTimes ? pricedVehicles().length : 1
     };
   }
@@ -536,8 +569,8 @@
     if (head && backBtn.parentNode !== head) head.insertBefore(backBtn, head.firstChild);
     if (head && closeBtn.parentNode !== head) head.appendChild(closeBtn);
     el('bkNav').innerHTML =
-      '<div class="bk-navgrp"><span class="bk-navgrp-l">Your detail</span><div class="bk-navgrp-t">' + build + '</div></div>' +
-      '<div class="bk-navgrp bk-navgrp-ck"><span class="bk-navgrp-l">Checkout</span><div class="bk-navgrp-t">' + ck + '</div></div>';
+      (OFFER ? '' : '<div class="bk-navgrp"><span class="bk-navgrp-l">Your detail</span><div class="bk-navgrp-t">' + build + '</div></div>') +
+      '<div class="bk-navgrp bk-navgrp-ck"><span class="bk-navgrp-l">' + (OFFER ? esc(OFFER.name) : 'Checkout') + '</span><div class="bk-navgrp-t">' + ck + '</div></div>';
     root.querySelector('.bk-modal').classList.toggle('ck', onCheckout());
     root.querySelector('.bk-modal').classList.remove('is-done');
     if (onCheckout()) {
@@ -656,6 +689,11 @@
     { tab: 'Time', secs: ['when'] },
     { tab: 'Review', secs: ['agree', 'review'] }
   ];
+  // An ad page has one yes to give, the terms, and it sits on the review.
+  if (OFFER) {
+    CK = CK.filter(function (c) { return c.id !== 'agree'; });
+    CK_TABS[CK_TABS.length - 1].secs = ['review'];
+  }
   var ckGrew = false;
 
   function ckIndex(id) { for (var i = 0; i < CK.length; i++) if (CK[i].id === id) return i; return -1; }
@@ -998,6 +1036,7 @@
   function render() {
     if (state.done) return;
     clearPromoRate();
+    holdOffer();
     if (onCheckout()) state.adding = false;
     // A checkout step is always drawn as the checkout page (a resumed draft
     // or an old quote link can land on Where or Time).
@@ -1051,7 +1090,7 @@
     else ckCont.id = null;
 
     var back = el('bkBack');
-    back.hidden = state.step === 0 && !(multi && state.active > 0);
+    back.hidden = OFFER ? ckIndex(ckOpenId()) === 0 : state.step === 0 && !(multi && state.active > 0);
 
     if (onReview() && !wasReview) reviewAt = Date.now();
     wasReview = onReview();
@@ -1875,6 +1914,7 @@
       '<h3 class="bk-grp">How big is your vehicle?</h3>' + rSize();
   }
   function vStart() {
+    if (OFFER) return null;
     if (!state.contact.name.trim()) return needs('Add your name, then pick your size.', '#bkStartName');
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(state.contact.email.trim())) return needs('Add your email, then pick your size.', '#bkStartEmail');
     return vSize();
@@ -2522,11 +2562,11 @@
         '<div class="bk-field"><label for="bkZip">ZIP <span class="bk-req" aria-hidden="true">*</span></label>' +
         '<input type="text" id="bkZip" data-addr="zip" value="' + esc(a.zip) + '" inputmode="numeric" maxlength="5" autocomplete="postal-code" aria-required="true" /></div>' +
       '</div>' +
-      '<label class="bk-check"><input type="checkbox" id="bkCovered"' + (state.covered ? ' checked' : '') + ' />' +
+      (OFFER ? '' : '<label class="bk-check"><input type="checkbox" id="bkCovered"' + (state.covered ? ' checked' : '') + ' />' +
       '<span><b>There is a garage or covered spot we can work in</b> <em class="bk-opt">Optional</em>' +
       '<i>It means we can work in the rain and on very hot, sunny days.</i></span></label>' +
       '<label class="bk-check"><input type="checkbox" id="bkNoLoc"' + (state.noGoodLocation ? ' checked' : '') + ' />' +
-      '<span>I do not have a good location for a detail near me <em class="bk-opt">Optional</em></span></label>' +
+      '<span>I do not have a good location for a detail near me <em class="bk-opt">Optional</em></span></label>') +
       (state.noGoodLocation
         ? '<div class="bk-panel"><p>No problem, this is usually easy to solve. Local spots like retail parking lots often work well, especially for interior details. Tell us roughly where you are and we will sort somewhere out with you. If we cannot find somewhere near you, we can work out a location closer to us as well.</p>' +
           '<textarea data-note="loc" rows="3" maxlength="300" placeholder="e.g. I live in an apartment with no driveway, but there is a big lot behind the Kroger on Ludlow">' + esc(state.locationNote) + '</textarea></div>'
@@ -2951,6 +2991,7 @@
     if (c.name || c.phone || c.email) payload.ct = [c.name || '', c.phone || '', c.email || ''];
     if (state.slot) payload.sl = state.slot;
     if (state.promoCode) payload.pc = state.promoCode;
+    if (OFFER) payload.of = OFFER.id;
     if (state.interest.length) payload.in = state.interest.slice();
     if (state.notes) payload.nt = state.notes;
 
@@ -3970,7 +4011,7 @@
       html += (html ? ' ' : '') + '<b>Exterior details pause below ' + P.WEATHER_RULES.exterior.minTempF + '&deg;F.</b> ' +
         'Past the 7-day forecast, exterior times follow typical Cincinnati temperatures, so they may move if it turns colder.';
     }
-    if (!state.covered && keys.some(function (k) { return /:(rain|heat)$/.test(k); })) {
+    if (!state.covered && !OFFER && keys.some(function (k) { return /:(rain|heat)$/.test(k); })) {
       html += ' A garage or covered spot lifts the rain and sun limits: tick it on the address step.';
     }
     return '<p class="bk-wk-weather">' + html + '</p>';
@@ -5229,11 +5270,11 @@
       // asks for, the same as the Contact form's box (config/contact-form.json
       // smsBox; contact-form.test.ts keeps the two in step). Moved here from
       // "Almost done", A2P plan T3, November 12.
-      consentBox('sms', 'bkSms', SMS_CONSENT, '') +
+      (OFFER ? '' : consentBox('sms', 'bkSms', SMS_CONSENT, '')) +
       // The Contact form's second box too (Emmett, November 14: parity with
       // Imperion's forms). Optional and unticked; config/contact-form.json
       // marketingBox, kept in step by a2p.test.ts.
-      consentBox('marketing', 'bkMarketing', MARKETING_CONSENT, '') +
+      (OFFER ? '' : consentBox('marketing', 'bkMarketing', MARKETING_CONSENT, '')) +
       '<p class="bk-terms-line">By continuing you agree to our ' +
       '<a href="terms.html" target="_blank" rel="noopener">Terms &amp; Conditions</a> and ' +
       '<a href="privacy.html" target="_blank" rel="noopener">Privacy Policy</a>.</p>' +
@@ -5261,15 +5302,18 @@
       '<option value="">Choose one</option>' +
       HEARD_OPTIONS.map(function (o) { return '<option' + (state.heard === o ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') +
       '</select></div>';
+    return termsBox() +
+      mediaQuestion() +
+      // The texts box moved up to "Your details" (A2P plan T3).
+      heard;
+  }
+  function termsBox() {
     return consentBox('terms', 'bkTerms',
         '<b>I agree to the terms and privacy policy</b> <span class="bk-req" aria-hidden="true">*</span>',
         pctOf(RULES.cancelMidWindowBp) + ' cancellation fee inside ' + RULES.refundFullWindowHours + ' hours, ' +
         pctOf(RULES.cancelLateWindowBp) + ' inside ' + RULES.refundMidWindowHours + ' hours. ' +
         '<a class="bk-readmore inline" href="terms.html#cancellation" target="_blank" rel="noopener">Terms</a> &middot; ' +
-        '<a class="bk-readmore inline" href="privacy.html" target="_blank" rel="noopener">Privacy</a>') +
-      mediaQuestion() +
-      // The texts box moved up to "Your details" (A2P plan T3).
-      heard;
+        '<a class="bk-readmore inline" href="privacy.html" target="_blank" rel="noopener">Privacy</a>');
   }
 
   /** Name, phone and email: the top of the checkout. */
@@ -5682,7 +5726,9 @@
     }
 
     // Only texts to people who said yes to texts (terms, section 11).
-    out.push(state.consent.sms !== true
+    out.push(OFFER
+      ? '<li><b>A call before we set off</b>, if anything changes.</li>'
+      : state.consent.sms !== true
       ? '<li><b>A call before we set off</b>, if anything changes. You said no to texts, so we email or call.</li>'
       : texts
         ? '<li><b>A reminder before the day</b>, and a text when we are on the way.</li>'
@@ -5868,7 +5914,7 @@
     // Option D (owner, November 11): the review is the price, the time and
     // Confirm. A code and extras are one row each that opens in place; the
     // setup questions come after booking, on the Done screen (prepBlock).
-    if (!state.advice) html += revRow('promo', quote.promoCode ? 'Promo code: ' + quote.promoCode : 'Have a promo code?', '', promoBox(quote, true, true));
+    if (!state.advice && !OFFER) html += revRow('promo', quote.promoCode ? 'Promo code: ' + quote.promoCode : 'Have a promo code?', '', promoBox(quote, true, true));
 
     if (state.advice) {
       // Nothing priced, so there is nothing to choose between.
@@ -5900,7 +5946,7 @@
         'placeholder="e.g. two dogs, the carpets are the worst of it, and it has not been washed since spring">' +
         esc(state.notes) + '</textarea></div>' +
         '</div>';
-    } else {
+    } else if (!OFFER) {
       var added = state.vehicles.reduce(function (n, v) { return n + v.addons.length; }, 0);
       html += revRow('extras', added ? 'Your extras: ' + added + ' added' : 'Add an extra', added ? 'Change' : 'See all', extrasBlock());
     }
@@ -6038,7 +6084,8 @@
 
     // Last thing before Confirm (owner, December 21): one booking, one total,
     // and nobody confirms before they have seen it.
-    if (!state.advice && state.payState !== 'paid') html += moreVehicles();
+    if (OFFER) html += termsBox();
+    else if (!state.advice && state.payState !== 'paid') html += moreVehicles();
 
     html += '<div class="bk-msg" id="bkMsg" role="status" aria-live="polite"></div>';
 
@@ -6097,6 +6144,7 @@
 
   function vPay() {
     if (state.payState === 'paid') return null;
+    if (OFFER && state.consent.terms !== true) return needs('Please tick the box to accept the terms.', '#bkTerms');
     // Nothing to authorize: either there is nothing priced yet, or there is
     // no processor to hold a card. Insisting on a tick for a box that is not
     // on the screen is a dead end with no way past it.
@@ -6163,6 +6211,8 @@
       arrivalLateMin: state.slot && state.slotLateMin ? state.slotLateMin : 0,
       priority: state.priority,
       promoCode: state.promoCode || null,
+      // Left out of the request when there is none.
+      offer: OFFER ? OFFER.id : undefined,
       // Only for the rush fee rules (config/rush-fee.json), which the server
       // applies again itself: "golf" from "golf / print / qr".
       source: source().split('/')[0].trim().toLowerCase() || null,
@@ -6463,7 +6513,7 @@
   /* ================= summary table ================= */
 
   /**
-   * The same booking with no discount at all: no code, no extra-vehicle rate,
+   * The same booking with no discount at all: no code, no offer, no extra-vehicle rate,
    * no interior-and-exterior combo, not paid in full. Tax included, like the
    * total, so "You saved" and the bar's struck price always subtract to the
    * same figure (Emmett, November 15: the bar struck the price before ONE
@@ -6473,6 +6523,7 @@
   function undiscounted() {
     var c = cart();
     c.promoCode = null;
+    c.offer = null;
     c.payInFull = false;
     return P.quote(c, Object.assign({}, RULES, { additionalVehicleDiscountBp: 0, additionalVehicleSeparateVisitBp: 0, comboDiscountCents: 0, payInFullDiscountBp: 0 }));
   }
@@ -6977,7 +7028,7 @@
       var kept = saveDraft();
       close();
       return toast(kept
-        ? 'Saved. Next time you open Book Now, your answers will be filled in.'
+        ? 'Saved. Next time you ' + (OFFER ? 'book from this page' : 'open Book Now') + ', your answers will be filled in.'
         : 'This browser will not let us save it, sorry. Text us and we will hold it for you.');
     }
     if (t.id === 'bkLeaveAsk') return askAboutIt();
@@ -7391,6 +7442,9 @@
           if (r.status === 409) return { taken: true, saved: false, confirmed: false };
           return r.json().then(function (j) {
             var ok = Boolean(r.ok && j);
+            // The offer is off, or no longer what this page says. The server
+            // wrote nothing, so neither does this page.
+            if (OFFER && !ok && j && /^offer_/.test(j.error)) return { offerOver: true };
             return {
               taken: false,
               // Someone has it: Elijah's email went out, the calendar has it,
@@ -7418,6 +7472,7 @@
     turnstileReady().then(sendConfirmation).then(function (res) {
       // A Turnstile token is good once: a retry or a second Confirm needs a new one.
       spendTurnstile();
+      if (res.offerOver) return offerOver(msg);
       if (!res.taken) return sendRecord(quote, msg, res);
       // The server found the time booked by someone else since it was checked:
       // nothing was written or sent. Back to Time, with the times still open.
@@ -7429,6 +7484,17 @@
       dropSlot('Someone booked that time while you were deciding. These are the times still open.');
       render();
     });
+  }
+
+  /** The server refused the offer: said plainly, with the way to book at the usual price. */
+  function offerOver(node) {
+    state.sending = false;
+    el('bkNext').disabled = false;
+    track('offer_over', { offer: OFFER.id });
+    if (!node) return;
+    node.className = 'bk-msg err';
+    node.innerHTML = 'This offer isn\u2019t available right now, so nothing was booked. ' +
+      '<a href="/book">Book at the usual price</a>, or call or text (513) 279-2915.';
   }
 
   /**
@@ -7532,7 +7598,7 @@
       (quote.serviceDurationMin ? '\n  On site: ' + fmtDur(quote.serviceDurationMin) : '') + '\n\n') +
       // The setup questions come after booking now, as a separate follow-up
       // email, so this booking has them only if they were given earlier.
-      (accessText() ? 'ACCESS\n' + accessText() + '\n\n' : 'ACCESS\n  Asked after booking. Any answers come as a BOOKING FOLLOW-UP email.\n\n') +
+      (accessText() ? 'ACCESS\n' + accessText() + '\n\n' : OFFER ? 'ACCESS\n  Not asked on the ad page.\n\n' : 'ACCESS\n  Asked after booking. Any answers come as a BOOKING FOLLOW-UP email.\n\n') +
       'CONSENT\n  Terms: yes, version ' + P.LEGAL.termsEffective +
       '\n  Card authorization: ' + (state.mandate ? 'YES' : 'no') +
       '\n  SMS consent: ' + (state.consent.sms ? 'yes' : 'no') +
@@ -7557,7 +7623,7 @@
 
     state.vehicles.forEach(function (v, i) {
       var size = v.size ? P.vehicleSize(v.size) : null;
-      var names = v.packageIds.map(function (id) { return packageName(P.findPackage(id)); }).filter(Boolean);
+      var names = v.packageIds.map(function (id) { return OFFER ? OFFER.name : packageName(P.findPackage(id)); }).filter(Boolean);
       var label = state.vehicles.length > 1 ? 'Vehicle ' + (i + 1) : 'Vehicle';
       add(label, [v.label, size && size.label, names.join(' + ')].filter(Boolean).join(', '));
       if (v.addons.length) {
@@ -7674,7 +7740,7 @@
               '</b>' : '') + '. Your total is <b>' + $(quote.totalCents) + '</b>' + travelWord(quote) + '.') +
       '</p>' +
 
-      (state.advice ? '' : prepBlock()) +
+      (state.advice || OFFER ? '' : prepBlock()) +
 
       '<h4 class="bk-done-h">What you sent us</h4>' +
       receiptRows(quote) +
@@ -7685,7 +7751,7 @@
       '<div class="bk-done-acts">' +
         '<button type="button" class="bk-done-fix" id="bkDoneAsk">Something needs changing</button>' +
         '<button type="button" class="bk-done-copy" id="bkDoneCopy">Copy my booking link</button>' +
-        '<button type="button" class="bk-done-again" id="bkDoneAgain">Book another vehicle</button>' +
+        (OFFER ? '' : '<button type="button" class="bk-done-again" id="bkDoneAgain">Book another vehicle</button>') +
       '</div>' +
       // A booked time is settled; only a request waits on us (validation,
       // November 11: this line contradicted "You are booked in").
@@ -7798,7 +7864,8 @@
    */
   // v2: the steps changed (no Vehicles step), so an older draft's step
   // number would land on the wrong screen.
-  var DRAFT_KEY = 'ac-booking-draft-v2';
+  // An ad page keeps its own, so its answers never open at another price.
+  var DRAFT_KEY = 'ac-booking-draft-v2' + (OFFER ? '-' + OFFER.id : '');
   var DRAFT_DAYS = P.DRAFT_KEEP_DAYS;
 
   /** Answers only. Never the payment state, the card, or the bot token. */
@@ -7896,7 +7963,7 @@
     if (state.done || state.sending) return false;
     var v = state.vehicles[0];
     return Boolean(
-      (v && (v.size || v.packageIds.length || v.addons.length)) ||
+      (!OFFER && v && (v.size || v.packageIds.length || v.addons.length)) ||
       state.vehicles.length > 1 ||
       state.slot ||
       state.address.line1 || state.address.zip ||
@@ -7908,7 +7975,7 @@
   function draftSummary() {
     var bits = [];
     state.vehicles.forEach(function (v) {
-      var names = v.packageIds.map(function (id) { return (P.findPackage(id) || {}).name; }).filter(Boolean);
+      var names = v.packageIds.map(nameOf).filter(Boolean);
       var size = v.size ? P.vehicleSize(v.size) : null;
       var line = [size ? size.label : '', names.join(' + ')].filter(Boolean).join(', ');
       // "Extras", the form's own word for them (validation pass, November 16).
@@ -8325,7 +8392,7 @@
    * first time the form opens here. Used once, so a later open starts fresh.
    */
   // Read with the words in config/booking-page.json bookLinkParams (bookLinks.ts).
-  var arrival = P.parseArrival(location.search || '');
+  var arrival = OFFER ? null : P.parseArrival(location.search || '');
   function applyArrival() {
     if (!arrival) return null;
     var a = arrival;
@@ -8361,6 +8428,14 @@
       });
     });
     paintSizeSteps();
+  }
+
+  /** An ad page's one button opens the form straight at the checkout. */
+  function mountOffer() {
+    if (!OFFER) return;
+    document.querySelectorAll('[data-lo-book]').forEach(function (b) {
+      b.addEventListener('click', function () { open(); flipFrom(document.getElementById('booking')); });
+    });
   }
 
   /** Opens the form with this size chosen, at the next unanswered step. */
@@ -8624,6 +8699,7 @@
     });
 
     mountSizeSteps();
+    mountOffer();
 
     // A shared quote link. Fragment, not query, so a customer's name and
     // address never reach a server log on the way in.
