@@ -79,6 +79,12 @@ export interface WireCart {
    * inquiry  no time, only the days that could work.
    */
   kind?: BookingKind;
+  /**
+   * The booking this one was added to from the Done screen: its booking key
+   * and slot. The server looks it up on the calendar before granting the
+   * second-vehicle rate (linkedVehicleSameDayBp / OtherDayBp).
+   */
+  linkedBooking?: { key: string; slot: number } | null;
 }
 
 export interface WireContact {
@@ -403,6 +409,19 @@ export function validateWire(body: unknown, opts: ValidateOptions): WireValidati
     promoCode = code || null;
   }
 
+  /* ---- the booking a second vehicle was added to (Done screen) ---- */
+  // Only its key and time travel: whether it earns a rate is decided by the
+  // server finding it on the calendar, never by this field being present.
+  let linkedBooking: { key: string; slot: number } | null = null;
+  const rawLinked = cart["linkedBooking"];
+  if (rawLinked && typeof rawLinked === "object") {
+    const lk = (rawLinked as Record<string, unknown>)["key"];
+    const ls = (rawLinked as Record<string, unknown>)["slot"];
+    if (typeof lk === "string" && /^[A-Za-z0-9_-]{8,80}$/.test(lk) && typeof ls === "number" && Number.isFinite(ls) && ls > 0) {
+      linkedBooking = { key: lk, slot: Math.round(ls) };
+    }
+  }
+
   /* ---- arrival source, for the rush fee rules ---- */
   let source: string | null = null;
   if (typeof cart["source"] === "string") source = sourceKey(cart["source"]) || null;
@@ -474,6 +493,7 @@ export function validateWire(body: unknown, opts: ValidateOptions): WireValidati
     ...(promoCode ? { promoCode } : {}),
     ...(source ? { source } : {}),
     ...(address ? { address } : {}),
+    ...(linkedBooking ? { linkedBooking } : {}),
     payInFull,
   };
 

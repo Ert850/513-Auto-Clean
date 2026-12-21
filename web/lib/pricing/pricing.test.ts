@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { averageOneWayMinutes, mileageFeeCents, travelCommitmentMinutes } from "./mileage.js";
-import { DEFAULT_RULES as R } from "./rules.js";
+import { DEFAULT_RULES as R, DEFAULT_RULES } from "./rules.js";
 import {
   computeSurcharge,
   earliestBookableDate,
@@ -487,5 +487,25 @@ describe("the surcharge line says what the surcharge is for", () => {
 
   it("has no surcharge line at a standard hour booked ahead", () => {
     expect(at(10, false)).toBeUndefined();
+  });
+});
+
+describe("a second vehicle booked from Done (owner, December 21)", () => {
+  const one = {
+    vehicles: [{ label: "Vehicle", sizeUpchargeCents: 0, sizeExtraMin: 0, sizeLabel: "", packages: [{ id: "x", name: "X", category: "interior" as const, priceCents: 20000, durationMin: 120 }], addons: [] }],
+    oneWayMinutes: null, surchargeContext: null, zip: null,
+  };
+  it("takes the linked rate off that booking's services, and the struck price is without it", () => {
+    const plain = quote(one, DEFAULT_RULES);
+    const same = quote({ ...one, linkedVehicleBp: DEFAULT_RULES.linkedVehicleSameDayBp }, DEFAULT_RULES);
+    const other = quote({ ...one, linkedVehicleBp: DEFAULT_RULES.linkedVehicleOtherDayBp }, DEFAULT_RULES);
+    expect(same.multiVehicleDiscountCents).toBe(4000);
+    expect(other.multiVehicleDiscountCents).toBe(2000);
+    expect(same.grossBeforeMultiCents).toBe(plain.totalCents);
+    expect(same.totalCents).toBeLessThan(other.totalCents);
+  });
+  it("is 20% the same day and 10% another day", () => {
+    expect(DEFAULT_RULES.linkedVehicleSameDayBp).toBe(2000);
+    expect(DEFAULT_RULES.linkedVehicleOtherDayBp).toBe(1000);
   });
 });

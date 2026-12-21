@@ -199,6 +199,12 @@ function click(env, attrs) {
 }
 
 /** Typing into a field, through the funnel's own input handler. */
+/** The first screen asks name and email above the sizes (owner, December 21). */
+function startDetails(env) {
+  type(env, { dataset: { c: "name" } }, "Ada");
+  type(env, { dataset: { c: "email" } }, "ada@example.com");
+}
+
 function type(env, attrs, value) {
   const target = {
     id: attrs.id || "",
@@ -360,6 +366,7 @@ describe("the booking funnel opens", () => {
     // nothing could be sent without also booking a package.
     const fresh = loadFunnel();
     fresh.window.ACFunnel.open();
+    startDetails(fresh);
     click(fresh, { dataset: { size: "small" } });
     click(fresh, { dataset: { intent: "exterior" } });
     click(fresh, { dataset: { interest: "showroom-exterior" } });
@@ -377,6 +384,7 @@ describe("the booking funnel opens", () => {
   it("offers interest-only only while nothing bookable is chosen", () => {
     const fresh = loadFunnel();
     fresh.window.ACFunnel.open();
+    startDetails(fresh);
     click(fresh, { dataset: { size: "small" } });
     click(fresh, { dataset: { intent: "exterior" } });
     click(fresh, { dataset: { interest: "showroom-exterior" } });
@@ -401,6 +409,8 @@ describe("the booking funnel opens", () => {
      */
     const fresh = loadFunnel();
     fresh.window.ACFunnel.open();
+
+    startDetails(fresh);
 
     click(fresh, { dataset: { size: "small" } });
     const intent = fresh.lookup("bkBody").innerHTML;
@@ -586,6 +596,19 @@ describe("the booking funnel opens", () => {
     expect(body, "pay now needs a live key, not a test one").not.toContain('data-pay="now"');
   });
 
+  it("asks name and email on the first screen before a size moves on (owner, December 21)", () => {
+    const fresh = loadFunnel();
+    fresh.window.ACFunnel.open();
+    const first = fresh.lookup("bkBody").innerHTML;
+    expect(first).toContain('id="bkStartName"');
+    expect(first).toContain('id="bkStartEmail"');
+    click(fresh, { dataset: { size: "small" } });
+    expect(fresh.lookup("bkBody").innerHTML, "still on the first screen").toContain('id="bkStartName"');
+    startDetails(fresh);
+    click(fresh, { dataset: { size: "small" } });
+    expect(fresh.lookup("bkBody").innerHTML, "on to the service").toContain('data-intent="interior"');
+  });
+
   it("renders real time slots, not the fallback that means it crashed", async () => {
     /*
      * THE TEST THAT WAS MISSING, and it cost a live booking flow.
@@ -608,6 +631,8 @@ describe("the booking funnel opens", () => {
     const fresh = loadFunnel();
     fresh.window.ACFunnel.open();
 
+    startDetails(fresh);
+
     click(fresh, { dataset: { size: "small" } });
     click(fresh, { dataset: { intent: "interior" } });
     click(fresh, { dataset: { pkg: "basic-interior", cat: "interior" } });
@@ -623,8 +648,8 @@ describe("the booking funnel opens", () => {
     // Every add-on is listed, under the same kind of heading: nothing folded.
     expect(extras, "the rest are listed in full").toContain("More extras");
     expect(extras, "nothing is folded away").not.toContain("<details class=\"bk-allextras");
-    expect(extras.indexOf("bkAddVeh"), "the second vehicle offer comes before the extras")
-      .toBeLessThan(extras.indexOf("Recommended for your"));
+    // Owner, December 21: a second vehicle is offered on Done, not here.
+    expect(extras, "no second-vehicle line on Extras").not.toContain("bkAddVeh");
     expect(fresh.lookup("bkNav").innerHTML, "no Vehicles step any more").not.toContain("Vehicles");
     // The way past is one tap, and says so (the stub DOM keeps no button text).
     expect(fs.readFileSync(path.join(ROOT, "js/funnel.js"), "utf8"))
@@ -1266,6 +1291,7 @@ describe("the closed mobile menu is out of reach", () => {
 describe("help me choose a time", () => {
   const timeStep = (env) => {
     env.window.ACFunnel.open();
+    startDetails(env);
     click(env, { dataset: { size: "small" } });
     click(env, { dataset: { intent: "interior" } });
     click(env, { dataset: { pkg: "basic-interior", cat: "interior" } });
@@ -1321,6 +1347,7 @@ describe("help me choose a time", () => {
 
     const fresh = loadFunnel();
     fresh.window.ACFunnel.open();
+    startDetails(fresh);
     click(fresh, { dataset: { size: "small" } });
     click(fresh, { dataset: { intent: "advice" } });
     toTime(fresh);

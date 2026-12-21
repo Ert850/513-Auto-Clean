@@ -83,6 +83,13 @@ export interface CartInput {
    * is charged twice.
    */
   visits?: number;
+  /**
+   * The rate off a second vehicle booked from the Done screen
+   * (linkedVehicleSameDayBp or linkedVehicleOtherDayBp). The browser shows
+   * it from the times it knows; the server sets it only after finding the
+   * first booking on the calendar, so a request can never claim it.
+   */
+  linkedVehicleBp?: number;
 }
 
 export type LineKind =
@@ -302,6 +309,14 @@ export function quote(
         )
       : 0;
 
+  const linkedVehicleDiscountCents = cart.linkedVehicleBp
+    ? takePercent(
+        cart.linkedVehicleBp,
+        "additional_vehicle_discount",
+        "Another vehicle, " + cart.linkedVehicleBp / 100 + "% off",
+      )
+    : 0;
+
   // A flat-money code cannot be a percentage of anything, so it comes off as
   // itself. Percentage codes join the stack.
   const promoBp = promoLookup.promo?.percentBp ?? 0;
@@ -377,8 +392,8 @@ export function quote(
   // struck-through figure is a true like-for-like comparison rather than a
   // service subtotal sitting next to a total that includes travel and tax.
   const grossBeforeMultiCents =
-    multiVehicleDiscountCents > 0
-      ? quote(cart, { ...r, additionalVehicleDiscountBp: 0 }, taxTable, year).totalCents
+    multiVehicleDiscountCents + linkedVehicleDiscountCents > 0
+      ? quote({ ...cart, linkedVehicleBp: 0 }, { ...r, additionalVehicleDiscountBp: 0 }, taxTable, year).totalCents
       : totalCents;
 
   // Normally zero: deposits were removed to cut booking friction, and a card
@@ -399,6 +414,6 @@ export function quote(
     payAfterEligible: totalCents <= r.payAfterMaxCents,
     serviceDurationMin,
     grossBeforeMultiCents,
-    multiVehicleDiscountCents,
+    multiVehicleDiscountCents: multiVehicleDiscountCents + linkedVehicleDiscountCents,
   };
 }

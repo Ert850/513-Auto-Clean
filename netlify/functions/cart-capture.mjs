@@ -17,6 +17,8 @@
  */
 import { limited } from "./_ratelimit.mjs";
 import { redact } from "./send-confirmation.mjs";
+import { queueFollowup } from "./_followup.mjs";
+import { siteUrl, requestHost } from "./_giftcards.mjs";
 
 function json(statusCode, body) {
   return {
@@ -98,6 +100,12 @@ export async function handler(event) {
   const capture = captureFrom(payload);
   if (!capture) return json(200, { captured: false, reason: "no_contact" });
 
+  // The customer's own "you didn't finish" email, 5 minutes on (_followup.mjs).
+  // Off until its settings are in Netlify; never in the way of Elijah's email.
+  const followup = await queueFollowup(capture, {
+    resume: payload?.resume, picked: payload?.picked, site: siteUrl(process.env, requestHost(event)),
+  }).catch((err) => { console.error("[followup] queue failed", String(err?.message || err).slice(0, 120)); return "failed"; });
+
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) return json(200, { captured: false, reason: "unconfigured" });
   const from = process.env.RESEND_FROM || "513 Auto Clean <onboarding@resend.dev>";
@@ -113,5 +121,5 @@ export async function handler(event) {
     console.error("resend", res.status, redact(await res.text()).slice(0, 300));
     return json(200, { captured: false, reason: "send_failed" });
   }
-  return json(200, { captured: true });
+  return json(200, { captured: true, followup });
 }

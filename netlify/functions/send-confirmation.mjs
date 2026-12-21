@@ -4,7 +4,8 @@ import { priceFromWire, validateWire, findPackage, findAddon, vehicleSize, isLiv
 const SHORT_NOTICE_MS = SCHEDULING.shortNoticeHours * 3_600_000;
 /** The drive allowed for when it could not be measured, as the booking form allows. */
 const DRIVE_FALLBACK_MIN = SCHEDULING.driveFallbackMinutes;
-import { blockFeeFor, detailerFor, homeFor, inTime, slotStatus, timeFeeWaived } from "./_detailers.mjs";
+import { blockFeeFor, detailerFor, homeFor, inTime, linkedVehicleBp, slotStatus, timeFeeWaived } from "./_detailers.mjs";
+import { cancelFollowup } from "./_followup.mjs";
 import { createBookingEvent, findBookingEvent, gcalAuthMode, gcalConfigured } from "./_gcal.mjs";
 import { MASTER_CALENDAR, copyBookingToMaster, masterCalendarId, mwarn } from "./_mastercal.mjs";
 import { addressLine, measureRoundTrip, measuredOneWayMinutes } from "./_routes.mjs";
@@ -736,6 +737,7 @@ export async function handler(event) {
     payInFull,
     timeOfDayWaived: timeFeeWaived(detailer, cart.slot),
     blockFeeBp: await blockFeeFor(detailer, cart.slot, payload?.timeFeeBp),
+    linkedVehicleBp: await linkedVehicleBp(cart),
   });
   const when = whenLabel(cart.slot);
   const ctx = { contact, when, priced, kind, cart, slot: cart.slot ?? null, detailer, measured, consent, textsOk: consent.sms === true };
@@ -797,6 +799,8 @@ export async function handler(event) {
   }
   const key = text(payload?.idempotencyKey, 120);
   const done = async (mail) => {
+    // They booked: the queued "you didn't finish" email must not go (_followup.mjs).
+    await cancelFollowup(contact.email);
     await copyToMaster({ calendar, written, detailer });
     bookingLine({ key, detailer, written, calendar, noTime, ...mail });
   };

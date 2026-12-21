@@ -815,6 +815,10 @@ var DEFAULT_RULES = {
   comboPerVehicle: true,
   additionalVehicleDiscountBp: 1e3,
   // 10% off everything at 2+ vehicles
+  linkedVehicleSameDayBp: 2e3,
+  // 20% off a second vehicle booked for the same day
+  linkedVehicleOtherDayBp: 1e3,
+  // 10% off a second vehicle booked for another day
   addonRateCents: 5e3,
   // $50/hr
   addonMinHours: 1,
@@ -1637,6 +1641,11 @@ function quote(cart, r, taxTable = SEED_TAX_TABLE, year = (/* @__PURE__ */ new D
     "additional_vehicle_discount",
     cart.vehicles.length + " vehicles, " + r.additionalVehicleDiscountBp / 100 + "% off"
   ) : 0;
+  const linkedVehicleDiscountCents = cart.linkedVehicleBp ? takePercent(
+    cart.linkedVehicleBp,
+    "additional_vehicle_discount",
+    "Another vehicle, " + cart.linkedVehicleBp / 100 + "% off"
+  ) : 0;
   const promoBp = promoLookup.promo?.percentBp ?? 0;
   let promoDiscountCents2 = 0;
   if (promoLookup.promo && promoBp > 0) {
@@ -1698,7 +1707,7 @@ function quote(cart, r, taxTable = SEED_TAX_TABLE, year = (/* @__PURE__ */ new D
     });
   }
   const totalCents = taxableBase + t.taxCents;
-  const grossBeforeMultiCents = multiVehicleDiscountCents > 0 ? quote(cart, { ...r, additionalVehicleDiscountBp: 0 }, taxTable, year).totalCents : totalCents;
+  const grossBeforeMultiCents = multiVehicleDiscountCents + linkedVehicleDiscountCents > 0 ? quote({ ...cart, linkedVehicleBp: 0 }, { ...r, additionalVehicleDiscountBp: 0 }, taxTable, year).totalCents : totalCents;
   const depositCents = Math.round(totalCents * r.depositBp / 1e4);
   return {
     promoCode: promoLookup.promo ? promoLookup.promo.code : null,
@@ -1723,7 +1732,7 @@ function quote(cart, r, taxTable = SEED_TAX_TABLE, year = (/* @__PURE__ */ new D
     payAfterEligible: totalCents <= r.payAfterMaxCents,
     serviceDurationMin,
     grossBeforeMultiCents,
-    multiVehicleDiscountCents
+    multiVehicleDiscountCents: multiVehicleDiscountCents + linkedVehicleDiscountCents
   };
 }
 
@@ -1965,6 +1974,15 @@ function validateWire(body, opts) {
     if (code === null) return fail("bad_promo", "That promo code is too long to be one of ours.");
     promoCode = code || null;
   }
+  let linkedBooking = null;
+  const rawLinked = cart["linkedBooking"];
+  if (rawLinked && typeof rawLinked === "object") {
+    const lk = rawLinked["key"];
+    const ls = rawLinked["slot"];
+    if (typeof lk === "string" && /^[A-Za-z0-9_-]{8,80}$/.test(lk) && typeof ls === "number" && Number.isFinite(ls) && ls > 0) {
+      linkedBooking = { key: lk, slot: Math.round(ls) };
+    }
+  }
   let source = null;
   if (typeof cart["source"] === "string") source = sourceKey(cart["source"]) || null;
   let address = null;
@@ -2028,6 +2046,7 @@ function validateWire(body, opts) {
     ...promoCode ? { promoCode } : {},
     ...source ? { source } : {},
     ...address ? { address } : {},
+    ...linkedBooking ? { linkedBooking } : {},
     payInFull
   };
   return { ok: true, booking: { cart: clean, contact, consent, kind, payInFull, ...droppedVehicles.length ? { droppedVehicles } : {} } };
@@ -2073,7 +2092,8 @@ var LEGAL = {
   // not exist, and the record of what was agreed names the terms' date.
   // 2026-11-11 (later): A/B tests (config/experiments.json) remember which
   // version a visitor saw and send it with a booking. Same day, nothing live.
-  privacyEffective: "2026-11-27"
+  privacyEffective: "2026-12-21"
+  // 2026-12-21: name and email are asked at the start of booking, and an unfinished booking gets one email to the customer (checkoutFollowUp).
   // 2026-11-25: Amazon Pay named while it is offered for gift cards.
   // 2026-11-23: Stripe for gift cards, and what a gift card purchase collects (giftCardSales).
   // 2026-11-14: opt-in data "will not be shared with any third parties or affiliates" (no carve-out), and a text messaging provider in the list.
@@ -3885,7 +3905,8 @@ function priceFromWire(wire, opts = {}) {
     zip: wire.zip ?? null,
     ...payInFull ? { payInFull: true } : {},
     ...wire.promoCode ? { promoCode: wire.promoCode } : {},
-    ...wire.visits ? { visits: Math.max(1, Math.min(wire.visits, wire.vehicles.length || 1)) } : {}
+    ...wire.visits ? { visits: Math.max(1, Math.min(wire.visits, wire.vehicles.length || 1)) } : {},
+    ...opts.linkedVehicleBp ? { linkedVehicleBp: opts.linkedVehicleBp } : {}
   };
   const q = quote(cart, DEFAULT_RULES, SEED_TAX_TABLE);
   return {

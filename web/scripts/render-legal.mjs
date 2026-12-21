@@ -112,7 +112,7 @@ function collectList() {
   ];
   if (isLive("checkoutFollowUp")) {
     items.push(
-      "If you reach checkout and leave without booking: the name, phone number and email you typed there, the city and ZIP, the services and time you had picked, and how you found us",
+      "If you start a booking and leave without finishing: the name and email you typed at the start, any phone number you typed at checkout, the city and ZIP, the services and time you had picked, and how you found us",
     );
   }
   if (isLive("giftCardSales")) {
@@ -170,7 +170,7 @@ function useList() {
       : "Settle up when the work is done",
   );
   if (isLive("checkoutFollowUp")) {
-    items.push("Follow up once about a booking you started and did not finish, if you gave us your contact details at checkout");
+    items.push("Follow up once about a booking you started and did not finish: one email from us a few minutes after you leave, with a link to finish it and a link to stop these emails");
   }
   items.push("Follow up after service to make sure you are happy with the work");
   items.push("Keep the business and tax records the law requires");
@@ -200,7 +200,7 @@ function cookiesParas() {
       : []),
     "Now and then we try two versions of a page to see which one helps people more. If you are shown one, your browser remembers which version you saw, so it stays the same when you come back, and that is sent with a booking so we can count which version led to it. It identifies nobody and goes to no one else" + (isLive("siteAnalytics") ? ", except that Google Analytics and Microsoft Clarity are told which version you saw if you accept analytics." : "."),
     "Apart from those, there is one more thing we can keep in your browser, and only if you ask for it. If you start a booking and leave before finishing, we offer to keep your answers so they are still there next time. Say yes and they are stored in your own browser for " + DRAFT_KEEP_DAYS + " days, so that the next time you tap Book Now you carry on where you stopped. " + (isLive("checkoutFollowUp")
-      ? "That saved copy stays on your device, and you can throw it away from the same screen that offered to keep it. Say no, or say nothing, and there is nothing to throw away. This is separate from checkout: if you type your contact details there and leave without booking, we receive them and what you had picked, so we can follow up once, as described above."
+      ? "That saved copy stays on your device, and you can throw it away from the same screen that offered to keep it. Say no, or say nothing, and there is nothing to throw away. This is separate from your contact details: if you type your name and email and leave without booking, we receive them and what you had picked, so we can follow up once, as described above."
       : "That information stays on your device, never reaches us until you actually book, and you can throw it away from the same screen that offered to keep it. Say no, or say nothing, and there is nothing to throw away."),
     "If you are part way through booking and choose to ask us a question instead, what you had entered is carried to the question form in your browser for that one step, then deleted.",
   ];

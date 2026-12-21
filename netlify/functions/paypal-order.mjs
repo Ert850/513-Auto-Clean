@@ -1,5 +1,5 @@
 import { MAX_BOOKING_CENTS, driveTooFar, isLive, priceFromWire, validateWire } from "./_pricing.mjs";
-import { blockFeeFor, detailerFor, homeFor, timeFeeWaived } from "./_detailers.mjs";
+import { blockFeeFor, detailerFor, homeFor, linkedVehicleBp, timeFeeWaived } from "./_detailers.mjs";
 import { measuredOneWayMinutes } from "./_routes.mjs";
 import { limited } from "./_ratelimit.mjs";
 import { verifyTurnstile } from "./_turnstile.mjs";
@@ -121,7 +121,7 @@ export async function handler(event) {
 
     const timeOfDayWaived = timeFeeWaived(who, cart.slot);
     const blockFeeBp = await blockFeeFor(who, cart.slot, payload?.timeFeeBp);
-    const priced = priceFromWire(cart, { measuredOneWayMinutes: measured, nowMs: Date.now(), payInFull: true, timeOfDayWaived, blockFeeBp });
+    const priced = priceFromWire(cart, { measuredOneWayMinutes: measured, nowMs: Date.now(), payInFull: true, timeOfDayWaived, blockFeeBp, linkedVehicleBp: await linkedVehicleBp(cart) });
     if (priced.rejected.length) return json(400, { error: "unknown_items", rejected: priced.rejected });
     if (priced.totalCents <= 0 || priced.totalCents > MAX_BOOKING_CENTS) {
       return json(400, { error: "amount_out_of_range" });

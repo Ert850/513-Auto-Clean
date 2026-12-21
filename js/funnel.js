@@ -146,7 +146,9 @@
      common path never needs the Continue button. */
 
   var STEPS = [
-    { id: 'size',     tab: 'Vehicle',  title: 'How big is your vehicle?',  auto: true,  render: rSize,    valid: vSize,    sum: sSize },
+    // Name and email come first (owner, December 21), above the sizes on the
+    // same screen, so an unfinished booking can be followed up from the start.
+    { id: 'size',     tab: 'Vehicle',  title: 'Let\u2019s get started',      auto: true,  render: rStart,   valid: vStart,   sum: sSize },
     { id: 'intent',   tab: 'Service',  title: 'What does it need?',        auto: true,  render: rIntent,  valid: vIntent,  sum: sIntent },
     { id: 'package',  tab: 'Package',  title: 'Choose your package',       auto: true,  render: rPackage, valid: vPackage, sum: sPackage, skip: advising },
     { id: 'addons',   tab: 'Extras',   title: 'Anything extra?',           auto: false, render: rAddons,  valid: vAddons,  sum: sAddons,  skip: advising },
@@ -286,8 +288,21 @@
       zip: state.address.zip || null,
       payInFull: state.payInFull,
       promoCode: state.promoCode || null,
-      visits: state.separateTimes ? pricedVehicles().length : 1
+      visits: state.separateTimes ? pricedVehicles().length : 1,
+      linkedVehicleBp: linkedBp()
     };
+  }
+
+  /**
+   * A second vehicle booked from Done (owner, December 21): the rate the
+   * server grants once it finds the first booking. Same Cincinnati day as
+   * that booking is the higher rate; before a time is picked, the lower one.
+   */
+  function linkedBp() {
+    var l = state.linked;
+    if (!l || !l.slot) return 0;
+    return state.slot && P.cincinnatiDay(state.slot) === P.cincinnatiDay(l.slot)
+      ? RULES.linkedVehicleSameDayBp : RULES.linkedVehicleOtherDayBp;
   }
 
   function surchargeCtx() {
@@ -1843,6 +1858,28 @@
   }
   function vSize() { return veh().size ? null : needs('Pick a vehicle size to continue.', '[data-size]'); }
 
+  /**
+   * The first screen inside the form: name and email, then the sizes
+   * (owner, December 21). The /book page's own size cards stay sizes only
+   * (paintSizeSteps), and a size picked there lands here until the two are
+   * filled in.
+   */
+  function rStart() {
+    var c = state.contact;
+    return '<div class="bk-row2 bk-start">' +
+      '<div class="bk-field"><label for="bkStartName">Your name</label>' +
+      '<input type="text" id="bkStartName" name="name" data-c="name" value="' + esc(c.name) + '" autocomplete="name" maxlength="80" data-focus /></div>' +
+      '<div class="bk-field"><label for="bkStartEmail">Email</label>' +
+      '<input type="email" id="bkStartEmail" name="email" data-c="email" value="' + esc(c.email) + '" inputmode="email" autocomplete="email" maxlength="120" /></div>' +
+      '</div>' +
+      '<h3 class="bk-grp">How big is your vehicle?</h3>' + rSize();
+  }
+  function vStart() {
+    if (!state.contact.name.trim()) return needs('Add your name, then pick your size.', '#bkStartName');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(state.contact.email.trim())) return needs('Add your email, then pick your size.', '#bkStartEmail');
+    return vSize();
+  }
+
   /* ================= step 2: intent ================= */
 
   function rIntent() {
@@ -2372,7 +2409,7 @@
     // No examples here: a fixed list named pet hair on exterior jobs, and
     // wheels on packages that already include them (owner, November 12).
     // The line under "View additional options" names real ones.
-    var html = '<p class="bk-sub">Optional. Extras are for specific needs. Skip this if your car does not need them.</p>' + moreVehicles();
+    var html = '<p class="bk-sub">Optional. Extras are for specific needs. Skip this if your car does not need them.</p>' + (state.vehicles.length > 1 ? moreVehicles() : '');
 
     // Hidden until asked for (owner, November 10: do not flood the page).
     // Open by itself once something is added, so a choice is never hidden.
@@ -6127,6 +6164,7 @@
       arrivalLateMin: state.slot && state.slotLateMin ? state.slotLateMin : 0,
       priority: state.priority,
       promoCode: state.promoCode || null,
+      linkedBooking: state.linked && state.linked.key ? { key: state.linked.key, slot: state.linked.slot } : null,
       // Only for the rush fee rules (config/rush-fee.json), which the server
       // applies again itself: "golf" from "golf / print / qr".
       source: source().split('/')[0].trim().toLowerCase() || null,
@@ -6949,7 +6987,9 @@
     if (t.id === 'bkDoneAgain') {
       // Same person, same address, same day if they picked one. Only the
       // vehicle changes, so everything else stays put.
-      var keep = { address: state.address, contact: state.contact, access: state.access };
+      var keep = { address: state.address, contact: state.contact, access: state.access,
+        // The booking this one follows, for the second-vehicle rate (linkedBp).
+        linked: state.slot && _key ? { key: _key, slot: state.slot } : null };
       // This booking's answers go before the next one starts, and the next
       // booking gets its own key, so its emails never merge with this one.
       sendPrep(true);
@@ -6960,6 +7000,7 @@
       state.address = keep.address;
       state.contact = keep.contact;
       state.access = keep.access;
+      state.linked = keep.linked;
       state.step = 0;
       return render();
     }
@@ -7636,7 +7677,11 @@
       '<div class="bk-done-acts">' +
         '<button type="button" class="bk-done-fix" id="bkDoneAsk">Something needs changing</button>' +
         '<button type="button" class="bk-done-copy" id="bkDoneCopy">Copy my booking link</button>' +
-        '<button type="button" class="bk-done-again" id="bkDoneAgain">Book another vehicle</button>' +
+        // Owner, December 21: the second vehicle is offered here, after the
+        // booking, not on Extras. The rate is RULES' and the server's.
+        '<button type="button" class="bk-done-again" id="bkDoneAgain" title="' +
+          esc(pctOf(RULES.linkedVehicleSameDayBp) + ' off when it\u2019s the same day, ' + pctOf(RULES.linkedVehicleOtherDayBp) + ' off on another day. Your details carry over.') +
+          '">Book another vehicle, up to ' + pctOf(RULES.linkedVehicleSameDayBp) + ' off</button>' +
       '</div>' +
       // A booked time is settled; only a request waits on us (validation,
       // November 11: this line contradicted "You are booked in").
@@ -8113,10 +8158,21 @@
     return Boolean(String(c.name || '').trim()) && (/^[2-9]\d{9}$/.test(digits) || /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email));
   }
 
+  /** The shared quote link, which reopens the form with these picks (as Copy my booking link). */
+  function resumeLink() {
+    try { return P.quoteUrl(quotePayload(), location.origin + location.pathname); } catch (e) { return ''; }
+  }
+  /** "a Full Interior", for the follow-up email's first line. */
+  function pickedWords() {
+    var v = state.vehicles[0];
+    var p = v && v.packageIds.length ? P.findPackage(v.packageIds[0]) : null;
+    return p ? p.name : '';
+  }
+
   function captureUnfinished(reason) {
     try {
       // While Confirm is still sending, this is a booking, not an abandoned one.
-      if (!P.isLive('checkoutFollowUp') || state.done || state.sending || state.noFollowUp || !onCheckout()) return;
+      if (!P.isLive('checkoutFollowUp') || state.done || state.sending || state.noFollowUp || (state.step === 0 && !onCheckout())) return;
       var c = state.contact;
       var digits = String(c.phone || '').replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '');
       var email = String(c.email || '').trim();
@@ -8126,7 +8182,10 @@
       try { if (sessionStorage.getItem('ac-captured') === key) return; sessionStorage.setItem('ac-captured', key); } catch (e) { /* private mode: send anyway */ }
       var body = JSON.stringify({
         contact: { name: c.name, phone: c.phone, email: c.email },
-        summary: lines.join('\n'), reason: reason, source: source(), heard: state.heard
+        summary: lines.join('\n'), reason: reason, source: source(), heard: state.heard,
+        // For the customer's own follow-up email (cart-followup.mjs): a link
+        // that reopens the form with these picks, and what they were booking.
+        resume: resumeLink(), picked: pickedWords()
       });
       var sent = navigator.sendBeacon && navigator.sendBeacon('/api/cart-capture', new Blob([body], { type: 'application/json' }));
       if (!sent) fetch('/api/cart-capture', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body, keepalive: true }).catch(function () {});

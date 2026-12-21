@@ -85,6 +85,15 @@ export interface PricingRules {
    * what makes the upsell feel like a saving rather than an addition.
    */
   additionalVehicleDiscountBp: number;
+  /**
+   * A second vehicle booked from the Done screen as its own booking (owner,
+   * December 21: "Big discount to book another vehicle (up to 20% off!)").
+   * Off THAT booking only; the first one stays as it was booked. Same
+   * Cincinnati day as the first booking takes the higher rate. The server
+   * grants it only after finding the first booking on the calendar.
+   */
+  linkedVehicleSameDayBp: number;
+  linkedVehicleOtherDayBp: number;
   /** Applied per vehicle rather than once per booking. See quote.ts. */
   comboPerVehicle: boolean;
   /** Hourly rate for add-ons. */
@@ -171,6 +180,8 @@ export const DEFAULT_RULES: PricingRules = {
   comboDiscountCents: 2500, // $25 for interior and exterior together
   comboPerVehicle: true,
   additionalVehicleDiscountBp: 1000, // 10% off everything at 2+ vehicles
+  linkedVehicleSameDayBp: 2000, // 20% off a second vehicle booked for the same day
+  linkedVehicleOtherDayBp: 1000, // 10% off a second vehicle booked for another day
   addonRateCents: 5000, // $50/hr
   addonMinHours: 1,
   depositBp: 0, // no deposit; a card on file confirms the slot
