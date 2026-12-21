@@ -55,3 +55,9 @@ Asked by Elijah (owner) on December 21. Preview first; he approves the merge.
 
 - **Turnstile is not used here.** It isn't switched on (no keys), and a page that is closing can't get a token. So a stranger can still cause one plain email per address (Elijah's words, maybe a first name they chose), up to 20 a day in all, and filling that limit would hold back real ones that day. Elijah gets his own email for each.
 - The privacy policy's wording is still true, so it is unchanged.
+
+## Pay box wording (Elijah, December 21)
+
+- The box above Confirm now says "Nothing to pay today. You pay once the detail is finished. You're good to go." It was longer and read like a sales pitch ("Send it and the time is yours").
+- "Nothing is taken beforehand" and "After you book, a few quick questions help us get ready" are gone from this box. Short-notice and request bookings still say they wait for our reply.
+- **To test:** open a booking to the last step with a normal time, then with a short-notice time.

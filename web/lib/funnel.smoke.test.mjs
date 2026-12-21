@@ -341,7 +341,8 @@ describe("the booking funnel opens", () => {
     expect(body, "so are extras").toContain('data-revrow="extras"');
     expect(body, "the setup questions moved to after booking").not.toContain("data-access");
     expect(body, "and so did the notes").not.toContain("bkNotes");
-    expect(body, "and the review says they are coming").toContain("a few quick questions help us get ready");
+    expect(body, "and the pay box stays short (Elijah, December 21)").not.toContain("help us get ready");
+    expect(body, "nor does it sell the time").not.toContain("the time is yours");
 
     // NO STRIPE KEY, SO NO CARD STEP AT ALL. This screen used to ask for a
     // card authorization, then load a form that announced online payment was

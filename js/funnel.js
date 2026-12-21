@@ -5938,20 +5938,20 @@
             // With it live, the time was taken when they picked it, and
             // promising a confirmation nobody is going to send leaves them
             // waiting on an email that is never coming.
-            : 'You pay once the detail is finished. Nothing is taken beforehand. ' +
+            // Elijah's words, December 21: simpler is better.
+            : 'You pay once the detail is finished. ' +
               (state.slot && !isInquiry() && shortNotice(state.slot)
                 // Owner, November 10: an hour's notice is fine, as long as
                 // nobody thinks a short-notice time is settled before we say so.
                 ? 'This is short notice, so it is a request until a detailer accepts it. ' +
                   'We reply as fast as we can, and nothing is charged either way.'
                 : P.isLive('liveCalendar') && state.slot && !isInquiry()
-                ? 'Send it and the time is yours.'
+                ? 'You\u2019re good to go.'
                 : isInquiry()
                 // A request is not a booking (validation, November 11).
                 ? (state.prefer.flex ? 'Send your request and we will confirm the day, usually within a few hours.'
                   : 'Send your request and we will come back with a time, usually within a few hours.')
-                : 'Send your booking and we will confirm it, usually within a few hours.') +
-              ' After you book, a few quick questions help us get ready.') +
+                : 'Send your booking and we will confirm it, usually within a few hours.')) +
         '</p></div>';
     } else {
       html += '<div class="bk-cardbox">' +
