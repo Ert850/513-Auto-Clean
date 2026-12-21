@@ -1223,6 +1223,7 @@ body > #quote { padding-block: clamp(40px, 4.4vw, 64px); }
   .about-grid { grid-template-columns: 20rem minmax(0, 1fr); gap: clamp(40px, 4.5vw, 64px); }
   .about-copy :is(h1, h2) { margin-bottom: .7rem; }
   .about-copy > p { max-width: 40rem; line-height: 1.65; margin-bottom: 0; }
+  .about-copy > p + p { margin-top: .6rem; }
   .about-copy .promises { margin: 1rem 0 1.25rem; gap: .5rem; }
   /* Transparent (the body is the same paper): with no gap between the two
      sections, its own background cut the portrait's shadow off in a hard line. */

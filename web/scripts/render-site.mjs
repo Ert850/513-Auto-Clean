@@ -439,6 +439,11 @@ for (const f of PAGES) fs.writeFileSync(path.join(root, f), pages[f]);
     return p;
   };
   const num = (n) => String(Math.round(n * 100) / 100);
+  const { carsDetailed } = JSON.parse(read("config/business.json"));
+  const fiveStar = JSON.parse(read("data/reviews.json")).reviews.filter((r) => r.rating === 5).length;
+  if (!(Number.isInteger(carsDetailed) && carsDetailed > 0 && fiveStar > 0)) {
+    throw new Error("render-site: carsDetailed (config/business.json) and the five-star reviews (data/reviews.json) must be whole numbers above 0");
+  }
   // [file, pattern (a group around each number), the numbers in order, matches expected]
   const STAMPS = [
     ["service-area.html", /(first )\d+( minutes are free)/g, [R.mileage.freeMinutes], 1],
@@ -453,6 +458,9 @@ for (const f of PAGES) fs.writeFileSync(path.join(root, f), pages[f]);
       [pkg("basic-interior").priceCents / 100, pkg("basic-interior").priceCents / 100], 1],
     ["faq.html", /(basic details around )[\d.]+( hours, and full details about )[\d.]+( hours)/g,
       [pkg("basic-interior").durationMin / 60, pkg("full-interior").durationMin / 60], 2],
+    // Elijah's story (December 21)
+    ["about.html", /(a small team with )\d+(\+ cars detailed and <span id="storyReviews">)\d+( five-star reviews<\/span> on Google)/g,
+      [carsDetailed, fiveStar], 1],
   ];
   const files = {};
   for (const [f, re, values, expected] of STAMPS) {

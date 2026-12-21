@@ -71,3 +71,12 @@ Asked by Elijah (owner) on December 21. Preview first; he approves the merge.
 - Package intro on the home and services pages: "Pick the best package for you. Every detail is done with care, by hand, at your home or office."
 - "It came off our live calendar as you picked it" is gone from the held-time line too.
 - He kept the Full Interior line and "No upsells, no pressure" as they were.
+
+## Meet the Team: Elijah's story (December 21)
+
+- The paragraph on `about.html` is now the three he approved, word for word. The heading, photo and three promises are unchanged.
+- Both numbers are stamped by the build (`STAMPS` in `render-site.mjs`): "100+ cars" from `carsDetailed` in `config/business.json`, the five-star count from `data/reviews.json`. `js/reviews.js` updates the count when the live Google feed answers.
+- **The page says 32, not the 33 he approved.** Google showed 33 on December 21, but the stored copy (September 10) has 32 reviews, and `reviews.test.ts` needs every counted review to be in it. Add the newest review to `data/reviews.json`, raise `count` and `fetchedOn`, and rebuild: every page then says 33.
+- The story is longer, so at 1440 by 790 the Google score now starts at 770 px, just under the edge (it was at 668). The owner's first-screen rule for this page needs a shorter heading or his OK.
+- `styles.css`: from 1000 px, a small gap between the story's paragraphs (there was none, because it used to be one paragraph).
+- **To test:** Meet the Team at 375 and 1440.
