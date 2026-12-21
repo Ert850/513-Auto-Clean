@@ -162,18 +162,21 @@ describe("T2: the Contact form", () => {
     expect(html).toContain(`<!-- CONTACT:CARD:START -->\n${contactCard(cfg)}<!-- CONTACT:CARD:END -->`);
   });
 
-  it("quote mode: the fields in the mockup's order, both boxes optional and unticked, in Imperion's exact words", () => {
+  it("quote mode: the fields in the mockup's order, both boxes optional and unticked, service and marketing apart", () => {
     const card = contactCard(as("quote"));
     const order = ["q-name", "q-phone", "q-email", "q-vehicle", "q-zip", "preferred_contact", "q-message", "q-condition", "SMS consent", "Marketing"];
     const at = order.map((k) => card.indexOf(k));
     expect(at.every((i) => i > 0), "every field is there").toBe(true);
     expect([...at].sort((a, b) => a - b)).toEqual(at);
-    expect(card).toContain(
-      "I consent to receive SMS notifications, alerts &amp; occasional marketing communication from 513 Auto Clean. " +
-        "Message frequency varies. Message &amp; data rates may apply. Text HELP to (513) 279-2915 for assistance. " +
-        "You can reply STOP to unsubscribe at any time.",
-    );
-    expect(card).toContain("I want to receive news, feature updates, discounts &amp; offers from 513 Auto Clean.");
+    // One yes for texts about the job, a separate one for offers (toll-free verification asks for both apart, December 21).
+    expect(cfg.consent.smsBox).not.toMatch(/marketing|offer|discount|rebook/i);
+    expect(cfg.consent.marketingBox).toMatch(/text or email me 513 Auto Clean offers and rebooking reminders/);
+    for (const words of [cfg.consent.smsBox, cfg.consent.marketingBox]) {
+      expect(card).toContain(words);
+      for (const must of ["513 Auto Clean", "automated", "requency varies.", "&amp; data rates may apply.", "STOP", "HELP", "Not a condition of purchase."]) expect(words).toContain(must);
+      // The number that texts may not be the number on the site, so the boxes name none.
+      expect(words).not.toMatch(/\{phone\}|\d{3}-\d{4}/);
+    }
     expect(card).toContain(
       'By continuing you agree to our <a href="terms.html">Terms &amp; Conditions</a> and <a href="privacy.html">Privacy Policy</a>.',
     );

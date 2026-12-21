@@ -9,6 +9,7 @@ import { markBooked } from "./_followup.mjs";
 import { linkedVehicle, releaseLinked } from "./_linked.mjs";
 import { createBookingEvent, findBookingEvent, gcalAuthMode, gcalConfigured } from "./_gcal.mjs";
 import { MASTER_CALENDAR, copyBookingToMaster, masterCalendarId, mwarn } from "./_mastercal.mjs";
+import { GHL_TIMEOUT_MS, feedGhl, ghlOn } from "./_ghl.mjs";
 import { addressLine, measureRoundTrip, measuredOneWayMinutes } from "./_routes.mjs";
 import { limited } from "./_ratelimit.mjs";
 import { verifyTurnstile } from "./_turnstile.mjs";
@@ -637,6 +638,37 @@ async function copyToMaster({ calendar, written, detailer }) {
 }
 
 /**
+ * THE GOHIGHLEVEL FEED (_ghl.mjs): only while it is switched on, only for a
+ * job the calendar has, and only after both emails have gone, so it can't
+ * change them or the reply. Nothing retries it, so a failure is one email to
+ * Elijah saying to add the job by hand. Never throws.
+ */
+async function sendToGhl({ calendar, written, detailer, contact, cart, priced, consent, key, when, mail }) {
+  if (!ghlOn() || !calendar.ok || !written.length) return;
+  try {
+    await feedGhl({
+      contact, address: cart.address, consent, key,
+      title: written[0].summary,
+      slotMs: cart.slot,
+      totalCents: priced.totalCents,
+      detailerName: detailer ? detailer.name : "Elijah",
+    }, { signal: AbortSignal.timeout(GHL_TIMEOUT_MS) });
+    console.log("[ghl]", JSON.stringify({ action: "fed", key }));
+  } catch (e) {
+    const reason = e?.name === "TimeoutError" || e?.name === "AbortError" ? "timed out" : redact(e?.message || e).slice(0, 120);
+    console.warn("[ghl]", JSON.stringify({ action: "failed", key, reason }));
+    if (mail) {
+      await send(mail.apiKey, mail.from, mail.owner, {
+        subject: `CHECK GOHIGHLEVEL, ${contact.name}, ${when}`,
+        html: `<p>This job is booked and on the calendar, but it may not have reached GoHighLevel (${esc(reason)}).</p>
+<p>Look for ${esc(contact.name)} in the Website bookings pipeline. If the job isn't there, add it at Booked.</p>
+<p>Texts about the job: <b>${consent.sms === true ? "yes" : "no"}</b>. Offers: <b>${consent.marketing === true ? "yes" : "no"}</b>.</p>`,
+      });
+    }
+  }
+}
+
+/**
  * One line per booking that got this far: its key, who has it, how many
  * events, what the calendar and the two emails did. Never the customer's
  * name, phone, email or address.
@@ -812,7 +844,10 @@ export async function handler(event) {
   const done = async (mail) => {
     // They booked: no "you didn't finish" email (_followup.mjs).
     await markBooked(event, contact.email);
-    await copyToMaster({ calendar, written, detailer });
+    await Promise.all([
+      copyToMaster({ calendar, written, detailer }),
+      sendToGhl({ calendar, written, detailer, contact, cart, priced, consent, key, when, mail: apiKey && { apiKey, from, owner } }),
+    ]);
     bookingLine({ key, detailer, written, calendar, noTime, ...mail });
   };
   if (!apiKey) {

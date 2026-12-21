@@ -5248,10 +5248,10 @@
       '</form>';
   }
 
-  var SMS_CONSENT = 'I consent to receive SMS notifications, alerts &amp; occasional marketing communication from 513 Auto Clean. ' +
-    'Message frequency varies. Message &amp; data rates may apply. Text HELP to (513) 279-2915 for assistance. ' +
-    'You can reply STOP to unsubscribe at any time.';
-  var MARKETING_CONSENT = 'I want to receive news, feature updates, discounts &amp; offers from 513 Auto Clean.';
+  var SMS_CONSENT = '513 Auto Clean may text me about my quote or appointment: confirmations, reminders, on-the-way alerts and one review request. ' +
+    'Some texts are automated. Message frequency varies. Message &amp; data rates may apply. ' +
+    'Reply STOP to opt out, HELP for help. Not a condition of purchase.';
+  var MARKETING_CONSENT = 'Also text or email me 513 Auto Clean offers and rebooking reminders (some automated). Frequency varies. Msg &amp; data rates may apply. Reply STOP to opt out, HELP for help. Not a condition of purchase.';
 
   /** Where they heard about us: one optional choice, for the owner's ROI. */
   var HEARD_OPTIONS = ['Google search', 'Google Maps', 'Instagram', 'Facebook', 'TikTok', 'A friend or family member',

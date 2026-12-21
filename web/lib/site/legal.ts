@@ -29,7 +29,8 @@ export const LEGAL = {
    * terms describe taking a card again, and the privacy policy names two
    * more processors.
    */
-  termsEffective: "2026-11-25",
+  termsEffective: "2026-12-21",
+  // 2026-12-21: section 11 names the review request, and offers and rebooking reminders for those who tick the offers box.
   // 2026-11-25: gift cards last 5 years from purchase (the date is printed on the card), not "never expire".
   // 2026-11-23: section 4 has the gift card rules while gift cards are sold online (giftCardSales).
   // 2026-11-14: section 11 describes the text program for the toll-free number verification.
@@ -51,6 +52,7 @@ export const LEGAL = {
   // 2026-11-11 (later): A/B tests (config/experiments.json) remember which
   // version a visitor saw and send it with a booking. Same day, nothing live.
   privacyEffective: "2026-12-21",
+  // 2026-12-21 (later, not live yet): the customer management provider also gets bookings, contact details and texting choices (the GoHighLevel feed).
   // 2026-12-21: name and email are asked at the start of booking, and an unfinished booking gets one email to the customer (checkoutFollowUp).
   // 2026-11-25: Amazon Pay named while it is offered for gift cards.
   // 2026-11-23: Stripe for gift cards, and what a gift card purchase collects (giftCardSales).

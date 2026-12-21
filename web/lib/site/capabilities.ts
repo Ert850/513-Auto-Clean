@@ -268,10 +268,11 @@ export const PROCESSORS: Processor[] = [
   { name: "Our text messaging provider", does: "delivers the text messages we send you. It receives your mobile number and each message, only to deliver it, and may not use them for anything else." },
   // Named generically for the same reason (Emmett, November 27): Imperion supplies
   // the GoHighLevel account, so one provider row covers both. They see 513 All Jobs, the bookings and
-  // availability calendars and the job records sheet. Calendar events carry no
-  // texting consent (send-confirmation.mjs eventDescription), so the opt-in
-  // sentence in section 4 stays true.
-  { name: "Our customer management provider", does: "can see our booked jobs and job records, to help us run bookings, and may not use them for anything else." },
+  // availability calendars and the job records sheet. The feed
+  // (_ghl.mjs) also gives them the two consent answers, as tags: section 4's
+  // opt-in sentence has no exception for that, so settle its wording before
+  // GHL_FEED goes on (docs/GHL-SETUP.md).
+  { name: "Our customer management provider", does: "keeps our customer list, and can see our booked jobs and job records: your contact details, your bookings, and whether you said yes to texts and offers. It uses them only to help us run bookings and follow up with you, and may not use them for anything else." },
   { name: "Resend", does: "sends our booking confirmation emails, and the emails we receive about bookings and unfinished checkouts.", capability: "automatedEmail" },
   // Named separately from the hosting row on purpose. "Netlify hosts the
   // website" does not tell a reader that a script is running in their
