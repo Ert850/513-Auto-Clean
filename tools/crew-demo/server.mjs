@@ -15,7 +15,7 @@ import { registerHooks } from "node:module";
 import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const root = path.resolve(here, "../..");
+const root = process.env.DEMO_ROOT ? path.resolve(process.env.DEMO_ROOT) : path.resolve(here, "../.."); // DEMO_ROOT=dist tries the built site
 const PORT = Number(process.env.PORT) || 4513;
 const stub = new URL("./stubs.mjs", import.meta.url).href;
 registerHooks({ resolve: (s, c, next) => (s === "@netlify/blobs" || s === "stripe" ? { url: stub, shortCircuit: true } : next(s, c)) });

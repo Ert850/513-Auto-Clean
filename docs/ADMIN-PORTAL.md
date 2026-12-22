@@ -1,6 +1,6 @@
 # Team portal (`/admin`)
 
-Branch `admin-portal`, December 15. The first piece of the admin panel in `docs/ROADMAP.md`: sign-in and the team list. Everything else (Today screen, bookings, detailer jobs, clock-in) is built behind this sign-in.
+Branch `admin-portal`, December 15. The first piece of the admin panel in `docs/ROADMAP.md`: sign-in and the team list. Everything behind it (jobs, clock, payments, the week) is in `docs/DETAILER-APP.md`.
 
 ## How signing in works
 
@@ -14,10 +14,10 @@ Five wrong codes in a row lock that person's code step for 15 minutes.
 
 ## Adding a person (the owner)
 
-Team section: name, Gmail address, role (Detailer or Owner), **Add and send invite**. They get an email with the link and three steps (get an authenticator app, sign in with Google, scan the code). If the email can't go, the page says so and shows the link to send yourself. Each person's row has Resend invite (not set up yet), Reset code (lost phone) and Remove.
+Settings > Add someone: name, Gmail address, role (Detailer or Owner), their bookings calendar, **Send the invite**. They get an email with the link and three steps (get an authenticator app, sign in with Google, scan the code). If the email can't go, the page says so and shows the link to send yourself. Each person's row has Resend invite (not set up yet), Reset code (lost phone) and Remove.
 
-- **Owner:** the team list and every tool (gift card lookup for now).
-- **Detailer:** their own page (a placeholder until My jobs and the guides are built).
+- **Owner:** everything (`docs/DETAILER-APP.md`).
+- **Detailer:** their own jobs, hours, tips and drives.
 
 The owner in `ADMIN_OWNER_EMAIL` is always on the list and can't be removed. If that owner loses their phone, another owner can reset the code; Google Authenticator and Microsoft Authenticator can back codes up to the person's account, and Duo Mobile has its own backup, so a new phone often keeps working.
 
@@ -38,12 +38,11 @@ Without the first three variables, `/api/admin` answers 503 and the page says th
 
 ## Files
 
-- `admin.html`, `js/admin.js` (reuses the vendored `js/qrcode.js` and the gift tool's `.gca` styles), `.adm-*` in `styles.css`.
+- `admin.html`, `js/admin.js` (sign-in; reuses the vendored `js/qrcode.js`), `team.css`.
 - `netlify/functions/admin.mjs` (one endpoint, an `action` per request) and `_admin.mjs` (codes, cookies, encryption, the Google check, the invite email).
 - `/api/admin` in `netlify.toml`; Google's sign-in script added to the report-only security policy.
 - Tests: `web/lib/admin-portal.test.ts` (RFC 6238 code values, forged and expired cookies, the full sign-in and invite flow, lockout, remove and reset).
 
 ## Not done yet
 
-- The gift card lookup still asks for its own key. Moving it behind this sign-in is the next step, then the Today screen.
 - Two owners adding people in the same second could overwrite each other's change (the list is one record). Fine for a team this size.
