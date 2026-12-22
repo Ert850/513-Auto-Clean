@@ -575,6 +575,33 @@
     }
   })();
 
+  /* Phones: the question form starts with what we need. The optional boxes
+     wait behind one line, and open by themselves when one is filled in or the
+     answer should come by email (Elijah, December 22). Runs after the
+     hand-off above, so nothing carried over is hidden. */
+  (function () {
+    var form = document.getElementById('inquiryForm');
+    if (!form || !window.matchMedia('(max-width: 699.98px)').matches) return;
+    var extra = ['q-condition', 'q-email', 'q-vehicle', 'q-zip'].map(function (id) { return document.getElementById(id); });
+    if (!extra.every(Boolean) || extra.some(function (f) { return f.value; })) return;
+    var ticks = form.querySelector('.inq-ticks');
+    if (!ticks) return;
+    extra.forEach(function (f) { f.closest('.field').classList.add('inq-extra'); });
+    form.classList.add('inq-short');
+    var more = document.createElement('button');
+    more.type = 'button';
+    more.className = 'inq-more';
+    more.textContent = 'Add your car, city or email (optional)';
+    ticks.parentNode.insertBefore(more, ticks);
+    function open() { form.classList.remove('inq-short'); more.remove(); }
+    more.addEventListener('click', function () { open(); extra[0].focus(); });
+    form.addEventListener('change', function (e) {
+      if (e.target.name === 'preferred_contact' && e.target.value === 'Email' && more.isConnected) { open(); extra[1].focus(); }
+    });
+    // The browser's autofill can fill a hidden box: show what would be sent.
+    form.addEventListener('input', function (e) { if (more.isConnected && extra.indexOf(e.target) >= 0) open(); });
+  })();
+
   /* ---------- Copy phone number ---------- */
   document.querySelectorAll('.phone-copy').forEach(function (btn) {
     var label = btn.querySelector('.copy-label');
