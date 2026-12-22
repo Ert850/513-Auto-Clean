@@ -6,7 +6,7 @@
  * Imperion audit), and checkDist() now fails the build on it. The city and
  * service pages were linked only from each other and from a "City guides"
  * list on Range & Travel, which had no place in that page's grid and would
- * have landed below "Get an exact quote".
+ * have landed below "See your exact price".
  *
  * Where the links go, all from config, published pages only (a draft is
  * never linked; publishing one is its "status" alone):

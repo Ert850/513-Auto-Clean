@@ -507,7 +507,21 @@
       e.preventDefault();
 
       var name = form.name.value.trim();
-      var phone = form.phone.value.trim();
+      // Get a quote asks for one way to reach them, a phone or an email.
+      var reach = form.reach ? form.reach.value.trim() : null;
+      if (reach !== null) {
+        var asEmail = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(reach);
+        var asPhone = !/[a-z@]/i.test(reach) && /^1?\d{10}$/.test(reach.replace(/\D/g, ''));
+        var gap = !name ? ['name', 'Please add your name.']
+          : !asEmail && !asPhone ? ['reach', 'Please add a 10 digit phone number or an email, so we can send your quote.']
+          : !form.message.value.trim() ? ['message', 'Tell us what your car needs, even one line.'] : null;
+        if (gap) {
+          showMsg('err', gap[1]);
+          form[gap[0]].focus();
+          return;
+        }
+      }
+      var phone = reach !== null ? reach : form.phone.value.trim();
       if (!name || !phone) {
         showMsg('err', 'Please add your name and phone so we can reach you.');
         (name ? form.phone : form.name).focus();
@@ -527,6 +541,10 @@
       // Tick boxes marked data-yesno are sent as "yes" or "no" under their
       // name, so the email says "SMS consent: no" instead of leaving it out.
       form.querySelectorAll('[data-yesno]').forEach(function (b) { fd.set(b.name, b.checked ? 'yes' : 'no'); });
+      if (reach !== null) {
+        fd.delete('reach');
+        fd.set(asEmail ? 'email' : 'phone', reach);
+      }
       var src = window.AC_SOURCE ? window.AC_SOURCE() : '';
       if (src) fd.append('source', src);
 

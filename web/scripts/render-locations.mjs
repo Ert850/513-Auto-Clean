@@ -15,6 +15,7 @@
  *   overlaps more than MAX_OVERLAP (word 5-grams, Jaccard).
  */
 import { pairPics, carouselHero } from "./split-hero.mjs";
+import { quoteBlock, quoteButton } from "./quote.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { root, loadLocations, loadServices, pageFile, overlap, contained, typedNumbers, configWords, mainText, placeNames, normalWords, reviewFromArea, jobInTown } from "./locations.mjs";
@@ -167,6 +168,7 @@ ${loc.reviews.map((r) => { const x = reviews.reviews.find((y) => y.author === r.
     H1: esc(loc.h1), SUB: esc(loc.sub), CTA_ATTRS: ctaAttrs,
     RATING: `${Number(reviews.rating).toFixed(1)} on Google (${reviews.count} reviews)`,
     TRUST: (loc.trust ?? ["UC student-owned", "Pay when it's done"]).map((t) => `          <li>${esc(t)}</li>`).join("\n"),
+    QUOTE_BTN: quoteButton(), QUOTE: quoteBlock(loc.name),
     HERO: carouselHero(loc.hero.pairs.map(pair)),
     WHAT_H2: esc(loc.whatH2 ?? "What we do there"),
     // Each published service page (SEO-COMPLIANCE.md R7); none while they're drafts.
@@ -232,6 +234,6 @@ const region = (file, name, body) => {
 region("sitemap.xml", "LOCATIONS", published.map((l) => `\n  <url>\n    <loc>${SITE}/${l.slug}</loc>\n    <changefreq>monthly</changefreq>\n    <priority>0.7</priority>\n  </url>`).join("") + "\n  ");
 // Range & Travel: each state's card lists its city guides (page-links.mjs).
 // Not a list after the tool: that had no place in its grid and landed below
-// "Get an exact quote" (docs/CITY-SERVICE-LINKS.md).
+// "See your exact price" (docs/CITY-SERVICE-LINKS.md).
 for (const st of STATES) region("service-area.html", `CITYGUIDES:${st}`, stateGuides(locs, st));
 console.log(`locations: ${locs.length} city pages (${published.length} published, ${locs.length - published.length} draft)`);

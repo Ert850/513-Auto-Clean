@@ -22,6 +22,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 const MODES = ["question", "quote"];
 const NEEDS = ["heading", "intro", "cardTitle", "cardSub", "subject", "button", "fineprint"];
 const QUOTE_NEEDS = ["success"];
+const QUICK_NEEDS = ["heading", "intro", "placeholder", "button", "fineprint", "success"];
 const CONSENT_NEEDS = ["smsBox", "marketingBox", "termsLine"];
 
 /** config/contact-form.json, checked: a mistake fails the build. */
@@ -36,6 +37,11 @@ export function loadContactForm(file = path.join(root, "config/contact-form.json
       if (typeof w?.[k] !== "string" || !w[k].trim()) {
         throw new Error(`config/contact-form.json: modes.${m}.${k} is missing`);
       }
+    }
+  }
+  for (const k of QUICK_NEEDS) {
+    if (typeof cfg.quick?.[k] !== "string" || !cfg.quick[k].trim()) {
+      throw new Error(`config/contact-form.json: quick.${k} is missing`);
     }
   }
   if (typeof cfg.onHomePage !== "boolean") {

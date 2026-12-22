@@ -35,6 +35,7 @@ import {
   arrivalQuery,
 } from "../../netlify/functions/_pricing.mjs";
 import { contactCard, contactHead, loadContactForm, bookPageConsent } from "./contact-form.mjs";
+import { quoteBlock } from "./quote.mjs";
 import { isPreviewBuild, loadServices, pageFile } from "./locations.mjs";
 import { addonGuide } from "./page-links.mjs";
 import { BOOK_PAGE } from "./book-links.mjs";
@@ -515,6 +516,7 @@ for (const f of PAGES) fs.writeFileSync(path.join(root, f), pages[f]);
   // On contact.html its title is the page's h1 and the rest h2s; on the home
   // page the hero is the h1, so every heading in the copy is one level down.
   const section = html.slice(a, b + "</section>".length).replace(/^<!-- CONTACT:(?:HEAD|CARD):(?:START|END) -->\n/gm, "")
+    .replace('<div class="wrap">', () => `<div class="wrap">\n    <div class="section-head">\n${contactHead(cfg)}    </div>`)
     .replace(/<(\/?)h([1-5])\b/g, (m, close, n) => `<${close}h${Number(n) + 1}`);
   let home = read("index.html");
   const hs = "<!-- CONTACT:SECTION:START -->\n";
@@ -631,8 +633,26 @@ ${cards.join("\n")}
 </section>`;
   const line = cfg.heroLine;
   if (typeof line !== "string" || !line) bad("heroLine is missing");
+  // The reviews shown in full, by the name on each (config: reviews).
+  const all = JSON.parse(read("data/reviews.json")).reviews;
+  const quotes = (cfg.reviews ?? []).map((who) => {
+    const r = all.find((x) => x.author === who);
+    if (!r || !r.text || r.rating < 5) bad(`reviews: "${who}" has no 5 star review with words in data/reviews.json`);
+    return r;
+  });
+  if (quotes.length < 1) bad("reviews must name at least one review");
+  const said = `<section class="said" id="said" aria-labelledby="saidH">
+  <div class="wrap">
+    <h2 id="saidH">What customers say</h2>
+    <div class="said-grid">
+${quotes.map((r, i) => `      <figure${i ? ' data-exp="home-reviews:three"' : ""}><span class="said-stars" role="img" aria-label="5 out of 5 stars">★★★★★</span><blockquote>${esc(r.text)}</blockquote><figcaption>${esc(r.author.trim().split(/\s+/)[0].replace(/^./, (c) => c.toUpperCase()))}, on Google</figcaption></figure>`).join("\n")}
+    </div>
+    <p class="said-more"><a href="about.html#reviews">Read every review</a></p>
+  </div>
+</section>`;
   let html = read("index.html");
   for (const [name, part] of [
+    ["REVIEWS", said + "\n"],
     ["SERVICES", body + "\n"],
     ["HEROLINE", `      <p class="hero-sub hero-sub2 reveal" data-d="2">${esc(line).replace(/'|&#39;/g, "&rsquo;")}</p>\n`],
     // One panel needs no tabs. The add-ons link that sat beside them goes under the packages.
@@ -653,6 +673,14 @@ ${cards.join("\n")}
     .filter((p) => p.mainGallery === false || (!homeExterior && p.services?.length && p.services.every((id) => outside.has(id)))).map((p) => p.slug);
   html = html.replace(/(<div class="ba-track" id="baGrid")(?: data-skip="[^"]*")?/, `$1${skip.length ? ` data-skip="${skip.join(" ")}"` : ""}`);
   fs.writeFileSync(path.join(root, "index.html"), html);
+}
+
+// "Get a quote" on the pages written by hand; the service and area pages get it from their templates (quote.mjs).
+for (const page of ["index.html", "service-area.html"]) {
+  const html = read(page), s = "<!-- QUOTE:START -->\n", e = "<!-- QUOTE:END -->";
+  const i = html.indexOf(s), j = html.indexOf(e);
+  if (i < 0 || j < 0) throw new Error(`render-site: QUOTE markers not found in ${page}`);
+  fs.writeFileSync(path.join(root, page), html.slice(0, i + s.length) + quoteBlock("") + "\n" + html.slice(j));
 }
 
 const count =

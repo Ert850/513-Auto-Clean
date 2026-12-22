@@ -7,10 +7,12 @@
     "showExterior: true or false, the switch for everything exterior on the HOME PAGE (Elijah, December 22: too cold for exteriors, probably back in March). false hides the exterior and paint correction buttons, the Interior/Exterior tabs, the exterior packages with Register interest, the interior + exterior offer and the headlight photos. true brings all of it back as it was. It changes nothing on other pages, in the booking form, or in the data search engines read. Nothing switches it by date.",
     "heroLine: the second line under the headline. The first, the student team line, is in index.html. Elijah kept both on December 22, with showExterior on or off.",
     "Photos come from Elijah's Drive folder \"03 Website\", resized into images/. Check every photo for plates, faces, house numbers and personal items first.",
+    "reviews: the Google reviews shown in full on the home page, by the name on the review (data/reviews.json). Pick ones that promise nothing we can't: none that says a stain came out completely.",
     "A mistake in this file fails the build."
   ],
   "showExterior": false,
   "heroLine": "We detail your car inside and out, at your home or work.",
+  "reviews": ["Bill Musolf", "julie kantor", "Devon Jones"],
   "title": "What does your car need?",
   "linkTo": "page",
   "buttons": [

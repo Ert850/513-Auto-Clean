@@ -19,6 +19,8 @@
  *   areas    footer place links: in-page on service-area.html, that page elsewhere
  *   detailing, cityguides  links to the published service and city pages (page-links.mjs; the same on every page)
  *   gift     the gift card link in the top bar, from config/gift-cards.json (every page; nothing when off)
+ *   giftnav, giftfoot  the same link in the menu and the footer (nothing when off)
+ *   barleft  the phone bar's first button: "Get a quote" where the page has the form, "Call us" elsewhere
  *   giftmenu the same link at the end of the phone menu (nothing when off)
  *   bookings, bookingsmenu  "Your bookings" in the footer and the phone menu (nothing while config/signin.json is off)
  *   locpill  the red "Cincinnati, OH" pill in the top bar, beside the phone: booking.html only
@@ -63,7 +65,13 @@ export function valuesFor(page, html) {
     // Not on the booking page: its top bar carries the location pill, and the two wrapped at 720 to 768 px.
     gift: page === "booking.html" ? "" : giftTopLink(viewAt(loadGiftCards())),
     // The phone menu too: under 355 px the top bar has no room for the link (validation pass 1).
-    giftmenu: loadGiftCards().mode === "off" ? "" : '\n  <a class="mm-link" href="gift-cards.html">Gift cards</a>',
+    giftnav: loadGiftCards().mode === "off" ? "" : '\n        <a href="gift-cards.html">Gift Cards</a>',
+    giftfoot: loadGiftCards().mode === "off" ? "" : '\n          <a href="gift-cards.html">Gift Cards</a>',
+    // The bar at the bottom of a phone: the page's own quote form where it has one, a call everywhere else.
+    barleft: /\bid="get-quote"/.test(html)
+      ? '<a class="mb-call" href="#get-quote" data-quote-link>Get a quote</a>'
+      : '<a class="mb-call" href="tel:+15132792915">Call us</a>',
+    giftmenu: loadGiftCards().mode === "off" ? "" : '\n  <a class="mm-link" href="gift-cards.html">Gift Cards</a>',
     bookings: signinFooterLink(),
     bookingsmenu: signinMenuLink(),
     locpill: page === "booking.html" ? '\n      <span class="loc-pill tb-loc"><i aria-hidden="true"></i>Cincinnati, OH</span>' : "",

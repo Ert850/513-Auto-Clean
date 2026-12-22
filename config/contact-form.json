@@ -7,6 +7,7 @@
     "Both wordings stay in this file. HTML is allowed in the text (links, &rsquo;). {phone} becomes the business number (config/business.json, or BUSINESS_PHONE in Netlify).",
     "humanLine: the small line under the question form (Elijah, December 22, 2026). True only while people write every answer: take it out before any automatic or AI answering is turned on.",
     "onHomePage: true puts a copy of the whole Contact section on the home page, between the reviews and the photos. Imperion asked for it for the number verification (November 13); off since November 27 (Emmett: the site is no longer part of the verification), so the home page is back to its November 12 order. One word brings it back.",
+    "quick: the short Get a quote form on the home page, the service pages and the area pages (Elijah, December 22, 2026). The same two optional boxes show on it.",
     "A mistake in this file fails the build."
   ],
   "mode": "question",
@@ -15,6 +16,14 @@
     "smsBox": "I consent to receive SMS notifications, alerts &amp; occasional marketing communication from 513 Auto Clean. Message frequency varies. Message &amp; data rates may apply. Text HELP to {phone} for assistance. You can reply STOP to unsubscribe at any time.",
     "marketingBox": "I want to receive news, feature updates, discounts &amp; offers from 513 Auto Clean.",
     "termsLine": "By continuing you agree to our <a href=\"terms.html\">Terms &amp; Conditions</a> and <a href=\"privacy.html\">Privacy Policy</a>."
+  },
+  "quick": {
+    "heading": "Not ready to book?",
+    "intro": "Tell us about your car and we&rsquo;ll send you a quote. A real person answers, usually the same day.",
+    "placeholder": "Your car, and anything you want cleaned up",
+    "button": "Get my quote",
+    "fineprint": "No payment and no commitment. We use your info to send your quote, and send anything else only if you tick those boxes.",
+    "success": "Thanks, your request is in. A real person will send your quote, usually the same day."
   },
   "modes": {
     "question": {

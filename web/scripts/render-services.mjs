@@ -16,6 +16,7 @@
  * steps or 3 questions, and a published page with fewer than 2 photo pairs.
  */
 import { carouselHero } from "./split-hero.mjs";
+import { quoteBlock, quoteButton } from "./quote.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { root, loadServices, loadLocations, pageFile, overlap, contained, typedNumbers, configWords, mainText, normalWords } from "./locations.mjs";
@@ -151,6 +152,7 @@ ${p.packages.map((id) => {
     CTA_ATTRS: ctaAttrs, PAGE_BOOK: ` data-page-book="${bookKind}:${esc(bookId)}"`,
     RATING: `${Number(reviews.rating).toFixed(1)} on Google (${reviews.count} reviews)`,
     TRUST: (p.trust ?? ["UC student-owned", "We come to you", "Pay when it's done"]).map((t) => `          <li>${esc(t)}</li>`).join("\n"),
+    QUOTE_BTN: quoteButton(), QUOTE: quoteBlock(p.name),
     HERO: hero, LEVELS: levels,
     HOW_H2: esc(p.howH2 ?? "How it works"),
     STEPS: p.steps.map((s) => `        <li>${esc(s)}</li>`).join("\n"),
