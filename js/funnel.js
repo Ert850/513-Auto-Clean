@@ -75,6 +75,8 @@
   function reset() {
     state = {
       step: 0,
+      // Past the first screen since the form opened (captureUnfinished).
+      moved: false,
       vehicles: [newVehicle()],
       active: 0,
       address: { line1: '', city: '', region: 'OH', zip: '' },
@@ -1123,6 +1125,7 @@
     clearPromoRate();
     holdOffer();
     if (onCheckout()) state.adding = false;
+    if (state.step) state.moved = true;
     // A checkout step is always drawn as the checkout page (a resumed draft
     // or an old quote link can land on Where or Time).
     if (onCheckout() && state.step !== LAST) state.step = LAST;
@@ -3684,6 +3687,15 @@
       '<b>This one runs across ' + plan.totalDays + ' days</b>' +
       '<span>' + esc(P.describePlan(plan)) + ' We come back each morning and ' +
       'the vehicle stays with you overnight.</span></div>';
+
+    if (state.lost) {
+      var after = found.filter(function (opt) { return opt.startMs > state.lost; })[0] || found[0];
+      if (after) takeNext(after.startMs);
+      else { state.lost = null; sayWhen('Someone just booked that time.'); }
+      // The next opening may have just been picked: Continue is ready.
+      if (onCheckout()) { el('bkNext').hidden = ckNextIdle(); ckGoState(false); }
+      renderTotal();
+    }
 
     if (!found.length) {
       box.innerHTML = head +
@@ -8600,7 +8612,8 @@
     try {
       // While Confirm is still sending, this is a booking, not an abandoned one.
       if (!P.isLive('checkoutFollowUp') || state.done || state.sending || state.noFollowUp) return;
-      if (state.step === 0) {
+      // Not when they are back on it from further on (Add a vehicle, Change).
+      if (state.step === 0 && !state.moved) {
         // Came back and left at once: the wait starts over.
         var was = lastCaptured().e;
         if (was && !state.hasBooked && !state.asking) toCapture({ contact: { email: was }, again: true });

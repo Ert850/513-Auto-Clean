@@ -166,3 +166,12 @@ After each merge:
 3. Don't pick a side of `web/legal.lock.json`. Run `npm run build`, then `npm run lock:legal` in `web/`, then build again.
 4. Read terms sections 3, 5, 7, 10 and 11 against the table.
 5. If any 2026-12-22 version has gone live by then, use a new date.
+
+## Fixes from the review of PR 20 (December 22)
+
+- **Leaving while adding a second vehicle was never captured.** Cause: `captureUnfinished` read "on the first screen" as "came back and left at once", but Add a vehicle and Change also go back to it. It now also needs `state.moved` to be false (never past the first screen since the form opened).
+- **A taken start on a job over several days stayed on "Finding the next opening."** Cause: `slotTaken()` leaves the choice to whoever paints the times, and `paintMultiDay` never took it up. It now picks the next start. A new way of painting times must handle `state.lost`.
+- **Exterior add-ons stayed shut after turning a phone sideways.** Cause: folded once at load, while the tappable heading exists only under 700 px. `script.js` now follows the width.
+- **The privacy policy denied that contact details are kept in the browser.** `ac-captured` holds them until the tab closes. The policy now says so (version still 2026-12-22, not live yet; lock rerun). **Elijah to read the new paragraph under cookies.**
+- **Opening and closing the form a few times used up the capture's limit of 4 a minute.** The "back" and "left again" messages have their own limit (30).
+- **To test:** Services at 390 wide, then 844, then back; add a second vehicle at the review and close the form; the privacy page's cookies section.

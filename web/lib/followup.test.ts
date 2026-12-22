@@ -121,6 +121,21 @@ describe("the unfinished-booking email, through the real store", () => {
     expect(toOwner(), "Elijah hears once").toHaveLength(1);
   });
 
+  it("quick opens and closes never use up the limit of the capture itself (review of PR 20)", async () => {
+    await leave("s@example.com");
+    const say = (more: Record<string, unknown>) => net.callFunction("cart-capture", { body: { contact: { email: "s@example.com" }, ...more } });
+    for (let i = 0; i < 5; i++) {
+      expect((await say({ reopened: true })).status).toBe(200);
+      expect((await say({ again: true })).status).toBe(200);
+    }
+    at(5 * MIN);
+    await run();
+    expect(toCustomers()).toHaveLength(1);
+    resetRateLimits();
+    for (let i = 0; i < 4; i++) await say({ name: "x" });
+    expect((await say({})).status, "a real capture is still limited").toBe(429);
+  });
+
   it("drops an email that is too late to make sense", async () => {
     await leave("s@example.com");
     at((FOLLOWUP.delayMinutes + FOLLOWUP.expireMinutes) * MIN + 1);

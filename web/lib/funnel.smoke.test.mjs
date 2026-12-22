@@ -1431,6 +1431,33 @@ describe("a day, then morning, afternoon or evening (owner, December 22)", () =>
     expect(env.lookup("bkTitle").textContent, "nothing was booked").toBe("Checkout");
   });
 
+  it("taken on a job over several days: the next start is picked there too (review of PR 20)", async () => {
+    let starts = [tue(9), tue(9, 7)];
+    const env = loadFunnel("", null, {
+      fetch: (url) => Promise.resolve(String(url).includes("send-confirmation")
+        ? { ok: false, status: 409, json: () => Promise.resolve({}) }
+        : { ok: false, status: 500, json: () => Promise.resolve({}) }),
+      patch: (P) => ({
+        ...P, fitsOneDay: () => false,
+        planDays: () => ({ ok: true, totalDays: 2, days: [] }), describePlan: () => "Two days.",
+        multiDayStillFits: () => true,
+        findMultiDayStarts: () => starts.map((ms) => ({ startMs: ms, days: [0, 1].map((d) => ({ startMs: ms + d * 86_400_000, endMs: ms + d * 86_400_000 + 8 * 3_600_000 })) })),
+      }),
+    });
+    timeStep(env); await settle();
+    click(env, { dataset: { slot: String(tue(9)) } });
+    await settle();
+    click(env, { id: "bkNext" }); await settle();
+    expect(agreeToReview(env)).toContain("bkPromo");
+    starts = [tue(9, 7)];
+    const now = Date.now;
+    Date.now = () => now() + 2000; // past the double-tap hold
+    try { click(env, { id: "bkNext" }); for (let i = 0; i < 5; i++) await settle(); } finally { Date.now = now; }
+    expect(slots(env), "the next start is already picked").toMatch(new RegExp(`class="bk-day on" data-slot="${tue(9, 7)}"`));
+    expect(env.lookup("bkNext").hidden).toBe(false);
+    expect(env.lookup("bkBody").innerHTML).not.toContain("Pick another one below");
+  });
+
   it("the old \"tell us when suits\" way out is gone", () => {
     const src = fs.readFileSync(path.join(ROOT, "js/funnel.js"), "utf8");
     for (const gone of ["Flexible on the time", "Not sure when, either", "data-prefday", "bkAskMode"]) expect(src).not.toContain(gone);
@@ -1754,8 +1781,8 @@ describe("booking remembers everything they tapped this visit (owner, December 2
 
 describe("what the form reports when someone leaves (December 21)", () => {
   /** Every /api/cart-capture body the form sends, in order. */
-  const watch = () => {
-    const env = loadFunnel();
+  const watch = (opts) => {
+    const env = loadFunnel("", null, opts);
     const sent = [];
     const reads = [];
     env.window.navigator.sendBeacon = (url, blob) => { reads.push(blob.text().then((t) => sent.push(JSON.parse(t)))); return url === "/api/cart-capture"; };
@@ -1780,6 +1807,23 @@ describe("what the form reports when someone leaves (December 21)", () => {
     expect(s.map((b) => (b.reopened ? "back" : b.again ? "left again" : "left"))).toEqual(["left", "back", "left again", "back", "left again"]);
     expect(s[0]).toMatchObject({ contact: { name: "Ada", email: "ada@example.com" }, noEmail: false });
     expect(s[1].contact).toEqual({ email: "ada@example.com" });
+  });
+
+  it("leaving on the size question after Add a vehicle still sends the picks (review of PR 20)", async () => {
+    const P0 = loadFunnel().window.ACPricing;
+    const ms = P0.localDayStart(Date.now() + 5 * 86_400_000, "America/New_York") + 13 * 3_600_000;
+    const { env, all } = watch({ patch: (P) => ({ ...P, pickerDays: (o) => P.pickerDays({ ...o, members: [{ id: "kris", starts: [ms] }] }) }) });
+    timeStep(env); await settle();
+    click(env, { dataset: { slot: String(ms), via: "part" } });
+    click(env, { id: "bkNext" }); await settle();
+    agreeToReview(env);
+    click(env, { id: "bkAddVeh" });
+    expect(env.lookup("bkTitle").textContent, "back on the first screen").not.toBe("Checkout");
+    env.window.ACFunnel.close();
+    const s = await all();
+    expect(s).toHaveLength(1);
+    expect(s[0]).toMatchObject({ contact: { name: "Ada", email: "ada@example.com" }, noEmail: false });
+    expect(s[0].summary).toContain("Basic Interior");
   });
 
   it("nothing starts again after a clear no", async () => {

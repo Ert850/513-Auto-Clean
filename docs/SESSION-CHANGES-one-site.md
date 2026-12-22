@@ -30,3 +30,9 @@ Everything unmerged, joined: booking (#20), team app (#21, with #18), service pa
 - `/api/ab` counts each thing once a request, slows an address down sooner, and stops at 300 of a thing a day.
 - If the live site can't say which tests are done, the build reads it from the live `js/config.js`, so past winners stay.
 - "Pause all tests" is now "Pause the queue": a test started by hand keeps running.
+
+## The PR 20 review fixes, and the reload loop (December 22, 2026)
+
+- **PR 20's five review fixes** (`docs/SESSION-CHANGES-dec21-booking.md`, "Fixes from the review of PR 20") are merged in. In the privacy policy, this branch's sentence about the anonymous counts stays and PR 20's paragraph about an unfinished booking is added; the lock is redone.
+- **`/admin` could reload forever** when a different person signed in on the same phone and the sign-in check answered slower than the job list. Cause: the "someone else signed in" answer reloaded the page but left the first person's saved day (`513-team-day`), so each reload opened as the first person again. `js/crew.js` now drops the saved day before reloading.
+- **To test:** sign in to `/admin` as one person, then as another on the same phone without signing out, on a slow connection. It should settle on the second person.

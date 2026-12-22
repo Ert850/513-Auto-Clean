@@ -381,7 +381,14 @@
 
   /* Phones: the exterior add-ons start folded (Elijah, December 22). */
   var addonFold = document.querySelector('.addon-fold');
-  if (addonFold && window.matchMedia('(max-width: 699.98px)').matches) addonFold.open = false;
+  if (addonFold) {
+    // Wider, the heading can't be tapped (styles.css), so turning the phone opens the list.
+    var addonMq = window.matchMedia('(max-width: 699.98px)');
+    var syncAddons = function () { addonFold.open = !addonMq.matches; };
+    syncAddons();
+    if (addonMq.addEventListener) addonMq.addEventListener('change', syncAddons);
+    else if (addonMq.addListener) addonMq.addListener(syncAddons);
+  }
 
   /* ---------- Before / after sliders ----------
      Exposed so js/gallery.js can bind the ones it injects from the manifest,

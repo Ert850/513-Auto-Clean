@@ -103,7 +103,7 @@ window.Team = (function () {
         let j; try { j = JSON.parse(x); } catch (e) { j = { error: 'failed', _odd: true }; }
         j._status = r.status;
         if (who === me && r.status === 401) lost();
-        if (who === me && j.error === 'wrong_person') location.reload(); // someone else signed in here, in another tab
+        if (who === me && j.error === 'wrong_person') { try { localStorage.removeItem(CACHE); } catch (e) { /* private mode */ } location.reload(); } // someone else signed in here: drop the saved day first, or it reloads forever
         return j;
       })).catch(() => ({ error: 'network', _status: 0 })).finally(() => clearTimeout(t));
   }
