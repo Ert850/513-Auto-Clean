@@ -1819,7 +1819,7 @@ function normalisePhone(raw) {
 var EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 var ADVICE_HOLD_MIN = 240;
 var ADVICE_NEXT = "We\u2019re looking forward to your detail. We\u2019ll give you an on-site inspection to see what your vehicle needs, and you can go forward or not, depending on what you think is the best fit for you and your family.";
-var ADVICE_DECLINE = "If you decide not to, you only pay the travel fee.";
+var ADVICE_DECLINE = "If you decide not to, you only pay the travel fee, plus tax.";
 function adviceNext(travel) {
   return travel.measured && travel.travelCents === 0 ? ADVICE_NEXT : `${ADVICE_NEXT} ${ADVICE_DECLINE}`;
 }

@@ -113,8 +113,8 @@ Asked by Elijah (owner) on December 21. Preview first; he approves the merge.
 
 ## Saying no, and the cancellation fee (December 22, fourth round)
 
-- **Help me decide:** "If you decide not to, you only pay the travel fee." now ends the message on the last step, the Done screen and the confirmation email (`adviceNext()` in `web/lib/pricing/wire.ts`). It is left off only when the measured drive is free. The card below it says "If you go forward, you pay once the detail is finished."
-- **Sales tax:** with no package the total bar is travel plus sales tax on it. Whether tax is owed when they say no is still open.
+- **Help me decide:** "If you decide not to, you only pay the travel fee, plus tax." now ends the message on the last step, the Done screen and the confirmation email (`adviceNext()` in `web/lib/pricing/wire.ts`). It is left off only when the measured drive is free. The card below it says "If you go forward, you pay once the detail is finished."
+- **Sales tax:** with no package the total bar is travel plus sales tax on it. Elijah, December 22: they owe the tax too when they say no, so the total stays as it is. **About** has his line about customers who come back ("Some", which the job records support).
 - **Terms, section 5:** charging a cancellation fee is our choice, it may be added to the next booking, and it is let go if there isn't one (`feeChoice()` in `web/scripts/render-legal.mjs`). Terms version 2026-12-22. The booking form's fee line, the FAQ and the emails don't contradict it, so they didn't change.
 - **West Price Hill draft:** Elijah approved the words and two photo pairs (`muddy-back-floor`, `rusty-wheel`). They are lined up to the same spot, at the end of the gallery and in the page's local jobs. The page stays a draft.
 - **To test:** Help me decide with a time, one address with a travel fee and one without; terms section 5 at 375.

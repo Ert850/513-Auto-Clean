@@ -478,7 +478,7 @@ describe("the booking funnel opens", () => {
     expect(last.length, "the last screen rendered nothing").toBeGreaterThan(200);
     expect(last, "what confirming does, and what happens on the day").toMatch(/Confirm below and your time is held|Confirm below to ask for this time/);
     expect(last, "Elijah's words, December 22").toContain("on-site inspection");
-    expect(last, "saying no costs the travel fee (Elijah, December 22)").toContain("If you decide not to, you only pay the travel fee.");
+    expect(last, "saying no costs the travel fee (Elijah, December 22)").toContain("If you decide not to, you only pay the travel fee, plus tax.");
     expect(last, "paying for a detail is only if they go forward").toContain("If you go forward, you pay once the detail is finished.");
     expect(last, "nothing about the open package").not.toContain("open question");
     expect(last, "the message comes before the questions").toMatch(/on-site inspection[\s\S]*Tell us about the vehicle/);
