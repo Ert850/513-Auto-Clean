@@ -30,3 +30,16 @@ Asked by Elijah (owner) on December 22. A local draft: nothing is live until Eli
 | `gift-cards.html` | Exterior packages in the "what it covers" list | Leave: a card is good for years |
 
 **Test on the preview:** the home page on a phone and a laptop: two service buttons, no tabs, three interior packages, no exterior wording. Then `true` on a preview build: all back.
+
+## 3. A simpler home page
+
+- **Why:** Elijah, December 22: closer to the simple page, "visually easier and less overwhelming".
+- **Phones, first screen:**
+  - Book Now is the one button. View Services and Contact Us are plain links under it (both stay, Emmett's November 28 choice).
+  - One line under the headline, not two. "We're a small UC student-owned team you can trust." moved to the Results section.
+  - The social icons left the top bar; they're in the footer. Phone number and Gift cards stay.
+  - Less empty space over the headline, so Book Now is fully on a 320 x 640 screen.
+- **All sizes:** the same one line, and the hours line under the service buttons is gone (it's in the booking section and the footer).
+- **Not touched:** the headline and its test (`hero-headline`, until December 24), every heading, the reviews, the packages and prices, the footer's area links, the title, description and structured data. Changing the lines around the headline would muddy the test, so don't merge this before it ends.
+
+**Test on the preview:** the home page at 320, 390 and 1440 px: Book Now goes to `/book`, View Services to `/services`, Contact Us to `/contact`. The gift card note still shows during the sale.

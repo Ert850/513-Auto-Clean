@@ -621,7 +621,6 @@ for (const f of PAGES) fs.writeFileSync(path.join(root, f), pages[f]);
     <div class="svc-pick-grid${cards.length === 2 ? " pk-two" : ""}">
 ${cards.join("\n")}
     </div>
-    <p class="svc-pick-more">Available 7 days a week, 6 AM to midnight</p>
   </div>
 </section>`;
   const line = cfg.heroLine?.[homeExterior ? "withExterior" : "interiorOnly"];
@@ -660,8 +659,8 @@ ${cards.join("\n")}
   const words = new RegExp(`(7 days a week, |7 days/week · )${T} to ${T}`, "g");
   const HOURS_STAMPS = [
     // [file, pattern, replacement, matches expected (the footer counts too)]
-    // the hero, the service buttons, the footer, and the copied Contact section when it's on (config/contact-form.json onHomePage)
-    ["index.html", words, `$1${hoursText()}`, loadContactForm().onHomePage ? 4 : 3],
+    // the booking section, the footer, and the copied Contact section when it's on (config/contact-form.json onHomePage)
+    ["index.html", words, `$1${hoursText()}`, loadContactForm().onHomePage ? 3 : 2],
     ["contact.html", words, `$1${hoursText()}`, 2],
     ["index.html", /("opens": ")[\d:]+(", "closes": ")[\d:]+(")/g, `$1${HOURS.opens}$2${HOURS.closes}$3`, 1],
   ];
