@@ -314,7 +314,7 @@ function faqPriceText() {
 
   return (
     `Packages start at ${money(cheapest)}. Pricing depends on the package, add-ons, ` +
-    `and travel distance, all confirmed before we book, with no surprise upsells. ` +
+    `travel distance, and the time you pick (early${DEFAULT_RULES.surcharge.weekendCents ? ", late, and weekend" : " and late"} starts can cost more), all confirmed before we book, with no surprise upsells. ` +
     `Book interior and exterior together and you save ${money(DEFAULT_RULES.comboDiscountCents)} automatically, ` +
     `and each vehicle after the first is ${DEFAULT_RULES.additionalVehicleDiscountBp / 100}% off when we detail them in one visit.`
   );

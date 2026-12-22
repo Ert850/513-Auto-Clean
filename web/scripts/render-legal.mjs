@@ -95,6 +95,16 @@ function credit() {
   return `<p>Credit from a reschedule is good for <strong>${days} days</strong> from the appointment you moved, and comes straight off the price of the new booking. If the new detail costs more, you pay the difference. If it costs less, we hold the rest for you for the remainder of the ${days} days.</p>`;
 }
 
+/** The fees that move the price (terms, section 3), from the pricing rules. */
+function priceFees() {
+  const s = R.surcharge;
+  const clock = (min) => `${(min / 60) % 12 || 12}${min < 720 ? "am" : "pm"}`;
+  const weekend = s.weekendCents
+    ? ` A start from Friday to Sunday adds $${s.weekendCents / 100}. The two never add up: you pay whichever is larger. Paint correction only starts on weekends, so it never pays the weekend fee.`
+    : "";
+  return `<p><strong>Early${s.weekendCents ? ", late and weekend" : " and late"} starts.</strong> A start before ${clock(s.earlyBeforeMinutes)} or from ${clock(s.lateFromMinutes)} usually adds ${pct(s.timeOfDayBp)} to the price of the detail.${weekend} Any fee is shown beside the time before you pick it, and in the total before you confirm.</p>`;
+}
+
 /* ======================================================================
    PRIVACY
    ====================================================================== */
@@ -275,6 +285,7 @@ const inline = { inline: true };
   s("EFFECTIVE", `Effective ${longDate(LEGAL.termsEffective)} &middot; Version ${LEGAL.termsEffective}`, inline);
   s("CONFIRMATION", copyFor("confirmation"), inline);
   s("TRAVEL_BASIS", copyFor("travelBasis"), inline);
+  s("PRICE_FEES", priceFees());
   s("PAYMENT_METHODS", copyFor("paymentMethods"), inline);
   s("WHO_CAN_BOOK", copyFor("whoCanBook"), inline);
   s("CARD_AT_BOOKING", copyFor("cardAtBooking"), inline);

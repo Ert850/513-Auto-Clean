@@ -541,9 +541,16 @@
     var backBtn = el('bkBack'), closeBtn = el('bkClose');
     if (head && backBtn.parentNode !== head) head.insertBefore(backBtn, head.firstChild);
     if (head && closeBtn.parentNode !== head) head.appendChild(closeBtn);
+    // On a phone the count stands in for tabs that do not fit (owner, December 22).
+    var before = STEPS.filter(function (st, i) { return !skipped(i) && !inCheckout(i); }).length;
+    var openTab = CK_TABS.map(function (t) { return t.secs.indexOf(openId) > -1; }).indexOf(true);
+    var at = !onCheckout() ? STEPS.filter(function (st, i) { return i < state.step && !skipped(i); }).length + 1
+      : openTab > -1 ? before + openTab + 1 : 0;
+    var count = at ? 'Step ' + at + ' of ' + (before + CK_TABS.length) : '';
     el('bkNav').innerHTML =
+      (count && !onCheckout() ? '<p class="bk-navstep"><b>' + count + '</b> ' + esc(step().tab) + '</p>' : '') +
       '<div class="bk-navgrp"><span class="bk-navgrp-l">Your detail</span><div class="bk-navgrp-t">' + build + '</div></div>' +
-      '<div class="bk-navgrp bk-navgrp-ck"><span class="bk-navgrp-l">Checkout</span><div class="bk-navgrp-t">' + ck + '</div></div>';
+      '<div class="bk-navgrp bk-navgrp-ck"><span class="bk-navgrp-l">Checkout' + (count ? '<span class="bk-navstep">, ' + count.toLowerCase() + '</span>' : '') + '</span><div class="bk-navgrp-t">' + ck + '</div></div>';
     root.querySelector('.bk-modal').classList.toggle('ck', onCheckout());
     root.querySelector('.bk-modal').classList.remove('is-done');
     if (onCheckout()) {
@@ -617,7 +624,8 @@
     for (var i = 0; i < state.step; i++) {
       if (folded || inCheckout(i) || skipped(i)) continue;
       var st = STEPS[i];
-      html += '<button type="button" class="bk-donerow" data-step="' + i + '">' +
+      // Two packages need the room of the picture on a phone.
+      html += '<button type="button" class="bk-donerow' + (st.id === 'package' && veh().packageIds.length > 1 ? ' two' : '') + '" data-step="' + i + '">' +
         '<span>' + esc(st.tab) + '</span>' + doneIcon(st.id) + '<b>' + esc((st.sum && st.sum()) || 'Not picked yet') + '</b><em>Change</em></button>';
     }
     var s = step();
@@ -3570,6 +3578,7 @@
           return 'Day ' + (i + 1) + ': ' +
             tzTime(d.startMs) + ' to ' + tzTime(d.endMs);
         }).join(' &middot; ') + '</span>' +
+        (feeText(opt.startMs) ? '<span class="bk-px fee">' + esc(priceWords(opt.startMs)) + '</span>' : '') +
         '</button>';
     });
 
@@ -3825,11 +3834,33 @@
     return c ? P.computeSurcharge(c, RULES.surcharge).timeOfDayBp : null;
   }
 
+  /** Help me decide has no price yet for the weekend fee to be worked out on, so it is named on its own. */
+  function adviceWeekend(ms) {
+    return state.advice && Boolean(RULES.surcharge.weekendCents) && feeCtx(ms).weekend && !timeFeeApplies(ms);
+  }
+
   /** "+$36", or "+20%" on the Help me decide path, where nothing is priced yet. */
   function feeText(ms) {
     var bp = surchargeBp(ms), d = feeOn(ms).cents;
+    if (adviceWeekend(ms)) return '+' + (bp ? bp / 100 + '% and ' : '') + $(RULES.surcharge.weekendCents);
     if (!bp && !d) return '';
     return '+' + (d > 0 ? $(d) : bp / 100 + '%');
+  }
+
+  /**
+   * What a whole day costs on top, for its button: nothing while any of its
+   * starts is at standard price, else the least of them ("from" when others
+   * that day cost more).
+   */
+  function dayFee(starts) {
+    var least = null, more = false;
+    for (var i = 0; i < starts.length; i++) {
+      if (!feeText(starts[i])) return '';
+      var fee = { text: feeText(starts[i]), by: feeOn(starts[i]).cents || surchargeBp(starts[i]) };
+      if (least && fee.by !== least.by) more = true;
+      if (!least || fee.by < least.by) least = fee;
+    }
+    return least ? (more ? 'from ' : '') + least.text : '';
   }
 
   /** "rush fee", "early start fee", "rush and late start fee". */
@@ -3838,7 +3869,7 @@
     if (needsPriority(ms)) parts.push('rush');
     // Named by noon, the same rule as the receipt line (quote.ts
     // surchargeLabel), so the picker and the receipt always agree.
-    if (feeOn(ms).weekend) parts.push('weekend');
+    if (feeOn(ms).weekend || adviceWeekend(ms)) parts.push('weekend');
     else if (timeFeeApplies(ms)) parts.push(localMin(ms) < 12 * 60 ? 'early start' : 'late start');
     return parts.join(' and ') + ' fee';
   }
@@ -4067,9 +4098,11 @@
       html += '<p class="bk-wk-none">Nothing open in the next two weeks for this detail.</p>';
     } else {
       html += '<h4 class="bk-dp-q">Pick a day</h4><div class="bk-dp-days">' + days.map(function (d) {
+        var fee = dayFee(P.DAY_PARTS.map(function (part) { return d.parts[part.id]; }).filter(Boolean));
         return '<button type="button" class="bk-dp-b' + (d === open ? ' on' : '') + '" data-pday="' + d.dayStart + '" aria-pressed="' + (d === open) +
-          '" aria-label="' + esc(tzDay(d.dayStart, { weekday: 'long', month: 'long', day: 'numeric' })) + '">' +
-          '<b>' + esc(tzDay(d.dayStart, { weekday: 'short' })) + '</b><span>' + esc(tzDay(d.dayStart, { month: 'short', day: 'numeric' })) + '</span></button>';
+          '" aria-label="' + esc(tzDay(d.dayStart, { weekday: 'long', month: 'long', day: 'numeric' }) + (fee ? ', ' + fee : '')) + '">' +
+          '<b>' + esc(tzDay(d.dayStart, { weekday: 'short' })) + '</b><span>' + esc(tzDay(d.dayStart, { month: 'short', day: 'numeric' })) + '</span>' +
+          (fee ? '<em>' + esc(fee) + '</em>' : '') + '</button>';
       }).join('') + '</div>';
     }
     if (open) {
@@ -4252,8 +4285,8 @@
       '<span><i class="bk-wk-key sug">' + STAR + '</i>Suggested</span>' +
       (narrow ? '' : '<span><i class="bk-wk-key no"></i>Not available</span>') +
       '<button type="button" class="bk-wk-feeq" id="bkFeeWhy" aria-expanded="false" aria-controls="bkFeeRules">When is there a fee?</button>' +
-      '<p class="bk-wk-rules" id="bkFeeRules" hidden>Some times cost a little more: ' + rushWords() +
-        '. When a time costs more, it says so in gold.</p>' +
+      '<p class="bk-wk-rules" id="bkFeeRules" hidden>' + feeRules() +
+        ' When a time costs more, it says so in gold.</p>' +
       '</div>' + weatherNote(calc);
 
     if (!week.openCount) {
@@ -4388,17 +4421,18 @@
     var html = '<div class="bk-wk-strip" role="tablist" aria-labelledby="bkWkTitle">';
     week.days.forEach(function (day, i) {
       var starts = dayStarts(day);
-      var std = starts.some(function (s) { return !surchargeBp(s.ms); });
+      var fee = dayFee(starts.map(function (s) { return s.ms; }));
+      var std = !fee;
       // Against what a free day could offer this job (owner, November 11).
       var fill = Math.max(12, Math.round(P.dayOpenShare(day, holdMinutes(), hasExterior()) * 100));
       var name = tzDay(day.dayStart + DAY / 2, { weekday: 'long', month: 'long', day: 'numeric' });
       html += '<button type="button" class="bk-wk-day' + (i === sel ? ' on' : '') + (day.past ? ' past' : '') +
         '" role="tab" aria-selected="' + (i === sel) + '" data-wkday="' + i + '" aria-label="' +
-        esc(name + ', ' + (starts.length ? starts.length + (starts.length === 1 ? ' time' : ' times') + ' open' : 'nothing open')) + '">' +
+        esc(name + ', ' + (starts.length ? starts.length + (starts.length === 1 ? ' time' : ' times') + ' open' : 'nothing open') + (fee ? ', ' + fee : '')) + '">' +
         '<b>' + tzDay(day.dayStart + DAY / 2, { weekday: 'short' }) + '</b><span>' + day.d + '</span>' +
         '<i class="bk-wk-bar' + (starts.length ? '' : ' no') + '" aria-hidden="true">' +
           (starts.length ? '<i class="' + (std ? 'ok' : 'fee') + '" style="width:' + fill + '%"></i>' : '') + '</i>' +
-        (day.rush ? '<em>Rush</em>' : '') +
+        (day.rush ? '<em>Rush</em>' : fee ? '<em>' + esc(fee.replace('from ', '')) + '</em>' : '') +
         '</button>';
     });
     return html + '</div>';
@@ -4897,11 +4931,19 @@
     return rushVal;
   }
 
-  /** "early or late starts, and times in the next 2 days", or without the rush when it is off. */
-  function rushWords() {
-    var n = rushWin().minLeadDays;
-    return 'early or late starts' + (RULES.surcharge.weekendCents ? ', Friday to Sunday' : '') +
-      (n === 1 ? ', and times today' : n > 1 ? ', and times in the next ' + n + ' days' : '');
+  /**
+   * When a time costs more, in one or two plain sentences. The rush is left
+   * out when it is off, and the weekend fee for paint correction, which only
+   * starts on weekends and never pays it.
+   */
+  function feeRules() {
+    var n = rushWin().minLeadDays, wk = hasCorrection() ? 0 : RULES.surcharge.weekendCents;
+    var list = ['early or late starts'];
+    if (wk) list.push('any start from Friday to Sunday (' + $(wk) + ')');
+    if (n > 0) list.push(n === 1 ? 'times today' : 'times in the next ' + n + ' days');
+    return 'Some times cost a little more: ' +
+      (list.length > 2 ? list.slice(0, -1).join(', ') + ', and ' + list[list.length - 1] : list.join(' and ')) + '.' +
+      (wk ? ' An early or late start on a weekend pays the larger of those two fees, never both.' : '');
   }
 
   /**

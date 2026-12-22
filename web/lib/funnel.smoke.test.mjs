@@ -17,6 +17,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { beforeAll, describe, expect, it } from "vitest";
+import { priceFromWire } from "../../netlify/functions/_pricing.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
@@ -1389,6 +1390,128 @@ describe("a day, then morning, afternoon or evening (owner, December 22)", () =>
   it("the old \"tell us when suits\" way out is gone", () => {
     const src = fs.readFileSync(path.join(ROOT, "js/funnel.js"), "utf8");
     for (const gone of ["Flexible on the time", "Not sure when, either", "data-prefday", "bkAskMode"]) expect(src).not.toContain(gone);
+  });
+});
+
+describe("the Friday to Sunday fee: the server charges what the page shows (owner, December 22)", () => {
+  const TZ = "America/New_York";
+  const P0 = loadFunnel().window.ACPricing;
+  /** The next such weekday far enough out for no rush fee and any lead time, `hour` o'clock. */
+  const on = (weekday, hour) => {
+    let d = P0.localDayStart(Date.now() + 16 * 86_400_000, TZ) + 12 * 3_600_000;
+    while (new Intl.DateTimeFormat("en-US", { timeZone: TZ, weekday: "short" }).format(d) !== weekday) d += 86_400_000;
+    return P0.localDayStart(d, TZ) + hour * 3_600_000;
+  };
+  const promo = JSON.parse(fs.readFileSync(path.join(ROOT, "config/promo-codes.json"), "utf8")).codes.map((c) => c.code).find((c) => P0.findPromo(c).promo) || "";
+  /** Books `vehicle` at `ms` and gives back every price shown on the way, and what the server charges. */
+  const book = async (vehicle, ms, promoCode = "") => {
+    const sent = [];
+    const m = new Map([["ac-picks", JSON.stringify({ at: Date.now(), extrasSeen: true, promoCode, vehicles: [{ addons: [], ...vehicle }] })]]);
+    const env = loadFunnel("", null, {
+      session: { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) },
+      fetch: (url, o) => {
+        if (String(url).includes("send-confirmation")) sent.push(JSON.parse(o.body));
+        return Promise.resolve({ ok: false, status: 500, json: () => Promise.resolve({}) });
+      },
+      patch: (P) => ({ ...P, pickerDays: (o) => P.pickerDays({ ...o, members: [{ id: "kris", starts: [ms] }] }) }),
+    });
+    env.window.ACFunnel.open();
+    startDetails(env); click(env, { id: "bkNext" }); toTime(env); await settle();
+    const day = P0.localDayStart(ms, TZ);
+    const dayButton = new RegExp(`data-pday="${day}"[^>]*>(.*?)</button>`).exec(env.lookup("bkSlots").innerHTML)[1];
+    click(env, { dataset: { pday: String(day) } });
+    const part = new RegExp(`data-slot="${ms}"[^>]*>(.*?)</button>`).exec(env.lookup("bkSlots").innerHTML)[1];
+    click(env, { dataset: { slot: String(ms), via: "part" } });
+    const card = env.lookup("bkSlots").innerHTML;
+    click(env, { id: "bkNext" }); await settle();
+    const review = agreeToReview(env);
+    const now = Date.now; Date.now = () => now() + 2000;
+    try { click(env, { id: "bkNext" }); for (let i = 0; i < 6; i++) await settle(); } finally { Date.now = now; }
+    expect(sent.length, "the booking was sent").toBeGreaterThan(0);
+    const server = priceFromWire(sent[0].cart);
+    const fee = server.lines.find((l) => l.kind === "surcharge" || /fee/.test(l.label));
+    const total = "$" + (server.totalCents / 100).toLocaleString("en-US", { minimumFractionDigits: server.totalCents % 100 ? 2 : 0 });
+    expect(card, "the chosen time shows the server's total").toContain("<strong>" + total + "</strong> in total");
+    expect(review, "so does the review").toContain(total);
+    return { dayButton, part, card, review, server, fee };
+  };
+  const basic = { size: "small", intent: "interior", packageIds: ["basic-interior"] };
+  const cheap = { size: "small", intent: "exterior", packageIds: ["express-exterior"] };
+
+  it("Saturday noon: $20 on the day, the part, the chosen time, the review and the bill, taxed once", async () => {
+    const b = await book(basic, on("Sat", 13));
+    expect(b.dayButton).toContain("<em>+$20</em>");
+    expect(b.part).toContain("<em>+$20 weekend fee</em>");
+    expect(b.card).toContain("with the $20 weekend fee in it");
+    expect(b.review).toContain("Weekend fee, Friday to Sunday");
+    expect(b.fee).toMatchObject({ label: "Weekend fee, Friday to Sunday", amountCents: 2000 });
+    const tax = b.server.lines.find((l) => /tax/i.test(l.label)), rest = b.server.lines.filter((l) => l !== tax).reduce((s, l) => s + l.amountCents, 0);
+    expect(tax.amountCents).toBe(Math.round(rest * parseFloat(/([\d.]+)%/.exec(tax.label)[1]) / 100));
+  });
+
+  it("Saturday evening: whichever is larger, never both", async () => {
+    const late = await book(basic, on("Sat", 18));
+    expect(late.fee).toMatchObject({ label: "Late start fee (20%)", amountCents: P0.findPackage("basic-interior").priceCents / 5 });
+    expect(late.part).toContain("late start fee");
+    expect(late.review).not.toContain("Weekend fee");
+  });
+
+  it("a small job on a Friday evening pays the $20, not the smaller 20%", async () => {
+    expect(P0.findPackage("express-exterior").priceCents / 5).toBeLessThan(2000);
+    // Exterior work may be paused for the cold, so the server alone is asked.
+    const cart = { vehicles: [{ sizeId: "small", packageIds: cheap.packageIds, addons: [] }], zip: "45220", slot: on("Fri", 18) };
+    expect(priceFromWire(cart).lines.filter((l) => /fee/i.test(l.label)).map((l) => l.amountCents)).toEqual([2000]);
+  });
+
+  it("a weekday has none", async () => {
+    const b = await book(basic, on("Tue", 13));
+    expect(b.fee).toBeUndefined();
+    expect(b.dayButton + b.part + b.card).not.toMatch(/fee|\+\$/);
+  });
+
+  it.runIf(promo)("a promo code comes off the detail, not off the fee", async () => {
+    const plain = await book(basic, on("Sun", 13)), b = await book(basic, on("Sun", 13), promo);
+    expect(b.server.totalCents).toBeLessThan(plain.server.totalCents);
+    expect(b.fee.amountCents).toBe(2000);
+  });
+
+  it("paint correction, which only starts on weekends, never pays it", async () => {
+    const pkg = "showroom-exterior", tier = P0.CORRECTION_TIERS[0].id;
+    const b = { vehicles: [{ sizeId: "small", packageIds: [pkg], addons: [], correction: { tierId: tier, coatingId: P0.COATING_TERMS[0].id } }], zip: "45220", slot: on("Sat", 10) };
+    expect(priceFromWire(b).lines.some((l) => /fee/i.test(l.label))).toBe(false);
+    expect(priceFromWire({ ...b, vehicles: [...b.vehicles, { sizeId: "small", packageIds: ["basic-interior"], addons: [] }] }).lines.some((l) => /fee/i.test(l.label)), "nor does a second vehicle booked with it").toBe(false);
+  });
+});
+
+describe("a phone shows the step count instead of eight tabs (owner, December 22)", () => {
+  it("counts through the checkout, and only what applies", () => {
+    const env = loadFunnel();
+    const nav = () => env.lookup("bkNav").innerHTML;
+    env.window.ACFunnel.open();
+    expect(nav()).toContain("<b>Step 1 of 8</b> Vehicle");
+    startDetails(env);
+    click(env, { dataset: { size: "small" } });
+    expect(nav()).toContain("<b>Step 2 of 8</b> Service");
+    click(env, { dataset: { intent: "interior" } });
+    click(env, { dataset: { pkg: "basic-interior", cat: "interior" } });
+    expect(nav()).toContain("<b>Step 4 of 8</b> Extras");
+    click(env, { id: "bkNext" });
+    expect(nav()).toContain("Checkout<span class=\"bk-navstep\">, step 5 of 8</span>");
+  });
+  it("a size tapped on /book is not asked again after name and email", () => {
+    let node;
+    const env = loadFunnel("", null, { sizeCard: (d) => (node ??= d.createElement("div")) });
+    const tap = { getAttribute: (k) => (k === "data-size" ? "medium" : null), hasAttribute: (k) => k === "data-size" };
+    env.lookup("bookFunnel").hidden = true;
+    node.getAttribute = () => "";
+    node._on.click.forEach((fn) => fn({ target: { closest: () => tap } }));
+    const body = () => env.lookup("bkBody").innerHTML;
+    expect(body()).toContain("bkStartName");
+    expect(body()).not.toContain('data-size="');
+    startDetails(env);
+    click(env, { id: "bkNext" });
+    expect(body(), "straight to the service").toContain('data-intent="interior"');
+    expect(body()).not.toContain('data-size="');
   });
 });
 
