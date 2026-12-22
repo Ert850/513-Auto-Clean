@@ -118,3 +118,9 @@ Asked by Elijah (owner) on December 21. Preview first; he approves the merge.
 - **Terms, section 5:** charging a cancellation fee is our choice, it may be added to the next booking, and it is let go if there isn't one (`feeChoice()` in `web/scripts/render-legal.mjs`). Terms version 2026-12-22. The booking form's fee line, the FAQ and the emails don't contradict it, so they didn't change.
 - **West Price Hill draft:** Elijah approved the words and two photo pairs (`muddy-back-floor`, `rusty-wheel`). They are lined up to the same spot, at the end of the gallery and in the page's local jobs. The page stays a draft.
 - **To test:** Help me decide with a time, one address with a travel fee and one without; terms section 5 at 375.
+
+## Steam and ozone back to the live words (December 22, fifth round)
+
+- **Elijah: the live steam section converts well, keep it.** The steam and ozone wording in the catalog is the live site's again, which undoes that part of the third round. The two FAQ answers on steam and ozone are gone. His other approved changes stay (scrub, light stain extraction, the insurance answer).
+- **Not settled:** which words the facts support ("sanitized", "kills bacteria on contact", "leaves nothing behind"). He is choosing from a sourced list; a terms note alone can't fix an unproven claim.
+- **To test:** Services, both "How it works" texts, and the FAQ, at 375 and 1440.

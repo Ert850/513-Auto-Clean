@@ -116,8 +116,8 @@ var PACKAGES = [
     name: "Full Interior",
     category: "interior",
     tagline: "A deep, top to bottom detail that makes it feel new again.",
-    note: "Everything in Basic, then the deep work: engrained particles pulled out of the carpet, upholstery scrubbed, minor stains treated and reduced, mats washed and dressed, leather conditioned, glass and door jambs cleaned, and every crevice brush detailed. It does NOT guarantee a stain comes out completely, steam the whole vehicle, or remove the seats to get underneath them. Most engrained fibers and pet hair come out at this level, but the truly stubborn ones woven deep into the carpet backing need the individual fiber lifting in Showroom Ready Restoration. Deep set stains want the Stain Treatment extra and lingering smells want the Ozone Odor Reset.",
-    notIncluded: ["Every set-in stain gone completely: some only fade", "Steaming the whole vehicle", "Taking the seats out to clean underneath"],
+    note: "Everything in Basic, then the deep work: engrained particles pulled out of the carpet, upholstery scrubbed, minor stains treated and reduced, mats washed and dressed, leather conditioned, glass and door jambs cleaned, and every crevice brush detailed. It does NOT guarantee a stain comes out completely, steam sanitize the whole vehicle, or remove the seats to get underneath them. Most engrained fibers and pet hair come out at this level, but the truly stubborn ones woven deep into the carpet backing need the individual fiber lifting in Showroom Ready Restoration. Deep set stains want the Stain Treatment extra and lingering smells want the Ozone Odor Reset.",
+    notIncluded: ["Every set-in stain gone completely: some only fade", "Steam sanitizing the whole vehicle", "Taking the seats out to clean underneath"],
     tip: "Deep stains or smells? Add a Stain Treatment or the Ozone Odor Reset. The most stubborn pet hair needs Showroom Ready Restoration.",
     priceCents: 23500,
     durationMin: 240,
@@ -134,8 +134,8 @@ var PACKAGES = [
     slug: "full-steam-interior",
     name: "Full Interior + Steam",
     category: "interior",
-    tagline: "Full Interior with the whole cabin steamed.",
-    note: "Everything in Full Interior, then the whole cabin steamed: every safe surface scrubbed with a steamer, including vents, seams and seat rails that are hard to reach with a cloth. Steam generally helps with grease and built-up grime, because the heat softens it so it wipes away more easily. Light stain extraction is included, for stains near the surface. It does NOT guarantee a stain comes out completely or repair damage. Set-in stains that have soaked into the padding want the Deep stain treatment extra, and lingering smells want the Ozone Odor Reset.",
+    tagline: "Full Interior with the whole cabin steam sanitized.",
+    note: "Everything in Full Interior, then the whole vehicle steamed: every safe surface sanitized and scrubbed with heat rather than chemicals, into the vents, seams and seat rails that no cloth reaches. Light stain extraction is included, for stains near the surface. The heat kills bacteria on contact and everything dries in minutes. It does NOT guarantee a stain comes out completely or repair damage. Set-in stains that have soaked into the padding want the Deep stain treatment extra, and lingering smells want the Ozone Odor Reset.",
     notIncluded: ["Every stain gone completely: stains usually improve more than with Full Interior, but some still only fade", "Repairing tears, burns or worn out material"],
     tip: "Deep stains or smells? Add the Deep stain treatment or the Ozone Odor Reset.",
     priceCents: 31500,
@@ -330,8 +330,8 @@ var ADDONS = [
     name: "Full Vehicle Steam Treatment",
     scope: "interior",
     icon: "steam",
-    description: "Every safe surface in the car scrubbed with a steamer.",
-    note: "Steam generally helps with grease and built-up grime. The idea is that the heat softens it, so it wipes away more easily, including in vents, seams and seat rails that are hard to reach with a cloth. How much it helps depends on the surface and the grime.",
+    description: "Every safe surface sanitized and scrubbed with a steamer.",
+    note: "Steam cleans with heat rather than chemicals. It softens grease and grime so it wipes off instead of being scrubbed at, gets into vents, seams and seat rails that no cloth reaches, and the heat kills bacteria on contact. Everything dries in minutes because there is very little water involved.",
     // $80 with Full Interior (Full + Steam $305 at today's $225), $115 on any
     // other package (Elijah, November 13).
     tiers: [{ id: "std", label: "Full vehicle", priceCents: 11500, withPackage: { "full-interior": 8e3 }, durationMin: 90 }],
@@ -353,7 +353,7 @@ var ADDONS = [
     scope: "interior",
     icon: "restore",
     description: "Everything in Full, taken as far as an interior goes.",
-    note: "The whole cabin steamed, engrained fibers lifted out individually rather than vacuumed at, floor mats given a water resistant treatment, and a ceramic coating on the trim and on the interior metal and paint so it stays this way. It does NOT repair damage: tears, burns, cracked trim and worn out material stay as they are. It makes everything that is there as good as it can get.",
+    note: "The whole cabin steamed and sanitized, engrained fibers lifted out individually rather than vacuumed at, floor mats given a water resistant treatment, and a ceramic coating on the trim and on the interior metal and paint so it stays this way. It does NOT repair damage: tears, burns, cracked trim and worn out material stay as they are. It makes everything that is there as good as it can get.",
     tiers: [
       {
         id: "std",
@@ -375,7 +375,7 @@ var ADDONS = [
     scope: "interior",
     icon: "molecule",
     description: "An ozone treatment for smells that linger, run after the source is cleaned.",
-    note: "Ozone tends to help with smells that stay after the car is clean, like smoke. It is a gas, and the idea is that it reacts with what is causing the smell, including in places we can't wipe. How much it helps depends on the smell and how long it has set in. It has to be paired with a stain treatment, or with a Full Interior or above, because ozone cannot remove what is still soaked into the fabric.",
+    note: "A generator converts the oxygen in the air (O2) into ozone (O3). That extra atom is unstable, so it breaks away and oxidizes odor molecules, bacteria and smoke residue on contact. Because it works as a gas it reaches the vents, headliner and seat foam that wiping cannot. It then reverts to ordinary oxygen and leaves nothing behind. The vehicle is sealed while it runs and aired out afterwards. How much it helps depends on the smell and how long it has set in. It has to be paired with a stain treatment, or with a Full Interior or above, because ozone cannot remove what is still soaked into the fabric.",
     tiers: [{ id: "std", label: "Ozone treatment", priceCents: 5e3, durationMin: 60 }],
     // Ozone attacks what is left in the air and the plastics. Running it over
     // material that has not been extracted first mostly wastes the customer's
