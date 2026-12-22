@@ -15,7 +15,7 @@
 <link rel="manifest" href="manifest.webmanifest" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link rel="stylesheet" href="styles.css?v=82eac56e83" />
+<link rel="stylesheet" href="styles.css?v=9fc9063707" />
 <!-- CHROME:HEAD:START -->
 <!-- Public configuration and third party loaders live in js/, not inline,
      so the Content-Security-Policy can forbid inline scripts outright.
@@ -134,19 +134,6 @@
       <div class="bp-info">
         <h1>Book an appointment</h1>
         <p class="bp-lead">Pick your vehicle, service and time. You see the price before you book.</p>
-        <ul class="bp-areas" aria-label="Where we detail">
-<!-- BOOKPAGE:AREAS:START -->
-          <li><a href="service-area.html#area-oh">Cincinnati, OH</a></li>
-          <li><a href="service-area.html#area-ky">Northern Kentucky</a></li>
-          <li><a href="service-area.html#area-in">Southeast Indiana</a></li>
-          <li><a href="service-area.html#area-oh">West Chester / Mason</a></li>
-          <li><a href="service-area.html#area-ky">Florence / Covington</a></li>
-<!-- BOOKPAGE:AREAS:END -->
-        </ul>
-        <dl class="bp-contact">
-          <dt>Phone</dt><dd><a href="tel:+15132792915">(513) 279-2915</a></dd>
-          <dt>Email</dt><dd><a href="mailto:513autoclean@gmail.com">513autoclean@gmail.com</a></dd>
-        </dl>
       </div>
       <div class="bp-right">
       <div class="bp-step">
@@ -163,6 +150,22 @@
         <p class="inq-terms">By continuing you agree to our <a href="terms.html">Terms &amp; Conditions</a> and <a href="privacy.html">Privacy Policy</a>.</p>
       </div>
 <!-- BOOKPAGE:CONSENT:END -->
+      </div>
+      <!-- After the size step: on a phone it comes last (Elijah, December 22); on a laptop CSS keeps it under the title. -->
+      <div class="bp-more">
+        <ul class="bp-areas" aria-label="Where we detail">
+<!-- BOOKPAGE:AREAS:START -->
+          <li><a href="service-area.html#area-oh">Cincinnati, OH</a></li>
+          <li><a href="service-area.html#area-ky">Northern Kentucky</a></li>
+          <li><a href="service-area.html#area-in">Southeast Indiana</a></li>
+          <li><a href="service-area.html#area-oh">West Chester / Mason</a></li>
+          <li><a href="service-area.html#area-ky">Florence / Covington</a></li>
+<!-- BOOKPAGE:AREAS:END -->
+        </ul>
+        <dl class="bp-contact">
+          <dt>Phone</dt><dd><a href="tel:+15132792915">(513) 279-2915</a></dd>
+          <dt>Email</dt><dd><a href="mailto:513autoclean@gmail.com">513autoclean@gmail.com</a></dd>
+        </dl>
       </div>
     </div>
   </div>
@@ -242,7 +245,7 @@
      booking form and before any page script that prices (travel.js). -->
 <script src="js/pricing.bundle.js?v=4d63278a97" defer></script>
 <script src="js/funnel.js?v=8965bea891" defer></script>
-<script src="script.js?v=d82d46f98a" defer></script>
+<script src="script.js?v=f987ca7d28" defer></script>
 <!-- CHROME:SCRIPTS:END -->
 </body>
 </html>

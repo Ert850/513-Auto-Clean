@@ -165,6 +165,14 @@ section { padding-block: clamp(40px, 5vw, 72px); position: relative; }
 .topbar .tb-phone svg { width: 14px; height: 14px; color: var(--red-bright); }
 .topbar .tb-socials { display: flex; gap: 1rem; }
 .topbar .tb-socials svg { width: 15px; height: 15px; }
+/* Phones: the icons look the same, but each one's tap area fills the bar's
+   height and the gap beside it (Elijah, December 22: easy to tap). */
+@media (max-width: 559.98px) {
+  .topbar .tb-socials { align-self: stretch; }
+  .topbar .tb-socials a { position: relative; display: block; align-self: center; }
+  .topbar .tb-socials a::after { content: ""; position: absolute; left: -.5rem; right: -.5rem; top: 50%; height: 40px; transform: translateY(-50%); }
+  .topbar .tb-socials a:last-child::after { right: -1.2rem; }
+}
 .tb-hide { display: none; }
 
 /* ============================================================
@@ -336,11 +344,17 @@ section { padding-block: clamp(40px, 5vw, 72px); position: relative; }
 .svc-pick .pk::before { content: ""; position: absolute; inset: 0; z-index: 1; background: linear-gradient(180deg, rgba(11,14,19,0) 40%, rgba(11,14,19,.82)); }
 .svc-pick .pk-l { position: absolute; left: 14px; right: 14px; bottom: 12px; z-index: 2; display: flex; justify-content: space-between; align-items: flex-end; gap: 8px; font-weight: 800; font-size: clamp(1rem, 1.5vw, 1.2rem); line-height: 1.15; }
 .svc-pick .pk-l i { font-style: normal; font-size: 1.2em; }
-.svc-pick-more { margin: 16px 0 0; font-size: .95rem; color: var(--text-soft); }
 @media (max-width: 819.98px) {
   .svc-pick-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .svc-pick .pk { aspect-ratio: 1 / 1; }
 }
+
+/* Two buttons (config/home-services.json showExterior false): side by side at every width. */
+.svc-pick-grid.pk-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 820px) { .svc-pick .pk-two .pk { aspect-ratio: 5 / 2; } }
+.svc-addons-more { margin: 1.1rem 0 0; text-align: center; }
+/* No tabs above the cards: room for the Most Popular tag on the middle one. */
+@media (min-width: 720px) { body > #services .section-head:has(+ .svc-panel) { margin-bottom: 44px; } }
 
 /* Google reviews badge */
 .g-badge {
@@ -514,6 +528,14 @@ section { padding-block: clamp(40px, 5vw, 72px); position: relative; }
 .promises { display: grid; gap: .7rem; margin: 1.6rem 0 2rem; }
 .promise { display: flex; gap: .7rem; align-items: flex-start; font-weight: 600; color: var(--text); }
 .promise svg { width: 22px; height: 22px; color: var(--red-deep); flex-shrink: 0; margin-top: .1rem; }
+.about-cta { display: flex; flex-wrap: wrap; gap: .7rem; }
+/* Phones: one main button (Elijah kept this part of the simpler page, December 22). */
+@media (max-width: 559.98px) {
+  .about-cta { flex-direction: column; }
+  .about-cta .btn { justify-content: center; }
+  .about-cta .btn-ink { background: var(--red); border-color: var(--red); font-size: 1.1rem; }
+  .about-cta .btn-ghost { padding: .5rem; background: none; border: 0; box-shadow: none; text-decoration: underline; text-underline-offset: .25em; }
+}
 
 /* ============================================================
    GALLERY
@@ -770,6 +792,17 @@ main > .areas:first-child .section-head { margin-bottom: 18px; }
 
 .areas .area-note { margin-top: 1.6rem; text-align: center; color: var(--text-soft); font-size: .95rem; }
 .areas .area-note b { color: var(--red-deep); }
+/* Phones (Elijah, December 22): a shorter map, one main button, and no
+   right-click tips on a screen with no right click. */
+@media (max-width: 699.98px) {
+  .at-canvas { height: 260px; }
+  .at-zoomhint { display: none; }
+  .at-pinhint { text-align: center; margin: 0; }
+  .at-extra { display: flex; flex-direction: column; }
+  .at-extra .btn[href] { order: -1; margin-bottom: .9rem; background: var(--red); border-color: var(--red); box-shadow: none; color: #fff; }
+  .at-extra .at-pin { padding: .4rem 0; background: none; border: 0; box-shadow: none; text-decoration: underline; text-underline-offset: .25em; }
+  .areas .area-note { margin-top: .8rem; }
+}
 
 /* ============================================================
    FAQ
@@ -891,6 +924,16 @@ main > .areas:first-child .section-head { margin-bottom: 18px; }
 .mobile-bar a svg { width: 19px; height: 19px; }
 .mobile-bar .mb-call { background: var(--ink); color: #fff; }
 .mobile-bar .mb-quote { background: linear-gradient(135deg, var(--red), var(--red-deep)); color: #ffffff; }
+/* Phones: the two link lists side by side, about 400 px less footer (Elijah,
+   December 22). Every link stays. */
+@media (max-width: 559.98px) {
+  .footer { padding-top: 36px; }
+  .footer-grid { grid-template-columns: 1fr 1fr; gap: 1.8rem 1.2rem; margin-bottom: 1.8rem; }
+  .footer-grid > :first-child, .footer-grid > :last-child { grid-column: 1 / -1; }
+  .footer .f-about { max-width: none; margin-top: .8rem; }
+  .footer h2 { margin-bottom: .8rem; }
+}
+
 /* Room under the footer for the fixed bar (58 px), wherever the bar can show:
    at the bottom of a page it covered the Privacy, Terms and Cancellation links. */
 .footer { padding-bottom: calc(2rem + 58px); }
@@ -1043,6 +1086,18 @@ html.scrolling-fast .reveal { transition: none; transition-delay: 0s; }
   .contact-info > .eyebrow { justify-self: start; }
   .contact-grid > .book-cta { order: 1; margin-bottom: 2.5rem; }
   .contact-info > .contact-quick, .contact-info > .contact-hours { order: 2; }
+}
+/* Phones: call, text and email as three small buttons in one row (Elijah,
+   December 22). The number is in the top bar and the footer, and stays here
+   for screen readers. */
+@media (max-width: 559.98px) {
+  .contact-grid > .book-cta { margin-bottom: 1.4rem; }
+  .contact-info > p { margin-bottom: 1.4rem; }
+  .contact-info > .contact-quick { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; margin-bottom: 1.4rem; }
+  .contact-quick .cq { flex-direction: column; gap: .5rem; padding: .8rem .4rem; }
+  .contact-quick .cq-ic { width: 40px; height: 40px; border-radius: 12px; }
+  .contact-quick .cq-label { color: #fff; font-size: .95rem; letter-spacing: 0; text-transform: none; }
+  .contact-quick .cq-val { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 @media (min-width: 960px) {
   .about-grid { grid-template-columns: .9fr 1.1fr; }
@@ -1362,6 +1417,11 @@ body > #quote { padding-block: clamp(40px, 4.4vw, 64px); }
    the button on the first screen, so the form trims its own spacing and the
    two text boxes (.inq-compact, on the form whenever the boxes show). */
 #inquiryCard:has(.inq-compact) .fc-sub { margin-bottom: 1.1rem; }
+/* The line under the form: a person answers (config/contact-form.json, humanLine). */
+.form-foot .inq-human { color: var(--ink); font-weight: 600; }
+/* Phones: the optional boxes folded (script.js). */
+.inq-short .inq-extra { display: none; }
+.inq-more { display: block; margin: 0 0 1rem; padding: .5rem 0; border: 0; background: none; color: var(--red-deep); font: inherit; font-size: .9rem; font-weight: 700; text-decoration: underline; text-underline-offset: .25em; cursor: pointer; text-align: left; }
 .inq-compact .field { margin-bottom: .75rem; }
 .inq-compact .field-row.pair-wide textarea { height: 4.6rem; min-height: 4.6rem; }
 .inq-compact .inq-tick { padding: .45rem .8rem; }
@@ -1600,6 +1660,27 @@ body > #quote { padding-block: clamp(40px, 4.4vw, 64px); }
    ============================================================ */
 .addon-grp { font-size: .95rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--text-soft); margin: 1.4rem 0 .65rem; }
 .addons > .addon-grp:first-child { margin-top: 0; }
+.addon-fold > summary { list-style: none; pointer-events: none; }
+.addon-fold > summary::-webkit-details-marker { display: none; }
+.svc-about { margin: 1.1rem 0 0; color: var(--text-soft); font-size: .95rem; }
+/* Phones (Elijah, December 22: fewer choices, less scrolling): the add-on's
+   price sits beside its name, the exterior ones fold, and the way to the
+   add-ons is one plain link. */
+@media (max-width: 699.98px) {
+  .svc-tabs-row .svc-addons-link { padding: .5rem 0; background: none; border: 0; box-shadow: none; text-decoration: underline; text-underline-offset: .25em; }
+  .svc-note .svc-next { display: none; }
+  .addon-grid { gap: .5rem; }
+  .addon { padding: .8rem .9rem; }
+  .addon .addon-body { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: .8rem; }
+  .addon .addon-body > * { grid-column: 1 / -1; }
+  .addon .addon-body > b { grid-area: 1 / 1; }
+  .addon .addon-body > .addon-price { grid-area: 1 / 2; padding: 0; margin: 0; max-width: 8.5rem; text-align: right; line-height: 1.25; }
+  .addon-fold > summary { pointer-events: auto; cursor: pointer; display: flex; align-items: center; justify-content: space-between; margin-top: 1rem; padding: .9rem 1rem; background: var(--paper-2); border: 1px solid var(--line); border-radius: var(--r-md); }
+  .addon-fold > summary .addon-grp { margin: 0; }
+  .addon-fold > summary::after { content: "+"; color: var(--red); font-size: 1.4rem; font-weight: 700; line-height: 1; }
+  .addon-fold[open] > summary::after { content: "\2212"; }
+  .addon-fold[open] > .addon-grid { margin-top: .5rem; }
+}
 .addon .addon-price { display: block; font-style: normal; font-weight: 800; color: var(--red); font-size: .88rem; margin-top: .35rem; }
 .swide-main { display: flex; flex-direction: column; min-width: 0; }
 /* Stacked on a phone the tier box came straight after the Register button,
@@ -1776,11 +1857,14 @@ main > .bookpage:first-child { padding-block: clamp(16px, 2.2vw, 30px); }
   .bp-grid { grid-template-columns: 17rem minmax(0, 1fr); align-items: center; gap: 1.8rem; max-width: 1120px; margin-inline: auto; }
   .bp-video { width: 100%; }
   .bp-rating { display: none; }
-  .bp-card { grid-template-columns: 14rem minmax(0, 1fr); align-items: start; gap: 1.6rem; }
+  .bp-card { grid-template-columns: 14rem minmax(0, 1fr); grid-template-rows: auto 1fr; align-items: start; gap: 0 1.6rem; }
+  .bp-right { grid-area: 1 / 2 / span 2; }
   .bp-areas { flex-direction: column; align-items: flex-start; }
 }
-/* Phones: the video, the rating, then one big Book Now held at the bottom,
-   in place of the usual Contact / Book Now bar. */
+/* Phones: the photo as a strip (a video keeps its 9:16 slot), the rating, the
+   size question, then the areas and contact lines (Elijah, December 22: the
+   tall photo pushed the first question off the screen). One big Book Now held
+   at the bottom, in place of the usual Contact / Book Now bar. */
 @media (max-width: 719.98px) {
   .page-book .mobile-bar { display: none !important; }
   .bp-cta {
@@ -1789,7 +1873,16 @@ main > .bookpage:first-child { padding-block: clamp(16px, 2.2vw, 30px); }
     background: linear-gradient(rgba(11,14,19,0), rgba(11,14,19,.55));
   }
   .bp-cta .btn { text-transform: uppercase; letter-spacing: .04em; }
-  .bp-loc { justify-self: start; }
+  .bp-loc { grid-area: 1 / 1; z-index: 1; place-self: start; margin: .7rem; }
+  .bp-video { grid-area: 1 / 1; }
+  .bp-video:has(picture) { width: 100%; aspect-ratio: 5 / 2; }
+  .bp-lead { margin-bottom: 0; }
+}
+
+/* "Medium" ran over its card's edge on a 320 px screen. */
+@media (max-width: 359.98px) {
+  .bp-step { padding-inline: .5rem; }
+  .bp-step .bk-pic b { font-size: .95rem; }
 }
 
 /* ============ City pages (config/locations/, web/templates/location.html) ============

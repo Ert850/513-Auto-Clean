@@ -5,6 +5,7 @@
     "mode \"question\": the form as it was before, \"Got a question first?\". Live since November 26, 2026 (Emmett).",
     "consent: the two optional tick boxes (texts, offers) and the terms line. Standard on every mode (Emmett, November 26): the Contact form and the /book page always show them, and the booking form's own boxes say the same words.",
     "Both wordings stay in this file. HTML is allowed in the text (links, &rsquo;). {phone} becomes the business number (config/business.json, or BUSINESS_PHONE in Netlify).",
+    "humanLine: the small line under the question form (Elijah, December 22, 2026). True only while people write every answer: take it out before any automatic or AI answering is turned on.",
     "onHomePage: true puts a copy of the whole Contact section on the home page, between the reviews and the photos. Imperion asked for it for the number verification (November 13); off since November 27 (Emmett: the site is no longer part of the verification), so the home page is back to its November 12 order. One word brings it back.",
     "A mistake in this file fails the build."
   ],
@@ -23,7 +24,8 @@
       "cardSub": "Tell us what you&rsquo;re dealing with and we&rsquo;ll point you the right way.",
       "subject": "QUESTION from 513autoclean.com",
       "button": "Send My Question",
-      "fineprint": "No spam, ever. We use your info to answer your question the way you pick, and send anything else, like texts or offers, only if you tick those boxes. See our <a href=\"privacy.html\">Privacy Policy</a>."
+      "fineprint": "No spam, ever. We use your info to answer your question the way you pick, and send anything else, like texts or offers, only if you tick those boxes. See our <a href=\"privacy.html\">Privacy Policy</a>.",
+      "humanLine": "A real person on our team reads and answers every question. Your answer is not automated, and it&rsquo;s not AI."
     },
     "quote": {
       "heading": "Request a quote",

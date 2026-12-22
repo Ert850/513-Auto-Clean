@@ -135,7 +135,10 @@ describe("T2: the Contact form", () => {
     const ticks = /\n          <div class="inq-ticks">[\s\S]*?\n          <\/div>\n/.exec(card);
     expect(ticks, "the boxes, after the last field and before the button").not.toBeNull();
     expect(card.indexOf(ticks![0])).toBeLessThan(card.indexOf('<div class="form-foot">'));
-    expect(card.replace(ticks![0], "").replace("js-w3form inq-compact", "js-w3form")).toBe(read("web/lib/site/fixtures/contact-question-card.html"));
+    // The line that a person answers is new on December 22 (Elijah).
+    const human = `\n            <p class="fineprint inq-human">${cfg.modes.question.humanLine}</p>`;
+    expect(card).toContain(human);
+    expect(card.replace(ticks![0], "").replace(human, "").replace("js-w3form inq-compact", "js-w3form")).toBe(read("web/lib/site/fixtures/contact-question-card.html"));
   });
 
   it("the two boxes and the terms line are on every mode, unticked and optional (Emmett, November 26)", () => {
