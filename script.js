@@ -490,7 +490,7 @@
      a message never lands in the wrong form. */
   var SUCCESS = {
     quoteForm: "Got it, thanks! I'll get back to you shortly with pricing and a time. Need it sooner? Call or text (513) 279-2915.",
-    inquiryForm: "Thanks, your question is in. I'll get back to you shortly, usually the same day."
+    inquiryForm: "This is an automatic receipt: we got your question. A real person will answer it, usually the same day."
   };
 
   document.querySelectorAll('form.js-w3form').forEach(function (form) {

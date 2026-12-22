@@ -110,4 +110,10 @@ Emmett's approval is still needed before any of it goes live.
 - **Gift cards:** "Keep it as it was". The page is what it was at be8d432.
 - **Meet the Team:** as it was (photo, badge, six reviews at a time), except the bottom: one main Book Now with "Ask a Question" as a link under it on phones, which Elijah kept.
 - **Phone top bar, every page:** the four icons are back at the top right (Instagram, Facebook, Yelp, Google reviews). This replaces the earlier yes to taking them off. They look the same; each one's tap area now fills the bar's height and the space beside it. The shorter footer stays.
-- **Still not answered:** Contact.
+
+## Contact: "Yes, use it", and a person answers (December 22)
+
+- The shorter phone form stays. Under it, on every screen size: "A real person on our team reads and answers every question. Your answer is not automated, and it's not AI." The words are `humanLine` in `config/contact-form.json`.
+- The only automatic reply the site gives is the on-screen note after sending. It now says so: "This is an automatic receipt: we got your question. A real person will answer it, usually the same day."
+- **Checked in the code:** the form only emails the question to us (Web3Forms). The site sends the customer no email about a question, and has no chat widget, bot or AI. The site's automatic emails are for bookings, unfinished bookings and gift cards.
+- **Not visible from the code:** Web3Forms has an optional auto-reply set in its own dashboard. The missed-call text in GoHighLevel is separate from this form. Take the line out before any automatic or AI answering is turned on.

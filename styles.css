@@ -1416,6 +1416,8 @@ body > #quote { padding-block: clamp(40px, 4.4vw, 64px); }
    the button on the first screen, so the form trims its own spacing and the
    two text boxes (.inq-compact, on the form whenever the boxes show). */
 #inquiryCard:has(.inq-compact) .fc-sub { margin-bottom: 1.1rem; }
+/* The line under the form: a person answers (config/contact-form.json, humanLine). */
+.form-foot .inq-human { color: var(--ink); font-weight: 600; }
 /* Phones: the optional boxes folded (script.js). */
 .inq-short .inq-extra { display: none; }
 .inq-more { display: block; margin: 0 0 1rem; padding: .5rem 0; border: 0; background: none; color: var(--red-deep); font: inherit; font-size: .9rem; font-weight: 700; text-decoration: underline; text-underline-offset: .25em; cursor: pointer; text-align: left; }
