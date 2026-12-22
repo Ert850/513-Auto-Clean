@@ -94,7 +94,7 @@ const spot = [
   ["Single stains on seats or carpet", "stain", "Stain treatment, surface or deep"],
   ["Smoke, mildew or lingering odors", "ozone", "Ozone Odor Reset"],
   ["Pet hair", "pet-hair", "Pet Hair Removal"],
-  ["Germs and allergens (sanitizing)", "steam", "Full Vehicle Steam Treatment"],
+  ["Grease and built-up grime", "steam", "Full Vehicle Steam Treatment"],
   ["Under the front seats", "seat-removal", "Seat Removal"],
 ];
 out(`| Problem | Treated with | Add-on price |`);

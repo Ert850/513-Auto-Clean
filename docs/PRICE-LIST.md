@@ -58,7 +58,7 @@ With any interior package they are booked online as add-ons:
 | Single stains on seats or carpet | Stain treatment, surface or deep | $50 to $100 |
 | Smoke, mildew or lingering odors | Ozone Odor Reset | $50 |
 | Pet hair | Pet Hair Removal | $50 |
-| Germs and allergens (sanitizing) | Full Vehicle Steam Treatment | $115 ($80 with Full Interior) |
+| Grease and built-up grime | Full Vehicle Steam Treatment | $115 ($80 with Full Interior) |
 | Under the front seats | Seat Removal | $100 |
 
 Say "treat", "lift" or "reduce", never "remove" or "eliminate": results depend on the fabric and how long the stain has set.
