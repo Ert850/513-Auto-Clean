@@ -212,7 +212,7 @@ function cookiesParas() {
   ];
   if (isLive("customerSignIn")) {
     parts.push(
-      `After you book, you can tick a box to have your browser remember your name, phone number, email and address for next time. They stay on your device for ${SIGNIN.rememberDays} days after your last booking, never reach us until you book, and you can clear them with "Forget my details" in the booking form.`,
+      `After you book, you can tick a box to have your browser remember your name, phone number, email and address for next time. They stay on your device for ${SIGNIN.rememberDays} days after your last booking and fill in the booking form when you open it. You can clear them with "Forget my details" in the booking form.`,
       `If you sign in to see your bookings, we set one cookie that keeps you signed in for ${SIGNIN.sessionDays} days or until you sign out. It is used for nothing else.`,
     );
   }

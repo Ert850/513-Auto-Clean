@@ -56,7 +56,7 @@
     c.appendChild(el('h3', '', when(b.startMs, past)));
     if (b.requested) c.appendChild(el('p', 'mb-req', 'Requested. It isn\u2019t confirmed until you hear from us.'));
     b.vehicles.forEach(function (v) {
-      c.appendChild(el('p', 'mb-what', [v.packages.join(' + ') || 'Package to decide together', v.size].filter(Boolean).join(', ')));
+      c.appendChild(el('p', 'mb-what', [v.packages.join(' + ') || 'Package to decide together', v.size && v.size.toLowerCase() + ' vehicle'].filter(Boolean).join(', ')));
       if (v.extras.length) c.appendChild(el('p', 'mb-extras', 'Extras: ' + v.extras.join('; ')));
     });
     var foot = el('div', 'mb-foot');
@@ -105,7 +105,11 @@
     busy(e.target, function () {
       return call({ action: 'open', token: token }).then(function (r) {
         if (r.ok) return load();
-        show('mbAsk', r.status === 400 ? 'That link has expired or was already used. We can send you a new one.' : TROUBLE);
+        // Used already, but perhaps by this same browser: then they are signed in.
+        return call().then(function (mine) {
+          if (mine.ok) return draw(mine.body);
+          show('mbAsk', r.status === 400 ? 'That link has expired or was already used. We can send you a new one.' : TROUBLE);
+        });
       });
     });
   });

@@ -281,7 +281,7 @@ export const PROCESSORS: Processor[] = [
   // texting consent (send-confirmation.mjs eventDescription), so the opt-in
   // sentence in section 4 stays true.
   { name: "Our customer management provider", does: "can see our booked jobs and job records, to help us run bookings, and may not use them for anything else." },
-  { name: "Resend", does: "sends our booking confirmation emails, and the emails we receive about bookings and unfinished checkouts.", capability: "automatedEmail" },
+  { name: "Resend", does: "sends our booking confirmation emails, and the emails we receive about bookings and unfinished checkouts." + (signin.enabled ? " It also sends sign-in links." : ""), capability: "automatedEmail" },
   // Named separately from the hosting row on purpose. "Netlify hosts the
   // website" does not tell a reader that a script is running in their
   // browser and reporting back, and that is the part worth knowing.

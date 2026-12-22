@@ -2101,7 +2101,7 @@ html.nav-burger:has(.mobile-bar.show) .gift-note.in { opacity: 0; transform: tra
 .mb-card b, .mb-who b { overflow-wrap: anywhere; }
 .mb-card .field { margin-bottom: .9rem; }
 .mb-note { color: var(--text-soft); font-size: .92rem; }
-.mb-note a { color: var(--red-deep); font-weight: 700; }
+.mb-note a { white-space: nowrap; color: var(--red-deep); font-weight: 700; }
 .mb-err { color: var(--red-deep); font-weight: 600; margin: 0 0 .9rem; }
 .mb-who { color: var(--text-soft); margin: 0 0 .4rem; }
 .mb-who .linklike { min-height: 44px; margin-left: .4rem; }
