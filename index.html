@@ -46,7 +46,7 @@
       href="images/hero-exterior-960.webp"
       imagesrcset="images/hero-exterior-640.webp 640w, images/hero-exterior-960.webp 960w, images/hero-exterior-1280.webp 1280w, images/hero-exterior-1600.webp 1600w"
       imagesizes="100vw" />
-<link rel="stylesheet" href="styles.css?v=9e7c81a66d" />
+<link rel="stylesheet" href="styles.css?v=b723abe2c0" />
 <!-- CHROME:HEAD:START -->
 <!-- Public configuration and third party loaders live in js/, not inline,
      so the Content-Security-Policy can forbid inline scripts outright.
@@ -54,9 +54,9 @@
      analytics.js loads nothing until the visitor accepts the banner. It is
      not deferred, so an A/B test's words are in place before the first paint
      (docs/AB-TESTING.md); its own work waits until the page is parsed. -->
-<script src="js/config.js?v=3d7041119e"></script>
+<script src="js/config.js?v=e01e9b3576"></script>
 <script src="js/vendors.js?v=22f2d19191"></script>
-<script src="js/analytics.js?v=3d3b1617f7"></script>
+<script src="js/analytics.js?v=8bb03daa40"></script>
 <!-- CHROME:HEAD:END -->
 <!-- book.css styles the booking modal, which is not open when the page first
      paints, so it is linked at the end of the body rather than blocking the
@@ -649,7 +649,7 @@
       <h1 class="reveal" data-d="1" data-exp-words="hero-headline" data-exp-cincinnati="Professional mobile detailing in &lt;span class=&quot;grad&quot;&gt;Cincinnati.&lt;/span&gt;" data-exp-the-513="Professional mobile detailing across &lt;span class=&quot;grad&quot;&gt;the 513.&lt;/span&gt;">Professional mobile detailing in <span class="grad">Greater Cincinnati.</span></h1>
       <p class="hero-sub reveal" data-d="2">We&rsquo;re a small UC student-owned team you can trust.</p>
 <!-- HOME:HEROLINE:START -->
-      <p class="hero-sub hero-sub2 reveal" data-d="2" data-exp="home-lines:two">We detail your car inside and out, at your home or work.</p>
+      <p class="hero-sub hero-sub2 reveal exp-on" data-d="2" data-exp="home-lines:two">We detail your car inside and out, at your home or work.</p>
 <!-- HOME:HEROLINE:END -->
       <div class="hero-cta reveal" data-d="3">
         <a class="btn btn-primary btn-lg" href="#quote">
@@ -657,7 +657,7 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
         </a>
         <a class="btn btn-ghost on-dark btn-lg" href="#get-quote" data-quote-link><span data-exp-words="quote-words" data-exp-price="Ask for a price">Get a quote</span></a>
-        <a class="btn btn-ghost on-dark btn-lg hero-contact" href="services.html" data-exp="home-buttons:three">See prices</a>
+        <a class="btn btn-ghost on-dark btn-lg hero-contact exp-on" href="services.html" data-exp="home-buttons:three">See prices</a>
       </div>
     </div>
   </div>
@@ -703,8 +703,8 @@
     <h2 id="saidH">What customers say</h2>
     <div class="said-grid">
       <figure><span class="said-stars" role="img" aria-label="5 out of 5 stars">★★★★★</span><blockquote>They transformed the interior! It went from eyesore and embarrassing to like new. It was long overdue and I'm so glad I did it. They spent 4+ hours on it. Above and beyond what I was expecting but exactly what I was hoping for.</blockquote><figcaption>Bill, on Google</figcaption></figure>
-      <figure data-exp="home-reviews:three"><span class="said-stars" role="img" aria-label="5 out of 5 stars">★★★★★</span><blockquote>Patrick did an outstanding job detailing the interior of our car. It looked like a brand new car! Really Unbelievable!!</blockquote><figcaption>Julie, on Google</figcaption></figure>
-      <figure data-exp="home-reviews:three"><span class="said-stars" role="img" aria-label="5 out of 5 stars">★★★★★</span><blockquote>Was a great experience, professional and made my car look brand new again. Would definitely recommend using them and will probably use them again in the future.</blockquote><figcaption>Devon, on Google</figcaption></figure>
+      <figure class="exp-on" data-exp="home-reviews:three"><span class="said-stars" role="img" aria-label="5 out of 5 stars">★★★★★</span><blockquote>Patrick did an outstanding job detailing the interior of our car. It looked like a brand new car! Really Unbelievable!!</blockquote><figcaption>Julie, on Google</figcaption></figure>
+      <figure class="exp-on" data-exp="home-reviews:three"><span class="said-stars" role="img" aria-label="5 out of 5 stars">★★★★★</span><blockquote>Was a great experience, professional and made my car look brand new again. Would definitely recommend using them and will probably use them again in the future.</blockquote><figcaption>Devon, on Google</figcaption></figure>
     </div>
     <p class="said-more"><a href="about.html#reviews">Read every review</a></p>
   </div>

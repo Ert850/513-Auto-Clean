@@ -1,4 +1,4 @@
-import { AB_AUTO, AB_TESTS, EMPTY_AB, nextInQueue, resolveTests } from "./_pricing.mjs";
+import { AB_AUTO, AB_TESTS, EMPTY_AB, isHeld, nextInQueue, resolveTests } from "./_pricing.mjs";
 import { changeBlob } from "./_store.mjs";
 
 /**
@@ -21,8 +21,17 @@ export function runningNow(state, preview, tests = AB_TESTS) {
   return new Map(resolveTests(tests, state, preview).filter((t) => t.status === "running").map((t) => [t.id, Object.keys(t.versions)]));
 }
 
-export const addEvent = (store, id, version, kind, now = Date.now()) =>
-  store.set(`e/${id}/${version}/${kind}/${new Date(now).toISOString().slice(0, 10)}-${crypto.randomUUID()}`, "1");
+/**
+ * Anyone can post to a public counter, so each version stops counting a thing
+ * at DAY_CAP a day. That is far above our traffic, and keeps a flood from
+ * filling the store until the nightly check can't read it.
+ */
+export const DAY_CAP = 300;
+export async function addEvent(store, id, version, kind, now = Date.now()) {
+  const day = `e/${id}/${version}/${kind}/${new Date(now).toISOString().slice(0, 10)}-`;
+  if ((await store.list({ prefix: day })).blobs.length >= DAY_CAP) return;
+  await store.set(day + crypto.randomUUID(), "1");
+}
 
 export async function countAll(store, test) {
   const out = Object.fromEntries(Object.keys(test.versions).map((v) => [v, { see: 0, click: 0, lead: 0 }]));
@@ -61,9 +70,10 @@ export async function abView(store, { preview, env = process.env } = {}) {
   const on = runningNow(state, preview);
   const tests = await Promise.all(AB_TESTS.filter((t) => t.status !== "off").map(async (t) => {
     const done = state.done[t.id];
-    const live = on.has(t.id);
+    const held = state.current?.id === t.id && isHeld(AB_TESTS, state);
+    const live = on.has(t.id) || held;
     return {
-      id: t.id, name: t.name, labels: t.labels || {}, versions: Object.keys(t.versions), byHand: t.status !== "queued",
+      id: t.id, name: t.name, labels: t.labels || {}, versions: Object.keys(t.versions), byHand: t.status !== "queued", held,
       status: done || t.status === "ended" ? "done" : live ? "on" : "next",
       winner: done?.winner || t.winner || "", why: done?.why || "",
       startedAt: done?.startedAt || (live && state.current?.id === t.id ? state.current.startedAt : 0), endedAt: done?.endedAt || 0,

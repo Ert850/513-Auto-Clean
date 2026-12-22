@@ -11,7 +11,7 @@ export type Counts = Record<string, Record<Kind, number>>;
 export interface AbTest { id: string; name?: string; status: string; versions: Record<string, number>; labels?: Record<string, string>; winner?: string; sources?: string[] }
 export interface AbAuto { enabled: boolean; minVisitors: number; minWeeks: number; maxWeeks: number; sure: number; lean: number }
 export interface AbDone { winner: string; why: Why; counts: Counts; startedAt: number; endedAt: number }
-export interface AbState { rev: number; current: { id: string; startedAt: number } | null; done: Record<string, AbDone>; paused: boolean }
+export interface AbState { rev: number; current: { id: string; startedAt: number } | null; done: Record<string, AbDone>; paused: boolean; heldSince?: number }
 export type Why = "clear" | "lean" | "same" | "bookings" | "uneven" | "owner";
 
 export const AB_TESTS = raw.experiments as unknown as AbTest[];
@@ -22,8 +22,24 @@ const DAY = 86_400_000;
 /** A manual test ("running" in the file) has the page to itself: the queue waits. */
 const manualOn = (tests: AbTest[]) => tests.some((t) => t.status === "running");
 
+/** The queue is standing still: paused by the owner, switched off in the file, or behind a manual test. */
+export const isHeld = (tests: AbTest[], state: AbState, auto: AbAuto = AB_AUTO) => !auto.enabled || state.paused || manualOn(tests);
+
+/**
+ * Time spent standing still doesn't count toward a test's weeks. Whole days,
+ * so the nightly check still lands on the end of a week.
+ */
+export function keepClock(tests: AbTest[], s: AbState, now: number, auto: AbAuto = AB_AUTO): AbState {
+  if (isHeld(tests, s, auto)) return s.heldSince || !s.current ? s : { ...s, heldSince: now };
+  if (!s.heldSince) return s;
+  const { heldSince, ...rest } = s;
+  if (!s.current) return rest;
+  const from = Math.max(heldSince, s.current.startedAt);
+  return { ...rest, current: { ...s.current, startedAt: s.current.startedAt + Math.ceil(Math.max(0, now - from) / DAY) * DAY } };
+}
+
 export function nextInQueue(tests: AbTest[], state: AbState, auto: AbAuto = AB_AUTO): string | null {
-  if (!auto.enabled || state.paused || manualOn(tests)) return null;
+  if (isHeld(tests, state, auto)) return null;
   return tests.find((t) => t.status === "queued" && !state.done[t.id])?.id ?? null;
 }
 
@@ -32,13 +48,13 @@ export function nextInQueue(tests: AbTest[], state: AbState, auto: AbAuto = AB_A
  * `state` null: nobody could say, so queued tests show their first version and
  * record nothing. `preview`: a Deploy Preview runs the first in the queue.
  */
-export function resolveTests<T extends { id: string; status: string; winner?: string }>(tests: T[], state: AbState | null, preview = false): T[] {
-  let first = preview;
+export function resolveTests<T extends { id: string; status: string; winner?: string }>(tests: T[], state: AbState | null, preview = false, auto: AbAuto = AB_AUTO): T[] {
+  let first = preview && auto.enabled;
   return tests.map((t) => {
     if (t.status !== "queued") return t;
     const done = state?.done[t.id];
     if (done) return { ...t, status: "ended", winner: done.winner };
-    const on = state?.current?.id === t.id && !state.paused && !manualOn(tests as unknown as AbTest[]);
+    const on = !!state && state.current?.id === t.id && !isHeld(tests as unknown as AbTest[], state, auto);
     if (on || (first && !state?.current)) { first = false; return { ...t, status: "running" }; }
     return { ...t, status: "off" };
   });
@@ -98,6 +114,8 @@ export function decide(test: AbTest, counts: Counts, startedAt: number, now: num
   const rows = names.map((v) => ({ of: counts[v]?.see ?? 0, hits: counts[v]?.click ?? 0, leads: counts[v]?.lead ?? 0 }));
   const last = weeks >= auto.maxWeeks;
   if (weeks < auto.minWeeks || (!last && rows.some((r) => r.of < auto.minVisitors))) return null;
+  // A handful of visitors is luck, whatever the odds say: the last week still needs half the usual number.
+  if (last && rows.some((r) => r.of < auto.minVisitors / 2)) return { winner: first, why: "same" };
   const odds = chanceBest(rows), k = odds.indexOf(Math.max(...odds));
   const enough = odds[k]! >= (last ? auto.lean : auto.sure);
   if (!enough) return last ? { winner: first, why: "same" } : null;

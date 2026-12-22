@@ -645,7 +645,7 @@ ${cards.join("\n")}
   <div class="wrap">
     <h2 id="saidH">What customers say</h2>
     <div class="said-grid">
-${quotes.map((r, i) => `      <figure${i ? ' data-exp="home-reviews:three"' : ""}><span class="said-stars" role="img" aria-label="5 out of 5 stars">★★★★★</span><blockquote>${esc(r.text)}</blockquote><figcaption>${esc(r.author.trim().split(/\s+/)[0].replace(/^./, (c) => c.toUpperCase()))}, on Google</figcaption></figure>`).join("\n")}
+${quotes.map((r, i) => `      <figure${i ? ' class="exp-on" data-exp="home-reviews:three"' : ""}><span class="said-stars" role="img" aria-label="5 out of 5 stars">★★★★★</span><blockquote>${esc(r.text)}</blockquote><figcaption>${esc(r.author.trim().split(/\s+/)[0].replace(/^./, (c) => c.toUpperCase()))}, on Google</figcaption></figure>`).join("\n")}
     </div>
     <p class="said-more"><a href="about.html#reviews">Read every review</a></p>
   </div>
@@ -654,7 +654,7 @@ ${quotes.map((r, i) => `      <figure${i ? ' data-exp="home-reviews:three"' : ""
   for (const [name, part] of [
     ["REVIEWS", said + "\n"],
     ["SERVICES", body + "\n"],
-    ["HEROLINE", `      <p class="hero-sub hero-sub2 reveal" data-d="2" data-exp="home-lines:two">${esc(line).replace(/'|&#39;/g, "&rsquo;")}</p>\n`],
+    ["HEROLINE", `      <p class="hero-sub hero-sub2 reveal exp-on" data-d="2" data-exp="home-lines:two">${esc(line).replace(/'|&#39;/g, "&rsquo;")}</p>\n`],
     // One panel needs no tabs. The add-ons link that sat beside them goes under the packages.
     ["TABS", homeExterior ? read("web/partials/home-tabs.html").replace(/\r\n/g, "\n").replace(/^<!--.*-->\n/, "") : ""],
     ["ADDONS", homeExterior ? "" : '    <p class="svc-addons-more"><a class="btn btn-ghost" href="services.html#addons">See all add-ons</a></p>\n'],

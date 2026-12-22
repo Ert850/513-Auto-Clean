@@ -4345,17 +4345,26 @@ var AB_AUTO = experiments_default.auto;
 var EMPTY_AB = { rev: 0, current: null, done: {}, paused: false };
 var DAY3 = 864e5;
 var manualOn = (tests) => tests.some((t) => t.status === "running");
+var isHeld = (tests, state, auto = AB_AUTO) => !auto.enabled || state.paused || manualOn(tests);
+function keepClock(tests, s, now, auto = AB_AUTO) {
+  if (isHeld(tests, s, auto)) return s.heldSince || !s.current ? s : { ...s, heldSince: now };
+  if (!s.heldSince) return s;
+  const { heldSince, ...rest } = s;
+  if (!s.current) return rest;
+  const from = Math.max(heldSince, s.current.startedAt);
+  return { ...rest, current: { ...s.current, startedAt: s.current.startedAt + Math.ceil(Math.max(0, now - from) / DAY3) * DAY3 } };
+}
 function nextInQueue(tests, state, auto = AB_AUTO) {
-  if (!auto.enabled || state.paused || manualOn(tests)) return null;
+  if (isHeld(tests, state, auto)) return null;
   return tests.find((t) => t.status === "queued" && !state.done[t.id])?.id ?? null;
 }
-function resolveTests(tests, state, preview = false) {
-  let first = preview;
+function resolveTests(tests, state, preview = false, auto = AB_AUTO) {
+  let first = preview && auto.enabled;
   return tests.map((t) => {
     if (t.status !== "queued") return t;
     const done = state?.done[t.id];
     if (done) return { ...t, status: "ended", winner: done.winner };
-    const on = state?.current?.id === t.id && !state.paused && !manualOn(tests);
+    const on = !!state && state.current?.id === t.id && !isHeld(tests, state, auto);
     if (on || first && !state?.current) {
       first = false;
       return { ...t, status: "running" };
@@ -4416,6 +4425,7 @@ function decide(test, counts, startedAt, now, auto = AB_AUTO) {
   const rows = names.map((v) => ({ of: counts[v]?.see ?? 0, hits: counts[v]?.click ?? 0, leads: counts[v]?.lead ?? 0 }));
   const last = weeks >= auto.maxWeeks;
   if (weeks < auto.minWeeks || !last && rows.some((r) => r.of < auto.minVisitors)) return null;
+  if (last && rows.some((r) => r.of < auto.minVisitors / 2)) return { winner: first, why: "same" };
   const odds = chanceBest(rows), k = odds.indexOf(Math.max(...odds));
   const enough = odds[k] >= (last ? auto.lean : auto.sure);
   if (!enough) return last ? { winner: first, why: "same" } : null;
@@ -4627,8 +4637,10 @@ export {
   giftOffer,
   greetingName,
   isCancelledCopy,
+  isHeld,
   isJob,
   isLive,
+  keepClock,
   keyOf,
   legalFingerprint,
   liveProcessors,

@@ -85,9 +85,20 @@ export function experimentsForPage(file = path.join(root, "config/experiments.js
 
 /**
  * Where the self-running tests are, from the live site (netlify/functions/ab.mjs).
- * Only the live build asks. No answer: queued tests show their first version and
- * record nothing until the nightly check rebuilds.
+ * Only the live build asks. If that doesn't answer, the live site's own config.js
+ * says what it shows now (AC_AB_LAST), so one bad minute can't undo past winners.
+ * Neither: queued tests show their first version until the nightly check rebuilds.
  */
+export function abLast(state) {
+  const done = Object.entries(state?.done ?? {}).map(([id, d]) => `${id}:${d.winner}`).join(",");
+  return `${state?.rev ?? 0}|${state?.current && !state.paused ? state.current.id : ""}|${done}`;
+}
+export function readAbLast(js) {
+  const m = /AC_AB_LAST\s*=\s*["'`](\d+)\|([a-z0-9-]*)\|([a-z0-9:,-]*)["'`]/.exec(js || "");
+  if (!m) return null;
+  const done = Object.fromEntries(m[3].split(",").filter(Boolean).map((x) => x.split(":")).map(([id, winner]) => [id, { winner }]));
+  return { rev: Number(m[1]), current: m[2] ? { id: m[2] } : null, paused: false, done };
+}
 export async function abState(env = process.env) {
   if (env.CONTEXT !== "production" || !env.URL) return null;
   for (let i = 0; i < 3; i++) {
@@ -97,6 +108,9 @@ export async function abState(env = process.env) {
       if (r.ok) return await r.json();
     } catch { /* try again */ }
   }
+  const last = await fetch(`${env.URL}/js/config.js?last=${Date.now()}`, { signal: AbortSignal.timeout(8000) }).then((r) => (r.ok ? r.text() : ""), () => "");
+  const shown = readAbLast(last);
+  if (shown) return shown;
   console.warn("  A/B tests: the site didn't say which test is on. Queued tests wait for tonight's check.");
   return null;
 }
@@ -117,11 +131,13 @@ export function checkExperimentPages(tests, pages) {
     throw new Error(`${file}: ${what} (config/experiments.json, docs/AB-TESTING.md)`);
   };
   for (const [file, html] of Object.entries(pages)) {
-    for (const m of html.matchAll(/\bdata-exp="([^"]*)"/g)) {
+    for (const m of html.matchAll(/<[a-zA-Z][^>]*\bdata-exp="([^"]*)"[^>]*>/g)) {
       const [id, v] = m[1].split(":");
       const t = byId.get(id);
       if (!t) bad(file, `data-exp="${m[1]}" names no test`);
       if (!t.versions.some(([name]) => name === v)) bad(file, `data-exp="${m[1]}": "${v}" is not a version of ${id}`);
+      const shown = /\bclass="[^"]*\bexp-on\b/.test(m[0]), first = t.versions[0][0] === v;
+      if (shown !== first) bad(file, `data-exp="${m[1]}": ${first ? 'the first version needs class="exp-on"' : "only the first version has the class exp-on"}`);
     }
     for (const m of html.matchAll(/<[a-zA-Z][^>]*\bdata-exp-words="([^"]*)"[^>]*>/g)) {
       const id = m[1];

@@ -1,5 +1,5 @@
 import { AB_STORE, abView, changeState, countAll, endTest, loadState, rebuild } from "./_ab.mjs";
-import { AB_TESTS } from "./_pricing.mjs";
+import { AB_TESTS, keepClock } from "./_pricing.mjs";
 import { changeBlob, openStore } from "./_store.mjs";
 import {
   PRE_AUTH_COOKIE, PRE_AUTH_MINUTES, ROLES, SESSION_COOKIE, SESSION_DAYS,
@@ -138,7 +138,7 @@ export async function handle(event) {
       if (!t || s.current?.id !== t.id || !(p.winner in t.versions)) return json(409, { error: "test_over" });
       await endTest(ab, t.id, { winner: p.winner, why: "owner" }, await countAll(ab, t), Date.now());
     }
-    if (action === "tests_pause") await changeState(ab, (s) => ({ ...s, paused: p.paused === true, rev: s.rev + 1 }));
+    if (action === "tests_pause") await changeState(ab, (s) => keepClock(AB_TESTS, { ...s, paused: p.paused === true, rev: s.rev + 1 }, Date.now()));
     // Only the live site is ever rebuilt from here, never by a preview.
     if (action !== "tests" && event.live) await rebuild("website test").catch(() => false);
     return json(200, await abView(ab, { preview: !event.live }));

@@ -20,7 +20,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { abState, checkExperimentPages, experimentsForPage } from "./experiments.mjs";
+import { abLast, abState, checkExperimentPages, experimentsForPage } from "./experiments.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const TEMPLATE = path.join(root, "js/config.template.js");
@@ -126,7 +126,7 @@ const { parseDetailers } = await import("../../netlify/functions/_pricing.mjs");
     process.exit(1);
   }
 }
-const outWithTests = out + "\nwindow.AC_EXPERIMENTS = " + JSON.stringify(experiments) + ";\nwindow.AC_EXPERIMENTS_REV = " + Number(testState?.rev ?? 0) + ";\n";
+const outWithTests = out + "\nwindow.AC_EXPERIMENTS = " + JSON.stringify(experiments) + ";\nwindow.AC_EXPERIMENTS_REV = " + Number(testState?.rev ?? 0) + ";\nwindow.AC_AB_LAST = " + JSON.stringify(abLast(testState)) + ";\n";
 
 fs.writeFileSync(OUT, outWithTests);
 

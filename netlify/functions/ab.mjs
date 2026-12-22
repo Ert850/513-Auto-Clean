@@ -10,7 +10,7 @@ import { AB_STORE, KINDS, addEvent, loadState, runningNow } from "./_ab.mjs";
 const json = (statusCode, body) => ({ statusCode, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" }, body: JSON.stringify(body) });
 
 export async function handle(event) {
-  if (limited(event, "ab", 40)) return json(429, { error: "slow_down" });
+  if (limited(event, "ab", 10)) return json(429, { error: "slow_down" });
   const store = openStore(AB_STORE, { live: event.live });
   if (event.httpMethod === "GET") {
     const s = await loadState(store);
@@ -21,8 +21,10 @@ export async function handle(event) {
   try { list = JSON.parse(event.body).e; } catch { return json(400, { error: "bad_json" }); }
   if (!Array.isArray(list) || list.length > 12) return json(400, { error: "bad_request" });
   const on = runningNow(await loadState(store), !event.live);
-  const good = list.filter((x) => Array.isArray(x) && on.get(x[0])?.includes(x[1]) && KINDS.includes(x[2]));
-  await Promise.all(good.map(([id, v, kind]) => addEvent(store, id, v, kind)));
+  // One of each per request: a visitor sees one version and does each thing once.
+  const good = new Map();
+  for (const x of list) if (Array.isArray(x) && on.get(x[0])?.includes(x[1]) && KINDS.includes(x[2])) good.set(`${x[0]}/${x[2]}`, x);
+  await Promise.all([...good.values()].map(([id, v, kind]) => addEvent(store, id, v, kind)));
   return json(200, { ok: true });
 }
 

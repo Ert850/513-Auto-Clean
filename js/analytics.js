@@ -149,11 +149,19 @@
     }
   }
 
-  /* Elements for one version only: data-exp="golf-code:code". Hidden by CSS until chosen. */
+  /*
+   * Elements for one version only: data-exp="golf-code:code". CSS hides them
+   * without the class exp-on. The first version's elements carry it in the
+   * page, so they show without scripts too; this moves it to the version this
+   * visitor sees, before the first paint (see swapWords below).
+   */
   function showTestElements() {
     document.querySelectorAll('[data-exp]').forEach(function (el) {
+      if (el.acChosen) return;
+      el.acChosen = true;
       var parts = el.getAttribute('data-exp').split(':');
       if (window.AC_EXP(parts[0]) === parts[1]) el.classList.add('exp-on');
+      else el.classList.remove('exp-on');
     });
   }
   /*
@@ -197,7 +205,7 @@
   }
   var watch = null;
   if (document.readyState === 'loading' && typeof MutationObserver !== 'undefined') {
-    watch = new MutationObserver(function () { swapTestWords(false); });
+    watch = new MutationObserver(function () { showTestElements(); swapTestWords(false); });
     watch.observe(document.documentElement, { childList: true, subtree: true });
   }
   whenParsed(function () {

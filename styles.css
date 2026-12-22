@@ -982,7 +982,7 @@ main > .areas:first-child .section-head { margin-bottom: 18px; }
 @media (max-width: 959.98px) { #story .about-photo { order: 2; } }
 
 /* A/B tests (config/experiments.json): an element for one version only, data-exp="test:version",
-   stays hidden until js/analytics.js picks that version. !important beats a component's own display. */
+   shows only with .exp-on. The first version has it in the page; js/analytics.js moves it. !important beats a component's own display. */
 [data-exp]:not(.exp-on) { display: none !important; }
 
 /* Analytics consent banner (js/analytics.js). Sits above the mobile bar. */
