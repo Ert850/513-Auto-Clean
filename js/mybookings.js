@@ -51,7 +51,21 @@
     return day + ' at ' + d.toLocaleTimeString('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit' })
       .replace(':00', '').replace(/\s?AM/, 'am').replace(/\s?PM/, 'pm');
   }
-  function card(b, past) {
+  /**
+   * "Book same detail": the picks go to the booking form in this tab's own
+   * storage (js/funnel.js startAgain), read once and deleted. Never in the
+   * address: that ends up in histories and logs.
+   */
+  function bookSame(b, latest) {
+    try {
+      sessionStorage.setItem('ac-again', JSON.stringify({
+        email: $('mbWho').textContent, vs: b.again.vs, gone: b.again.gone, promo: b.again.promo,
+        total: b.total, on: latest ? '' : when(b.startMs, true)
+      }));
+    } catch (e) { /* storage blocked: the booking page, to start from scratch */ }
+    location.href = '/book';
+  }
+  function card(b, past, latest) {
     var c = el('div', 'mb-job');
     c.appendChild(el('h3', '', when(b.startMs, past)));
     if (b.requested) c.appendChild(el('p', 'mb-req', 'Requested. It isn\u2019t confirmed until you hear from us.'));
@@ -61,9 +75,13 @@
     });
     var foot = el('div', 'mb-foot');
     foot.appendChild(el('span', 'mb-total', b.total));
-    var a = el('a', 'btn btn-ghost', 'Book this again');
-    a.href = b.again;
-    foot.appendChild(a);
+    if (past) {
+      var again = el('button', 'btn ' + (latest ? 'btn-primary btn-block' : 'btn-ghost'), 'Book same detail');
+      again.type = 'button';
+      again.addEventListener('click', function () { bookSame(b, latest); });
+      foot.appendChild(again);
+      if (latest) foot.className += ' mb-latest';
+    }
     c.appendChild(foot);
     return c;
   }
@@ -75,7 +93,7 @@
     if (!d.upcoming.length) list.appendChild(el('p', 'mb-note', 'Nothing booked right now.'));
     d.upcoming.forEach(function (b) { list.appendChild(card(b, false)); });
     if (d.past.length) list.appendChild(el('h2', '', 'Past'));
-    d.past.forEach(function (b) { list.appendChild(card(b, true)); });
+    d.past.forEach(function (b, i) { list.appendChild(card(b, true, i === 0)); });
     show('mbIn');
   }
   function load() {

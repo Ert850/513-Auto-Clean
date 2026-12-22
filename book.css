@@ -1863,6 +1863,14 @@ button.bk-tl-s {
   #bookFunnel .bk-wk-item { flex-wrap: wrap; row-gap: .1rem; }
 }
 
+/* "Same as last time" over the time, for "Book same detail" (againPanel): done rows in one box */
+#bookFunnel .bk-again { margin: 0 0 1.1rem; padding: .7rem .8rem .1rem; background: var(--paper-2); border: 1.5px solid var(--line); border-radius: var(--r-md, 14px); }
+#bookFunnel .bk-again .bk-recs-h { margin: 0 0 .5rem; }
+#bookFunnel .bk-again .bk-donerow { min-height: 44px; margin: 0; padding: .3rem 0; background: none; border: 0; border-top: 1px solid var(--line); border-radius: 0; }
+#bookFunnel .bk-again .bk-donerow[data-againrow] b { display: block; white-space: normal; overflow: visible; }
+#bookFunnel .bk-again-price p { margin: 1rem 0; }
+#bookFunnel .bk-again-note { margin: .1rem 0 .55rem; font-size: .86rem; font-weight: 600; color: var(--text); }
+
 /* "Remember my details on this device", on Done (config/signin.json) */
 #bookFunnel .bk-remember { display: flex; align-items: flex-start; gap: .7rem; text-align: left; margin: 1rem 0 0; padding: .85rem 1rem; border: 1.5px solid var(--line); border-radius: var(--r-md, 14px); cursor: pointer; }
 #bookFunnel .bk-remember input { flex: none; width: 22px; height: 22px; margin: .1rem 0 0; accent-color: var(--red); }

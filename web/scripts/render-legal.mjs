@@ -214,6 +214,7 @@ function cookiesParas() {
     parts.push(
       `After you book, you can tick a box to have your browser remember your name, phone number, email and address for next time. They stay on your device for ${SIGNIN.rememberDays} days after your last booking and fill in the booking form when you open it. You can clear them with "Forget my details" in the booking form.`,
       `If you sign in to see your bookings, we set one cookie that keeps you signed in for ${SIGNIN.sessionDays} days or until you sign out. It is used for nothing else.`,
+      "If you choose to book the same detail again, what you had booked and your email are carried to the booking form in your browser for that one step, then deleted.",
     );
   }
   const setters = [];

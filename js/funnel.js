@@ -98,6 +98,8 @@
       resumed: false,
       // True when this device filled in their details (fillRemembered).
       remembered: false,
+      // "Book same detail" (startAgain): what they had last time, or null.
+      again: null,
       notes: '',
       // "Help me decide". No package, no price, no time: a request for a
       // recommendation that travels down the same funnel as everything else,
@@ -524,7 +526,7 @@
       var first = t.secs[0];
       var target = t.tab === 'Review' && state.ckDone.agree ? 'review' : first;
       var canOpen = reach >= LOC_I && ckCanOpen(target);
-      var done = Boolean(state.ckDone[first]);
+      var done = Boolean(state.ckDone[first]) && !(state.again && first === 'agree');
       var c0 = CK[ckIndex(first)];
       // Nothing priced (Help me decide) shows no "$0".
       var sum = t.tab === 'Review' ? (q().totalCents > 0 ? sPay() : '') : done ? (c0.tabSum ? c0.tabSum() : c0.sum()) : '';
@@ -616,8 +618,10 @@
         '<span>' + esc(st.tab) + '</span>' + doneIcon(st.id) + '<b>' + esc(st.sum ? st.sum() : '') + '</b><em>Change</em></button>';
     }
     var s = step();
+    // A package that is gone lands here first (startAgain).
+    if (state.again && state.again.note) html = '<p class="bk-resumed" role="status">' + esc(state.again.note) + '</p>' + html;
     return html + '<section class="bk-sec' + (grew ? ' bk-sec-in' : '') + '" data-sec="' + s.id + '">' +
-      '<h3 class="bk-sec-h">' + esc(s.id === 'size' && state.active > 0 ? 'How big is this vehicle?' : s.title) + '</h3>' + s.render() + '</section>';
+      '<h3 class="bk-sec-h">' + esc(s.id === 'size' && (state.active > 0 || state.again) ? 'How big is this vehicle?' : s.title) + '</h3>' + s.render() + '</section>';
   }
 
   /*
@@ -645,11 +649,12 @@
         return isInquiry() ? preferenceSummary() : '';
       },
       tabSum: function () { return state.slot ? tzDay(state.slot, { month: 'short', day: 'numeric' }) + ', ' + tzTime(state.slot) : isInquiry() ? 'Requested' : ''; } },
-    { id: 'agree', title: 'Almost done', render: function () { return rAgree(); }, valid: function () { return vAgree(); }, all: lAgree,
+    { id: 'agree', title: 'Almost done', render: function () { return rAgree(); }, valid: function () { return state.again ? null : vAgree(); }, all: lAgree,
       sum: function () {
         return 'Terms accepted · Recording: ' + (state.consent.media ? 'yes' : 'no') + (state.consent.sms ? ' · Texts on' : '');
       } },
-    { id: 'review', title: 'Review and book', render: function () { return rPay(); }, valid: function () { return vPay(); }, sum: function () { return ''; } }
+    // "Book same detail" asks the yeses here, on one screen with Confirm.
+    { id: 'review', title: 'Review and book', render: function () { return rPay(); }, valid: function () { return vAgree() || vPay(); }, all: lAgree, sum: function () { return ''; } }
   ];
   /* The top bar's checkout tabs, in a shop's words (owner, November 10). */
   var CK_TABS = [
@@ -766,7 +771,7 @@
       rest = 0;
       if (at(sec.getBoundingClientRect().bottom) > sc.clientHeight - 8) {
         var prev = sec.previousElementSibling;
-        var anchor = prev && prev.classList && prev.classList.contains('bk-donerow') ? prev : sec;
+        var anchor = isFolded(prev) ? prev : sec;
         rest = at(anchor.getBoundingClientRect().top) + (anchor === sec ? 0 : shift) - 8;
       }
     }
@@ -866,8 +871,11 @@
 
   function rCheckout(grew) {
     var open = ckOpenId();
-    var html = '';
+    var panel = state.again && open !== 'review';
+    var html = panel ? againPanel(open) : '';
     CK.forEach(function (c) {
+      // Already on the panel, or (the yeses) on the review.
+      if (state.again && c.id !== open && (c.id === 'agree' || (panel && (c.id === 'details' || c.id === 'where')))) return;
       if (c.id === open) {
         var note = c.id === 'when' && state.whenNote ? '<p class="bk-err bk-secnote" role="alert">' + esc(state.whenNote) + '</p>' : '';
         html += '<section class="bk-sec bk-ck' + (grew ? ' bk-sec-in' : '') + '" data-sec="' + c.id + '">' +
@@ -1026,8 +1034,9 @@
     // the other is, and how to get back to it (improvement D, November 16:
     // "Add a vehicle" opened a bare "Build your detail" with no Back).
     var multi = !onCheckout() && state.vehicles.length > 1;
-    el('bkTitle').textContent = onCheckout() ? s.title : multi ? 'Vehicle ' + (state.active + 1) : 'Build your detail';
-    if (!onCheckout()) s = Object.assign({}, s, { sub: 'A few quick questions. Your price updates as you go.' });
+    el('bkTitle').textContent = onCheckout() ? s.title : multi ? 'Vehicle ' + (state.active + 1) : state.again ? 'Change your detail' : 'Build your detail';
+    if (!onCheckout()) s = Object.assign({}, s, { sub: state.again && !state.adding
+      ? 'Change what you need. Everything else stays as it was.' : 'A few quick questions. Your price updates as you go.' });
     var sub = el('bkTitleSub');
     if (sub && multi) {
       sub.innerHTML = state.vehicles.map(function (v, i) {
@@ -1053,7 +1062,7 @@
     else ckCont.id = null;
 
     var back = el('bkBack');
-    back.hidden = state.step === 0 && !(multi && state.active > 0);
+    back.hidden = state.step === 0 && !(multi && state.active > 0) && !againReady();
 
     if (onReview() && !wasReview) reviewAt = Date.now();
     wasReview = onReview();
@@ -1439,15 +1448,8 @@
       // and a vehicle that was never finished reached checkout by several
       // routes (validation passes 1 to 4, November 16). The problem carries
       // its vehicle, and showProblem() switches to it.
-      var was = state.active;
-      for (var vi = 0; vi < state.vehicles.length; vi++) {
-        state.active = vi;
-        for (var b = 0; b < LOC_I; b++) {
-          var early = asProblem(STEPS[b].valid(), b);
-          if (early) { state.active = was; early.vehicle = vi; return early; }
-        }
-      }
-      state.active = was;
+      var early = buildProblem();
+      if (early) return early;
       // The checkout reads top to bottom, so it is checked top to bottom.
       for (var c = 0; c < CK.length; c++) {
         var found0 = asProblem(CK[c].valid(), LAST);
@@ -1459,6 +1461,19 @@
       var found = asProblem(STEPS[i].valid(), i);
       if (found) return found;
     }
+    return null;
+  }
+
+  function buildProblem() {
+    var was = state.active;
+    for (var vi = 0; vi < state.vehicles.length; vi++) {
+      state.active = vi;
+      for (var b = 0; b < LOC_I; b++) {
+        var early = asProblem(STEPS[b].valid(), b);
+        if (early) { state.active = was; early.vehicle = vi; return early; }
+      }
+    }
+    state.active = was;
     return null;
   }
 
@@ -1749,6 +1764,9 @@
 
     if (state.step === STEPS.length - 1) { submit(); return; }
 
+    // "Book same detail": one change made, so back to where they were.
+    if (againReady()) return backToAgain();
+
     // Skip past anything already answered, which is what happens when someone
     // picked a package from View Services and only needed the size question,
     // and past anything that does not apply to the path they are on.
@@ -1763,9 +1781,11 @@
 
   /** Back, past anything the forward walk skipped on the way here. */
   function goBack() {
+    if (againReady()) return backToAgain();
     if (!onCheckout() && state.step === 0 && state.active > 0) return backToVehicle();
     var ci = onCheckout() ? ckIndex(ckOpenId()) : -1;
     if (ci > 0) {
+      if (state.again && CK[ci - 1].id === 'agree') ci--;
       state.ckOpen = CK[ci - 1].id;
       ckGrew = true;
       return render();
@@ -1866,7 +1886,7 @@
    */
   function rStart() {
     // Another vehicle on this booking: they have told us who they are.
-    if (state.active > 0) return rSize();
+    if (state.active > 0 || state.again) return rSize();
     var c = state.contact;
     return rememberedNote() + '<div class="bk-row2 bk-start">' +
       '<div class="bk-field"><label for="bkStartName">Your name</label>' +
@@ -1877,6 +1897,8 @@
       '<h3 class="bk-grp">How big is your vehicle?</h3>' + rSize();
   }
   function vStart() {
+    // Booking the same detail: "Your details" asks who they are.
+    if (state.again) return vSize();
     if (!state.contact.name.trim()) return needs('Add your name, then pick your size.', '#bkStartName');
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(state.contact.email.trim())) return needs('Add your email, then pick your size.', '#bkStartEmail');
     return vSize();
@@ -2694,6 +2716,13 @@
     if (!root) return;
     var box = root.querySelector('.bk-travel-slot');
     if (box) box.outerHTML = travelLine();
+    // Measured with the review already open ("Book same detail" gets there in
+    // one tap): the table must say what the bar says.
+    if (onReview() && !state.advice) {
+      var table = root.querySelector('.bk-review'), note = root.querySelector('.bk-again-price');
+      if (table) table.innerHTML = lineTable(q());
+      if (note) note.innerHTML = againPrice(q());
+    }
     revealTravel();
   }
 
@@ -5022,7 +5051,11 @@
       return;
     }
     var prev = sec.previousElementSibling;
-    scrollToEl(prev && prev.classList && prev.classList.contains('bk-donerow') ? prev : sec, 8);
+    scrollToEl(isFolded(prev) ? prev : sec, 8);
+  }
+  /** What sits folded above the open section: a done row, or "Same as last time". */
+  function isFolded(node) {
+    return Boolean(node && node.classList && (node.classList.contains('bk-donerow') || node.classList.contains('bk-again')));
   }
 
   /**
@@ -5219,7 +5252,7 @@
    */
   function rDetails() {
     var c = state.contact;
-    return '<form class="bk-form" id="bkContactForm" autocomplete="on" novalidate>' +
+    return againNote() + '<form class="bk-form" id="bkContactForm" autocomplete="on" novalidate>' +
       '<div class="bk-row2 bk-contact-row">' +
       '<div class="bk-field"><label for="bkName">Name <span class="bk-req" aria-hidden="true">*</span></label>' +
       '<input type="text" id="bkName" name="name" data-c="name" value="' + esc(c.name) + '" autocomplete="name" maxlength="80" aria-required="true" data-focus /></div>' +
@@ -5259,7 +5292,7 @@
    * full terms are one tap away.
    */
   function rAgree() {
-    var heard = '<div class="bk-field bk-heard"><label for="bkHeard">Where did you hear about us? <i>(optional)</i></label>' +
+    var heard = state.again ? '' : '<div class="bk-field bk-heard"><label for="bkHeard">Where did you hear about us? <i>(optional)</i></label>' +
       '<select id="bkHeard" data-heard>' +
       '<option value="">Choose one</option>' +
       HEARD_OPTIONS.map(function (o) { return '<option' + (state.heard === o ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') +
@@ -5857,7 +5890,9 @@
 
     // Nothing is priced on the advice path, so an empty receipt would be the
     // first thing they saw on the last screen.
-    if (!state.advice) html += '<div class="bk-review">' + lineTable(quote) + '</div>';
+    if (!state.advice) html += '<div class="bk-review">' + lineTable(quote) + '</div>' +
+      (state.again ? '<div class="bk-again-price">' + againPrice(quote) + '</div>' : '');
+    if (state.again) html += rAgree();
 
     if (state.interest.length) {
       html += '<div class="bk-interest">' +
@@ -6570,7 +6605,7 @@
       '[data-size],[data-intent],[data-pkg],[data-addon],[data-clear],[data-slot],' +
       '[data-pay],[data-delveh],[data-vehback],[data-browsepick],[data-max],[data-sort],[data-pkgfirst],' +
       '[data-kind],[data-paymethod],[data-corr],[data-coating],[data-garage],[data-step],' +
-      '[data-prefday],[data-prefpart],[data-interest],[data-interest-only],[data-wkday],[data-more],[data-steer],[data-flexday],[data-wkfold],[data-ckcont],[data-cksec],[data-access],[data-extrarm],' +
+      '[data-prefday],[data-prefpart],[data-interest],[data-interest-only],[data-wkday],[data-more],[data-steer],[data-flexday],[data-wkfold],[data-ckcont],[data-cksec],[data-access],[data-extrarm],[data-againrow],' +
       '#bkWkPrev,#bkWkNext,#bkWkNext2,#bkWkToday,#bkWkBack,#bkShowAll,#bkShowRecs,#bkFeeWhy,' +
       '#bkAddVeh,#bkNext,#bkBack,#bkClose,#bkScrim,#bkBrowse,#bkBrowseBack,' +
       '#bkAskMode,#bkAskMode2,#bkSlotMode,#bkFlexOpen,#bkPickChange,#bkShowExtras,' +
@@ -6679,17 +6714,26 @@
         return advance();
       }
       state.advice = false;
-      if (v.intent !== t.dataset.intent) { v.intent = t.dataset.intent; v.packageIds = []; v.addons = []; }
+      if (v.intent !== t.dataset.intent) {
+        v.intent = t.dataset.intent;
+        // Booking the same detail keeps what still fits the new choice.
+        v.packageIds = !state.again ? [] : v.packageIds.filter(function (id) {
+          return v.intent === 'both' || P.findPackage(id).category === v.intent;
+        });
+        if (state.again) pruneAgain(v); else v.addons = [];
+      }
       return advance();
     }
 
     if (t.dataset.pkg) {
       var cat = t.dataset.cat;
       var was = v.packageIds.indexOf(t.dataset.pkg) > -1;
+      // Changing last time's detail: a tap on the package they have keeps it.
+      if (was && againReady()) return advance();
       v.packageIds = v.packageIds.filter(function (id) { return P.findPackage(id).category !== cat; });
       if (!was) v.packageIds.push(t.dataset.pkg);
       // Dropping a package can invalidate an add-on that depended on it.
-      pruneAddons(v);
+      if (state.again) pruneAgain(v); else pruneAddons(v);
       // Showroom Ready needs a correction level, and "Both" needs one package
       // from each list, so only auto-advance once the step is actually done.
       if (!vPackage()) return advance();
@@ -6903,6 +6947,12 @@
     }
     if (t.dataset.ckcont) return ckAdvance(t.dataset.ckcont);
     if (t.dataset.cksec) return ckOpenSection(t.dataset.cksec);
+    if (t.dataset.againrow) {
+      var row = t.dataset.againrow.split('|');
+      state.active = Number(row[0]);
+      state.again.note = '';
+      return go(indexOfStep(row[1]));
+    }
     if (t.dataset.wkfold) {
       if (t.dataset.wkfold === 'early') state.wkEarly = true;
       else state.wkLate = true;
@@ -7018,6 +7068,8 @@
     if (t.id === 'bkForget') {
       forgetRemembered();
       forgetFilled();
+      // Gone from the checkout too, so it asks again.
+      state.ckDone.details = state.ckDone.where = false;
       return render();
     }
   }
@@ -7960,6 +8012,98 @@
       : '';
   }
 
+  /*
+   * "BOOK SAME DETAIL" (js/mybookings.js, docs/CUSTOMER-SIGNIN.md; Elijah,
+   * December 22: "super simple, no friction"). This same form, opened with
+   * last time's picks and landing on the first thing left to do: the time, on
+   * a device that remembers them. No price comes with it: q() works it out
+   * from today's catalog, and the server again when they confirm. No codes,
+   * notes or yeses come with it either.
+   */
+  function startAgain() {
+    var d = null;
+    try { d = JSON.parse(sessionStorage.getItem('ac-again')); sessionStorage.removeItem('ac-again'); } catch (e) { return false; }
+    if (!d || !Array.isArray(d.vs) || !P.isLive('customerSignIn')) return false;
+    open(true);
+    applyQuote({ vs: d.vs, ct: ['', '', String(d.email || '')] });
+    var had = JSON.stringify(state.vehicles);
+    state.vehicles.forEach(pruneAddons);
+    state.again = {
+      picks: JSON.stringify(state.vehicles),
+      on: String(d.on || ''),
+      total: String(d.total || ''),
+      promo: Boolean(d.promo),
+      note: d.gone || had !== JSON.stringify(state.vehicles) ? 'Something from that booking can\u2019t be booked now, so we left it out.' : ''
+    };
+    // The yeses are on the review here, so there is no section of their own.
+    state.ckDone.agree = true;
+    var gap = buildProblem();
+    if (gap) state.active = gap.vehicle;
+    track('book_same', {});
+    go(gap ? gap.step : LAST);
+    return true;
+  }
+  /** On the first page with nothing missing: a change can go back to the checkout. */
+  function againReady() {
+    return Boolean(state.again && !state.adding && !onCheckout() && !buildProblem());
+  }
+  function backToAgain() {
+    state.active = 0;
+    state.browse = false;
+    go(LAST);
+  }
+  /** pruneAddons, saying what came off. */
+  function pruneAgain(v) {
+    var before = v.addons;
+    pruneAddons(v);
+    var off = before.filter(function (a) { return v.addons.indexOf(a) < 0; })
+      .map(function (a) { return (P.findAddon(a.addonId) || {}).name; }).filter(Boolean);
+    if (off.length) state.again.note = andList(off) + (off.length > 1 ? ' don\u2019t' : ' doesn\u2019t') + ' go with that choice, so we took ' + (off.length > 1 ? 'them' : 'it') + ' off.';
+  }
+  function againSame() { return state.again.picks === JSON.stringify(state.vehicles); }
+  /** Last time's detail in a few lines, each with its Change. */
+  function againPanel(open) {
+    var line = function (attrs, label, icon, text, cta) {
+      return '<button type="button" class="bk-donerow" ' + attrs + '><span>' + label + '</span>' + icon + '<b>' + esc(text) + '</b><em>' + cta + '</em></button>';
+    };
+    var many = state.vehicles.length > 1, was = state.active, rows = '';
+    state.vehicles.forEach(function (v, i) {
+      state.active = i;
+      var extras = v.addons.map(function (a) { return (P.findAddon(a.addonId) || {}).name; }).filter(Boolean);
+      rows += line('data-againrow="' + i + '|size"', 'Vehicle' + (many ? ' ' + (i + 1) : ''), doneIcon('size'), sSize(), 'Change');
+      if (state.advice) { rows += line('data-againrow="' + i + '|intent"', 'Package', doneIcon('package'), sIntent(), 'Change'); return; }
+      rows += line('data-againrow="' + i + '|package"', 'Package', doneIcon('package'), sPackage(), 'Change') +
+        line('data-againrow="' + i + '|addons"', 'Extras', doneIcon('addons'), extras.join(', ') || 'None', extras.length ? 'Change' : 'Add');
+    });
+    state.active = was;
+    CK.slice(0, 2).forEach(function (c) {
+      if (c.id !== open && state.ckDone[c.id]) rows += line('data-cksec="' + c.id + '"', ckTabOf(c.id), '',
+        // Name and phone: with the email too, a phone cuts it off.
+        c.id === 'details' ? [state.contact.name, prettyPhone(state.contact.phone).replace(/ /g, '\u00a0')].join(' · ') : c.sum(), 'Change');
+    });
+    return '<div class="bk-again"><h3 class="bk-recs-h">' +
+      esc(!againSame() ? 'Your detail, with your changes' : state.again.on ? 'Same as ' + state.again.on : 'Same as last time') + '</h3>' +
+      (state.again.note ? '<p class="bk-again-note" role="status">' + esc(state.again.note) + '</p>' : '') + rows + '</div>';
+  }
+  /** Over "Your details": why it asks on a new device, or how to clear a remembered one. */
+  function againNote() {
+    if (!state.again) return '';
+    return state.remembered ? rememberedNote()
+      : '<p class="bk-resumed">To protect your privacy, we don\u2019t show your name, phone or address on a new device. Please type them once.</p>';
+  }
+  /** Under today's price: what it was last time, when it isn't the same. */
+  function againPrice(quote) {
+    var a = state.again;
+    if (!a) return '';
+    var now = $(quote.totalCents);
+    var out = !a.total || a.total === now || quote.taxIsEstimate || quote.travelIsEstimate ? ''
+      : (a.on ? 'On ' + a.on + ' it' : 'Last time it') + ' was ' + a.total + (againSame()
+        ? '. Our prices, your travel and the time you pick can change it, so today\u2019s total is ' + now + '.'
+        : ', before your changes.');
+    if (a.promo) out += (out ? ' ' : '') + 'The discount code from that booking isn\u2019t used again.';
+    return out ? '<p class="bk-note">' + esc(out) + '</p>' : '';
+  }
+
   /**
    * Is there enough here to be worth asking about?
    *
@@ -8036,7 +8180,8 @@
     else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
   }
 
-  function open() {
+  /** `fresh` leaves a kept draft where it is (startAgain). */
+  function open(fresh) {
     if (!host) return;
     reset();
     holdFollowUp();
@@ -8048,7 +8193,7 @@
 
     // Pick up exactly where they left off, including the step they were on,
     // because that is what they asked for when they kept it.
-    var draft = loadDraft();
+    var draft = fresh === true ? null : loadDraft();
     if (draft) {
       try {
         Object.keys(draft).forEach(function (k) {
@@ -8236,6 +8381,9 @@
    */
   /** A name, and a phone or email we could actually reach. */
   function canFollowUp() {
+    // One tap on "Book same detail" filled these in from this device. They
+    // typed nothing, and the privacy policy says only typed details reach us.
+    if (state.again && state.remembered) return false;
     var c = state.contact;
     var digits = String(c.phone || '').replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '');
     var email = String(c.email || '').trim();
@@ -8701,6 +8849,7 @@
     });
 
     mountSizeSteps();
+    if (startAgain()) return;
 
     // A shared quote link. Fragment, not query, so a customer's name and
     // address never reach a server log on the way in.

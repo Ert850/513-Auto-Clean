@@ -3988,9 +3988,11 @@ var extraIds = /* @__PURE__ */ new Map();
 for (const a of ADDONS) {
   for (const t of a.tiers) extraIds.set(a.tiers.length > 1 ? `${a.name}, ${t.label}` : a.name, [a.id, t.id]);
 }
+var byLongestName = [...SEED_CATALOG.packages].sort((a, b) => b.name.length - a.name.length);
 function vehiclesOf(lines) {
   const shown = [];
   const picks = [];
+  let gone = false;
   let inside = false;
   for (const line of lines) {
     if (/^VEHICLE \d+/.test(line)) {
@@ -4010,14 +4012,16 @@ function vehiclesOf(lines) {
         if (ids) {
           v.extras.push(text.slice(2));
           (p.a ??= []).push(ids);
-        }
+        } else gone = true;
         continue;
       }
-      for (const name of text.split(" + ")) {
-        const pkg = SEED_CATALOG.packages.find((x) => x.name === name);
-        if (!pkg) continue;
-        v.packages.push(name);
-        if (!pkg.comingSoon) (p.p ??= []).push(pkg.id);
+      let rest = text;
+      while (rest) {
+        const pkg = byLongestName.find((x) => rest === x.name || rest.startsWith(`${x.name} + `));
+        if (pkg) v.packages.push(pkg.name);
+        if (pkg && !pkg.comingSoon) (p.p ??= []).push(pkg.id);
+        else gone = true;
+        rest = rest.slice((pkg?.name ?? rest.split(" + ")[0]).length + 3);
       }
     }
   }
@@ -4027,9 +4031,10 @@ function vehiclesOf(lines) {
     else if (sides.has("interior")) p.i = "interior";
     else if (sides.has("exterior")) p.i = "exterior";
   }
-  return { shown, picks: picks.filter((p) => p.p?.length) };
+  return { shown, picks, gone };
 }
-function bookingsFor(events, email, { nowMs, site }) {
+var hadPromo = (lines) => lines.some((l) => /^ {2}.+: -\$/.test(l) && !/^ {2}(Interior \+ exterior discount|Vehicle \d+, )/.test(l));
+function bookingsFor(events, email, { nowMs }) {
   const me = cleanEmail(email);
   const upcoming = [];
   const past = [];
@@ -4038,14 +4043,15 @@ function bookingsFor(events, email, { nowMs, site }) {
     const startMs = Date.parse(e.start?.dateTime ?? "");
     if (!Number.isFinite(startMs) || !isJob(e) || /^cancel/i.test(String(e.summary ?? "").trim()) || bookedEmail(e) !== me) continue;
     const text = plain(e.description);
-    const { shown, picks } = vehiclesOf(text.split("\n"));
+    const lines = text.split("\n");
+    const { shown, picks, gone } = vehiclesOf(lines);
     const endMs = Date.parse(e.end?.dateTime ?? "") || startMs;
     (endMs > nowMs ? upcoming : past).push({
       startMs,
       requested: endMs > nowMs && /^SHORT NOTICE/.test(String(e.summary ?? "")),
       vehicles: shown,
       total: /^\s*TOTAL:\s*(\$[\d,]+(?:\.\d\d)?)/m.exec(text)?.[1] ?? "",
-      again: picks.length ? quoteUrl({ v: QUOTE_VERSION, ts: Math.floor(nowMs / 1e3), vs: picks, ct: ["", "", me] }, `${site}/book`) : `${site}/book`
+      again: { vs: picks, gone, promo: hadPromo(lines) }
     });
   }
   upcoming.sort((a, b) => a.startMs - b.startMs);

@@ -6,11 +6,24 @@ No passwords, no new dependency, no new outside service.
 
 ## What a customer can see
 
-After signing in: their upcoming and past bookings, each with the day and time, size, packages, extras and price, plus **Book this again**, which opens the booking form with the same picks.
+After signing in: their upcoming and past bookings, each with the day and time, size, packages, extras and price. Each past booking has **Book same detail**, the latest one most prominent.
 
 **Rule: nothing the booking confirmation email didn't already send to that address.** People mistype emails. If someone books with a stranger's address, that stranger can sign in and see the booking, so the street address, phone, name, vehicle label and notes never leave the server. For the same reason a rebooking on a new device asks for the address and phone again. On a device the customer chose to remember, the form fills them in.
 
 They can't change or cancel here. The page tells them to text or call.
+
+## Book same detail
+
+Elijah, December 22: "It should be super simple. No friction at all." It is the ordinary booking form (`js/funnel.js` `startAgain`), not a second one, opened with last time's picks.
+
+- **On a remembered device** it lands on the time, under one summary, "Same as last time", with a Change beside the vehicle, package, extras, contact and address. Five taps in all: the button, a time, the terms, the recording question, Confirm. The last three share one screen.
+- **A change** opens just that question and comes straight back with everything else kept. An extra that doesn't go with the new package comes off, and the summary says so.
+- **On a new device** it asks for the name, phone and address first, and says why. The address has to come before the time: the times offered depend on the drive.
+- **The price** is never carried over as a price. The form works it out from today's catalog, and the server again when they confirm. The review says what it was last time if it is different.
+- **Not carried over:** discount codes, notes, and every yes (terms, recording, texts, offers). A saved draft is left where it is.
+- **A package or extra that can't be booked now** is left out and the form says so, without naming it: a person may have typed that line on the calendar. With no package left it asks for one first.
+- **Nothing goes in the address.** The picks and their email cross to `/book` in `sessionStorage` (`ac-again`), read once and deleted. Until December 22 the link carried the email after the `#`.
+- Leaving without booking sends no unfinished-booking details when this device filled them in: they typed nothing.
 
 ## Where the data comes from
 

@@ -33,14 +33,14 @@ const json = (statusCode, body, headers = {}) => ({
 const log = (line) => console.log(`[signin] ${line}`);
 
 /** This address's bookings on every detailer's calendar. One calendar unread throws: never a partial list. */
-async function readBookings(email, site) {
+async function readBookings(email) {
   const nowMs = Date.now();
   const signal = AbortSignal.timeout(READ_MS);
   const lists = await Promise.all(bookingsCalendars().map((c) =>
     listWindow(c.calendarId, nowMs - SIGNIN.pastMonths * 30.5 * DAY, nowMs + AHEAD_DAYS * DAY, { signal })));
   const bad = lists.find((l) => !l.ok);
   if (bad) throw new Error(`calendar unread: ${bad.reason}`);
-  return bookingsFor(lists.flatMap((l) => l.events), email, { nowMs, site });
+  return bookingsFor(lists.flatMap((l) => l.events), email, { nowMs });
 }
 
 export function linkEmail(url) {
@@ -63,7 +63,7 @@ async function sendLink(store, email, site) {
     if (!(await emailTurn(store, email))) return log("link=limited");
     let mine;
     try {
-      mine = await readBookings(email, site);
+      mine = await readBookings(email);
     } catch (err) {
       return console.error("[signin] link=unread", String(err?.message || err).slice(0, 120));
     }
@@ -96,7 +96,7 @@ export async function myBookings(event) {
     const email = await signedIn(store, event);
     if (!email) return json(401, { error: "signed_out" });
     try {
-      const mine = await readBookings(email, site);
+      const mine = await readBookings(email);
       log("list=ok");
       return json(200, { email, ...mine });
     } catch (err) {

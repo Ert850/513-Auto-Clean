@@ -10,7 +10,7 @@ import raw from "../../../config/signin.json" with { type: "json" };
 import { isJob, type GEvent } from "../availability/masterCalendar.js";
 import { ADDONS } from "../catalog/addons.js";
 import { SEED_CATALOG, VEHICLE_SIZES } from "../catalog/seed.js";
-import { QUOTE_VERSION, quoteUrl, type QuoteVehicle } from "./quoteLink.js";
+import type { QuoteVehicle } from "./quoteLink.js";
 
 const NUMBERS = ["linkMinutes", "sessionDays", "pastMonths", "rememberDays", "perEmailPerDay", "perIpPerDay", "perDay"] as const;
 export type SigninSettings = { enabled: boolean } & Record<(typeof NUMBERS)[number], number>;
@@ -41,8 +41,14 @@ export interface MyBooking {
   vehicles: MyVehicle[];
   /** "$253.33" as written on the booking, or "" (help me decide). */
   total: string;
-  /** Opens the booking form with the same picks. */
-  again: string;
+  /** What "Book same detail" hands the booking form. Ids only, no prices. */
+  again: {
+    vs: QuoteVehicle[];
+    /** Something on it can't be booked now. Never what: a person may have typed that line. */
+    gone: boolean;
+    /** It had a promo code, which isn't used again. */
+    promo: boolean;
+  };
 }
 
 /** Google Calendar turns a description edited by hand into HTML. */
@@ -62,10 +68,14 @@ for (const a of ADDONS) {
   for (const t of a.tiers) extraIds.set(a.tiers.length > 1 ? `${a.name}, ${t.label}` : a.name, [a.id, t.id]);
 }
 
-/** The VEHICLE blocks, as names to show and as ids for a quote link. */
-function vehiclesOf(lines: string[]): { shown: MyVehicle[]; picks: QuoteVehicle[] } {
+/** "Full Interior + Steam" is one package's name, and " + " also joins two. */
+const byLongestName = [...SEED_CATALOG.packages].sort((a, b) => b.name.length - a.name.length);
+
+/** The VEHICLE blocks, as names to show and as ids for the booking form. */
+function vehiclesOf(lines: string[]): { shown: MyVehicle[]; picks: QuoteVehicle[]; gone: boolean } {
   const shown: MyVehicle[] = [];
   const picks: QuoteVehicle[] = [];
+  let gone = false;
   let inside = false;
   for (const line of lines) {
     if (/^VEHICLE \d+/.test(line)) {
@@ -83,13 +93,16 @@ function vehiclesOf(lines: string[]): { shown: MyVehicle[]; picks: QuoteVehicle[
       if (text.startsWith("+ ")) {
         const ids = extraIds.get(text.slice(2));
         if (ids) { v.extras.push(text.slice(2)); (p.a ??= []).push(ids); }
+        else gone = true;
         continue;
       }
-      for (const name of text.split(" + ")) {
-        const pkg = SEED_CATALOG.packages.find((x) => x.name === name);
-        if (!pkg) continue;
-        v.packages.push(name);
-        if (!pkg.comingSoon) (p.p ??= []).push(pkg.id);
+      let rest = text;
+      while (rest) {
+        const pkg = byLongestName.find((x) => rest === x.name || rest.startsWith(`${x.name} + `));
+        if (pkg) v.packages.push(pkg.name);
+        if (pkg && !pkg.comingSoon) (p.p ??= []).push(pkg.id);
+        else gone = true;
+        rest = rest.slice((pkg?.name ?? rest.split(" + ")[0]!).length + 3);
       }
     }
   }
@@ -99,11 +112,15 @@ function vehiclesOf(lines: string[]): { shown: MyVehicle[]; picks: QuoteVehicle[
     else if (sides.has("interior")) p.i = "interior";
     else if (sides.has("exterior")) p.i = "exterior";
   }
-  return { shown, picks: picks.filter((p) => p.p?.length) };
+  return { shown, picks, gone };
 }
 
+/** A discount line that isn't one of the automatic ones, which today's price works out again. */
+const hadPromo = (lines: string[]) =>
+  lines.some((l) => /^ {2}.+: -\$/.test(l) && !/^ {2}(Interior \+ exterior discount|Vehicle \d+, )/.test(l));
+
 /** This address's bookings among these events: upcoming soonest first, past newest first. */
-export function bookingsFor(events: GEvent[], email: string, { nowMs, site }: { nowMs: number; site: string }) {
+export function bookingsFor(events: GEvent[], email: string, { nowMs }: { nowMs: number }) {
   const me = cleanEmail(email);
   const upcoming: MyBooking[] = [];
   const past: MyBooking[] = [];
@@ -112,16 +129,15 @@ export function bookingsFor(events: GEvent[], email: string, { nowMs, site }: { 
     const startMs = Date.parse(e.start?.dateTime ?? "");
     if (!Number.isFinite(startMs) || !isJob(e) || /^cancel/i.test(String(e.summary ?? "").trim()) || bookedEmail(e) !== me) continue;
     const text = plain(e.description);
-    const { shown, picks } = vehiclesOf(text.split("\n"));
+    const lines = text.split("\n");
+    const { shown, picks, gone } = vehiclesOf(lines);
     const endMs = Date.parse(e.end?.dateTime ?? "") || startMs;
     (endMs > nowMs ? upcoming : past).push({
       startMs,
       requested: endMs > nowMs && /^SHORT NOTICE/.test(String(e.summary ?? "")),
       vehicles: shown,
       total: /^\s*TOTAL:\s*(\$[\d,]+(?:\.\d\d)?)/m.exec(text)?.[1] ?? "",
-      again: picks.length
-        ? quoteUrl({ v: QUOTE_VERSION, ts: Math.floor(nowMs / 1000), vs: picks, ct: ["", "", me] }, `${site}/book`)
-        : `${site}/book`,
+      again: { vs: picks, gone, promo: hadPromo(lines) },
     });
   }
   upcoming.sort((a, b) => a.startMs - b.startMs);

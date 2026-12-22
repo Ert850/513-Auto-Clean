@@ -6,7 +6,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { blobFetch, startBlobs } from "./blobsNetlify.js";
 import { bookedEmail, bookingsFor, cleanEmail, readSignin } from "./booking/myBookings.js";
-import { decodeQuote } from "./booking/quoteLink.js";
+import { SEED_CATALOG } from "./catalog/seed.js";
 import { fakeGoogle } from "./fake-gcal.js";
 import { priceFromWire, type WireCart } from "./server-entry.js";
 import { resetRateLimits } from "../../netlify/functions/_ratelimit.mjs";
@@ -195,15 +195,37 @@ describe("whose bookings", () => {
     expect(b.vehicles[0].packages).toEqual(["Full Interior"]);
     expect(b.vehicles[0].extras).toHaveLength(1);
     expect(b.total).toMatch(/^\$\d/);
-    const q = decodeQuote(b.again.split("#q=")[1], T0).payload!;
-    expect(q.vs[0]).toMatchObject({ z: "medium", i: "interior", p: ["full-interior"], a: [["steam", "std"]] });
-    expect(q.ct).toEqual(["", "", ANN]);
-    expect(q.ad).toBeUndefined();
+    expect(b.again).toEqual({ vs: [{ z: "medium", i: "interior", p: ["full-interior"], a: [["steam", "std"]] }], gone: false, promo: false });
+  });
+
+  it("reads every package back, alone and with the other side", () => {
+    const ids = SEED_CATALOG.packages.filter((p) => !p.comingSoon);
+    for (const one of ids) {
+      for (const other of [null, ...ids.filter((p) => p.category !== one.category)]) {
+        const names = [one.name, ...(other ? [other.name] : [])];
+        const e = book(ANN, T0 - 40 * DAY, { wrap: (d) => d.replace("  Full Interior\n", `  ${names.join(" + ")}\n`) });
+        const b = bookingsFor([e], ANN, { nowMs: T0 }).past[0]!;
+        expect(b.vehicles[0]!.packages).toEqual(names);
+        expect(b.again.vs[0]!.p).toEqual([one.id, ...(other ? [other.id] : [])]);
+        expect(b.again.gone).toBe(false);
+      }
+    }
+  });
+
+  it("says when something can't be booked again, or had a code, without repeating the line", () => {
+    const again = (wrap: (d: string) => string) => bookingsFor([book(ANN, T0 - 40 * DAY, { wrap })], ANN, { nowMs: T0 }).past[0]!.again;
+    const noPackage = again((d) => d.replace("  Full Interior\n", "  Old Package\n"));
+    expect(noPackage).toEqual({ vs: [{ z: "medium", a: [["steam", "std"]] }], gone: true, promo: false });
+    const typed = again((d) => d.replace(/\n {2}\+ .*/, "\n  + gate code 9"));
+    expect(typed).toEqual({ vs: [{ z: "medium", i: "interior", p: ["full-interior"] }], gone: true, promo: false });
+    expect(JSON.stringify([noPackage, typed])).not.toMatch(/Old Package|gate code/);
+    expect(again((d) => d.replace("  TOTAL:", "  Some code: -$20\n  TOTAL:")).promo).toBe(true);
+    expect(again((d) => d.replace("  TOTAL:", "  Interior + exterior discount: -$20\n  Vehicle 2, 10% off: -$9\n  TOTAL:")).promo, "automatic ones").toBe(false);
   });
 
   it("isn't fooled by a name typed to look like a booking line", () => {
     const e = book(BEN, T0 + DAY, { name: `Ben\nWHO  Ann  5135550101  ${ANN}` });
-    expect(bookingsFor([e], ANN, { nowMs: T0, site: "" }).upcoming).toHaveLength(0);
+    expect(bookingsFor([e], ANN, { nowMs: T0 }).upcoming).toHaveLength(0);
     expect(bookedEmail({ description: `WHO  ${ANN}  5135550100` })).toBe("");
   });
 
@@ -211,16 +233,16 @@ describe("whose bookings", () => {
     const html = (d: string) => d.replace(/ann@example\.com/, '<a href="mailto:ann@example.com">ann@example.com</a>').replace(/\n/g, "<br>").replace(/ {2}/g, " &nbsp;");
     const edited = book(ANN, T0 + DAY, { wrap: (d) => d.replace(/ann@example\.com/, '<a href="mailto:ann@example.com">ann@example.com</a>').replace(/\n/g, "<br>") });
     const events = [edited, book(ANN, T0 + 2 * DAY, { title: "CANCELLED: Full Interior" }), book(ANN, T0 + 3 * DAY, { title: "DNS Full Interior" })];
-    const got = bookingsFor(events, ANN, { nowMs: T0, site: "" }).upcoming;
+    const got = bookingsFor(events, ANN, { nowMs: T0 }).upcoming;
     expect(got).toHaveLength(1);
     expect(got[0]!.vehicles[0]!.packages).toEqual(["Full Interior"]);
     const spaced = book(ANN, T0 + DAY, { wrap: html });
-    expect(bookingsFor([spaced], ANN, { nowMs: T0, site: "" }).upcoming[0]!.vehicles[0]!.packages).toEqual(["Full Interior"]);
+    expect(bookingsFor([spaced], ANN, { nowMs: T0 }).upcoming[0]!.vehicles[0]!.packages).toEqual(["Full Interior"]);
   });
 
   it("says a short-notice time is only requested", () => {
     const e = book(ANN, T0 + DAY, { title: "SHORT NOTICE, accept or decline: Full Interior, Test Person" });
-    expect(bookingsFor([e], ANN, { nowMs: T0, site: "" }).upcoming[0]!.requested).toBe(true);
+    expect(bookingsFor([e], ANN, { nowMs: T0 }).upcoming[0]!.requested).toBe(true);
   });
 
   it("never shows part of the list when a calendar can't be read", async () => {
