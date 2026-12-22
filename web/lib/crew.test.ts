@@ -26,17 +26,24 @@ vi.mock("@netlify/blobs", () => ({
         blob.set(k(x), { v: JSON.stringify(v), etag: `e${++tick}` });
         return { modified: true };
       },
+      delete: async (x: string) => { blob.delete(k(x)); },
       list: async ({ prefix }: { prefix: string }) => ({ blobs: [...blob.keys()].filter((x) => x.startsWith(k(prefix))).map((x) => ({ key: x.slice(name.replace("-preview", "").length + 1) })) }),
     };
   },
 }));
 const sessions: Record<string, any> = {};
+let giftPi: any = null;
 vi.mock("stripe", () => ({
   default: class {
     checkout = { sessions: {
       create: async (o: any) => { const id = `cs_${Object.keys(sessions).length + 1}`; sessions[id] = { id, url: `https://checkout.stripe.com/${id}`, metadata: o.metadata, amount_total: o.line_items.reduce((n: number, l: any) => n + l.price_data.unit_amount, 0), payment_status: "unpaid", status: "open" }; return sessions[id]; },
       retrieve: async (id: string) => sessions[id],
     } };
+    paymentIntents = {
+      search: async ({ query }: any) => ({ data: giftPi && query.includes(giftPi.metadata.gift_code_hash) ? [giftPi] : [] }),
+      retrieve: async () => structuredClone(giftPi),
+      update: async (_: string, o: any) => { Object.assign(giftPi.metadata, o.metadata); return giftPi; },
+    };
   },
 }));
 
@@ -48,6 +55,8 @@ const desc = (o: any = {}) => [`WHO  ${o.name ?? "Pat Example"}  ${o.phone ?? "(
 const ev = (id: string, at: string, o: any = {}) => ({ id, summary: `Full Interior, ${o.name ?? "Pat Example"}`, start: { dateTime: at }, end: { dateTime: new Date(Date.parse(at) + 3 * 3600_000).toISOString() }, description: desc(o) });
 
 let events: Record<string, any[]>, calDown = false, mails: any[] = [];
+const STAGES = ["Booked", "Confirmed", "In Progress", "Completed", "Paid", "Cancelled"];
+let ghl: any, drive: any;
 let handle: (e: unknown) => Promise<any>;
 const people = (x: any) => blob.set("admin-team|people", { v: JSON.stringify(x), etag: `e${++tick}` });
 
@@ -55,6 +64,10 @@ beforeEach(async () => {
   vi.useFakeTimers({ now: NOON, toFake: ["Date"] });
   blob.clear(); resetRateLimits(); calDown = false; mails = []; beforeWrite = null;
   for (const k of Object.keys(sessions)) delete sessions[k];
+  giftPi = null;
+  ghl = { down: false, contact: true, calls: [], moves: [], cards: [{ id: "o1", name: "Pat Example", pipelineStageId: "s-Booked" }] };
+  drive = { down: false, folders: [], files: [] };
+  for (const k of ["GHL_PRIVATE_TOKEN", "GHL_LOCATION_ID", "DRIVE_CLIENT_ID", "DRIVE_CLIENT_SECRET", "DRIVE_REFRESH_TOKEN"]) delete process.env[k];
   Object.assign(process.env, {
     GOOGLE_CLIENT_ID: "c", ADMIN_SESSION_SECRET: SECRET, ADMIN_OWNER_EMAIL: OWNER, RESEND_API_KEY: "re_x", STRIPE_SECRET_KEY: "sk_test_x", GOOGLE_BOOKED_CALENDAR_ID: CAL.owner,
     GOOGLE_OAUTH_CLIENT_ID: "a", GOOGLE_OAUTH_CLIENT_SECRET: "b", GOOGLE_OAUTH_REFRESH_TOKEN: "c",
@@ -65,6 +78,21 @@ beforeEach(async () => {
   vi.stubGlobal("fetch", async (url: any, init?: any) => {
     const u = new URL(String(url));
     if (u.host === "oauth2.googleapis.com") return new Response(JSON.stringify({ access_token: "t", expires_in: 3600 }));
+    if (u.host === "services.leadconnectorhq.com") {
+      if (ghl.down) return new Response("{}", { status: 500 });
+      ghl.calls.push([init?.method || "GET", u.pathname, init?.headers?.Version]);
+      if (u.pathname === "/contacts/search/duplicate") return new Response(JSON.stringify({ contact: ghl.contact && u.searchParams.get("number") === "+15135550101" ? { id: "c1" } : null }));
+      if (u.pathname === "/opportunities/pipelines") return new Response(JSON.stringify({ pipelines: [{ id: "p1", name: "Website bookings", stages: STAGES.map((name) => ({ id: `s-${name}`, name })) }] }));
+      if (init?.method === "PUT") { const b = JSON.parse(init.body); ghl.moves.push(b.pipelineStageId.slice(2)); ghl.cards.find((c: any) => u.pathname.endsWith(c.id)).pipelineStageId = b.pipelineStageId; return new Response("{}"); }
+      return new Response(JSON.stringify({ opportunities: ghl.cards }));
+    }
+    if (u.host === "www.googleapis.com" && !u.pathname.startsWith("/calendar")) {
+      if (drive.down) return new Response("{}", { status: 500 });
+      if (u.pathname.startsWith("/upload")) { drive.files.push(Buffer.from(init.body).toString("latin1").match(/"name":"([^"]+)"/)![1]!); return new Response('{"id":"f"}'); }
+      if (init?.method === "POST") { const b = JSON.parse(init.body); drive.folders.push(b); return new Response(JSON.stringify({ id: `d${drive.folders.length}` })); }
+      const q = u.searchParams.get("q")!; const i = drive.folders.findIndex((f: any) => q.includes(`value='${f.appProperties.crew}'`));
+      return new Response(JSON.stringify({ files: i >= 0 ? [{ id: `d${i + 1}` }] : [] }));
+    }
     if (u.host === "api.resend.com") { mails.push(JSON.parse(init.body)); return new Response("{}"); }
     const m = u.pathname.match(/^\/calendar\/v3\/calendars\/([^/]+)\/events(?:\/(.+))?$/);
     if (!m) throw new Error("unexpected fetch " + url);
@@ -80,7 +108,7 @@ afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 
 const as = (email: string, sv: string) => async (body: any) => {
   const cookie = `${SESSION_COOKIE}=${signToken({ email, sv, exp: Date.now() + 1e9 }, SECRET)}`;
-  const r = await handle({ httpMethod: "POST", headers: { cookie }, body: JSON.stringify(body), live: false });
+  const r = await handle({ httpMethod: "POST", headers: { cookie }, body: JSON.stringify(body), live: false, after: (x: Promise<unknown>) => x });
   return { status: r.statusCode, ...JSON.parse(r.body) };
 };
 const kris = as(KRIS, "2"), sam = as(SAM, "3"), boss = as(OWNER, "1");
@@ -318,5 +346,160 @@ describe("the small parts", () => {
     expect(csv([["a,b", 'c"d', "=1+1", -5]])).toBe('"a,b","c""d",\'=1+1,-5');
     const s = clockIn(null, { id: "1", now: 0, person: "p" }); s.breaks.push({ start: 60_000 });
     expect(shiftMinutes(s, 120_000)).toEqual({ total: 2, breaks: 1 });
+  });
+});
+
+const MIN = 60_000;
+describe("taps made with no signal", () => {
+  it("keep the time they were made, say they came late, and stay in order", async () => {
+    await kris({ action: "clock_in", at: NOON - 45 * MIN });
+    await kris({ action: "job_start", ref: J1, at: NOON - 40 * MIN });
+    const { shift } = await kris({ action: "break_start", at: NOON - 50 * MIN }); // an earlier time than the job it follows
+    expect(shift.in).toBe(NOON - 45 * MIN);
+    expect(shift.jobs[0].start).toBe(NOON - 40 * MIN);
+    expect(shift.breaks[0].start).toBe(NOON - 40 * MIN);
+    expect(shift.late.map((x: any) => x.what)).toEqual(["clock_in", "job_start", "break_start"]);
+  });
+  it("uses the server's time for a tap sent right away, one from the future, or one from long ago", async () => {
+    for (const at of [NOON - 3000, NOON + 3600_000, NOON - 20 * 3600_000]) {
+      blob.delete(`crew|current/${[...blob.keys()].find((k) => k.startsWith("crew|current/"))?.slice(13)}`);
+      const { shift } = await kris({ action: "clock_in", at });
+      expect(shift.in).toBe(NOON); expect(shift.late).toBeUndefined();
+    }
+  });
+  it("can't start a second shift before the first one ended", async () => {
+    await kris({ action: "clock_in" });
+    events[CAL.kris] = [];
+    later(60); await kris({ action: "clock_out" });
+    later(30);
+    expect((await kris({ action: "clock_in", at: NOON + 10 * MIN })).shift.in).toBe(NOON + 60 * MIN);
+  });
+  it("records a photo, a drive and a report once when they're sent twice", async () => {
+    await kris({ action: "clock_in" }); await kris({ action: "job_start", ref: J1 });
+    const id = "ab".repeat(8), data = Buffer.concat([Buffer.from([0xff, 0xd8]), Buffer.alloc(400)]).toString("base64");
+    for (let i = 0; i < 2; i++) {
+      expect((await kris({ action: "photo_add", ref: J1, kind: "after", data, id })).job.photos).toHaveLength(1);
+      await kris({ action: "miles_add", from: "A", to: "B", purpose: "Next job", miles: 4, id });
+      await kris({ action: "report", type: "other", words: "Low on towels", id });
+    }
+    expect((await kris({ action: "week" })).miles).toHaveLength(1);
+    expect((await boss({ action: "overview" })).reports).toHaveLength(1);
+  });
+});
+
+describe("a shift left open overnight", () => {
+  it("still shows that day's unfinished job, so it can be closed", async () => {
+    await kris({ action: "clock_in" });
+    later(20 * 60);
+    const d = await kris({ action: "day" });
+    expect(d.today).toBe("2027-01-13");
+    expect(d.jobs.map((j: any) => j.ref)).toEqual(expect.arrayContaining([J1, J2]));
+  });
+});
+
+describe("GoHighLevel", () => {
+  const on = () => Object.assign(process.env, { GHL_PRIVATE_TOKEN: "t", GHL_LOCATION_ID: "loc" });
+  it("is never called while it isn't set up", async () => {
+    await kris({ action: "clock_in" }); await kris({ action: "job_start", ref: J1 });
+    expect(ghl.calls).toHaveLength(0);
+    expect([...blob.keys()].some((k) => k.includes("sync/"))).toBe(false);
+  });
+  it("moves the card to In Progress, then Completed and Paid, in that order", async () => {
+    on();
+    await kris({ action: "clock_in" }); await kris({ action: "job_start", ref: J1 });
+    expect(ghl.moves).toEqual(["In Progress"]);
+    await payAll(J1);
+    expect(ghl.moves).toEqual(["In Progress"]); // paid isn't done
+    await kris({ action: "job_complete", ref: J1 });
+    expect(ghl.moves).toEqual(["In Progress", "Completed", "Paid"]);
+    expect(ghl.calls.every((c: any) => c[2] === "v3")).toBe(true);
+    expect([...blob.keys()].some((k) => k.includes("sync/"))).toBe(false);
+  });
+  it("stops at Completed when it isn't paid, and goes to Paid when the owner takes the money later", async () => {
+    on();
+    await kris({ action: "clock_in" }); await kris({ action: "job_start", ref: J1 });
+    await kris({ action: "job_complete", ref: J1, unpaidReason: "Paying Friday" });
+    expect(ghl.moves.at(-1)).toBe("Completed");
+    await boss({ action: "pay", ref: J1, method: "venmo", amount: "235" });
+    expect(ghl.moves.at(-1)).toBe("Paid");
+  });
+  it("leaves the card alone for a job that couldn't be finished", async () => {
+    on();
+    await kris({ action: "clock_in" }); await kris({ action: "job_start", ref: J1 });
+    await kris({ action: "job_cant", ref: J1, reason: "Nobody home" });
+    expect(ghl.moves).toEqual(["In Progress"]);
+  });
+  it("never moves a card back, and never picks between two", async () => {
+    on();
+    ghl.cards = [{ id: "o1", pipelineStageId: "s-Completed" }];
+    await kris({ action: "clock_in" }); await kris({ action: "job_start", ref: J1 });
+    expect(ghl.moves).toEqual([]);
+    const { pickCard } = await import("../../netlify/functions/_sync.mjs");
+    const name = (id: string) => id.slice(2);
+    expect(pickCard([{ id: "a", pipelineStageId: "s-Booked" }, { id: "b", pipelineStageId: "s-Confirmed" }], name, { id: "job1" })).toBeNull();
+    expect(pickCard([{ id: "a", pipelineStageId: "s-Paid" }, { id: "b", pipelineStageId: "s-Confirmed" }], name, { id: "job1" }).id).toBe("b");
+    expect(pickCard([{ id: "a", pipelineStageId: "s-Booked", customFields: [{ fieldValue: "job1" }] }, { id: "b", pipelineStageId: "s-Booked" }], name, { id: "job1" }).id).toBe("a");
+  });
+  it("doesn't hold anyone up when it's down, and catches up later", async () => {
+    on(); ghl.down = true;
+    await kris({ action: "clock_in" });
+    expect((await kris({ action: "job_start", ref: J1 })).status).toBe(200);
+    expect((await boss({ action: "overview" })).links.ghl).toMatchObject({ on: true, waiting: 1 });
+    ghl.down = false;
+    const { run } = await import("../../netlify/functions/crew-sync.mjs");
+    expect(await run(process.env, Date.now())).toBe(1); expect(ghl.moves).toEqual([]); // too soon after the last try
+    await run(process.env, Date.now() + 10 * MIN);
+    expect(ghl.moves).toEqual(["In Progress"]);
+    expect([...blob.keys()].some((k) => k.includes("sync/"))).toBe(false);
+  });
+});
+
+describe("photo copies in Google Drive", () => {
+  const data = Buffer.concat([Buffer.from([0xff, 0xd8]), Buffer.alloc(400)]).toString("base64");
+  const on = () => Object.assign(process.env, { DRIVE_CLIENT_ID: "a", DRIVE_CLIENT_SECRET: "b", DRIVE_REFRESH_TOKEN: "c" });
+  it("go in one folder per job, named by date and vehicle, never the customer", async () => {
+    on();
+    for (const kind of ["before", "after", "damage"]) await kris({ action: "photo_add", ref: J1, kind, data });
+    expect(drive.folders.map((f: any) => f.name)).toEqual(["513 job photos", "2027-01-12 Honda CR-V"]);
+    expect(drive.files.map((f: string) => f.split("-")[0])).toEqual(["before", "after"]); // damage stays in the app
+    expect(JSON.stringify([drive.folders, drive.files])).not.toMatch(/Pat|555/);
+  });
+  it("keep the photo in the app when Drive is down", async () => {
+    on(); drive.down = true;
+    expect((await kris({ action: "photo_add", ref: J1, kind: "before", data })).job.photos).toHaveLength(1);
+    expect((await boss({ action: "overview" })).links.photos).toMatchObject({ waiting: 1 });
+  });
+});
+
+describe("a gift card on the job", () => {
+  beforeEach(async () => {
+    process.env.GIFT_CODE_SECRET = "g".repeat(40);
+    const { codeHash } = await import("../../netlify/functions/_giftcards.mjs");
+    const G = await import("../../netlify/functions/_giftcards.mjs");
+    const code = G.codeFor("cs_gift", G.giftSecret()!);
+    giftPi = { id: "pi_gift1234", code, metadata: { kind: "giftcard", gift_code_hash: codeHash(code, G.giftSecret()!), gift_status: "active", gift_value_cents: "10000", gift_balance_cents: "10000", gift_last4: code.slice(-4), gift_expires: "" } };
+    await kris({ action: "clock_in" }); await kris({ action: "job_start", ref: J1 });
+  });
+  it("shows what's left, takes it off once, and leaves the rest due", async () => {
+    expect((await kris({ action: "gift_check", ref: J1, code: giftPi.code })).card.balanceCents).toBe(10000);
+    const use = { action: "gift_use", ref: J1, code: giftPi.code, amount: "100", id: "cd".repeat(8) };
+    expect((await kris(use)).job.money).toMatchObject({ paid: 10000, due: 13500 });
+    expect((await kris(use)).job.payments).toHaveLength(1); // the same tap sent again
+    expect(giftPi.metadata).toMatchObject({ gift_balance_cents: "0", gift_status: "used" });
+    expect((await kris({ ...use, id: "ef".repeat(8) })).error).toBe("card_not_active");
+  });
+  it("won't take more than the card has or the job costs, or a Stripe id, or someone else's job", async () => {
+    expect((await kris({ action: "gift_use", ref: J1, code: giftPi.code, amount: "150" })).error).toBe("card_too_low");
+    expect((await kris({ action: "gift_use", ref: J1, code: giftPi.code, amount: "300" })).error).toBe("bad_amount");
+    expect((await kris({ action: "gift_check", ref: J1, code: "pi_gift1234" })).error).toBe("bad_code");
+    expect((await sam({ action: "gift_check", ref: J1, code: giftPi.code })).status).not.toBe(200);
+  });
+});
+
+describe("the owner marks a job complete", () => {
+  it("without a clock, and it counts as done", async () => {
+    await boss({ action: "pay", ref: J1, method: "cash", amount: "235" });
+    expect((await boss({ action: "job_close", ref: J1, done: true })).job).toMatchObject({ status: "closed", outcome: "owner-done" });
+    expect((await kris({ action: "job_close", ref: J1, done: true })).error).toBe("owner_only");
   });
 });

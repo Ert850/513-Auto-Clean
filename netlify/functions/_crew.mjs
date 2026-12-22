@@ -33,6 +33,9 @@ export const addDays = (day, n) => new Date(Date.parse(`${day}T12:00:00Z`) + n *
 export class Refused extends Error {
   constructor(code, extra = {}) { super(code); this.code = code; this.extra = extra; }
 }
+
+/** The newest thing on a shift, so a tap sent late never lands before it. */
+export const lastTime = (s) => (s ? Math.max(s.in, ...s.breaks.flatMap((b) => [b.start, b.end || 0]), ...s.jobs.flatMap((j) => [j.start, j.end || 0])) : 0);
 const need = (ok, code, extra) => { if (!ok) throw new Refused(code, extra); };
 
 // ---- one person's day -------------------------------------------------------

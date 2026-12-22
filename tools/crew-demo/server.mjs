@@ -1,0 +1,125 @@
+/**
+ * The team app on this computer, with made-up people, jobs and payments:
+ *
+ *   node tools/crew-demo/server.mjs        then open http://localhost:4513
+ *
+ * It runs the real functions (admin.mjs, crew.mjs) against stand-ins for
+ * Google Calendar, Stripe, Resend, GoHighLevel and storage. Nothing leaves
+ * the computer and nothing is kept after it stops. The address shown for each
+ * person signs you in as them. Not part of the site: build-dist never copies it.
+ */
+import http from "node:http";
+import fs from "node:fs";
+import path from "node:path";
+import { registerHooks } from "node:module";
+import { fileURLToPath } from "node:url";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const root = path.resolve(here, "../..");
+const PORT = Number(process.env.PORT) || 4513;
+const stub = new URL("./stubs.mjs", import.meta.url).href;
+registerHooks({ resolve: (s, c, next) => (s === "@netlify/blobs" || s === "stripe" ? { url: stub, shortCircuit: true } : next(s, c)) });
+
+const cal = (n) => `demo-${n}@group.calendar.google.com`;
+const SECRET = "demo-only-secret-demo-only-secret-demo";
+Object.assign(process.env, {
+  GOOGLE_CLIENT_ID: "demo", ADMIN_SESSION_SECRET: SECRET, ADMIN_OWNER_EMAIL: "owner@example.com", RESEND_API_KEY: "demo", STRIPE_SECRET_KEY: "sk_test_demo",
+  GOOGLE_BOOKED_CALENDAR_ID: cal("owner"), GOOGLE_OAUTH_CLIENT_ID: "a", GOOGLE_OAUTH_CLIENT_SECRET: "b", GOOGLE_OAUTH_REFRESH_TOKEN: "c",
+  GHL_PRIVATE_TOKEN: "demo", GHL_LOCATION_ID: "demo",
+  DETAILERS: JSON.stringify(["Alex", "Jordan"].map((name) => ({ name, availability: cal(`${name}-open`), bookings: cal(name) }))),
+});
+const { signToken, SESSION_COOKIE } = await import("../../netlify/functions/_admin.mjs");
+const { dayOf, dayStart } = await import("../../netlify/functions/_crew.mjs");
+
+// ---- made-up days ----
+const PEOPLE = {
+  alex: ["alex@example.com", { name: "Alex Demo", role: "detailer", detailerId: "alex" }],
+  jordan: ["jordan@example.com", { name: "Jordan Demo", role: "detailer", detailerId: "jordan" }],
+  new: ["new@example.com", { name: "Casey Newhire", role: "detailer" }],
+  owner: ["owner@example.com", { name: "Robin Owner", role: "owner" }],
+};
+const H = 3600_000;
+const at = (add, h) => dayStart(dayOf(Date.now()), add) + h * H;
+const ev = (id, start, hours, o) => ({
+  id, summary: `${o.work[0][1][0]}, ${o.name}`, start: { dateTime: new Date(start).toISOString() }, end: { dateTime: new Date(start + hours * H).toISOString() },
+  description: [`WHO  ${o.name}  ${o.phone}  someone@example.com`, `WHERE  ${o.where}`, "",
+    ...o.work.flatMap(([car, w], i) => [`VEHICLE ${i + 1}  ${car}`, ...w.map((x) => `  ${x}`), ""]),
+    ...(o.total === null ? [] : ["PRICE", `  ${o.work[0][1][0]}: $${o.total}`, `  TOTAL: $${o.total}`, `  ${o.paid ? "PAID IN FULL online" : "TO COLLECT on the day"}`, ""]),
+    "ON ARRIVAL", ...(o.arrival || ["Outdoor tap: Yes", "Power outlet: Yes, in the garage"]).map((x) => `  ${x}`), ""].join("\n"),
+});
+const pat = { name: "Pat Example", phone: "(513) 555-0101", where: "118 Sample Ridge Ln, Cincinnati, OH 45202" };
+const EVENTS = {
+  [cal("Alex")]: [
+    ev("pastpat1", at(-74, 10), 3, { ...pat, total: "210", work: [["2019 Honda CR-V  [Mid-size]", ["Full Interior"]]] }),
+    ev("alexone", at(0, 10), 3.5, { ...pat, total: "235", arrival: ["Outdoor tap: Yes", "Power outlet: Yes, in the garage", "Gate code: call when you get here"], work: [["2019 Honda CR-V  [Mid-size]", ["Full Interior", "+ Pet hair, Heavy", "+ Stain removal, back seat"]]] }),
+    ev("alextwo", at(0, 15), 4, { name: "Maximiliana Featherstone-Hollingsworth", phone: "(513) 555-0102", where: "4427 North Long Example Boulevard, Apartment 12B, Cincinnati, OH 45208", total: "478", work: [["2022 Toyota Sienna  [Van]", ["Full Detail", "+ Third row"]], ["2017 Ford Focus  [Small]", ["Full Interior"]]] }),
+    ev("alexthree", at(1, 9), 3, { name: "Lee Sample", phone: "(513) 555-0103", where: "9 Placeholder Ct, Cincinnati, OH 45230", total: "199", paid: true, work: [["2021 Tesla Model 3  [Small]", ["Full Interior"]]] }),
+    ev("alexfour", at(3, 18), 3, { name: "Drew Testerly", phone: "(513) 555-0104", where: "77 Mockup Ave, Cincinnati, OH 45212", total: null, work: [["2015 Ram 1500  [Large]", ["Full Interior"]]] }),
+  ],
+  [cal("Jordan")]: [
+    ev("jordanone", at(0, 9), 3, { name: "Sky Fakename", phone: "(513) 555-0105", where: "300 Stand-in St, Cincinnati, OH 45206", total: "145", work: [["2020 Mazda 3  [Small]", ["Interior Refresh"]]] }),
+    ev("jordantwo", at(1, 13), 3, { ...pat, name: "Pat Example", total: "299", work: [["2023 Kia Telluride  [Large]", ["Full Detail"]]] }),
+  ],
+  [cal("owner")]: [ev("ownerone", at(0, 13), 3, { name: "Quinn Madeup", phone: "(513) 555-0106", where: "12 Invented Way, Cincinnati, OH 45243", total: "299", work: [["2018 BMW X5  [Large]", ["Full Detail"]]] })],
+};
+
+// ---- stand-ins for everything the functions would call ----
+const outside = [];
+const realFetch = globalThis.fetch;
+const ghl = { stage: {}, id: (n) => ["Booked", "Confirmed", "In Progress", "Completed", "Paid", "Cancelled"].map((name, i) => ({ id: `st${i}`, name })).find((s) => s.name === n)?.id };
+globalThis.fetch = async (url, init = {}) => {
+  const u = new URL(String(url?.url || url));
+  const ok = (x) => new Response(JSON.stringify(x));
+  if (u.hostname === "localhost") return realFetch(url, init);
+  if (u.host === "oauth2.googleapis.com") return ok({ access_token: "t", expires_in: 3600 });
+  if (u.host === "api.resend.com") { outside.push(["email to owner", JSON.parse(init.body).subject]); return ok({}); }
+  if (u.host === "services.leadconnectorhq.com") {
+    if (u.pathname.startsWith("/contacts")) return ok({ contact: { id: `c${u.searchParams.get("number")}` } });
+    if (u.pathname.endsWith("/pipelines")) return ok({ pipelines: [{ id: "p1", name: "Website bookings", stages: ["Booked", "Confirmed", "In Progress", "Completed", "Paid", "Cancelled"].map((name, i) => ({ id: `st${i}`, name })) }] });
+    if (init.method === "PUT") { const id = u.pathname.split("/").pop(); ghl.stage[id] = JSON.parse(init.body).pipelineStageId; outside.push(["GoHighLevel card", ghl.stage[id]]); return ok({}); }
+    const id = `o${u.searchParams.get("contactId").replace(/\D/g, "")}`;
+    return ok({ opportunities: [{ id, pipelineStageId: ghl.stage[id] || "st0" }] });
+  }
+  const m = u.pathname.match(/^\/calendar\/v3\/calendars\/([^/]+)\/events(?:\/(.+))?$/);
+  if (!m) return new Response("{}", { status: 404 });
+  if (state.calendarDown) return new Response("{}", { status: 500 });
+  const list = EVENTS[decodeURIComponent(m[1])] || [];
+  if (m[2]) { const e = list.find((x) => x.id === m[2]); return e ? ok(e) : new Response("{}", { status: 404 }); }
+  const lo = Date.parse(u.searchParams.get("timeMin")), hi = Date.parse(u.searchParams.get("timeMax"));
+  return ok({ items: list.filter((x) => Date.parse(x.end.dateTime) > lo && Date.parse(x.start.dateTime) < hi) });
+};
+const state = { calendarDown: false, delay: 0, offline: false };
+
+const { getStore } = await import("./stubs.mjs");
+async function reset() {
+  globalThis.__demoBlobs.clear();
+  await getStore({ name: "admin-team-preview" }).setJSON("people", Object.fromEntries(Object.values(PEOPLE).map(([e, p]) => [e, { ...p, totp: "x", sv: "1" }])));
+  await getStore({ name: "crew-preview" }).setJSON("settings", { venmo: "demo-handle", cashapp: "demohandle", paypal: "", zelle: "pay@example.com", reviewUrl: "https://g.page/r/demo/review" });
+}
+await reset();
+const fns = { admin: (await import("../../netlify/functions/admin.mjs")).default, crew: (await import("../../netlify/functions/crew.mjs")).default };
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml", ".webp": "image/webp" };
+
+http.createServer(async (req, res) => {
+  const url = new URL(req.url, `http://localhost:${PORT}`);
+  const end = (code, body, headers = {}) => { res.writeHead(code, { "Cache-Control": "no-store", ...headers }); res.end(body); };
+  if (url.pathname === "/" ) return end(200, `<meta name=viewport content="width=device-width"><body style="font:18px system-ui;padding:2rem"><h1>Demo</h1>${Object.entries(PEOPLE).map(([k, [, p]]) => `<p><a href="/as/${k}">${p.name} (${p.role})</a>`).join("")}<p><a href="/reset">Start over</a>`, { "Content-Type": "text/html" });
+  if (url.pathname.startsWith("/as/") && PEOPLE[url.pathname.slice(4)]) {
+    return end(302, "", { "Set-Cookie": `${SESSION_COOKIE}=${signToken({ email: PEOPLE[url.pathname.slice(4)][0], sv: "1", exp: Date.now() + 1e9 }, SECRET)}; Path=/; HttpOnly`, Location: "/admin" });
+  }
+  if (url.pathname === "/reset") { await reset(); return end(302, "", { Location: "/" }); }
+  if (url.pathname === "/demo") { for (const [k, v] of url.searchParams) state[k] = Number(v); return end(200, JSON.stringify({ state, outside, stages: ghl.stage }), { "Content-Type": "application/json" }); }
+  const fn = fns[url.pathname.replace("/api/", "")];
+  if (fn && url.pathname.startsWith("/api/")) {
+    if (state.offline) return req.socket.destroy();
+    const chunks = []; for await (const c of req) chunks.push(c);
+    if (state.delay) await new Promise((r) => setTimeout(r, state.delay));
+    const r = await fn(new Request(url, { method: req.method, headers: req.headers, body: Buffer.concat(chunks) }), { ip: "127.0.0.1" });
+    const headers = Object.fromEntries(r.headers); if (r.headers.getSetCookie().length) headers["set-cookie"] = r.headers.getSetCookie();
+    return end(r.status, Buffer.from(await r.arrayBuffer()), headers);
+  }
+  const rel = url.pathname === "/admin" ? "admin.html" : url.pathname.slice(1);
+  const file = path.join(root, rel);
+  if (!file.startsWith(root) || !TYPES[path.extname(file)] || !fs.existsSync(file)) return end(404, "not here");
+  end(200, fs.readFileSync(file), { "Content-Type": TYPES[path.extname(file)] });
+}).listen(PORT, () => console.log(`Team app demo: http://localhost:${PORT}`));

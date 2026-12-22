@@ -1,179 +1,130 @@
-/* The team portal (admin.html, netlify/functions/admin.mjs).
-   Sign-in is two steps: Google says who you are, then a 6-digit code from an
-   authenticator app. The first sign-in sets the app up with a QR code. The
-   owner adds people in the Team section; each gets an invite email. */
+/* Signing in to the team app (admin.html, netlify/functions/admin.mjs).
+   Google says who you are, then a 6-digit code from an authenticator app. The
+   first sign-in sets that app up. Everything after is js/crew.js. */
 (function () {
   'use strict';
-  var $ = function (id) { return document.getElementById(id); };
-  var STEPS = ['admLoading', 'admSignin', 'admEnroll', 'admCode', 'admHome'];
-  var MSGS = {
+  const $ = (id) => document.getElementById(id);
+  const STEPS = ['stepLoading', 'stepSignin', 'stepEnroll', 'stepCode'];
+  const MSGS = {
     google_failed: 'Google sign-in didn’t go through. Try again.',
     not_on_list: 'That Gmail address isn’t on the team list. Ask the owner to add it.',
     start_over: 'That took too long. Sign in with Google again.',
-    wrong_code: 'That code didn’t match. Check the app and try the newest code.',
+    wrong_code: 'That code didn’t match. Try the newest one in the app.',
     locked: 'Too many wrong codes. Wait 15 minutes, then try again.',
-    fill_all: 'Fill in the name, a Gmail address and a role.',
-    already_on_list: 'That address is already on the team list.',
-    owner_fixed: 'The owner account can’t be changed here.',
     slow_down: 'Too many tries. Wait a minute.',
-    unconfigured: 'The portal isn’t switched on yet (Netlify settings missing).'
+    network: 'No connection. Check your signal and try again.',
+    unconfigured: 'The team app isn’t switched on yet.'
   };
-
-  function show(id) { STEPS.forEach(function (s) { $(s).hidden = s !== id && !(id === 'admCode' && s === 'admEnroll' && enrolling); }); }
-  function say(text, bad) { var m = $('admMsg'); m.textContent = text || ''; m.style.color = bad ? 'var(--red)' : ''; }
-  var enrolling = false;
+  const show = (...ids) => { for (const s of STEPS) $(s).hidden = !ids.includes(s); };
+  const say = (text, bad) => { $('signMsg').textContent = text || ''; $('signMsg').classList.toggle('bad', !!bad); };
+  const failed = (j) => say(MSGS[j.error] || 'Something went wrong. Try again.', true);
 
   function api(body) {
     return fetch('/api/admin', {
       method: 'POST', credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body)
-    }).then(function (r) {
-      return r.json().catch(function () { return {}; }).then(function (j) { j._status = r.status; return j; });
-    }, function () { return { error: 'network', _status: 0 }; });
+    }).then((r) => r.json().catch(() => ({})).then((j) => { j._status = r.status; return j; }), () => ({ error: 'network', _status: 0 }));
   }
-  function failed(j) { say(MSGS[j.error] || 'Something went wrong. Try again.', true); }
 
-  // ---- step 1: Google ----
-  function startSignin() {
-    show('admSignin');
-    api({ action: 'config' }).then(function (j) {
-      if (!j.clientId) return failed(j);
-      var s = document.createElement('script');
-      s.src = 'https://accounts.google.com/gsi/client';
-      s.async = true;
-      s.onload = function () {
-        google.accounts.id.initialize({ client_id: j.clientId, callback: onGoogle, ux_mode: 'popup' });
-        google.accounts.id.renderButton($('admGoogle'), { theme: 'outline', size: 'large', text: 'signin_with', shape: 'pill', width: 280 });
-      };
-      document.head.appendChild(s);
+  let google = null;
+  function startSignin(message, bad) {
+    $('team').hidden = true;
+    $('sign').hidden = false;
+    show('stepSignin');
+    say(message, bad);
+    google = google || api({ action: 'config' }).then((j) => {
+      if (!j.clientId) { google = null; return failed(j); }
+      return new Promise((done) => {
+        const s = document.createElement('script');
+        s.src = 'https://accounts.google.com/gsi/client';
+        s.async = true;
+        s.onload = () => {
+          window.google.accounts.id.initialize({ client_id: j.clientId, callback: onGoogle, ux_mode: 'popup' });
+          window.google.accounts.id.renderButton($('signGoogle'), { theme: 'filled_black', size: 'large', text: 'signin_with', shape: 'pill', width: 300 });
+          done();
+        };
+        s.onerror = () => { google = null; say(MSGS.network, true); done(); };
+        document.head.appendChild(s);
+      });
     });
   }
 
   function onGoogle(resp) {
     say('');
-    api({ action: 'google', credential: resp.credential }).then(function (j) {
-      if (j.step === 'enroll') {
-        enrolling = true;
+    api({ action: 'google', credential: resp.credential }).then((j) => {
+      if (!j.step) return failed(j);
+      const first = j.step === 'enroll';
+      $('codeHead').hidden = first;
+      if (first) {
+        $('enrollHi').textContent = 'Welcome' + (j.name ? ', ' + j.name.split(' ')[0] : '');
+        $('enrollKey').textContent = j.key;
         drawQr(j.uri);
-        $('admKey').textContent = j.key;
-        $('admCodeLabel').textContent = '6-digit code from your authenticator app';
-        show('admCode');
-        say('Welcome, ' + (j.name || 'there') + '. One-time setup below.');
-      } else if (j.step === 'code') {
-        enrolling = false;
-        show('admCode');
-        say('');
-      } else failed(j);
-      if (j.step) $('admCodeIn').focus();
+        show('stepEnroll', 'stepCode');
+        window.scrollTo(0, 0);
+      } else {
+        show('stepCode');
+        $('signCode').focus();
+      }
     });
   }
 
   function drawQr(uri) {
-    var box = $('admQr');
-    if (typeof window.qrcode !== 'function') { box.textContent = ''; return; }
-    var qr = window.qrcode(0, 'M');
+    if (typeof window.qrcode !== 'function') return;
+    const qr = window.qrcode(0, 'M');
     qr.addData(uri);
     qr.make();
-    box.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 12, scalable: true, alt: 'QR code to set up your authenticator app' });
+    $('enrollQr').innerHTML = qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true, alt: 'QR code to set up your authenticator app' });
   }
 
-  // ---- step 2: the code ----
-  $('admCode').addEventListener('submit', function (e) {
-    e.preventDefault();
-    api({ action: 'verify', code: $('admCodeIn').value }).then(function (j) {
-      $('admCodeIn').value = '';
+  $('enrollCopy').addEventListener('click', () => {
+    navigator.clipboard.writeText($('enrollKey').textContent.replace(/\s/g, '')).then(() => { $('enrollCopy').textContent = 'Copied'; }, () => {});
+  });
+  $('codeBack').addEventListener('click', () => startSignin());
+
+  let checking = false;
+  function verify() {
+    if (checking) return;
+    checking = true;
+    api({ action: 'verify', code: $('signCode').value }).then((j) => {
+      checking = false;
       if (!j.ok) {
-        if (j.error === 'start_over') startSignin();
+        if (j.error !== 'network') $('signCode').value = '';
+        if (j.error === 'start_over') return startSignin(MSGS.start_over, true);
         return failed(j);
       }
-      enrolling = false;
-      $('admQr').innerHTML = '';
-      $('admKey').textContent = '';
+      $('signCode').value = '';
+      $('enrollQr').innerHTML = '';
+      $('enrollKey').textContent = '';
       say('');
-      home(j.me);
+      open(j.me);
     });
-  });
-
-  // ---- signed in ----
-  var myEmail = '';
-  function home(me) {
-    myEmail = me.email;
-    show('admHome');
-    $('admWho').textContent = (me.name || me.email) + ' · ' + (me.role === 'owner' ? 'Owner' : 'Detailer');
-    var owner = me.role === 'owner';
-    $('admTools').hidden = !owner;
-    $('admTeam').hidden = !owner;
-    $('admDetailer').hidden = owner;
-    if (owner) api({ action: 'list' }).then(function (j) { if (j.people) people(j.people); });
   }
+  $('stepCode').addEventListener('submit', (e) => { e.preventDefault(); verify(); });
+  // The last digit sends it.
+  $('signCode').addEventListener('input', () => { if (/^\d{6}$/.test($('signCode').value.replace(/\s/g, ''))) verify(); });
 
-  function people(list) {
-    var ul = $('admPeople');
-    ul.innerHTML = '';
-    list.forEach(function (p) {
-      var li = document.createElement('li');
-      var who = document.createElement('div');
-      var name = document.createElement('b'); name.textContent = p.name || p.email;
-      var sub = document.createElement('span');
-      sub.className = 'gca-note';
-      sub.textContent = p.email + ' · ' + (p.role === 'owner' ? 'Owner' : 'Detailer') + ' · ' + (p.status === 'active' ? 'Set up' : 'Invited, not set up yet');
-      who.appendChild(name); who.appendChild(sub);
-      li.appendChild(who);
-      var acts = document.createElement('div');
-      acts.className = 'adm-acts';
-      if (p.status !== 'active') acts.appendChild(btn('Resend invite', 'resend', p));
-      else if (p.email !== myEmail) acts.appendChild(btn('Reset code', 'reset', p));
-      if (!p.fixed && p.email !== myEmail) acts.appendChild(btn('Remove', 'remove', p));
-      li.appendChild(acts);
-      ul.appendChild(li);
+  function open(me) {
+    $('sign').hidden = true;
+    $('team').hidden = false;
+    window.Team.start(me, {
+      api,
+      signedOut: () => startSignin('You were signed out. Sign in again. Nothing you saved is lost.'),
+      signOut: () => api({ action: 'logout' }).then((j) => {
+        if (j.error) return false;
+        if (window.google && window.google.accounts) window.google.accounts.id.disableAutoSelect();
+        startSignin('Signed out.');
+        return true;
+      })
     });
   }
 
-  var CONFIRM = {
-    remove: function (p) { return 'Remove ' + (p.name || p.email) + '? They are signed out right away.'; },
-    reset: function (p) { return 'Reset ' + (p.name || p.email) + '’s code? Their next sign-in sets up the authenticator app again (use this for a lost phone).'; }
-  };
-  function btn(label, action, p) {
-    var b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'adm-link' + (action === 'remove' ? ' gca-danger' : '');
-    b.textContent = label;
-    b.addEventListener('click', function () {
-      if (CONFIRM[action] && !window.confirm(CONFIRM[action](p))) return;
-      api({ action: action, email: p.email }).then(function (j) {
-        if (!j.ok) return failed(j);
-        people(j.people);
-        if (action === 'resend') say(j.emailed ? 'Invite sent again to ' + p.email + '.' : 'Couldn’t email. Send them this link yourself: ' + location.origin + '/admin', !j.emailed);
-        else say(action === 'remove' ? 'Removed.' : 'Code reset. They set it up again at their next sign-in.');
-      });
-    });
-    return b;
-  }
-
-  $('admAdd').addEventListener('submit', function (e) {
-    e.preventDefault();
-    var role = document.querySelector('input[name="admRole"]:checked');
-    var email = $('admEmail').value.trim();
-    api({ action: 'invite', name: $('admName').value, email: email, role: role ? role.value : '' }).then(function (j) {
-      if (!j.ok) return failed(j);
-      people(j.people);
-      $('admAdd').reset();
-      say(j.emailed ? 'Added. Invite sent to ' + email + '.' : 'Added, but the email didn’t send. Send them this link yourself: ' + location.origin + '/admin', !j.emailed);
-    });
-  });
-
-  $('admOut').addEventListener('click', function () {
-    api({ action: 'logout' }).then(function () {
-      if (window.google && google.accounts) google.accounts.id.disableAutoSelect();
-      say('Signed out.');
-      startSignin();
-    });
-  });
-
-  api({ action: 'me' }).then(function (j) {
-    if (j.me) home(j.me);
-    else if (j.error === 'unconfigured') { show('admSignin'); failed(j); }
-    else startSignin();
+  api({ action: 'me' }).then((j) => {
+    if (j.me) return open(j.me);
+    // No signal, but this phone was signed in and has today saved.
+    const saved = j.error === 'network' && window.Team.saved();
+    if (saved) return open(saved);
+    startSignin();
+    if (j.error === 'unconfigured' || j.error === 'network') failed(j);
   });
 })();

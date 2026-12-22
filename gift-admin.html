@@ -12,13 +12,15 @@
 </head>
 <body>
 <!-- Elijah's gift card tool: look a card up by its code, take an amount off
-     when a detail is paid with it, cancel it, or resend it. Works only with
-     GIFT_ADMIN_KEY (netlify/functions/gift-admin.mjs). noindex, never linked,
+     when a detail is paid with it, cancel it, or resend it. Works for an
+     owner signed in to the team app, or with GIFT_ADMIN_KEY while that's set
+     (netlify/functions/gift-admin.mjs). noindex, never linked,
      no analytics and no booking form on it. -->
 <main class="gca">
+  <p id="gcaBack" hidden><a href="admin.html" style="font-weight:600;color:var(--red)">&lsaquo; Team app</a></p>
   <h1>Gift card lookup</h1>
   <form class="gca-find" id="gcaFind" autocomplete="off">
-    <div class="field">
+    <div class="field" id="gcaKeyField">
       <label for="gcaKey">Your key</label>
       <input id="gcaKey" type="password" autocomplete="current-password" required />
       <p class="gca-note">Your phone's password manager can fill this in. One phone at a time: two people changing the same card at the same moment can clash.</p>

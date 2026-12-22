@@ -69,6 +69,11 @@
 [functions."cart-followup"]
   schedule = "*/2 * * * *"
 
+# Tries again whatever the team app couldn't pass on to GoHighLevel or Google
+# Drive (docs/DETAILER-APP.md). Does nothing while neither is set up.
+[functions."crew-sync"]
+  schedule = "*/10 * * * *"
+
 # A fresh build on the sale's first day and the day after it ends, at about
 # 00:15 Cincinnati time (05:15 UTC), so the page's HTML matches the checkout.
 [functions."gift-rebuild"]

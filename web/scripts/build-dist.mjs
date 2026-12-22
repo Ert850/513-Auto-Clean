@@ -63,6 +63,9 @@ const FILES = [
   ...GIFT_TOOL_PAGES,
   // The team portal (docs/ADMIN-PORTAL.md): noindex, never linked.
   "admin.html",
+  "team.css",
+  "team.webmanifest",
+  "admin-sw.js",
 ];
 const DIRS = ["js", "data"];
 

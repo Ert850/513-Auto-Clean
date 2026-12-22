@@ -54,6 +54,8 @@ export function asRequest(handle) {
       queryStringParameters: Object.fromEntries(url.searchParams),
       body: req.method === "GET" || req.method === "HEAD" ? null : await req.text(),
       live: isLiveHost(host) && (!deploy || deploy === "production"),
+      // Work that may finish after the answer has gone out.
+      after: (promise) => (context.waitUntil ? context.waitUntil(promise) : promise),
     });
     return new Response(r.body || null, { status: r.statusCode, headers: r.headers });
   };
