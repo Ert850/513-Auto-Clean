@@ -747,11 +747,23 @@ var ad_offers_default = {
   _read_me: [
     "One-offer booking pages for paid ads: one page, one service, one price. web/scripts/render-offers.mjs builds each page from web/templates/offer.html; the form, the price and the server all read this file.",
     "active: false means OFF. The page isn't published on the live site (previews still show it) and the server refuses the offer. Set it to true and deploy to start; back to false to stop.",
-    "Each offer: id (never change it once an ad runs), page (the address: lp-full-interior is 513autoclean.com/lp-full-interior; it must start with lp-), name (what the ad calls it), package (the service it books, an id from the price list), priceDollars (the offer price; leave it out to charge the package's normal price), lead (one line under the heading), includes (which of the package's own checklist lines to show), words (optional: plainer lines to show instead of those, on this page only), photo (a before and after pair already in the gallery).",
+    "Each offer: id (never change it once an ad runs), page (the address: lp-full-interior is 513autoclean.com/lp-full-interior; it must start with lp-), name (what the ad calls it), package (the service it books, an id from the price list), priceDollars (the offer price; leave it out to charge the package's normal price), lead (one line under the heading), includes (which of the package's own checklist lines to show), words (optional: plainer lines to show instead of those, on this page only), notIncluded (optional: lines to show instead of the package's own not-included list), photo (a before and after pair already in the gallery).",
     "The usual price is never typed here: it is the package's own price in the price list. An offer must cost less than that, or the build stops.",
-    "The price is the same for every size of vehicle (owner, December 21), so the page doesn't ask the size and the calendar holds the time a large one needs. Travel, tax and early or late times are added the same way as on any booking. There is no rush fee on an offer (owner, December 22). Promo codes, extras and second vehicles don't combine with an offer."
+    "The price covers any standard size vehicle. The form asks one thing, whether it has a third row; yes adds the price list's Large size extra (owner, December 22; how much is still to be decided). The calendar holds the time a large one needs either way. Travel, tax and early or late times are added the same way as on any booking. There is no rush fee on an offer (owner, December 22). Promo codes, extras and second vehicles don't combine with an offer.",
+    "termsCoverTextsAndPhotos: leave this false until Elijah has approved the new wording for terms sections 10 and 11 and it is on the terms page. While false, booking texts and photos are separate boxes that start unticked, as the terms say today. True: agreeing to the terms covers both, and they start ticked under See more details. Marketing texts are always their own unticked box."
   ],
+  termsCoverTextsAndPhotos: false,
   offers: [
+    {
+      id: "standard-interior",
+      page: "lp-standard-interior",
+      name: "Standard Interior",
+      package: "basic-interior",
+      active: false,
+      lead: "A straightforward interior clean at your home or work.",
+      includes: ["int-blowout", "int-mats-clean", "int-surfaces"],
+      photo: "infiniti-floor"
+    },
     {
       id: "full-interior",
       page: "lp-full-interior",
@@ -773,23 +785,15 @@ var ad_offers_default = {
       active: false,
       lead: "A full interior detail with steam, at your home or work.",
       includes: ["int-steam-full", "int-vac-deep", "int-shampoo", "int-mats-dress", "int-leather", "int-glass", "int-jams"],
+      words: ["Full upholstery and applicable trim steam treatment", "Thorough vacuum of seats, carpet and trunk", "Shampoo scrub upholstery", "Light stain extraction", "Wash and dress floor mats", "Condition leather", "Clean glass", "Clean door jambs"],
+      notIncluded: ["Every stain gone completely: stains usually improve more than with Full Interior, but some still only fade", "Repairing tears, burns or worn out material"],
       photo: "audi-seat"
-    },
-    {
-      id: "standard-interior",
-      page: "lp-standard-interior",
-      name: "Standard Interior",
-      package: "basic-interior",
-      active: false,
-      lead: "A straightforward interior clean at your home or work.",
-      includes: ["int-blowout", "int-mats-clean", "int-surfaces"],
-      photo: "infiniti-floor"
     }
   ]
 };
 
 // lib/catalog/offers.ts
-var FIELDS = ["id", "page", "name", "package", "priceDollars", "active", "lead", "includes", "words", "photo"];
+var FIELDS = ["id", "page", "name", "package", "priceDollars", "active", "lead", "includes", "words", "notIncluded", "photo"];
 function checkOffers(input) {
   const bad = (where, what) => {
     throw new Error(`config/ad-offers.json: ${where}: ${what}`);
@@ -823,10 +827,13 @@ function checkOffers(input) {
     const includes = o["includes"];
     if (!Array.isArray(includes) || !includes.length) return bad(where, "includes must list at least one checklist line");
     for (const c2 of includes) if (!pkg.componentIds.includes(c2)) bad(where, `"${String(c2)}" is not part of ${pkg.name}`);
-    const words = o["words"];
-    if (words !== void 0 && !(Array.isArray(words) && words.length && words.every((t) => typeof t === "string" && t.trim()))) {
-      bad(where, "words must be a list of lines");
-    }
+    const lines = (k) => {
+      const v = o[k];
+      if (v === void 0) return void 0;
+      return Array.isArray(v) && v.length && v.every((t) => typeof t === "string" && t.trim()) ? v : bad(where, `${k} must be a list of lines`);
+    };
+    const words = lines("words");
+    const notIncluded = lines("notIncluded");
     return {
       id,
       page,
@@ -838,11 +845,14 @@ function checkOffers(input) {
       lead: text("lead"),
       includes,
       ...words ? { words } : {},
+      ...notIncluded ? { notIncluded } : {},
       photo: text("photo")
     };
   });
 }
+var THIRD_ROW_SIZE = VEHICLE_SIZES.reduce((a, b) => b.upchargeCents > a.upchargeCents ? b : a);
 var OFFERS = checkOffers(ad_offers_default);
+var AD_TERMS_COVER = ad_offers_default.termsCoverTextsAndPhotos === true;
 var liveOffer = (id) => OFFERS.find((o) => o.id === id && o.active);
 
 // lib/catalog/types.ts
@@ -1717,13 +1727,14 @@ function quote(cart, r, taxTable = SEED_TAX_TABLE, year = (/* @__PURE__ */ new D
       }
     }
     const anyWork = vLines.length > 0;
-    if (anyWork && !cart.offer && vehicle.sizeUpchargeCents && vehicle.sizeUpchargeCents > 0) {
+    if (anyWork && vehicle.sizeUpchargeCents && vehicle.sizeUpchargeCents > 0) {
       vLines.push({
         kind: "size_upcharge",
-        label: "Size, " + (vehicle.sizeLabel ?? "vehicle").toLowerCase() + " vehicle",
+        // An ad page asks only about a third row, and its offer already holds the time.
+        label: cart.offer ? "Third row" : "Size, " + (vehicle.sizeLabel ?? "vehicle").toLowerCase() + " vehicle",
         vehicleIndex: vi,
         amountCents: vehicle.sizeUpchargeCents,
-        durationMin: vehicle.sizeExtraMin ?? 0
+        durationMin: cart.offer ? 0 : vehicle.sizeExtraMin ?? 0
       });
     }
     const hasInt = vehicle.packages.some((p) => p.category === "interior");
@@ -2078,6 +2089,7 @@ function validateWire(body, opts) {
     promoCode = code || null;
   }
   let offer;
+  let thirdRow = false;
   if (cart["offer"] !== void 0 && cart["offer"] !== null) {
     const o = liveOffer(cart["offer"]);
     if (!o) return fail("offer_unavailable", "This offer isn't available right now.");
@@ -2086,7 +2098,10 @@ function validateWire(body, opts) {
       return fail("offer_mismatch", "This offer covers one vehicle and one service.");
     }
     offer = o.id;
-    delete v.sizeId;
+    if (typeof cart["thirdRow"] !== "boolean") return fail("offer_third_row", "Tell us whether the vehicle has a third row.");
+    thirdRow = cart["thirdRow"];
+    if (thirdRow) v.sizeId = THIRD_ROW_SIZE.id;
+    else delete v.sizeId;
     promoCode = null;
   }
   let source = null;
@@ -2150,7 +2165,7 @@ function validateWire(body, opts) {
     ...arrivalLateMin ? { arrivalLateMin } : {},
     ...visits !== void 0 ? { visits } : {},
     ...promoCode ? { promoCode } : {},
-    ...offer ? { offer } : {},
+    ...offer ? { offer, thirdRow } : {},
     ...source ? { source } : {},
     ...address ? { address } : {},
     payInFull
@@ -4195,6 +4210,7 @@ function wireNeeds(wire) {
 export {
   ADDONS,
   ADVICE_HOLD_MIN,
+  AD_TERMS_COVER,
   ARRIVAL_WINDOW_MIN,
   BOOK_INTENTS,
   BOOK_LINK_PARAMS,

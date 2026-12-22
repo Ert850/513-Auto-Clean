@@ -58,6 +58,7 @@ function makeDom() {
       insertBefore(c) { kids.unshift(c); c.parentNode = el; return c; },
       removeChild(c) { const i = kids.indexOf(c); if (i > -1) kids.splice(i, 1); return c; },
       remove() {},
+      insertAdjacentHTML(_at, h) { el._html += h; },
       _on: {},
       // Recorded, not discarded, so a test can click something and watch the
       // real handler run. Everything below this line used to be reachable
@@ -1422,11 +1423,10 @@ describe("what the form reports when someone leaves (December 21)", () => {
 });
 
 describe("an ad page's one offer (config/ad-offers.json)", () => {
-  const load = (reply, id = "full-interior", at = null) => {
+  const load = (reply, id = "full-interior") => {
     const sent = [];
     const env = loadFunnel("", null, (window, document) => {
-      if (at) Object.assign(window.location, at);
-      document.documentElement.getAttribute = (n) => (n === "data-offer" ? id : null);
+      document.documentElement.getAttribute = (n) => (n === "data-offer" ? id : n === "data-phone" ? "(513) 555-0100" : null);
       // Confirm races the server against a long timer, which must not win here.
       window.setTimeout = (fn, ms) => { if (ms !== 15000) fn(); return 0; };
       window.fetch = (url, init) => {
@@ -1438,11 +1438,17 @@ describe("an ad page's one offer (config/ad-offers.json)", () => {
     });
     return { env, sent };
   };
-  const toReview = (env) => {
+  const toReview = (env, thirdrow = "no") => {
     env.window.ACFunnel.open();
+    click(env, { dataset: { thirdrow } });
     toTime(env);
-    const slot = /data-slot="(\d+)"/.exec(env.lookup("bkSlots").innerHTML)[1];
-    click(env, { dataset: { slot } });
+    const box = () => env.lookup("bkSlots").innerHTML;
+    // Days first, and no times until one is tapped.
+    expect(box()).not.toContain("data-slot");
+    expect(box()).not.toMatch(/standard start times|recommended times|arrive within/i);
+    click(env, { dataset: { offerday: /data-offerday="([^"]+)"/.exec(box())[1] } });
+    click(env, { dataset: { slot: /data-slot="(\d+)"/.exec(box())[1], go: "1" } });
+    // The stand-in button looks like a timeline row, which only selects.
     if (!env.lookup("bkBody").innerHTML.includes("bkTerms")) click(env, { id: "bkNext" });
     return env.lookup("bkBody").innerHTML;
   };
@@ -1453,6 +1459,9 @@ describe("an ad page's one offer (config/ad-offers.json)", () => {
     const contact = env.lookup("bkBody").innerHTML;
     expect(contact).toContain("bkPhone");
     expect(contact).toContain("may follow up about your booking");
+    expect(env.lookup("bkNav").innerHTML).toContain('Not sure? <a href="tel:+15135550100">Call us');
+    // One page: no step tabs.
+    expect(env.lookup("bkNav").innerHTML).not.toContain("data-cksec");
     expect(contact).not.toMatch(/bkSms|bkMarketing|data-size|bkStartName|data-intent|data-pkg|data-addon/);
   });
 
@@ -1462,7 +1471,9 @@ describe("an ad page's one offer (config/ad-offers.json)", () => {
     expect(html).toContain("Offer price");
     expect(html).toContain("bkTerms");
     expect(html).not.toContain("Rush fee");
-    // Texts, marketing and photos: each its own box, none ticked.
+    // Texts, marketing and photos: folded inside the terms box, each its own, none ticked.
+    expect(html).toContain("See more details");
+    expect(html).not.toMatch(/cancellation|charged either way/);
     expect(html.match(/data-consentbox="(sms|marketing|media)" data-optional/g)).toHaveLength(3);
     expect(html).not.toMatch(/data-consentbox="[a-z]+" checked/);
     expect(html).not.toMatch(/bkPromo|bkAddVeh|data-revrow|data-media|bkHeard|bkCovered/);
@@ -1481,13 +1492,11 @@ describe("an ad page's one offer (config/ad-offers.json)", () => {
       await new Promise((ok) => setTimeout(ok, 20));
     } finally { Date.now = real; }
     const req = sent.find((r) => r.url.includes("send-confirmation"));
-    expect(req.body.cart.offer).toBe("full-interior");
+    expect(req.body.cart).toMatchObject({ offer: "full-interior", thirdRow: false });
     // The terms tick alone is a yes to nothing else.
     expect(req.body.consent).toMatchObject({ sms: false, marketing: false, media: false });
-    // Saved once, when the contact section was finished, with no email to them.
-    const saved = sent.filter((r) => r.url.includes("cart-capture"));
-    expect(saved).toHaveLength(1);
-    expect(saved[0].body).toMatchObject({ reason: "contact", noEmail: true, contact: { name: "Ada" } });
+    // Nobody hears about it while they are still booking.
+    expect(sent.some((r) => r.url.includes("cart-capture"))).toBe(false);
     expect(JSON.stringify(req.body.cart)).not.toMatch(/cents|price/i);
     // Refused: said so, and nothing went out by the back-up email either.
     expect(env.lookup("bkMsg").innerHTML).toContain("nothing was booked");
@@ -1527,14 +1536,66 @@ describe("an ad page's one offer (config/ad-offers.json)", () => {
     expect(sent.find((r) => r.url.includes("send-confirmation")).body.consent).toMatchObject({ sms: false, marketing: true, media: false });
   });
 
-  it("the one-page layout is a local preview only", () => {
-    const nav = (hostname) => {
-      const { env } = load(null, "full-interior", { hostname, search: "?layout=one" });
-      env.window.ACFunnel.open();
-      return env.lookup("bkNav").innerHTML;
-    };
-    expect(nav("513autoclean.com")).toContain("data-cksec");
-    expect(nav("localhost")).not.toContain("data-cksec");
+  it("asks about a third row first, and yes changes the price and what is sent", async () => {
+    const { env, sent } = load({ status: 400, body: { error: "offer_unavailable" } });
+    env.window.ACFunnel.open();
+    expect(env.lookup("bkBody").innerHTML).toContain("Does it have a third row?");
+    // Not answered: the address doesn't open.
+    toTime(env);
+    expect(env.lookup("bkBody").innerHTML).toContain('data-sec="details"');
+    expect(env.lookup("bkBody").innerHTML).not.toContain('data-sec="when"');
+    const html = toReview(env, "yes");
+    expect(html).toContain("Third row");
+    const real = Date.now;
+    Date.now = () => real() + 5000;
+    try {
+      change(env, { dataset: { consentbox: "terms" }, checked: true });
+      click(env, { id: "bkNext" });
+      await new Promise((ok) => setTimeout(ok, 20));
+    } finally { Date.now = real; }
+    expect(sent.find((r) => r.url.includes("send-confirmation")).body.cart).toMatchObject({ offer: "full-interior", thirdRow: true });
+  });
+
+  it("once the terms cover them, texts and photos start on, can be turned off, and marketing stays off", async () => {
+    const { env, sent } = load({ status: 400, body: { error: "offer_unavailable" } });
+    expect(env.window.ACPricing.AD_TERMS_COVER).toBe(false);
+    env.window.ACPricing.AD_TERMS_COVER = true;
+    const html = toReview(env);
+    const on = (n) => new RegExp('data-consentbox="' + n + '" checked').test(html);
+    expect([on("terms"), on("sms"), on("media"), on("marketing")]).toEqual([false, true, true, false]);
+    expect(html).toContain("photos and video of your vehicle that we may post");
+    const real = Date.now;
+    Date.now = () => real() + 5000;
+    try {
+      change(env, { dataset: { consentbox: "media" }, checked: false });
+      change(env, { dataset: { consentbox: "terms" }, checked: true });
+      click(env, { id: "bkNext" });
+      await new Promise((ok) => setTimeout(ok, 20));
+    } finally { Date.now = real; }
+    expect(sent.find((r) => r.url.includes("send-confirmation")).body.consent).toMatchObject({ sms: true, marketing: false, media: false });
+  });
+
+  it("X offers a call first, and Close is one tap that sends what they typed", () => {
+    const { env, sent } = load();
+    env.window.ACFunnel.open();
+    click(env, { id: "bkClose" });
+    const card = env.lookup("bkLeave").innerHTML;
+    expect(card).toContain("Not sure? Give us a call");
+    expect(card).toContain('href="tel:+15135550100"');
+    expect(card).toMatch(/id="bkLeaveStay">Keep booking<[\s\S]*id="bkLeaveClose">Close</);
+    click(env, { id: "bkLeaveStay" });
+    // Only the contact section done: it still reaches Elijah when they go.
+    type(env, { dataset: { c: "name" } }, "Ada");
+    type(env, { dataset: { c: "phone" } }, "5135551212");
+    click(env, { id: "bkClose" });
+    expect(sent.some((r) => r.url.includes("cart-capture"))).toBe(false);
+    click(env, { id: "bkLeaveClose" });
+    const left = sent.filter((r) => r.url.includes("cart-capture"));
+    expect(left).toHaveLength(1);
+    expect(left[0].body).toMatchObject({ reason: "closed", contact: { name: "Ada", phone: "5135551212" }, summary: "Full Interior" });
+    // Closed by mistake: what they typed is still there.
+    env.window.ACFunnel.open();
+    expect(env.lookup("bkBody").innerHTML).toContain('value="Ada"');
   });
 
   it("is nowhere on the normal form", () => {

@@ -88,7 +88,7 @@ import { localDayStart } from "./time/zone.js";
 import { SCHEDULING } from "./availability/scheduling.js";
 import { findPromo, normalisePromo, promoDiscountCents, promoMessage } from "./pricing/promos.js";
 import { addonIcon } from "./catalog/icons.js";
-import { findOffer } from "./catalog/offers.js";
+import { AD_TERMS_COVER, THIRD_ROW_SIZE, findOffer } from "./catalog/offers.js";
 import { popularityOf } from "./catalog/popularity.js";
 import { recommendAddons } from "./catalog/recommend.js";
 import { ZIP_GEO, zipGeo } from "./travel/zipGeo.js";
@@ -121,6 +121,8 @@ const api = {
   packagesFor,
   findPackage,
   findOffer,
+  AD_TERMS_COVER,
+  THIRD_ROW_SIZE,
   upgradeLegacy,
   addonsFor,
   findAddon,

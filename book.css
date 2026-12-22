@@ -1863,11 +1863,30 @@ button.bk-tl-s {
   #bookFunnel .bk-wk-item { flex-wrap: wrap; row-gap: .1rem; }
 }
 
-/* Ad pages (config/ad-offers.json): the optional yeses under the terms tick. */
-.bk-oks { margin: .5rem 0 .2rem; }
-.bk-oks summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: .35rem; font-size: .9rem; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
-.bk-oks summary i { font-style: normal; font-weight: 400; color: var(--text-soft); }
-.bk-oks .bk-check { margin: 0 0 .5rem; }
+/* Ad pages (config/ad-offers.json): one box holds the terms tick and, folded, what it covers. */
+.bk-okbox { border: 1.5px solid var(--line); border-radius: var(--r-md); background: var(--paper-2); margin: .3rem 0 .9rem; }
+.bk-okbox > .bk-check { border: 0; background: none; margin: 0; padding-bottom: .1rem; }
+.bk-oks { padding: 0 .9rem; }
+.bk-oks summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; justify-content: flex-end; font-size: .84rem; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; list-style: none; }
+.bk-oks summary::-webkit-details-marker { display: none; }
+.bk-oks .bk-check { margin: 0 0 .6rem; background: var(--paper); }
+.bk-acc.bk-third { border: 0; padding: 0 0 .9rem; }
+.bk-third .bk-acc-opts { grid-template-columns: 1fr 1fr; margin-top: .4rem; }
+.bk-third .bk-acc-b { min-height: 44px; }
+/* Days, then that day's times. */
+.bk-dd { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5rem; }
+.bk-dd-b { min-height: 46px; padding: .3rem .2rem; border: 1.5px solid var(--line); border-radius: var(--r-md); background: var(--paper); color: var(--text); font: inherit; font-size: .95rem; font-weight: 700; cursor: pointer; }
+@media (hover: hover) { .bk-dd-b:hover { border-color: var(--red); } }
+.bk-dd-b.on { border-color: var(--red); background: var(--red-ghost); }
+.bk-dd-b i { display: block; font-style: normal; font-weight: 600; font-size: .74rem; color: #7a5209; }
+.bk-dd-h { margin: 1rem 0 .5rem; font-size: 1rem; }
+.bk-dd-note { margin: 0 0 .6rem; font-size: .84rem; color: var(--text-soft); }
+.bk-dd-foot { display: flex; flex-wrap: wrap; gap: 0 1.4rem; margin-top: .6rem; }
+.bk-dd-foot button { min-height: 44px; font-size: .84rem; }
+.bk-callus { grid-column: 1 / -1; margin: 0; padding: 0 .55rem; font-size: .88rem; text-align: center; color: var(--text-soft); }
+.bk-callus a { display: inline-block; padding: .3rem 0; color: var(--red-deep); font-weight: 700; }
+.bk-leave-say { margin: 0 0 1rem; font-size: .95rem; line-height: 1.5; }
+.bk-leave-acts a.bk-leave-go { display: flex; align-items: center; justify-content: center; min-height: 48px; padding: .7rem 1rem; border-radius: var(--r-md); font-weight: 700; text-decoration: none; }
 /* And a shorter form: less space between boxes, and city, state and ZIP on one row. */
 html[data-offer] #bookFunnel .bk-field { margin-bottom: .35rem; }
 html[data-offer] #bookFunnel :is(.bk-row2, .bk-row3) { gap: .35rem .6rem; }

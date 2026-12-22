@@ -16,11 +16,11 @@ export interface Offer {
   /** What the ad calls it. */
   name: string;
   packageId: string;
-  /** What the package costs with this offer, the same for every size of vehicle. */
+  /** What the package costs with this offer, for any vehicle without a third row. */
   priceCents: number;
   /**
-   * Added to the visit. The page doesn't ask the size (owner, December 21), so
-   * the calendar always holds the time the largest vehicle needs.
+   * Added to the visit. The page asks only about a third row, so the calendar
+   * always holds the time the largest vehicle needs.
    */
   extraMin: number;
   active: boolean;
@@ -29,11 +29,13 @@ export interface Offer {
   includes: string[];
   /** Plainer words for those lines, on this page only (owner, December 22). Shown instead of them. */
   words?: string[];
+  /** Shown instead of the package's own not-included list. */
+  notIncluded?: string[];
   /** A pair's slug in data/gallery.json (checked by web/scripts/offers.mjs). */
   photo: string;
 }
 
-const FIELDS = ["id", "page", "name", "package", "priceDollars", "active", "lead", "includes", "words", "photo"];
+const FIELDS = ["id", "page", "name", "package", "priceDollars", "active", "lead", "includes", "words", "notIncluded", "photo"];
 
 export function checkOffers(input: unknown): Offer[] {
   const bad = (where: string, what: string): never => {
@@ -69,10 +71,13 @@ export function checkOffers(input: unknown): Offer[] {
     const includes = o["includes"];
     if (!Array.isArray(includes) || !includes.length) return bad(where, "includes must list at least one checklist line");
     for (const c of includes) if (!pkg.componentIds.includes(c as string)) bad(where, `"${String(c)}" is not part of ${pkg.name}`);
-    const words = o["words"];
-    if (words !== undefined && !(Array.isArray(words) && words.length && words.every((t) => typeof t === "string" && t.trim()))) {
-      bad(where, "words must be a list of lines");
-    }
+    const lines = (k: string): string[] | undefined => {
+      const v = o[k];
+      if (v === undefined) return undefined;
+      return Array.isArray(v) && v.length && v.every((t) => typeof t === "string" && t.trim()) ? v as string[] : bad(where, `${k} must be a list of lines`);
+    };
+    const words = lines("words");
+    const notIncluded = lines("notIncluded");
     return {
       id, page,
       name: text("name"),
@@ -82,13 +87,24 @@ export function checkOffers(input: unknown): Offer[] {
       active: o["active"] as boolean,
       lead: text("lead"),
       includes: includes as string[],
-      ...(words ? { words: words as string[] } : {}),
+      ...(words ? { words } : {}),
+      ...(notIncluded ? { notIncluded } : {}),
       photo: text("photo"),
     };
   });
 }
 
+/**
+ * The size a vehicle with a third row is booked as (owner, December 22: the
+ * offer price is for a standard size vehicle). Its extra comes from the price
+ * list, until Elijah says what a 7-seater adds on the ads.
+ */
+export const THIRD_ROW_SIZE = VEHICLE_SIZES.reduce((a, b) => (b.upchargeCents > a.upchargeCents ? b : a));
+
 export const OFFERS: Offer[] = checkOffers(raw);
+
+/** Whether agreeing to the terms also covers booking texts and photos. Off until the terms say so (offers.mjs checks). */
+export const AD_TERMS_COVER: boolean = raw.termsCoverTextsAndPhotos === true;
 
 /** An offer by id, on or off: what the page shows. */
 export const findOffer = (id: unknown): Offer | undefined => OFFERS.find((o) => o.id === id);

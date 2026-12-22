@@ -17,7 +17,7 @@
  * Pure: no I/O, no clock. The caller passes `nowMs`.
  */
 import { findAddon, findCoatingTerm, findCorrectionTier, isSelectable } from "../catalog/addons.js";
-import { liveOffer } from "../catalog/offers.js";
+import { THIRD_ROW_SIZE, liveOffer } from "../catalog/offers.js";
 import { LEGACY_PACKAGES, findPackage, upgradeLegacy, vehicleSize } from "../catalog/seed.js";
 import { MAX_ONE_WAY_MINUTES } from "../travel/zipRanges.js";
 import { sourceKey } from "./rush.js";
@@ -66,6 +66,8 @@ export interface WireCart {
   promoCode?: string | null;
   /** The ad page's offer, by id (config/ad-offers.json). Its price is looked up here, never sent. */
   offer?: string;
+  /** The one thing an ad page asks about the vehicle. Required with an offer: it decides the price. */
+  thirdRow?: boolean;
   /**
    * Where the visit arrived from, "golf" for 513autoclean.com/golf. Only the
    * rush fee rules read it (config/rush-fee.json). Anyone can type the
@@ -410,6 +412,7 @@ export function validateWire(body: unknown, opts: ValidateOptions): WireValidati
    * Only an offer that is on, and only for exactly what it sells: anything
    * else is refused, so nobody is booked at a price they were not shown. */
   let offer: string | undefined;
+  let thirdRow = false;
   if (cart["offer"] !== undefined && cart["offer"] !== null) {
     const o = liveOffer(cart["offer"]);
     if (!o) return fail("offer_unavailable", "This offer isn't available right now.");
@@ -419,8 +422,11 @@ export function validateWire(body: unknown, opts: ValidateOptions): WireValidati
       return fail("offer_mismatch", "This offer covers one vehicle and one service.");
     }
     offer = o.id;
-    // One price for every size, and time held for the largest: a size sent anyway means nothing.
-    delete v.sizeId;
+    if (typeof cart["thirdRow"] !== "boolean") return fail("offer_third_row", "Tell us whether the vehicle has a third row.");
+    // The answer sets the size, whatever size was sent.
+    thirdRow = cart["thirdRow"];
+    if (thirdRow) v.sizeId = THIRD_ROW_SIZE.id;
+    else delete v.sizeId;
     promoCode = null;
   }
 
@@ -493,7 +499,7 @@ export function validateWire(body: unknown, opts: ValidateOptions): WireValidati
     ...(arrivalLateMin ? { arrivalLateMin } : {}),
     ...(visits !== undefined ? { visits } : {}),
     ...(promoCode ? { promoCode } : {}),
-    ...(offer ? { offer } : {}),
+    ...(offer ? { offer, thirdRow } : {}),
     ...(source ? { source } : {}),
     ...(address ? { address } : {}),
     payInFull,

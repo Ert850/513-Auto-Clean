@@ -4,39 +4,49 @@ Three draft booking pages for paid ads. Each sells one service. All three are **
 
 | Page | Package booked | Price |
 |---|---|---|
+| `/lp-standard-interior` | Basic Interior, called "Standard Interior" here | the package's normal price |
 | `/lp-full-interior` | Full Interior | the offer price, usual price struck through |
 | `/lp-full-interior-steam` | Full Interior with Steam | the offer price, usual price struck through |
-| `/lp-standard-interior` | Basic Interior, called "Standard Interior" here | the package's normal price |
 
 ## What the customer does
 
-Book now, then contact, address, time, review, Confirm. It is the site's own booking form (`js/funnel.js`) opened at its checkout, with the service set by the page (`<html data-offer>`). No service, package, extras, size, garage, promo code or second vehicle questions. One required terms tick, on the review, with optional choices behind it.
+Book now, then contact, address, time, review, Confirm. It is the site's own booking form (`js/funnel.js`) opened at its checkout, with the service set by the page (`<html data-offer>`). It asks one thing about the vehicle, whether it has a third row. No service, package, extras, garage, promo code or second vehicle questions. It is one page: the next part opens when the last one is filled in, with no Continue. One required terms tick, on the review, with the choices folded inside its box.
 
 ## Owner decision, December 21
 
-- One price for every size of vehicle, so the page doesn't ask the size.
-- The calendar always holds the time the **largest** size needs (`extraMin`, from the catalog), so a big vehicle can't run into the next job. The calendar entry says the size was not asked.
-- Sales tax, travel past the free minutes, and the early and late fees are still added. The page lists them under the button, from the pricing rules, and the review shows the full total before Confirm.
+- One price for every size of vehicle. Changed December 22: the price is for a standard size vehicle, and a third row adds to it (below).
+- The calendar always holds the time the **largest** size needs (`extraMin`, from the catalog), so a big vehicle can't run into the next job.
+- Sales tax, travel past the free minutes, and the early and late fees are still added. The review shows the full total before Confirm.
 
 ## Fixes after the first review, December 21
 
 - Photos are now pairs Elijah approved, right under the Book now card: back-seat-toys, audi-seat, infiniti-floor (a Basic Interior job, like the package that page sells). Captions are the gallery's without the package name ("Back seat", "Back floor"), so none names a service the page doesn't sell. The gallery itself is unchanged.
 - After a short-notice request the form says "Request sent" and "not confirmed until we reply" everywhere, and the receipt says "Service", not "Vehicle". Offer pages only.
-- "Tax and travel are added. You see the full total before you confirm." leads the added costs, with travel and the early and late percentage listed under it.
 
 ## Owner answers, December 22
 
 - **No rush fee on an offer.** `rushWindow()` answers 0 days for one, and the server only says "offer" for one that is on. Early and late starts still add their fee. Every other booking pays the rush fee as before.
 - **Full Interior's checklist** is in his plainer words, on that page only (`words` in `config/ad-offers.json`). "Shampoo scrub upholstery" stays on the steam page.
-- **Consent.** One required tick for the terms and privacy policy. Under it, "Choose what you're OK with" holds three separate, optional, unticked boxes: texts about this booking (`sms`), marketing texts and offers (`marketing`), photos and video (`media`). A box left alone is recorded as a no.
-- **Contact saved early.** When the contact section is finished, the page posts it to `/api/cart-capture` (`reason: "contact"`). Elijah gets a "Booking started" email. The customer gets nothing then; their own follow-up email still waits until they leave. The form says we may follow up.
-- **Two layouts to choose from.** B, the steps, is what every ad page shows. A, one page with no Continue, opens only on a local preview with `?layout=one` (`ONE` in `js/funnel.js`). When one is picked, delete the other and the switch.
+- **Consent.** One required tick for the terms and privacy policy. It opens three separate, optional, unticked boxes: texts about this booking (`sms`), marketing texts and offers (`marketing`), photos and video (`media`). A box left alone is recorded as a no. (Reworked later that day, below.)
+
+## Owner answers, later on December 22
+
+- **One page is the layout.** The steps and the `?layout=one` switch are gone from ad pages. The normal form keeps its steps.
+- **Times.** Short day buttons first ("Tue 22"), then the tapped day's times, one an hour (`paintDays`). A fee shows on its own time. The one sentence is the short-notice line, only on a day it is true for. "See more days" adds a week at a time.
+- **Terms.** One box: the tick, one line saying what it covers, and "See more details", which opens the three choices. The cancellation fee line is gone from this box (the normal form still has it).
+- **Texts and photos under the terms: built, switched off.** `termsCoverTextsAndPhotos` in `config/ad-offers.json`. False: booking texts and photos start unticked, as the terms say. True: they start ticked and can be turned off, and the tick itself still starts empty. The build refuses true while `terms.html` still says they are asked separately. Marketing texts always start unticked: consent to them can't be a condition of booking.
+- **Third row.** The first question is "Does it have a third row?". Yes adds the price list's Large extra (`THIRD_ROW_SIZE`, a stand-in until Elijah names an amount) and the total changes at once. The browser sends `cart.thirdRow`; the server refuses an offer without an answer (`offer_third_row`), sets the size itself and ignores any other size sent. The calendar entry says yes or no.
+- **The pages.** "Same price for any standard size vehicle." Under Book now, one line: "Tax and travel fee added." An early or late fee shows on its time and in the total before Confirm. The steam page adds "Light stain extraction" and its own not-included stain line (`notIncluded` in `config/ad-offers.json`). Order: Standard Interior, Full Interior, Full Interior + Steam.
+- **A call.** "Not sure? Call us" is at the top of every step, and X opens "Not sure? Give us a call" with Call us, Keep booking and Close. The number comes from `config/business.json`. Close keeps what they typed until they leave the page.
+- **Contact details are sent only when they leave.** The immediate "Booking started" email is gone. Closing the form or the page still sends what they typed, even if they only finished the contact part.
+- "Nothing is charged either way" is gone from the ad pages' short-notice line.
 
 Before switching an offer on, the legal pages need wording they don't have (not changed here):
 
-- Privacy: contact details are sent to us when that section is finished, not only when someone leaves, and we may follow up by phone as well as with the one email.
+- Privacy: when someone leaves without finishing we may call as well as send the one email.
+- Terms, sections 10 and 11, and privacy: agreeing covers booking texts and photos (needed before `termsCoverTextsAndPhotos` goes on). Drafts are with Elijah.
 - Terms, section 11: the text program describes quote and appointment texts only, not marketing texts.
-- Terms, section 3: the early and late start fee, and an ad offer's one price for any size.
+- Terms, section 3: the early and late start fee, and what an ad price covers (one standard size vehicle; a third row costs more).
 
 ## How the price is kept
 

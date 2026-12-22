@@ -424,7 +424,7 @@ export function eventDescription({ contact, cart, priced, extras, payInFull, kin
     }
   }
 
-  if (cart.offer) lines.push("  Booked from an ad page: vehicle size not asked, time held for a large one.");
+  if (cart.offer) lines.push(`  Booked from an ad page. Third row: ${cart.thirdRow ? "yes" : "no"}. Time held for a large vehicle.`);
 
   lines.push("");
   lines.push("PRICE");

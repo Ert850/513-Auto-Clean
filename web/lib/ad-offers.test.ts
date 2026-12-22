@@ -10,7 +10,7 @@ import raw from "../../config/ad-offers.json" with { type: "json" };
 import { finishLink } from "./booking/followup.js";
 import { decodeQuote, quoteUrl } from "./booking/quoteLink.js";
 import { OFFERS, checkOffers } from "./catalog/offers.js";
-import { findPackage } from "./catalog/seed.js";
+import { VEHICLE_SIZES, findPackage } from "./catalog/seed.js";
 import { validateWire } from "./pricing/wire.js";
 import { priceFromWire } from "./server-entry.js";
 
@@ -28,7 +28,7 @@ const body = (offer: string | undefined, packageId: string, cart: object = {}, v
   cart: {
     vehicles: [{ sizeId: "small", packageIds: [packageId], addons: [], ...vehicle }],
     address: { line1: "1 Main St", city: "Cincinnati", region: "OH", zip: "45220" },
-    slot: SLOT, ...(offer ? { offer } : {}), ...cart,
+    slot: SLOT, ...(offer ? { offer, thirdRow: false } : {}), ...cart,
   },
   contact: { name: "Ada", phone: "5135551212" },
 });
@@ -46,13 +46,19 @@ describe("the server's price for each offer", () => {
   ])("%s", (offer, pkg, cents, usual) => {
     allOn();
     expect(service(body(offer, pkg))).toBe(cents);
-    // One price for every size, and always the time a large one takes.
+    // One price for a standard vehicle whatever size is sent, and always the time a large one takes.
     const minutes = findPackage(pkg)!.durationMin + 30;
     for (const sizeId of ["small", "medium", "large", undefined]) {
       const p = run(body(offer, pkg, {}, { sizeId })) as any;
       expect([p.serviceSubtotalCents, p.serviceDurationMin]).toEqual([cents, minutes]);
     }
-    expect(service(body(undefined, pkg, {}, { sizeId: "large" }))).toBe(usual + 2500);
+    // A third row adds the price list's Large extra, and no answer is refused.
+    const large = VEHICLE_SIZES.find((s) => s.id === "large")!.upchargeCents;
+    const third = run(body(offer, pkg, { thirdRow: true }, { sizeId: "small" })) as any;
+    expect([third.serviceSubtotalCents, third.serviceDurationMin]).toEqual([cents + large, minutes]);
+    expect(third.lines.find((l: any) => l.label === "Third row").amountCents).toBe(large);
+    for (const thirdRow of [undefined, null, "no"]) expect(run(body(offer, pkg, { thirdRow }))).toBe("offer_third_row");
+    expect(service(body(undefined, pkg, {}, { sizeId: "large" }))).toBe(usual + large);
     // The same booking without the offer is the normal price, offers on or off.
     expect(service(body(undefined, pkg))).toBe(usual);
     allOff();
@@ -151,23 +157,15 @@ it("the unfinished-booking email goes back to the offer while it is on, else to 
   expect(made().packageName).toBe("Basic Interior");
 });
 
-it("a finished contact section emails Elijah only, and says they are still booking", async () => {
-  const mails: any[] = [];
-  vi.stubGlobal("fetch", async (_u: unknown, init: any) => { mails.push(JSON.parse(init.body)); return { ok: true, text: async () => "" }; });
-  vi.stubEnv("RESEND_API_KEY", "test");
-  vi.stubEnv("OWNER_EMAIL", "owner@example.com");
-  const { capture } = (await import(`../../netlify/functions/${"cart-capture"}.mjs`)) as any;
-  const send = (reason: string, ip: string) => capture({ httpMethod: "POST", headers: { "x-nf-client-connection-ip": ip },
-    body: JSON.stringify({ contact: { name: "Ada", phone: "5135551212", email: "ada@example.com" }, summary: "Full Interior", reason, noEmail: true }) });
-  await send("contact", "203.0.113.21");
-  await send("closed", "203.0.113.22");
-  vi.unstubAllEnvs();
-  expect(mails.map((m) => m.subject)).toEqual(["Booking started: Ada", "Unfinished booking: Ada"]);
-  expect(mails.every((m) => m.to.length === 1 && m.to[0] === "owner@example.com")).toBe(true);
+it("texts and photos can't be pre-ticked while the terms say they are asked separately", async () => {
+  const { checkTerms } = (await import(`../scripts/${"offers"}.mjs`)) as any;
+  expect(() => checkTerms()).not.toThrow();
+  expect(() => checkTerms(true, read("terms.html"))).toThrow(/asked separately/);
+  expect(() => checkTerms(true, "new wording")).not.toThrow();
 });
 
 describe("config/ad-offers.json", () => {
-  const one = (more: object) => () => checkOffers({ offers: [{ ...raw.offers[0], ...more }] });
+  const one = (more: object) => () => checkOffers({ offers: [{ ...raw.offers.find((o) => o.id === "full-interior"), ...more }] });
   it("refuses a mistake at build time", () => {
     expect(one({})).not.toThrow();
     expect(one({ package: "nope" })).toThrow(/no package/);
@@ -185,12 +183,13 @@ describe("the pages", () => {
   const pages = OFFERS.map((o) => ({ o, html: read(`${o.page}.html`) }));
 
   it.each(pages)("$o.page: noindex, one job, prices from the settings", ({ o, html }) => {
-    expect(html).toContain(`<html lang="en" data-offer="${o.id}">`);
+    expect(html).toContain(`<html lang="en" data-offer="${o.id}" `);
     expect(html).toMatch(/<meta name="robots" content="noindex"/);
     expect(html).not.toContain('rel="canonical"');
     expect(html).not.toContain("data-bk-sizestep");
-    // What can go on top is said before the form opens.
-    for (const w of ["Tax and travel are added. You see the full total before you confirm.", "Travel:", "Starts before 10am or from 6pm: 20%"]) expect(html).toContain(w);
+    expect(html).toContain("Tax and travel fee added.");
+    expect(html).toContain("Same price for any standard size vehicle.");
+    expect(html).not.toMatch(/any size|Starts before|before you confirm/);
     expect(html).not.toMatch(/\brush|today or tomorrow/i);
     const links = [...html.matchAll(/<a\b[^>]*href="([^"]*)"/g)].map((m) => m[1]);
     expect(new Set(links)).toEqual(new Set(["#booking", "tel:+15132792915", "privacy.html", "terms.html"]));
@@ -212,6 +211,8 @@ describe("the pages", () => {
     expect(by("full-interior")).not.toMatch(/shampoo/i);
     expect(by("full-interior")).toContain("Every set-in stain gone completely: some only fade");
     expect(by("full-interior-steam")).toContain("Shampoo scrub upholstery");
+    expect(by("full-interior-steam")).toContain("<li>Light stain extraction</li>");
+    expect(by("full-interior-steam")).toContain("stains usually improve more than with Full Interior, but some still only fade");
   });
 
   it("are in no sitemap and linked from no page", () => {
@@ -225,6 +226,6 @@ describe("the pages", () => {
     expect(offerDistPages({ CONTEXT: "production" }, off)).toEqual([]);
     expect(offerDistPages({}, off)).toEqual([]);
     expect(offerDistPages({ CONTEXT: "deploy-preview" }, off)).toHaveLength(3);
-    expect(offerDistPages({ CONTEXT: "production" }, [{ ...off[0], active: true }, off[1]])).toEqual(["lp-full-interior.html"]);
+    expect(offerDistPages({ CONTEXT: "production" }, [{ ...off[0], active: true }, off[1]])).toEqual([`${off[0]!.page}.html`]);
   });
 });

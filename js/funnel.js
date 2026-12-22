@@ -30,19 +30,18 @@
    * The price here is for show: the server looks the offer up itself.
    */
   var OFFER = P.findOffer(document.documentElement.getAttribute('data-offer')) || null;
-  /*
-   * LAYOUT A, on trial (owner, December 22: "one continuous page", no
-   * Continue). Local preview only, ?layout=one, until Elijah picks one:
-   * everywhere else an ad page keeps the steps.
-   */
-  var ONE = Boolean(OFFER) && /^(localhost|127\.0\.0\.1)$/.test(location.hostname || '') &&
-    /[?&]layout=one\b/.test(location.search || '');
+  /** The business's number (config/business.json, written on the page by the build), as a call link. */
+  var PHONE = OFFER ? document.documentElement.getAttribute('data-phone') || '' : '';
+  function callLink(text, cls) {
+    return '<a' + (cls ? ' class="' + cls + '"' : '') + ' href="tel:+1' + PHONE.replace(/\D/g, '') + '">' + text + '</a>';
+  }
   /** What this page sells, whatever a saved draft, a link or a reset left behind. */
   function holdOffer() {
     if (!OFFER) return;
     var v = state.vehicles[0] || newVehicle();
-    // One price for every size, so the size isn't asked (owner, December 21).
-    v.size = null;
+    // The only size question is the third row (owner, December 22). A finish link carries the answer as the size.
+    if (state.thirdRow === null && v.size === P.THIRD_ROW_SIZE.id) state.thirdRow = true;
+    v.size = state.thirdRow ? P.THIRD_ROW_SIZE.id : null;
     v.intent = P.findPackage(OFFER.packageId).category;
     v.packageIds = [OFFER.packageId];
     v.addons = [];
@@ -52,8 +51,10 @@
     state.advice = state.browse = state.separateTimes = false;
     state.promoCode = '';
     state.interest = [];
-    // Unticked means no (offerConsents).
-    if (state.consent.media === null) state.consent.media = false;
+    // Agreeing covers texts and photos only once the terms say so
+    // (termsCoverTextsAndPhotos, config/ad-offers.json). Until then unticked is a no.
+    if (state.consent.sms === null) state.consent.sms = P.AD_TERMS_COVER;
+    if (state.consent.media === null) state.consent.media = P.AD_TERMS_COVER;
     // Nothing to choose, so there is only the checkout.
     state.step = LAST;
   }
@@ -130,6 +131,10 @@
       promoCode: '',
       // True while the "are you sure" panel is up.
       leaving: false,
+      // An ad page's times: the day tapped, and how many more weeks they asked to see.
+      day: '',
+      thirdRow: null,
+      moreWeeks: 0,
       // True when this session was restored from a saved draft, so the page
       // can say so rather than silently remembering a stranger's answers.
       resumed: false,
@@ -577,7 +582,7 @@
     if (head && closeBtn.parentNode !== head) head.appendChild(closeBtn);
     el('bkNav').innerHTML =
       (OFFER ? '' : '<div class="bk-navgrp"><span class="bk-navgrp-l">Your detail</span><div class="bk-navgrp-t">' + build + '</div></div>') +
-      '<div class="bk-navgrp bk-navgrp-ck"><span class="bk-navgrp-l">' + (OFFER ? esc(OFFER.name) : 'Checkout') + '</span>' + (ONE ? '' : '<div class="bk-navgrp-t">' + ck + '</div>') + '</div>';
+      '<div class="bk-navgrp bk-navgrp-ck"><span class="bk-navgrp-l">' + (OFFER ? esc(OFFER.name) : 'Checkout') + '</span>' + (OFFER ? '<p class="bk-callus">Not sure? ' + callLink('Call us: ' + esc(PHONE)) + '</p>' : '<div class="bk-navgrp-t">' + ck + '</div>') + '</div>';
     root.querySelector('.bk-modal').classList.toggle('ck', onCheckout());
     root.querySelector('.bk-modal').classList.remove('is-done');
     if (onCheckout()) {
@@ -761,18 +766,19 @@
   function ckNextIdle() {
     return ckOpenId() === 'when' && !state.slot && !isInquiry();
   }
-  /** Layout A has no Continue: only a section opened again with Change, or a time not yet taken, shows the button. */
+  /** An ad page has no Continue: only a section opened again with Change, or a time not yet taken, shows the button. */
   function ckNextHidden() {
-    return ckNextIdle() || (ONE && ['details', 'where'].indexOf(ckOpenId()) > -1 && !state.ckDone[ckOpenId()]);
+    return ckNextIdle() || (OFFER && ['details', 'where'].indexOf(ckOpenId()) > -1 && !state.ckDone[ckOpenId()]);
   }
   /**
-   * Layout A: the next section opens as the last one is filled. The address
+   * An ad page is one page (owner, December 22): the next section opens as
+   * the last one is filled. The address
    * appears under the contact details with nothing moving above it; once the
    * address is in (`left`: its last box was left, or the ZIP is whole) both
    * fold to a line and the times open.
    */
   function oneFlow(left) {
-    if (!ONE || state.done || !onCheckout()) return;
+    if (!OFFER || state.done || !onCheckout()) return;
     if (ckOpenId() === 'details' && !state.ckDone.details && !vDetails()) {
       state.ckDone.details = true;
       state.ckOpen = 'where';
@@ -925,7 +931,6 @@
       if (prob) { prob.sec = id; return showProblem(prob); }
     }
     state.ckDone[id] = true;
-    if (OFFER) saveContact();
     track('checkout_section', { section: id });
     state.ckOpen = ckNextOpen();
     ckGrew = true;
@@ -936,7 +941,7 @@
     var open = ckOpenId();
     var html = '';
     CK.forEach(function (c) {
-      if (c.id === open || (ONE && c.id === 'details' && open === 'where' && !state.ckDone.where)) {
+      if (c.id === open || (OFFER && c.id === 'details' && open === 'where' && !state.ckDone.where)) {
         html += ckSection(c, grew && c.id === open);
       } else if (state.ckDone[c.id]) {
         html += '<button type="button" class="bk-donerow" data-cksec="' + c.id + '">' +
@@ -954,7 +959,7 @@
           // laptop's fold).
           '<p class="bk-reqnote"><span class="bk-req" aria-hidden="true">*</span> Required</p>' +
           '<h3 class="bk-sec-h" tabindex="-1">' + esc(c.title) + '</h3>' + note + c.render() +
-          (c.id === 'review' || ONE ? '' : '<div class="bk-ckgo" hidden>' +
+          (c.id === 'review' || OFFER ? '' : '<div class="bk-ckgo" hidden>' +
             '<p class="bk-ckhint">' + INFO_IC + '<span></span></p>' +
             '<button type="button" class="bk-ckcont bk-off" data-ckcont="' + c.id + '">Continue' + CHEV_R + '</button></div>') +
           '</section>';
@@ -1126,7 +1131,7 @@
     else ckCont.id = null;
 
     var back = el('bkBack');
-    back.hidden = OFFER ? ONE || ckIndex(ckOpenId()) === 0 : state.step === 0 && !(multi && state.active > 0);
+    back.hidden = OFFER ? true : state.step === 0 && !(multi && state.active > 0);
 
     if (onReview() && !wasReview) reviewAt = Date.now();
     wasReview = onReview();
@@ -1134,7 +1139,7 @@
     var next = el('bkNext');
     next.hidden = s.auto || (onCheckout() && ckNextHidden());
     next.querySelector('span').textContent =
-      onCheckout() && ckOpenId() !== 'review' ? (!ONE ? 'Continue' : ckOpenId() !== 'when' ? 'Done' : isInquiry() ? 'Use these days' : 'Use this time')
+      onCheckout() && ckOpenId() !== 'review' ? (!OFFER ? 'Continue' : ckOpenId() !== 'when' ? 'Done' : isInquiry() ? 'Use these days' : 'Use this time')
         : s.id === 'pay'
         ? (isInquiry() ? 'Send request' : state.payInFull ? 'Pay and confirm' : 'Confirm booking')
         : s.id === 'addons' ? (state.adding ? 'Continue to review' : 'Continue to checkout')
@@ -3476,7 +3481,7 @@
       }
       ws = state.weekStart;
       from = Math.max(soonest, lead, ws);
-      to = Math.min(P.addWeeks(ws, 2), lastBookableMs());
+      to = Math.min(P.addWeeks(ws, 2 + state.moreWeeks), lastBookableMs());
       paintFrom = from;
       paintTo = state.showAll ? Math.min(P.addWeeks(ws, 1), lastBookableMs()) : to;
       // Keep the week that is showing while the next one loads, dimmed,
@@ -3826,6 +3831,7 @@
 
     lastCalc = {
       slots: slots,
+      to: to,
       who: assigned.who,
       buffer: buffer,
       busy: able.reduce(function (all, m) { return all.concat(m.win.busy || []); }, []),
@@ -3865,7 +3871,8 @@
     }
 
     if (errMsg && window.console) console.warn('[513] calendar:', errMsg);
-    if (state.showAll) paintWeek(box, lastCalc, dur);
+    if (OFFER) paintDays(box, lastCalc);
+    else if (state.showAll) paintWeek(box, lastCalc, dur);
     else paintRecs(box, lastCalc, dur);
   }
 
@@ -4226,6 +4233,53 @@
     renderTotal();
     updatePick();
     trackRecsShown(box);
+  }
+
+  /**
+   * AN AD PAGE'S TIMES (owner, December 22: "far too much to read"): short day
+   * buttons, and under them the tapped day's times. One time an hour, the
+   * first one free in it, so a day is a short list. A fee shows on its own
+   * time, and the only sentence is the short-notice one, where it is true.
+   */
+  var DAYS_FIRST = 8;
+  function paintDays(box, calc) {
+    var days = [];
+    calc.slots.slice().sort(function (a, b) { return a - b; }).forEach(function (ms) {
+      if (!days.length || days[days.length - 1].key !== cinciKey(ms)) days.push({ key: cinciKey(ms), at: ms });
+    });
+    var open = days.filter(function (d) { return d.key === state.day; })[0] ||
+      days.filter(function (d) { return state.slot && d.key === cinciKey(state.slot); })[0];
+    var all = state.moreWeeks > 0 || (open && days.indexOf(open) >= DAYS_FIRST);
+    var html = '<div class="bk-dd">' + (all ? days : days.slice(0, DAYS_FIRST)).map(function (d) {
+      return '<button type="button" class="bk-dd-b' + (d === open ? ' on' : '') + '" data-offerday="' + d.key + '" aria-pressed="' + (d === open) +
+        '" aria-label="' + tzDay(d.at, { weekday: 'long', month: 'long', day: 'numeric' }) + '">' +
+        tzDay(d.at, { weekday: 'short' }) + ' ' + tzDay(d.at, { day: 'numeric' }) + '</button>';
+    }).join('') + '</div>';
+    if (!days.length) html = '<p class="bk-wk-none">Nothing open in these weeks.</p>';
+    if (open) {
+      var hours = {};
+      var times = startsOnDay(open.at).filter(function (ms) {
+        var h = Math.floor(localMin(ms) / 60), first = !hours[h];
+        hours[h] = true;
+        return first || (state.slot && sameMinute(state.slot, ms));
+      });
+      var soon = times.filter(shortNotice);
+      html += '<h4 class="bk-dd-h">' + tzDay(open.at, { weekday: 'long', month: 'long', day: 'numeric' }) + '</h4>' +
+        (soon.length ? '<p class="bk-dd-note">' +
+          (soon.length === times.length ? 'Short notice: this is' : 'Before ' + tzTime(times[soon.length]) + ' is short notice:') + ' a request until a detailer accepts it.</p>' : '') +
+        '<div class="bk-dd bk-dd-t">' + times.map(function (ms) {
+          var fee = feeText(ms);
+          return '<button type="button" class="bk-dd-b' + (state.slot && sameMinute(state.slot, ms) ? ' on' : '') + '" data-slot="' + ms + '" data-go="1" data-via="day">' +
+            tzTime(ms) + (fee ? '<i>' + esc(fee) + '</i>' : '') + '</button>';
+        }).join('') + '</div>';
+    }
+    box.innerHTML = html + '<div class="bk-dd-foot">' +
+      (calc.to < lastBookableMs() || (!all && days.length > DAYS_FIRST) ? '<button type="button" class="linklike" id="bkMoreDays">See more days</button>' : '') +
+      '<button type="button" class="linklike" id="bkAskMode2">Tell us when suits</button></div>';
+    updateCue();
+    renderNav();
+    renderTotal();
+    updatePick();
   }
 
   /**
@@ -5287,13 +5341,24 @@
   /** The whole contact step, as it always was: details, then the yeses. */
   function vContact() { return vDetails() || vAgree(); }
 
+  /** The one question an ad page asks about the vehicle: it sets the price, so it comes first. */
+  function thirdRowAsk() {
+    var opt = function (val, text) {
+      return '<button type="button" class="bk-acc-b' + (state.thirdRow === (val === 'yes') ? ' on' : '') + '" data-thirdrow="' + val + '">' + text + '</button>';
+    };
+    return '<div class="bk-acc bk-third' + (state.thirdRow === null ? '' : ' answered') + '">' +
+      '<p class="bk-acc-q">Does it have a third row? <span class="bk-req" aria-hidden="true">*</span></p>' +
+      '<div class="bk-acc-opts" role="group" aria-label="Does it have a third row?">' +
+        opt('no', 'No') + opt('yes', 'Yes, +' + $(P.THIRD_ROW_SIZE.upchargeCents)) + '</div></div>';
+  }
+
   /**
    * Your details, at the top of the checkout. A real form with named fields,
    * so a browser or password manager offers to fill the lot in one tap.
    */
   function rDetails() {
     var c = state.contact;
-    return '<form class="bk-form" id="bkContactForm" autocomplete="on" novalidate>' +
+    return (OFFER ? thirdRowAsk() : '') + '<form class="bk-form" id="bkContactForm" autocomplete="on" novalidate>' +
       '<div class="bk-row2 bk-contact-row">' +
       '<div class="bk-field"><label for="bkName">Name <span class="bk-req" aria-hidden="true">*</span></label>' +
       '<input type="text" id="bkName" name="name" data-c="name" value="' + esc(c.name) + '" autocomplete="name" maxlength="80" aria-required="true" data-focus /></div>' +
@@ -5311,7 +5376,7 @@
       // Imperion's forms). Optional and unticked; config/contact-form.json
       // marketingBox, kept in step by a2p.test.ts.
       (OFFER ? '' : consentBox('marketing', 'bkMarketing', MARKETING_CONSENT, '')) +
-      (OFFER ? '<p class="bk-terms-line">We save this as you go and may follow up about your booking. <a href="privacy.html" target="_blank" rel="noopener">Privacy</a></p></form>' :
+      (OFFER ? '<p class="bk-terms-line">If you don\u2019t finish, we may follow up about your booking. <a href="privacy.html" target="_blank" rel="noopener">Privacy</a></p></form>' :
       '<p class="bk-terms-line">By continuing you agree to our ' +
       '<a href="terms.html" target="_blank" rel="noopener">Terms &amp; Conditions</a> and ' +
       '<a href="privacy.html" target="_blank" rel="noopener">Privacy Policy</a>.</p>' +
@@ -5362,6 +5427,7 @@
    */
   function lDetails() {
     var out = [];
+    if (OFFER && state.thirdRow === null) out.push(needs('Tap No or Yes, so the price is right.', '[data-thirdrow]'));
     var name = state.contact.name.trim();
     if (!name) out.push(needs('We need your name.', '#bkName'));
     else if (name.length > 80) out.push(needs('That name is too long for our form.', '#bkName'));
@@ -5392,13 +5458,28 @@
   /* ================= step 9: confirm ================= */
 
   /**
-   * An ad page's optional yeses, behind one line under the terms tick
-   * (owner, December 22). Each is its own unticked box: left alone, it is
-   * recorded as a no, and none is needed to book.
+   * An ad page's agreement, all in one box (owner, December 22): one required
+   * tick, one line saying what it covers, and the choices folded under it.
+   */
+  function offerTerms() {
+    var link = function (href, text) { return '<a class="bk-readmore inline" href="' + href + '" target="_blank" rel="noopener">' + text + '</a>'; };
+    return '<div class="bk-okbox">' +
+      consentBox('terms', 'bkTerms',
+        '<b>I agree to the terms and privacy policy</b> <span class="bk-req" aria-hidden="true">*</span>',
+        (P.AD_TERMS_COVER
+          ? 'This includes texts about your booking, and photos and video of your vehicle that we may post. Please look through it first. '
+          : 'Texts about your booking and photos of your vehicle are optional. ') +
+        link('terms.html', 'Terms') + ' &middot;&nbsp;' + link('privacy.html', 'Privacy')) +
+      offerConsents() + '</div>';
+  }
+
+  /**
+   * An ad page's choices, folded inside the terms box. Each is its own box and
+   * none is needed to book. Marketing always starts unticked.
    */
   function offerConsents() {
     var texts = ' Message frequency varies. Message &amp; data rates may apply. Reply STOP to stop, HELP for help.';
-    return '<details class="bk-oks"><summary>Choose what you\u2019re OK with <i>(optional)</i></summary>' +
+    return '<details class="bk-oks"><summary>See more details</summary>' +
       consentBox('sms', 'bkSms', 'Texts about this booking', 'Confirmation, changes and when we are on the way.' + texts) +
       consentBox('marketing', 'bkMarketing', 'Marketing texts and offers', 'News and discounts. Never needed to book.' + texts) +
       consentBox('media', 'bkMedia', 'Photos and video of my vehicle', 'We may post them on our website and social media. We blur license plates and house numbers.') +
@@ -6041,7 +6122,7 @@
                 // Owner, November 10: an hour's notice is fine, as long as
                 // nobody thinks a short-notice time is settled before we say so.
                 ? 'This is short notice, so it is a request until a detailer accepts it. ' +
-                  'We reply as fast as we can, and nothing is charged either way.'
+                  'We reply as fast as we can' + (OFFER ? '.' : ', and nothing is charged either way.')
                 : P.isLive('liveCalendar') && state.slot && !isInquiry()
                 ? 'You\u2019re good to go.'
                 : isInquiry()
@@ -6135,7 +6216,7 @@
 
     // Last thing before Confirm (owner, December 21): one booking, one total,
     // and nobody confirms before they have seen it.
-    if (OFFER) html += termsBox() + offerConsents();
+    if (OFFER) html += offerTerms();
     else if (!state.advice && state.payState !== 'paid') html += moreVehicles();
 
     html += '<div class="bk-msg" id="bkMsg" role="status" aria-live="polite"></div>';
@@ -6264,6 +6345,7 @@
       promoCode: state.promoCode || null,
       // Left out of the request when there is none.
       offer: OFFER ? OFFER.id : undefined,
+      thirdRow: OFFER ? state.thirdRow === true : undefined,
       // Only for the rush fee rules (config/rush-fee.json), which the server
       // applies again itself: "golf" from "golf / print / qr".
       source: source().split('/')[0].trim().toLowerCase() || null,
@@ -6675,7 +6757,7 @@
       '#bkWkPrev,#bkWkNext,#bkWkNext2,#bkWkToday,#bkWkBack,#bkShowAll,#bkShowRecs,#bkFeeWhy,' +
       '#bkAddVeh,#bkNext,#bkBack,#bkClose,#bkScrim,#bkBrowse,#bkBrowseBack,' +
       '#bkAskMode,#bkAskMode2,#bkSlotMode,#bkFlexOpen,#bkPickChange,#bkShowExtras,' +
-      '#bkLeaveStay,#bkLeaveKeep,#bkLeaveAsk,#bkLeaveDrop,#bkFresh,' +
+      '[data-thirdrow],[data-offerday],#bkMoreDays,#bkLeaveClose,#bkLeaveStay,#bkLeaveKeep,#bkLeaveAsk,#bkLeaveDrop,#bkFresh,' +
       '#bkDoneClose,#bkDoneAsk,#bkDoneCopy,#bkDoneAgain,#bkPrepSend,[data-media],' +
       '#bkPromoApply,#bkPromoClear,' +
       '#bkQClear,#bkReset'
@@ -6940,6 +7022,31 @@
       state.weekStart = state.showAll && state.slot ? weekOf(state.slot) : 0;
       return loadSlots();
     }
+    if (t.dataset.thirdrow) {
+      state.thirdRow = t.dataset.thirdrow === 'yes';
+      holdOffer();
+      // In place, so nothing they are typing moves.
+      root.querySelectorAll('[data-thirdrow]').forEach(function (b) { b.classList.toggle('on', b === t); });
+      syncPressed();
+      clearFixedErrors();
+      return renderTotal();
+    }
+    if (t.dataset.offerday) {
+      state.day = t.dataset.offerday;
+      repaintSlots();
+      // The buttons were redrawn: keep the keyboard on the day just chosen.
+      var dayBtn = root.querySelector('[data-offerday="' + state.day + '"]');
+      if (dayBtn && dayBtn.focus) dayBtn.focus({ preventScroll: true });
+      var timesBox = root.querySelector('.bk-dd-t');
+      if (timesBox && timesBox.scrollIntoView) timesBox.scrollIntoView({ block: 'nearest' });
+      return;
+    }
+    if (t.id === 'bkMoreDays') {
+      state.moreWeeks++;
+      t.disabled = true;
+      t.textContent = 'Checking the calendar...';
+      return loadSlots();
+    }
     if (t.dataset.wkday !== undefined) {
       state.weekDay = Number(t.dataset.wkday);
       // Another day starts with Earlier and Later times folded (owner, November 11).
@@ -7075,6 +7182,7 @@
     if (t.id === 'bkBack') return goBack();
     if (t.id === 'bkClose' || t.id === 'bkScrim') return requestClose();
     if (t.id === 'bkLeaveStay') { state.leaving = false; return renderLeave(); }
+    if (t.id === 'bkLeaveClose') { state.kept = true; return close(); }
     if (t.id === 'bkLeaveKeep') {
       var kept = saveDraft();
       close();
@@ -7676,7 +7784,7 @@
       var size = v.size ? P.vehicleSize(v.size) : null;
       var names = v.packageIds.map(function (id) { return OFFER ? OFFER.name : packageName(P.findPackage(id)); }).filter(Boolean);
       var label = state.vehicles.length > 1 ? 'Vehicle ' + (i + 1) : OFFER ? 'Service' : 'Vehicle';
-      add(label, [v.label, size && size.label, names.join(' + ')].filter(Boolean).join(', '));
+      add(label, [v.label, !OFFER && size && size.label, names.join(' + '), OFFER && size && 'third row'].filter(Boolean).join(', '));
       if (v.addons.length) {
         add('Add-ons', v.addons.map(function (a) {
           var d = P.findAddon(a.addonId);
@@ -8082,7 +8190,8 @@
 
   function open() {
     if (!host) return;
-    reset();
+    // An ad page closed by mistake opens again with what they typed, until the page is left.
+    if (state && state.kept) { state.kept = false; lastRenderedStep = ''; } else reset();
     holdFollowUp();
     // A new booking gets a new key. Kept, a second booking in the same visit
     // carried the first one's key: JobsSync counted it as a duplicate, and the
@@ -8140,7 +8249,8 @@
    * first, and offers to keep it.
    */
   function requestClose() {
-    if (!worthKeeping()) return close();
+    // An ad page always offers a call first (owner, December 22). Close is one tap from there.
+    if (OFFER ? state.done || state.sending : !worthKeeping()) return close();
     state.leaving = true;
     renderLeave();
   }
@@ -8159,8 +8269,22 @@
       return;
     }
 
-    var lines = draftSummary();
     box.hidden = false;
+    if (OFFER) {
+      box.innerHTML =
+        '<div class="bk-leave-card" role="dialog" aria-modal="true" aria-labelledby="bkLeaveT">' +
+          '<h3 id="bkLeaveT">Not sure? Give us a call</h3>' +
+          '<p class="bk-leave-say">We can confirm your booking or answer any questions by phone.</p>' +
+          '<div class="bk-leave-acts">' +
+            callLink('Call us: ' + esc(PHONE), 'bk-leave-go') +
+            '<button type="button" id="bkLeaveStay">Keep booking</button>' +
+            '<button type="button" class="bk-leave-drop" id="bkLeaveClose">Close</button>' +
+          '</div>' +
+        '</div>';
+      box.querySelector('.bk-leave-go').focus();
+      return;
+    }
+    var lines = draftSummary();
     box.innerHTML =
       '<div class="bk-leave-card" role="dialog" aria-modal="true" aria-labelledby="bkLeaveT">' +
         '<h3 id="bkLeaveT">Abandon your detail quote?</h3>' +
@@ -8313,22 +8437,6 @@
   function holdFollowUp() {
     var e = lastCaptured().e;
     if (e) toCapture({ contact: { email: e }, reopened: true });
-  }
-
-  /**
-   * An ad page tells Elijah as soon as the contact section is finished
-   * (owner, December 22), not only when they leave. His email only: the
-   * customer's own follow-up still waits until they leave (captureUnfinished).
-   */
-  var savedContact = '';
-  function saveContact() {
-    try {
-      if (!OFFER || !P.isLive('checkoutFollowUp') || state.done || state.noFollowUp || vDetails()) return;
-      var c = state.contact, key = [c.name, c.phone, c.email].join('#');
-      if (key === savedContact) return;
-      savedContact = key;
-      toCapture({ contact: { name: c.name, phone: c.phone, email: c.email }, summary: OFFER.name, reason: 'contact', source: source(), noEmail: true });
-    } catch (e) { /* never in the way of booking */ }
   }
 
   function captureUnfinished(reason) {
@@ -8660,12 +8768,11 @@
       if (phoneView() !== paintedNarrow) repaintSlots();
     });
     host.addEventListener('input', onInput);
-    if (ONE) {
+    if (OFFER) {
       host.addEventListener('input', function (e) { oneFlow(e.target.id === 'bkZip' && /^\d{5}$/.test(e.target.value)); });
       ['focusout', 'change', 'click'].forEach(function (type) {
         host.addEventListener(type, function () { setTimeout(function () { oneFlow(true); }, 0); });
       });
-      host.addEventListener('focusin', function (e) { if (e.target.closest && e.target.closest('[data-sec="where"]')) saveContact(); });
     }
     // The in-section Continue's line and button (ckGoState): when a box is
     // left, a tick or a tap lands, or typing pauses. Never per keystroke.

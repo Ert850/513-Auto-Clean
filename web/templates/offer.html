@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-offer="{{id}}">
+<html lang="en" data-offer="{{id}}" data-phone="{{phone}}">
 <!-- GENERATED from web/templates/offer.html and config/ad-offers.json by
      web/scripts/render-offers.mjs. Edit those, not this file. -->
 <head>
@@ -29,7 +29,7 @@
         <span class="b-sub">Mobile Detailing</span>
       </span>
     </span>
-    <a class="lo-phone" href="tel:+15132792915">(513) 279-2915</a>
+    <a class="lo-phone" href="tel:{{tel}}">{{phone}}</a>
   </div>
 </header>
 
@@ -39,7 +39,7 @@
       <h1>{{name}}</h1>
       <p class="lo-lead">{{lead}}</p>
       <p class="lo-price"><strong>{{price}}</strong>{{usual}}</p>
-      <p class="lo-for">Same price for any size of vehicle. You pay after the detail.</p>
+      <p class="lo-for">Same price for any standard size vehicle. You pay after the detail.</p>
     </div>
 
     <div class="lo-card" id="booking">
@@ -47,11 +47,8 @@
       <p class="lo-next">Your details, your address and a time. That's it.</p>
       <!-- Opens the site's booking form at its checkout (js/funnel.js mountOffer). -->
       <button type="button" class="btn btn-primary btn-lg btn-block" data-lo-book>Book now</button>
-      <noscript><p>Call or text <a href="tel:+15132792915">(513) 279-2915</a> to book this.</p></noscript>
-      <p class="lo-adds">Tax and travel are added. You see the full total before you confirm.</p>
-      <ul>
-          {{extras}}
-      </ul>
+      <noscript><p>Call or text <a href="tel:{{tel}}">{{phone}}</a> to book this.</p></noscript>
+      <p class="lo-adds">Tax and travel fee added.</p>
     </div>
 
     <div class="lo-photos">

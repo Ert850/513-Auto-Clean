@@ -9,7 +9,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { DEFAULT_RULES, OFFERS, SEED_CATALOG, componentsOf, findPackage } from "../../netlify/functions/_pricing.mjs";
+import { AD_TERMS_COVER, OFFERS, REPO_PHONE, SEED_CATALOG, componentsOf, findPackage } from "../../netlify/functions/_pricing.mjs";
 import { renderPart, root } from "./chrome.mjs";
 import { isPreviewBuild } from "./locations.mjs";
 
@@ -34,18 +34,15 @@ function photo(pair, side) {
         </figure>`;
 }
 
-const hour = (min) => `${min / 60 > 12 ? min / 60 - 12 : min / 60}${min >= 720 ? "pm" : "am"}`;
-
-/** What travel and the timing fees add, from the pricing rules. The page's own line above says tax. */
-export function extras(r = DEFAULT_RULES) {
-  const s = r.surcharge;
-  return [
-    `Travel: free for the first ${r.mileage.freeMinutes} minutes of drive time, then by the drive`,
-    `Starts before ${hour(s.earlyBeforeMinutes)} or from ${hour(s.lateFromMinutes)}: ${s.timeOfDayBp / 100}%`,
-  ];
+/** The form may only pre-tick texts and photos once the terms page says agreeing covers them. */
+export function checkTerms(cover = AD_TERMS_COVER, terms = fs.readFileSync(path.join(root, "terms.html"), "utf8")) {
+  if (cover && terms.includes("The question is not pre-ticked")) {
+    throw new Error("config/ad-offers.json: termsCoverTextsAndPhotos is true, but terms.html still says texts and photos are asked separately");
+  }
 }
 
 export function offerHtml(offer) {
+  checkTerms();
   const pkg = findPackage(offer.packageId);
   const gallery = JSON.parse(fs.readFileSync(path.join(root, "data/gallery.json"), "utf8"));
   const pair = gallery.pairs.find((p) => p.slug === offer.photo && p.reviewed !== false);
@@ -53,12 +50,13 @@ export function offerHtml(offer) {
   const values = {
     id: offer.id,
     name: esc(offer.name),
+    phone: REPO_PHONE.display,
+    tel: REPO_PHONE.e164,
     lead: esc(offer.lead),
     price: dollars(offer.priceCents),
     usual: offer.priceCents < pkg.priceCents ? ` <span class="lo-usual">Usually <s>${dollars(pkg.priceCents)}</s></span>` : "",
     included: list(offer.words ?? componentsOf(pkg, SEED_CATALOG).filter((c) => offer.includes.includes(c.id)).map((c) => c.name)),
-    notincluded: list(pkg.notIncluded ?? []),
-    extras: list(extras()),
+    notincluded: list(offer.notIncluded ?? pkg.notIncluded ?? []),
     before: photo(pair, "before"),
     after: photo(pair, "after"),
     // Only what the photo shows: the gallery's caption also names the package
