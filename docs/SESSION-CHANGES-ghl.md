@@ -18,3 +18,8 @@ On top of `elijah-dec21-booking`. Approved to build by Elijah; not merged.
 ## Known limits
 
 - Someone who ticked the old first box agreed to a mixed wording. The tag only says yes or no, so keep the booking email as the record of what they saw.
+
+## On the one site (December 22, 2026)
+
+- Branch `elijah-one-site-ghl`: the feed, the job details GoHighLevel needs for reminders, and the team app's "Text ... that you're on the way" button (before the first clock-in and between jobs). All of it is off until `GHL_FEED`, `GHL_PRIVATE_TOKEN` and `GHL_LOCATION_ID` are set.
+- The two text boxes are separate here: texts about the job, and offers. That wording and terms section 11 need the owner's and Emmett's OK before this goes live.

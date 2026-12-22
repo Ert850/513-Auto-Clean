@@ -79,7 +79,8 @@ globalThis.fetch = async (url, init = {}) => {
   if (u.host === "oauth2.googleapis.com") return ok({ access_token: "t", expires_in: 3600 });
   if (u.host === "api.resend.com") { outside.push(["email to owner", JSON.parse(init.body).subject]); return ok({}); }
   if (u.host === "services.leadconnectorhq.com") {
-    if (u.pathname.startsWith("/contacts")) return ok({ contact: { id: `c${u.searchParams.get("number")}` } });
+    if (u.pathname.endsWith("/tags")) { outside.push(["GoHighLevel tag", JSON.parse(init.body).tags.join()]); return ok({}); }
+    if (u.pathname.startsWith("/contacts")) return ok({ contact: { id: `c${u.searchParams.get("number")}`, tags: ["ok service texts"] } });
     if (u.pathname.endsWith("/pipelines")) return ok({ pipelines: [{ id: "p1", name: "Website bookings", stages: ["Booked", "Confirmed", "In Progress", "Completed", "Paid", "Cancelled"].map((name, i) => ({ id: `st${i}`, name })) }] });
     if (init.method === "PUT") { const id = u.pathname.split("/").pop(); ghl.stage[id] = JSON.parse(init.body).pipelineStageId; outside.push(["GoHighLevel card", ghl.stage[id]]); return ok({}); }
     const id = `o${u.searchParams.get("contactId").replace(/\D/g, "")}`;

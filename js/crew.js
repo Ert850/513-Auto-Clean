@@ -472,7 +472,8 @@ window.Team = (function () {
     else if (open) a = btn('', 'break_start', { cls: 'side brk', icon: 'pause' }) + btn('Finish up', 'finish', { v: open.ref, cls: 'go' });
     else if (next) a = btn('', 'break_start', { cls: 'side brk', icon: 'pause' }) + btn('Start ' + esc(first(next.name)) + '’s job', 'job_start', { v: next.ref, cls: 'go' });
     else a = btn('Clock out', 'clock_out_ask', { cls: 'go', icon: 'out' });
-    const tip = !s && next && !D.finished.length ? '<p class="cap">Tap when you get to the job</p>' : s && !open && !rest && next && next.phone && D.texts && !told[next.ref] ? link('Text ' + esc(first(next.name)) + ' that you’re on the way', 'on_way', next.ref) : '';
+    const way = !open && !rest && next && next.phone && D.texts && !told[next.ref] ? link('Text ' + esc(first(next.name)) + ' that you’re on the way', 'on_way', next.ref) : '';
+    const tip = !s && next && !D.finished.length ? way + '<p class="cap">Clock in when you get to the job</p>' : s ? way : '';
     return a ? '<div class="dock">' + tip + a.replace('data-do="break_start"', 'data-do="break_start" aria-label="Start a break"') + '</div>' : '';
   }
 
