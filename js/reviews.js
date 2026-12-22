@@ -196,10 +196,12 @@
       '</figure>';
   }
 
-  var PER_PAGE = 6;
+  // Three at a time on a phone, where they stack (Elijah, December 22).
+  var PER_PAGE = window.matchMedia && window.matchMedia('(max-width: 699.98px)').matches ? 3 : 6;
 
   /**
-   * Every review with something written in it, newest first, six to a page.
+   * Every review with something written in it, newest first, six to a page
+   * (three on a phone).
    *
    * `feature` still decides what the ticker rotates and which page you land
    * on first, but nothing is hidden here: someone who wants to read all
