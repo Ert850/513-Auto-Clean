@@ -17,7 +17,8 @@ const fill = (s) => s.replace(/\{phone\}/g, REPO_PHONE.display);
 export const quoteButton = (dark = true, inner = "Get a quote") =>
   `<a class="btn btn-ghost${dark ? " on-dark" : ""} btn-lg" href="#get-quote" data-quote-link>${inner}</a>`;
 
-export function quoteBlock(about = "", cfg = loadContactForm()) {
+/** `known`: the page already says which job (a service page), so the box is optional. */
+export function quoteBlock(about = "", { known = false } = {}, cfg = loadContactForm()) {
   const w = cfg.quick, c = cfg.consent;
   return `<section class="quick" id="get-quote" aria-labelledby="quickH">
   <div class="wrap">
@@ -42,8 +43,8 @@ export function quoteBlock(about = "", cfg = loadContactForm()) {
           </div>
         </div>
         <div class="field">
-          <label for="qq-message">What does your car need?</label>
-          <textarea id="qq-message" name="message" rows="3" maxlength="1500" required placeholder="${esc(w.placeholder)}"></textarea>
+          <label for="qq-message">${known ? "Anything we should know? (optional)" : "What does your car need?"}</label>
+          <textarea id="qq-message" name="message" rows="3" maxlength="1500"${known ? "" : " required"} placeholder="${esc(w.placeholder)}"></textarea>
         </div>
         <details class="quick-opts"><summary>Texts and offers (optional)</summary>
         <div class="inq-ticks">

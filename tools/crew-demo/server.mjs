@@ -95,14 +95,23 @@ globalThis.fetch = async (url, init = {}) => {
 };
 const state = { calendarDown: false, delay: 0, offline: false };
 
+process.env.GIFT_REBUILD_HOOK ||= "https://api.netlify.com/build_hooks/demo"; // only ever called on the live site
 const { getStore } = await import("./stubs.mjs");
+const { checkExperiments } = await import("../../web/scripts/experiments.mjs");
+const { AB_AUTO, AB_TESTS, resolveTests } = await import("../../netlify/functions/_pricing.mjs");
+for (const x of AB_TESTS) if (x.status === "running") Object.assign(x, { status: "ended", winner: Object.keys(x.versions)[0] });
 async function reset() {
   globalThis.__demoBlobs.clear();
   await getStore({ name: "admin-team-preview" }).setJSON("people", Object.fromEntries(Object.values(PEOPLE).map(([e, p]) => [e, { ...p, totp: "x", sv: "1" }])));
   await getStore({ name: "crew-preview" }).setJSON("settings", { venmo: "demo-handle", cashapp: "demohandle", paypal: "", zelle: "pay@example.com", reviewUrl: "https://g.page/r/demo/review" });
+  // Website tests: one finished, one running with a few hundred made-up visitors.
+  const s = getStore({ name: "ab-tests-preview" }), day = 86_400_000;
+  await s.setJSON("state", { rev: 1, paused: false, current: { id: "home-reviews", startedAt: Date.now() - 9 * day }, done: { "quote-words": { winner: "price", why: "clear", startedAt: Date.now() - 30 * day, endedAt: Date.now() - 9 * day, counts: { quote: { see: 312, click: 34, lead: 9 }, price: { see: 298, click: 55, lead: 13 } } } } });
+  for (const [v, n] of [["three", { see: 141, click: 19, lead: 5 }], ["one", { see: 137, click: 24, lead: 6 }]]) for (const k in n) for (let i = 0; i < n[k]; i++) await s.set(`e/home-reviews/${v}/${k}/demo-${i}`, "1");
 }
 await reset();
-const fns = { admin: (await import("../../netlify/functions/admin.mjs")).default, crew: (await import("../../netlify/functions/crew.mjs")).default };
+const fns = { admin: (await import("../../netlify/functions/admin.mjs")).default, crew: (await import("../../netlify/functions/crew.mjs")).default, ab: (await import("../../netlify/functions/ab.mjs")).default };
+
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml", ".webp": "image/webp" };
 
 http.createServer(async (req, res) => {
@@ -126,5 +135,6 @@ http.createServer(async (req, res) => {
   const rel = url.pathname === "/admin" ? "admin.html" : url.pathname.slice(1);
   const file = path.join(root, rel);
   if (!file.startsWith(root) || !TYPES[path.extname(file)] || !fs.existsSync(file)) return end(404, "not here");
+  if (rel === "js/config.js") return end(200, fs.readFileSync(file, "utf8") + `\nwindow.AC_EXPERIMENTS = ${JSON.stringify(resolveTests(checkExperiments({ auto: AB_AUTO, experiments: AB_TESTS }), await getStore({ name: "ab-tests-preview" }).get("state")))};`, { "Content-Type": TYPES[".js"] });
   end(200, fs.readFileSync(file), { "Content-Type": TYPES[path.extname(file)] });
 }).listen(PORT, () => console.log(`Team app demo: http://localhost:${PORT}`));

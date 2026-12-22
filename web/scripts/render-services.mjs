@@ -152,7 +152,7 @@ ${p.packages.map((id) => {
     CTA_ATTRS: ctaAttrs, PAGE_BOOK: ` data-page-book="${bookKind}:${esc(bookId)}"`,
     RATING: `${Number(reviews.rating).toFixed(1)} on Google (${reviews.count} reviews)`,
     TRUST: (p.trust ?? ["UC student-owned", "We come to you", "Pay when it's done"]).map((t) => `          <li>${esc(t)}</li>`).join("\n"),
-    QUOTE_BTN: quoteButton(), QUOTE: quoteBlock(p.name),
+    QUOTE_BTN: quoteButton(), QUOTE: quoteBlock(p.name, { known: true }),
     HERO: hero, LEVELS: levels,
     HOW_H2: esc(p.howH2 ?? "How it works"),
     STEPS: p.steps.map((s) => `        <li>${esc(s)}</li>`).join("\n"),

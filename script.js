@@ -231,8 +231,18 @@
     // 'auto' follows the stylesheet (smooth); 'instant' jumps.
     var ro = new ResizeObserver(function () { target.scrollIntoView({ block: 'start', behavior: behavior || 'auto' }); });
     var timer = setTimeout(stop, 2500);
+    // A glide that a layout change cut short (seen on a busy phone) stops
+    // partway: once the page has stood still away from the target, go there.
+    var lastY = -1;
+    var watch = setInterval(function () {
+      var y = window.scrollY, top = target.getBoundingClientRect().top;
+      var still = y === lastY, atEnd = y + window.innerHeight >= document.documentElement.scrollHeight - 2;
+      lastY = y;
+      if (still && (top < -2 || (top > 160 && !atEnd))) target.scrollIntoView({ block: 'start', behavior: 'instant' });
+    }, 250);
     function stop() {
       ro.disconnect();
+      clearInterval(watch);
       clearTimeout(timer);
       ['wheel', 'touchmove', 'keydown', 'pointerdown'].forEach(function (ev) { window.removeEventListener(ev, stop); });
       pinStop = null;
@@ -514,7 +524,7 @@
         var asPhone = !/[a-z@]/i.test(reach) && /^1?\d{10}$/.test(reach.replace(/\D/g, ''));
         var gap = !name ? ['name', 'Please add your name.']
           : !asEmail && !asPhone ? ['reach', 'Please add a 10 digit phone number or an email, so we can send your quote.']
-          : !form.message.value.trim() ? ['message', 'Tell us what your car needs, even one line.'] : null;
+          : form.message.required && !form.message.value.trim() ? ['message', 'Tell us what your car needs, even one line.'] : null;
         if (gap) {
           showMsg('err', gap[1]);
           form[gap[0]].focus();

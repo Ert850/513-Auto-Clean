@@ -17,7 +17,20 @@ Built November 11, 2026, after the owner asked to test whether showing GOLF10 on
   - **Clarity, after Accept only:** a tag, `exp_golf-code = code`. Filter recordings and heatmaps by it.
 - **Privacy:** the privacy policy says all of this. The stored version identifies nobody.
 
-## Running a test
+## Tests that run themselves (Elijah, December 22, 2026)
+
+A test with `"status": "queued"` needs nobody. The site runs queued tests one at a time, in the order they're listed.
+
+- **Counting:** `js/analytics.js` tells `/api/ab` "saw it", "tapped" (book, call, text, email or quote) and "lead" (a booking or quote sent), once each per visitor. Only the test, the version and the word are stored, in the site's own Netlify Blobs. It works without the analytics consent because nothing in it says who.
+- **Deciding:** `ab-nightly` looks once a night, and only acts when a whole week has just finished. A version wins when it is 95% sure to get more taps, after at least 2 weeks and 150 visitors each. At 6 weeks an 80% lean is enough; under that the first version stays. More taps don't win if they bring clearly fewer leads, and a lopsided split ends the test with the first version.
+- **Then:** the winner is saved, the next test starts, and the site rebuilds through `GIFT_REBUILD_HOOK` (a Netlify build hook for `main`). **Without that setting nothing starts.** A failed rebuild is tried again the next night.
+- **The owner's screen:** `/admin`, Settings, Website tests: counts, winners, what's next, "Keep this one" and "Pause all tests".
+- **Hand-run tests go first.** While any test says `"running"`, the queue waits.
+- **Adding one:** put both versions in the page (`data-exp` or `data-exp-words`), then add the test to the end of the list with `"status": "queued"` and `labels`. The first version must be what the page shows today. The rules are at the top of `config/experiments.json`.
+- **Afterwards:** a finished test keeps showing its winner from the stored result. When tidying, make the winner the plain page and take the test out of the file.
+- The rules and the maths: `web/lib/site/abTests.ts`, with tests. A Deploy Preview always shows the first queued test running, with its own counts.
+
+## Running a test by hand
 
 1. Build what the versions show (elements with `data-exp`), and any code they need. For the golf code test: switch GOLF10 on in `config/promo-codes.json`.
 2. **Before starting, in Google Analytics:** Admin → Custom definitions → Create custom dimension: name `Test version`, scope **Event**, parameter `exp_variant_string`. GA4 only collects it from the day it's registered.

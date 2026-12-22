@@ -14,6 +14,7 @@ export function getStore({ name }) {
       blobs.set(k(x), { v: JSON.stringify(v), etag: `e${++tick}` });
       return { modified: true };
     },
+    set: async (x, v) => { blobs.set(k(x), { v: JSON.stringify(v), etag: `e${++tick}` }); },
     delete: async (x) => { blobs.delete(k(x)); },
     list: async ({ prefix = "" } = {}) => ({ blobs: [...blobs.keys()].filter((x) => x.startsWith(k(prefix))).map((x) => ({ key: x.slice(name.length + 1) })) }),
   };
