@@ -34,6 +34,7 @@
     show('stepSignin');
     say(message, bad);
     google = google || api({ action: 'config' }).then((j) => {
+      $('signRetry').hidden = !!j.clientId;
       if (!j.clientId) { google = null; return failed(j); }
       return new Promise((done) => {
         const s = document.createElement('script');
@@ -44,11 +45,16 @@
           window.google.accounts.id.renderButton($('signGoogle'), { theme: 'filled_black', size: 'large', text: 'signin_with', shape: 'pill', width: 300 });
           done();
         };
-        s.onerror = () => { google = null; say(MSGS.network, true); done(); };
+        s.onerror = () => { google = null; $('signRetry').hidden = false; say(MSGS.network, true); done(); };
         document.head.appendChild(s);
       });
     });
   }
+
+  // Started with no signal: carry on by itself when there is some.
+  const again = () => location.reload();
+  $('signRetry').addEventListener('click', again);
+  addEventListener('online', () => { if (!$('sign').hidden && !$('signRetry').hidden) again(); });
 
   function onGoogle(resp) {
     say('');
@@ -125,8 +131,8 @@
   if (saved) open(saved);
   api({ action: 'me' }).then((j) => {
     if (j.me) { if (!saved || saved.email !== j.me.email || saved.role !== j.me.role) open(j.me); return; }
-    if (saved && (j.error === 'network' || j._status >= 500)) return;
+    if (saved && j._status !== 401) return;
     startSignin(saved ? 'You were signed out. Sign in again. Nothing you saved is lost.' : '');
-    if (j.error === 'unconfigured' || j.error === 'network') failed(j);
+    if (j.error !== 'signed_out') failed(j);
   });
 })();

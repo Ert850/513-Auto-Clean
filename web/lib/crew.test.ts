@@ -38,6 +38,7 @@ vi.mock("stripe", () => ({
     checkout = { sessions: {
       create: async (o: any) => { const id = `cs_${Object.keys(sessions).length + 1}`; sessions[id] = { id, url: `https://checkout.stripe.com/${id}`, metadata: o.metadata, amount_total: o.line_items.reduce((n: number, l: any) => n + l.price_data.unit_amount, 0), payment_status: "unpaid", status: "open" }; return sessions[id]; },
       retrieve: async (id: string) => sessions[id],
+      expire: async (id: string) => { sessions[id].status = "expired"; return sessions[id]; },
     } };
     paymentIntents = {
       search: async ({ query }: any) => ({ data: giftPi && query.includes(giftPi.metadata.gift_code_hash) ? [giftPi] : [] }),
@@ -361,7 +362,7 @@ describe("taps made with no signal", () => {
     expect(shift.late.map((x: any) => x.what)).toEqual(["clock_in", "job_start", "break_start"]);
   });
   it("uses the server's time for a tap sent right away, one from the future, or one from long ago", async () => {
-    for (const at of [NOON - 3000, NOON + 3600_000, NOON - 20 * 3600_000]) {
+    for (const at of [NOON - 3000, NOON + 3600_000, NOON - 8 * 24 * 3600_000]) {
       blob.delete(`crew|current/${[...blob.keys()].find((k) => k.startsWith("crew|current/"))?.slice(13)}`);
       const { shift } = await kris({ action: "clock_in", at });
       expect(shift.in).toBe(NOON); expect(shift.late).toBeUndefined();
@@ -384,6 +385,51 @@ describe("taps made with no signal", () => {
     }
     expect((await kris({ action: "week" })).miles).toHaveLength(1);
     expect((await boss({ action: "overview" })).reports).toHaveLength(1);
+  });
+});
+
+describe("what a phone sends again", () => {
+  const id = (c: string) => c.repeat(16);
+  it("doesn't start or end a second shift, even after the first one is over", async () => {
+    events[CAL.kris] = [];
+    const taps = [{ action: "clock_in", id: id("a"), at: NOON - 60 * MIN }, { action: "break_start", id: id("b"), at: NOON - 50 * MIN }, { action: "break_end", id: id("c"), at: NOON - 40 * MIN }, { action: "clock_out", id: id("d"), at: NOON - 30 * MIN }];
+    for (const t of taps) expect((await kris(t)).status).toBe(200);
+    for (const t of taps) expect((await kris(t)).shift).toBeNull();
+    await kris({ action: "clock_in", id: id("e") });
+    for (const t of taps) expect((await kris(t)).shift.in).toBe(NOON);
+    expect((await kris({ action: "day" })).finished).toHaveLength(1);
+  });
+  it("counts the real hours the next morning, marked late", async () => {
+    events[CAL.kris] = [];
+    later(20 * 60);
+    await kris({ action: "clock_in", id: id("a"), at: NOON });
+    const { finished } = await kris({ action: "clock_out", id: id("b"), at: NOON + 120 * MIN });
+    expect(finished).toMatchObject({ in: NOON, out: NOON + 120 * MIN, day: "2027-01-12" });
+    expect(finished.late).toHaveLength(2);
+  });
+  it("is refused when someone else is signed in on that phone", async () => {
+    expect(await sam({ action: "clock_in", who: "kris@example.com" })).toMatchObject({ status: 409, error: "wrong_person" });
+  });
+});
+
+describe("a card code whose screen was closed", () => {
+  beforeEach(async () => { await kris({ action: "clock_in" }); await kris({ action: "job_start", ref: J1 }); });
+  const code = () => kris({ action: "card_start", ref: J1, amount: "235", tip: "20" });
+  it("still counts when the customer pays, the next time the day is read", async () => {
+    const { session } = await code();
+    Object.assign(sessions[session], { payment_status: "paid", status: "complete" });
+    for (let i = 0; i < 2; i++) {
+      const j = (await kris({ action: "day" })).jobs.find((x: any) => x.ref === J1);
+      expect(j.money).toMatchObject({ paid: 23500, tips: 2000, due: 0 }); expect(j.payments).toHaveLength(1);
+    }
+    expect((await kris({ action: "job_complete", ref: J1 })).status).toBe(200);
+  });
+  it("is closed when a new one goes up, or answers paid if it was", async () => {
+    const a = await code(), b = await code();
+    expect(sessions[a.session].status).toBe("expired");
+    Object.assign(sessions[b.session], { payment_status: "paid", status: "complete" });
+    expect(await code()).toMatchObject({ paid: true });
+    expect(Object.keys(sessions)).toHaveLength(2);
   });
 });
 
@@ -487,6 +533,12 @@ describe("a gift card on the job", () => {
     expect((await kris(use)).job.payments).toHaveLength(1); // the same tap sent again
     expect(giftPi.metadata).toMatchObject({ gift_balance_cents: "0", gift_status: "used" });
     expect((await kris({ ...use, id: "ef".repeat(8) })).error).toBe("card_not_active");
+  });
+  it("is never charged under an id another payment already has", async () => {
+    const id = "cd".repeat(8);
+    await kris({ action: "pay", ref: J1, method: "cash", amount: "135", id });
+    expect((await kris({ action: "gift_use", ref: J1, code: giftPi.code, amount: "100", id })).status).toBe(409);
+    expect(giftPi.metadata.gift_balance_cents).toBe("10000");
   });
   it("won't take more than the card has or the job costs, or a Stripe id, or someone else's job", async () => {
     expect((await kris({ action: "gift_use", ref: J1, code: giftPi.code, amount: "150" })).error).toBe("card_too_low");

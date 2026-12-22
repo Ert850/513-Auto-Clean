@@ -139,6 +139,9 @@ button.row:active, a.row:active { background: var(--fill); }
 .photos .spin { position: absolute; right: 6px; top: 6px; width: 16px; height: 16px; color: #fff; }
 .photos + .shoot { margin-top: 10px; }
 .shoot { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+.two .btn { min-height: 48px; font-size: 16px; border-radius: 14px; }
+.gbtn + .btn { margin-top: 14px; }
 .shoot .btn { min-height: 48px; font-size: 16px; border-radius: 14px; }
 
 /* ---- notices ---- */

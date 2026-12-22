@@ -17,7 +17,8 @@
     .then(function (r) { return r.json(); })
     .then(function (j) {
       if (!j.me || j.me.role !== 'owner') return;
-      $('gcaKeyField').hidden = true; keyIn.required = false; $('gcaBack').hidden = false;
+      $('gcaKeyField').hidden = true; keyIn.required = false; $('gcaBack').hidden = false; msg.textContent = '';
+      if (codeIn.value) { current = null; call({ action: 'lookup' }); } // scanned before the sign-in was known
     }).catch(function () { /* the key still works */ });
 
   function dollars(c) { return '$' + (c % 100 ? (c / 100).toFixed(2) : String(c / 100)); }
@@ -117,7 +118,7 @@
     try { history.replaceState(null, '', location.pathname); } catch (e) { /* harmless */ }
     codeIn.value = c;
     codeIn.dispatchEvent(new Event('input'));
-    if (keyIn.value) { current = null; call({ action: 'lookup' }); return; }
+    if (keyIn.value || !keyIn.required) { current = null; call({ action: 'lookup' }); return; }
     msg.textContent = 'Card scanned. Enter your key and tap Look up.';
     keyIn.focus();
     lookUpWhenFilled(c);

@@ -16,7 +16,7 @@ window.Team = (function () {
   const DAY = 86400000;
   let me = null, host = null, tab = '', day = null, over = null, team = null, weekData = null, weekAt = '';
   let offset = 0, stale = false, loaded = {};
-  const past = {}, pics = {};
+  let past = {}, pics = {};
 
   // ---- words, times and money -------------------------------------------------
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -92,15 +92,32 @@ window.Team = (function () {
   };
   const words = (r) => WORDS[r.error] || 'That didn’t work. Try again.';
 
+  /** One request. A connection that hangs counts as no signal, so it can't hold up everything behind it. */
   function call(body) {
-    return fetch('/api/crew', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
-      .then((r) => r.json().catch(() => ({ error: 'failed' })).then((j) => { j._status = r.status; if (r.status === 401) lost(); return j; }), () => ({ error: 'network', _status: 0 }));
+    const who = me, stop = new AbortController(), t = setTimeout(() => stop.abort(), body.action === 'photo_add' ? 60000 : 20000);
+    return fetch('/api/crew', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ who: who && who.email }, body)), signal: stop.signal })
+      .then((r) => r.text().then((x) => {
+        let j; try { j = JSON.parse(x); } catch (e) { j = { error: 'failed', _odd: true }; }
+        j._status = r.status;
+        if (who === me && r.status === 401) lost();
+        if (who === me && j.error === 'wrong_person') location.reload(); // someone else signed in here, in another tab
+        return j;
+      })).catch(() => ({ error: 'network', _status: 0 })).finally(() => clearTimeout(t));
   }
-  function lost() { if (!me) return; me = null; closeAll(); clearInterval(timer); host.signedOut(); }
+  /** Signed out: nothing about a customer stays behind. Taps still waiting do. */
+  function forget() {
+    try { localStorage.removeItem(CACHE); } catch (e) { /* private mode */ }
+    me = day = over = D = O = team = weekData = asking = null; past = {}; pics = {};
+    loaded = {}; stale = false;
+    clearInterval(timer); if (sheets.length) history.go(-sheets.length); closeAll();
+    for (const x of ['app', 'foot']) { $(x).innerHTML = ''; $(x)._was = null; }
+  }
+  function lost() { if (!me) return; const h = host; forget(); h.signedOut(); }
 
   // ---- taps kept until they're sent ------------------------------------------
   const RUN = String(Date.now());
-  let lastTap = 0, queue = [], netDown = false, retry = 0;
+  // `queue` goes out in order. `stuck` is what the server said no to: kept and shown until someone deals with it.
+  let lastTap = 0, queue = [], stuck = [], netDown = false, retry = 0, sentCount = 0, unsaved = false;
   const busy = { taps: false, photos: false };
   const isPhoto = (q) => q.body.action === 'photo_add';
   const idb = (() => {
@@ -108,9 +125,12 @@ window.Team = (function () {
     const open = () => (db = db || new Promise((ok, no) => {
       const r = indexedDB.open('513-team', 1);
       r.onupgradeneeded = () => r.result.createObjectStore('taps', { keyPath: 'key' });
-      r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
+      r.onsuccess = () => { r.result.onclose = r.result.onversionchange = () => { db = null; }; ok(r.result); };
+      r.onerror = () => no(r.error);
     }));
-    const run = (mode, fn) => open().then((d) => new Promise((ok, no) => { const t = d.transaction('taps', mode); const q = fn(t.objectStore('taps')); t.oncomplete = () => ok(q && q.result); t.onerror = () => no(t.error); })).catch(() => null);
+    const once = (mode, fn) => open().then((d) => new Promise((ok, no) => { const t = d.transaction('taps', mode); const q = fn(t.objectStore('taps')); t.oncomplete = () => ok(q && q.result); t.onerror = t.onabort = () => no(t.error); }));
+    // A phone can drop the connection while the app is in the background: open it again and try once more.
+    const run = (mode, fn) => once(mode, fn).catch(() => { db = null; return once(mode, fn); }).catch(() => { db = null; return false; });
     return { put: (x) => run('readwrite', (s) => s.put(x)), del: (k) => run('readwrite', (s) => s.delete(k)), all: () => run('readonly', (s) => s.getAll()).then((x) => x || []) };
   })();
 
@@ -118,7 +138,7 @@ window.Team = (function () {
   function tap(body) {
     const q = { key: String(now()).padStart(15, '0') + newId(), who: me.email, at: now(), tries: 0, body: Object.assign({ id: newId() }, body) };
     queue.push(q);
-    idb.put(q);
+    idb.put(q).then((ok) => { if ((ok === false) !== unsaved) { unsaved = ok === false; draw(); } });
     buzz();
     lastTap = Date.now();
     draw();
@@ -128,6 +148,8 @@ window.Team = (function () {
   // The server says "already so" when an earlier try got through and its answer didn't.
   const FINE = { clock_in: 'already_in', break_start: 'on_break', break_end: 'not_on_break', clock_out: 'clock_in_first' };
   function send() { lane('taps', (q) => !isPhoto(q)); lane('photos', isPhoto); }
+  const mineNow = () => queue.filter((q) => me && q.who === me.email);
+  const stuckNow = () => stuck.filter((q) => me && q.who === me.email);
   async function lane(name, mine) {
     if (busy[name]) return;
     busy[name] = true;
@@ -137,18 +159,20 @@ window.Team = (function () {
       const r = await call(Object.assign({ at: Math.round(q.at) }, q.body));
       if (!me) break;
       if (r._status === 401) break;
-      const later = r._status === 0 || r._status === 429 || r._status >= 500 || r.error === 'calendar_down' || r.error === 'busy';
-      if (later && (r._status === 0 || ++q.tries < 12)) {
+      // Trouble that passes: wait and try again. Only a clear no, or half an hour of failing on this one tap, sets it aside.
+      const later = r._status === 0 || r._status === 429 || r._status >= 500 || r._odd || ['calendar_down', 'busy', 'slow_down', 'unconfigured'].includes(r.error);
+      if (later && r._status !== 0) { q.tries++; q.first = q.first || Date.now(); }
+      if (later && (r._status === 0 || q.tries < 40 || Date.now() - q.first < 1800000)) {
         netDown = r._status === 0;
         retry = setTimeout(send, r._status === 0 ? 5000 : 3000 * Math.min(8, q.tries));
         break;
       }
       netDown = false;
       sent = true;
+      sentCount++;
       queue = queue.filter((x) => x !== q);
-      idb.del(q.key);
-      if (r.error && FINE[q.body.action] !== r.error) toast(words(r), true);
-      else keep(q, r);
+      if (r.error && FINE[q.body.action] !== r.error) { q.no = r.error; stuck.push(q); idb.put(q); toast('That didn’t go through: ' + words(r), true); }
+      else { idb.del(q.key); keep(q, r); }
     }
     busy[name] = false;
     draw();
@@ -156,6 +180,7 @@ window.Team = (function () {
   }
   /** Folds a tap that got through into the last answer, so nothing flickers. */
   function keep(q, r) {
+    sentCount++;
     for (const d of [day, over]) if (d) {
       if (r.job) d.jobs = d.jobs.map((j) => (j.ref === r.job.ref ? Object.assign({}, r.job, { who: j.who }) : j));
       else applyTo(d, q);
@@ -207,12 +232,28 @@ window.Team = (function () {
   // ---- keeping up to date ----------------------------------------------------
   const CACHE = '513-team-day';
   function remember() { try { localStorage.setItem(CACHE, JSON.stringify({ me, day, on: today() })); } catch (e) { /* full or private */ } }
-  function recall() { try { const x = JSON.parse(localStorage.getItem(CACHE)); return x && x.on === new Date().toLocaleDateString('en-CA', { timeZone: TZ }) ? x : null; } catch (e) { return null; } }
+  /** Who was signed in, and their jobs. Yesterday's copy already has today's jobs in it, so a morning with no signal still works. */
+  function recall() {
+    try {
+      const x = JSON.parse(localStorage.getItem(CACHE)), on = isoDay(Date.now());
+      if (!x || !x.me || !x.day || !(noon(on) - noon(x.on) < 7.5 * 86400000)) return null;
+      if (x.on !== on) {
+        const from = x.day.shift ? x.day.shift.day : on;
+        x.day.jobs = x.day.jobs.filter((j) => j.day >= from); x.day.finished = x.day.finished.filter((s) => s.day === on);
+      }
+      return x;
+    } catch (e) { return null; }
+  }
 
   let asking = null;
   function refresh() {
     if (!me || asking) return asking;
+    // An answer that was already on its way when a tap got through doesn't know about the tap: ask again.
+    const who = me, at = sentCount;
+    let old = false;
+    const good = () => who === me && (at === sentCount || !(old = true));
     const jobs = [call({ action: 'day' }).then((r) => {
+      if (!good()) return;
       if (r.error) { netDown = r._status === 0; if (day) stale = true; else loaded.day = r; return; }
       netDown = false;
       offset = r.now - Date.now();
@@ -220,8 +261,8 @@ window.Team = (function () {
       if (!r.calendar && r.linked && day && day.jobs.length) { r.jobs = day.jobs; stale = true; } else stale = !r.calendar && r.linked;
       day = r; loaded.day = null; remember();
     })];
-    if (owner()) jobs.push(call({ action: 'overview' }).then((r) => { if (!r.error) { over = r; loaded.over = null; } else if (!over) loaded.over = r; }));
-    asking = Promise.all(jobs).then(() => { asking = null; draw(); if (queue.length) send(); });
+    if (owner()) jobs.push(call({ action: 'overview' }).then((r) => { if (!good()) return; if (!r.error) { over = r; loaded.over = null; } else if (!over) loaded.over = r; }));
+    const mine = asking = Promise.all(jobs).then(() => { if (asking !== mine || who !== me) return; asking = null; draw(); if (old) refresh(); if (queue.length) send(); });
     return asking;
   }
   function loadWeek(at) {
@@ -235,9 +276,11 @@ window.Team = (function () {
   function paint(node, html) {
     if (node._was === html) return false;
     node._was = html;
-    const a = document.activeElement, id = a && node.contains(a) ? a.id : '', at = id && 'selectionStart' in a ? a.selectionStart : null;
+    const a = document.activeElement, inside = a && node.contains(a), id = inside ? a.id : '', act = inside && !id && a.dataset ? [a.dataset.do, a.dataset.v] : null, at = id && 'selectionStart' in a ? a.selectionStart : null;
     node.innerHTML = html;
     if (id && $(id)) { $(id).focus({ preventScroll: true }); if (at !== null) try { $(id).setSelectionRange(at, at); } catch (e) { /* number box */ } }
+    // A screen reader keeps its place when the part it's on is drawn again.
+    if (act && act[0]) { const b = [...node.querySelectorAll('[data-do="' + act[0] + '"]')].find((x) => x.dataset.v === act[1]); if (b) b.focus({ preventScroll: true }); }
     return true;
   }
   function draw() {
@@ -277,9 +320,11 @@ window.Team = (function () {
   const initials = (n) => esc(String(n || '?').split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase());
 
   function notices() {
-    const wait = queue.filter((q) => q.who === me.email);
+    const wait = mineNow(), no = stuckNow();
     let h = '';
-    if (netDown) h += '<button class="note" data-do="retry">' + icon('cloud') + '<span>No signal. Keep going: ' + (wait.length ? plural(wait.length, 'thing') + ' saved on this phone will send when you’re back.' : 'what you tap is saved and sent when you’re back.') + '</span></button>';
+    if (no.length) h += '<button class="note bad" data-do="stuck">' + icon('warn') + '<span><b>' + plural(no.length, 'thing') + ' didn’t go through.</b> Tap to see ' + (no.length === 1 ? 'it' : 'them') + '.</span></button>';
+    if (unsaved && wait.length) h += '<div class="note bad">' + icon('warn') + '<span>This phone couldn’t save your last tap. Keep the app open until you have signal.</span></div>';
+    if (netDown && !(unsaved && wait.length)) h += '<button class="note" data-do="retry">' + icon('cloud') + '<span>No signal. Keep going: ' + (wait.length ? plural(wait.length, 'thing') + ' saved on this phone will send when you’re back.' : 'what you tap is saved and sent when you’re back.') + '</span></button>';
     else if (stale) h += '<button class="note" data-do="retry">' + icon('warn') + '<span>Couldn’t read the calendar just now. Tap to try again.</span></button>';
     return h;
   }
@@ -461,6 +506,7 @@ window.Team = (function () {
       '<h2 class="sec">Clock</h2>' + (w.shifts.length ? '<div class="list">' + w.shifts.map(shiftRow).join('') + '</div>' : empty('today', 'No shifts this week', 'Finished shifts show up here.')) +
       '<h2 class="sec">Spreadsheets</h2><div class="csvs">' + btn('Hours', 'csv', { v: 'hours' }) + btn('Payments', 'csv', { v: 'payments' }) + btn('Miles', 'csv', { v: 'miles' }) + '</div>';
   }
+  const TAPS = { clock_in: 'Clock in', clock_out: 'Clock out', break_start: 'Start a break', break_end: 'End a break', job_start: 'Start the job', job_complete: 'Complete the job', job_cant: 'Can’t finish', pay_void: 'Undo a payment', set_total: 'Set the price', photo_add: 'A photo', note: 'A note', miles_add: 'A drive', report: 'A message to the owner' };
   const cap = (s) => s[0].toUpperCase() + s.slice(1);
 
   // ---- help ------------------------------------------------------------------
@@ -576,6 +622,7 @@ window.Team = (function () {
   addEventListener('popstate', (e) => {
     closing = false;
     const want = (e.state && e.state.run === RUN && e.state.sheet) || 0; // a step from before a reload has no sheet
+    if (want > sheets.length) { history.go(sheets.length - want); return; } // the Forward button: that sheet is gone
     while (sheets.length > want) drop();
     const f = after; after = null;
     if (f) f(); else draw();
@@ -704,6 +751,11 @@ window.Team = (function () {
         (p.role === 'detailer' ? '<label class="f"><span>Bookings calendar</span><select id="f-cal" data-in="cal"><option value="">None yet</option>' + team.calendars.map((c) => '<option value="' + esc(c) + '"' + (c === p.detailerId ? ' selected' : '') + '>' + esc(cap(c)) + '</option>').join('') + '</select><small>Their jobs come from this calendar.' + (team.calendars.length ? '' : ' None are set up in Netlify yet.') + '</small></label>' : '') +
         '<div class="list" style="margin-top:16px">' + (p.status !== 'active' ? '<button type="button" class="row" data-do="team" data-v="resend"><div><b>Send the invite again</b></div></button>' : self ? '' : '<button type="button" class="row" data-do="team" data-v="reset"><div><b>Reset their code</b><span>For a lost or new phone</span></div></button>') + (p.fixed || self ? '' : '<button type="button" class="row" data-do="team" data-v="remove"><div><b style="color:var(--red-ink)">Remove from the team</b></div></button>') + '</div>' };
     } },
+    stuck: { draw: () => ({ title: 'Didn’t go through', body: stuckNow().map((q) => {
+      const b = q.body, j = b.ref && job(b.ref), money = b.action === 'pay' ? usd(cents(b.amount) + cents(b.tip)) + ' ' + ((D && D.methods && D.methods[b.method]) || b.method) : '';
+      return '<div class="card"><h3><span>' + (money || TAPS[b.action] || 'Something you tapped') + (j ? ', ' + esc(first(j.name)) : '') + '</span><span class="num">' + clockTime(q.at) + '</span></h3><p>' + esc(WORDS[q.no] || 'The server couldn’t take it.') + '</p>' + (b.words || b.reason || b.note ? '<p class="hint">' + esc(b.words || b.reason || b.note) + '</p>' : '') +
+        '<div class="two">' + btn('Remove', 'stuck_drop', { v: q.key, cls: 'sm' }) + btn('Try again', 'stuck_again', { v: q.key, cls: 'sm' }) + '</div></div>';
+    }).join('') + '<p class="hint">Not sure? Leave it here and ask the owner. Nothing is lost until you remove it.</p>' }) },
     sure: { draw: (s) => ({ title: s.title, body: '<p class="say" style="font-weight:500;font-size:17px;margin:8px 8px 4px">' + s.text + '</p>', act: btn(s.button, 'sure_yes', { cls: 'go', wait: s.wait, off: s.wait }) }) },
     add: { draw: (s) => ({ title: 'Add someone', body: '<div class="seg" role="group" aria-label="Role"><button type="button" data-do="role" data-v="detailer" aria-pressed="' + (s.role === 'detailer') + '">Detailer</button><button type="button" data-do="role" data-v="owner" aria-pressed="' + (s.role === 'owner') + '">Owner</button></div><p class="hint">' + (s.role === 'owner' ? 'Owners see everything: every job, all payments, the team and settings.' : 'Detailers see their own jobs, hours, tips and miles.') + '</p>' + field('Name', 'name', s, { max: 60 }) + field('Gmail address', 'email', s, { type: 'email', raw: 1 }) + (s.role === 'detailer' && team && team.calendars.length ? '<label class="f"><span>Bookings calendar</span><select data-in="cal" id="f-cal"><option value="">Pick later</option>' + team.calendars.map((c) => '<option value="' + esc(c) + '"' + (c === s.cal ? ' selected' : '') + '>' + esc(cap(c)) + '</option>').join('') + '</select></label>' : ''), act: btn('Send the invite', 'invite', { cls: 'go', wait: s.wait, off: s.wait || !s.name || !/^\S+@\S+\.\S+$/.test(s.email || '') }) }) }
   };
@@ -748,6 +800,8 @@ window.Team = (function () {
     const r = await call({ action: 'card_start', ref: s.ref, amount: plain(x.amount), tip: plain(x.tip) });
     if (s !== topSheet() || s.way !== 'card') return;
     if (r.error) { s.cardErr = r; return drawSheet(s); }
+    // The code from before was paid after all.
+    if (r.paid) { keep({ body: {} }, r); const p = r.job.payments[r.job.payments.length - 1]; s.done = { total: p.amountCents + p.tipCents, amount: p.amountCents, tip: p.tipCents }; s.moved = true; buzz(); return draw(); }
     s.url = r.url; s.session = r.session; drawSheet(s);
     const look = async () => {
       if (!sheets.includes(s) || s.way !== 'card' || s.session !== r.session || s.done) return;
@@ -823,15 +877,15 @@ window.Team = (function () {
     way(v) { const s = topSheet(), x = split(s); if (!x || !x.total) { toast('Type how much they’re paying first.', true); $('f-total').focus(); return; } s.way = v; s.moved = true; if (v === 'card' && D.pay.card) startCard(s); else drawSheet(s); },
     card_again() { startCard(topSheet()); },
     paid() { const s = topSheet(), x = split(s); s.payId = tap({ action: 'pay', ref: s.ref, method: s.way, amount: plain(x.amount), tip: plain(x.tip), note: s.what || '' }); s.done = x; s.moved = true; drawSheet(s); },
-    pay_more() { const s = topSheet(); s.done = null; s.way = ''; s.total = undefined; s.card = null; s.moved = true; drawSheet(s); },
+    pay_more() { const s = topSheet(); s.done = null; s.payId = null; s.way = ''; s.total = undefined; s.card = null; s.moved = true; drawSheet(s); },
     pay_undo() { const s = topSheet(); tap({ action: 'pay_void', ref: s.ref, id: s.payId }); ACTIONS.pay_more(); toast('Undone'); },
     payment(v) { const [ref, id] = pair(v); openSheet('payment', { ref, id }); },
     void() { const s = topSheet(); close(1, () => { tap({ action: 'pay_void', ref: s.ref, id: s.id }); toast('Payment undone'); }); },
     async gift_check() { const s = topSheet(); s.wait = true; drawSheet(s); const r = await call({ action: 'gift_check', ref: s.ref, code: s.code }); s.wait = false; if (r.error) toast(words(r), true); else s.card = r.card; if (sheets.includes(s)) drawSheet(s); },
     async gift_use() {
-      const s = topSheet(), take = Math.min(s.card.balanceCents, job(s.ref).money.due); s.wait = true; s.payId = s.payId || newId(); drawSheet(s);
-      const r = await call({ action: 'gift_use', ref: s.ref, code: s.code, amount: plain(take), id: s.payId }); s.wait = false;
-      if (r.error) toast(words(r), true); else { keep({ body: {} }, r); s.done = { total: take, amount: take, tip: 0 }; s.way = 'card'; s.payId = null; s.moved = true; buzz(); }
+      const s = topSheet(), take = Math.min(s.card.balanceCents, job(s.ref).money.due); s.wait = true; s.giftId = s.giftId || newId(); drawSheet(s);
+      const r = await call({ action: 'gift_use', ref: s.ref, code: s.code, amount: plain(take), id: s.giftId }); s.wait = false;
+      if (r.error) toast(words(r), true); else { keep({ body: {} }, r); s.done = { total: take, amount: take, tip: 0 }; s.way = 'card'; s.giftId = null; s.moved = true; buzz(); }
       draw();
     },
     review(v) { reviewed[v] = true; openSheet('review'); },
@@ -877,14 +931,16 @@ window.Team = (function () {
       if (v === 'resend') return run(null, 1);
       openSheet('sure', v === 'remove' ? { title: 'Remove ' + n + '?', text: 'They’re signed out right away. Their past hours and jobs stay.', button: 'Remove ' + n, yes: (s) => run(s, 2) } : { title: 'Reset ' + n + '’s code?', text: 'They’re signed out, and set up a new code the next time they sign in.', button: 'Reset the code', yes: (s) => run(s, 2) });
     },
+    stuck() { openSheet('stuck'); },
+    stuck_again(k) { const q = stuck.find((x) => x.key === k); stuck = stuck.filter((x) => x !== q); delete q.no; q.tries = 0; q.first = 0; queue.push(q); idb.put(q); if (stuckNow().length) draw(); else close(1); send(); },
+    stuck_drop(k) { stuck = stuck.filter((x) => x.key !== k); idb.del(k); if (stuckNow().length) draw(); else close(1); },
     sure_yes() { const s = topSheet(); s.wait = true; drawSheet(s); s.yes(s); },
     install() { if (install) { install.prompt(); install.userChoice.then(() => { install = null; draw(); }); } },
     sign_out() {
-      const n = queue.filter((q) => q.who === me.email).length;
+      const n = mineNow().length;
       openSheet('sure', { title: 'Sign out?', text: n ? plural(n, 'thing') + ' still waiting to send. ' + (n === 1 ? 'It stays' : 'They stay') + ' on this phone and will send the next time you sign in here.' : 'You’ll need your Google account and a 6-digit code to get back in.', button: 'Sign out', yes: async (s) => {
         if (!await host.signOut()) { s.wait = false; drawSheet(s); return toast(WORDS.network, true); }
-        try { localStorage.removeItem(CACHE); } catch (e) { /* private mode */ }
-        me = null; clearInterval(timer); close(sheets.length);
+        forget();
       } });
     }
   };
@@ -937,11 +993,11 @@ window.Team = (function () {
     SHEETS.viewer = SHEETS.viewer || { draw: () => null };
     if (!camera.isConnected) document.body.append(camera);
     const old = recall();
-    if (old && old.me.email === me.email) day = old.day; else { day = null; try { localStorage.removeItem(CACHE); } catch (e) { /* private mode */ } }
+    if (old && old.me.email === me.email) { day = old.day; stale = false; } else { day = null; try { localStorage.removeItem(CACHE); } catch (e) { /* private mode */ } }
     over = team = weekData = null; weekAt = '';
     const want = location.hash.slice(1);
     tab = want in TABS() ? want : Object.keys(TABS())[0];
-    idb.all().then((all) => { const have = new Set(queue.map((q) => q.key)); queue = all.filter((q) => !have.has(q.key)).concat(queue).sort((a, b) => (a.key < b.key ? -1 : 1)); draw(); send(); });
+    idb.all().then((all) => { const have = new Set(queue.map((q) => q.key)); stuck = all.filter((q) => q.no); queue = all.filter((q) => !q.no && !have.has(q.key)).concat(queue).sort((a, b) => (a.key < b.key ? -1 : 1)); draw(); send(); });
     draw(); refresh();
     if (tab === 'week') loadWeek(today());
     if (tab === 'settings') loadTeam();

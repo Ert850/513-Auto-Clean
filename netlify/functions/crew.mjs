@@ -4,8 +4,7 @@ import { sessionPerson, teamRequest, withOwner, normEmail } from "./_admin.mjs";
 import { bookedCalendarId, gcalConfigured, gcalRequest } from "./_gcal.mjs";
 import { listWindow } from "./_mastercal.mjs";
 import { cincinnatiDay, parseDetailers } from "./_pricing.mjs";
-import { requestHost, siteUrl } from "./_giftcards.mjs";
-import { cardFromMeta, giftSecret, isExpired } from "./_giftcards.mjs";
+import { cardFromMeta, giftSecret, isExpired, requestHost, siteUrl } from "./_giftcards.mjs";
 import { findCard, takeOff } from "./gift-admin.mjs";
 import { sendMail } from "./_giftmail.mjs";
 import { limited } from "./_ratelimit.mjs";
@@ -40,6 +39,7 @@ const json = (status, body) => ({
 const newId = () => crypto.randomBytes(8).toString("hex");
 const personKey = (email) => crypto.createHash("sha256").update(email).digest("hex").slice(0, 24);
 const MAX_PHOTOS = 40;
+const LATE_DAYS = 7; // a phone that was off or out of signal: the real time still counts, marked as sent late
 const MAX_PHOTO_BYTES = 2_500_000;
 const REPORTS = { damage: "Damage", injury: "Injury", time: "Time correction", other: "Something else" };
 
@@ -100,6 +100,8 @@ export async function handle(event) {
   const people = withOwner(await openStore("admin-team", { live: event.live }).get("people", { type: "json" }), owner);
   const s = sessionPerson(event, people, secret);
   if (!s) return json(401, { error: "signed_out" });
+  // Taps kept on a shared phone only ever count for the person who made them.
+  if (p?.who && normEmail(p.who) !== s.email) return json(409, { error: "wrong_person" });
   try {
     return json(200, await act({ p: p || {}, env, event, people, owner, me: { ...s.person, email: s.email, key: personKey(s.email) }, store: openStore("crew", { live: event.live }) }));
   } catch (e) {
@@ -121,17 +123,24 @@ async function act({ p, env, event, people, owner, me, store }) {
   const ownerOnly = () => { if (!isOwner) throw new Refused("owner_only"); };
   // A phone with no signal keeps the tap and sends it later with the time it was made. The shift says so (`late`).
   const tapped = Number(p.at);
-  const isLate = tapped > now - 12 * 3600_000 && tapped < now - 20_000;
+  const isLate = tapped > now - LATE_DAYS * 86_400_000 && tapped < now - 20_000;
   const when = isLate ? Math.round(tapped) : now;
   /** Runs a clock rule at the time of the tap, never before what's already on the shift. */
   const clock = (fn) => change(store, cur, (x) => {
+    if (sentBefore(x)) return x;
     const t = Math.max(when, lastTime(x));
     const next = fn(x, t);
+    if (goodId(p.id)) (next.taps ||= []).push(p.id);
     if (isLate) (next.late ||= []).push({ what: p.action, at: t, sent: now });
     return next;
   });
+  const goodId = (x) => /^[a-f0-9]{16}$/.test(x || "");
   /** One id per tap, from the page, so a resend is never a second record. */
   const tapId = (ok = /^[a-f0-9]{16}$/) => (ok.test(p.id || "") ? p.id : newId());
+  const sentBefore = (x) => goodId(p.id) && Boolean(x?.taps?.includes(p.id));
+  /** Clock taps sent again after their shift ended must not touch the next one. */
+  const doneShifts = async () => (await Promise.all([dayOf(when), addDays(dayOf(when), -1)].map((d) => readAll(store, `shift/${d}/${me.key}/`)))).flat().map((x) => x.data);
+  const oldTap = async () => isLate && goodId(p.id) && (await doneShifts()).some(sentBefore);
   const passOn = async (job, what) => {
     try { if (await queueSync(store, change, env, job, what, now)) await event.after?.(syncOne(store, change, env, job.ref).catch((e) => console.error("crew sync", String(e?.message || e).slice(0, 200)))); }
     catch (e) { console.error("crew sync", String(e?.message || e).slice(0, 200)); }
@@ -166,7 +175,37 @@ async function act({ p, env, event, people, owner, me, store }) {
     if (openJob(await store.get(cur, { type: "json" }))?.ref !== ref) throw new Refused("start_job_first");
   };
   const view = (job, rec) => ({ ...job, status: rec?.status || "open", outcome: rec?.outcome || "", photos: rec?.photos || [], note: rec?.note || "", payments: rec?.payments || [], money: money(job, rec) });
-  const withRecords = (jobs) => Promise.all(jobs.map(async (j) => view(j, await record(j.ref))));
+  const withRecords = (jobs) => Promise.all(jobs.map(async (j) => view(j, await settle(j, await record(j.ref)))));
+  const stripeFor = () => new Stripe(env.STRIPE_SECRET_KEY, { maxNetworkRetries: 1, timeout: 9000 });
+  /**
+   * Card codes this job put up that nobody has seen the end of: the customer can
+   * pay after the screen that showed the code is gone. Asked whenever the job is
+   * read, until Stripe says paid or expired. `cancel` closes one still open.
+   */
+  const settle = async (job, rec, { cancel = false } = {}) => {
+    const waiting = (rec?.cards || []).filter((c) => !c.end);
+    if (!waiting.length || !env.STRIPE_SECRET_KEY) return rec;
+    const stripe = stripeFor();
+    const ends = await Promise.all(waiting.map(async (c) => {
+      try {
+        let cs = await stripe.checkout.sessions.retrieve(c.id);
+        if (cancel && cs.status === "open") cs = await stripe.checkout.sessions.expire(c.id).catch(() => stripe.checkout.sessions.retrieve(c.id));
+        return cs.payment_status === "paid" ? { cs, end: "paid" } : cs.status === "expired" ? { cs, end: "expired" } : null;
+      } catch (e) { console.error("crew card", String(e?.type || e?.message || e).slice(0, 120)); return null; }
+    }));
+    if (!ends.some(Boolean)) return rec;
+    const next = await saveJob(job, (r) => {
+      for (const { cs, end } of ends.filter(Boolean)) {
+        const c = r.cards.find((x) => x.id === cs.id);
+        if (c) c.end = end;
+        if (end !== "paid" || r.payments.some((x) => x.id === cs.id)) continue;
+        const tipCents = Number(cs.metadata?.tipCents) || 0;
+        r.payments.push({ id: cs.id, method: "card", amountCents: cs.amount_total - tipCents, tipCents, note: "", at: now, by: c?.by || me.name || me.email, proof: "stripe" });
+      }
+    });
+    if (/done$/.test(next.outcome || "") && paidUp(job, next)) await passOn(job, { stage: "paid" });
+    return next;
+  };
   const tellOwner = async (subject, lines) => {
     if (!env.RESEND_API_KEY) return false;
     const esc = (x) => String(x).replace(/&/g, "&amp;").replace(/</g, "&lt;");
@@ -212,11 +251,16 @@ async function act({ p, env, event, people, owner, me, store }) {
 
     // ---- the clock ----
     case "clock_in": {
-      const before = Math.max(0, ...(await readAll(store, `shift/${dayOf(when)}/${me.key}/`)).map((x) => x.data.out || 0));
+      const past = await doneShifts();
+      if (past.some(sentBefore)) return { shift: await store.get(cur, { type: "json" }) };
+      const before = Math.max(0, ...past.map((x) => x.out || 0));
       return { shift: await clock((x, t) => clockIn(x, { id: newId(), now: Math.max(t, before), person: me.key })) };
     }
-    case "break_start": return { shift: await clock((x, t) => startBreak(x, t)) };
-    case "break_end": return { shift: await clock((x, t) => endBreak(x, t)) };
+    case "break_start":
+    case "break_end": {
+      if (await oldTap()) return { shift: await store.get(cur, { type: "json" }) };
+      return { shift: await clock((x, t) => (p.action === "break_start" ? startBreak : endBreak)(x, t)) };
+    }
     case "job_start": {
       const job = await jobFor(p.ref);
       if ((await record(p.ref))?.status === "closed") throw new Refused("job_closed");
@@ -230,6 +274,7 @@ async function act({ p, env, event, people, owner, me, store }) {
       const shift = await store.get(cur, { type: "json" });
       closeJob(structuredClone(shift), p.ref, now, "done"); // refuses before anything is written
       const why = clean(p.unpaidReason, 300);
+      await settle(job, await record(p.ref));
       const rec = await saveJob(job, (r) => {
         if (r.status === "closed") return;
         const m = money(job, r);
@@ -259,12 +304,14 @@ async function act({ p, env, event, people, owner, me, store }) {
     }
     case "clock_out": {
       const shift = await store.get(cur, { type: "json" });
+      if (await oldTap()) return { shift };
       if (!shift) throw new Refused("clock_in_first");
       const { ok, jobs } = await jobsBetween(own, dayStart(shift.day), dayStart(shift.day, 1));
       const left = (await withRecords(jobs)).filter((j) => j.status !== "closed");
       const t = Math.max(when, lastTime(shift));
       const done = clockOut(shift, left, t);
       if (isLate) (done.late ||= []).push({ what: "clock_out", at: t, sent: now });
+      if (goodId(p.id)) (done.taps ||= []).push(p.id);
       // A calendar that can't be read never keeps someone on the clock. The owner sees it wasn't checked.
       if (!ok && own.length) done.unchecked = true;
       await finishShift(done);
@@ -312,9 +359,12 @@ async function act({ p, env, event, people, owner, me, store }) {
       const job = await jobFor(p.ref);
       const amountCents = cents(p.amount), tipCents = cents(p.tip);
       if (amountCents === null || tipCents === null || amountCents + tipCents < 50) throw new Refused("bad_amount");
+      // One live code at a time, so nobody can pay twice. If the last one was paid after all, that's the answer.
+      const had = await record(p.ref), now2 = await settle(job, had, { cancel: true });
+      if ((now2?.payments.length || 0) > (had?.payments.length || 0)) return { paid: true, job: view(job, now2) };
       const line = (name, c) => ({ quantity: 1, price_data: { currency: "usd", unit_amount: c, product_data: { name } } });
       const base = siteUrl(env, requestHost(event));
-      const session = await new Stripe(env.STRIPE_SECRET_KEY, { maxNetworkRetries: 1, timeout: 9000 }).checkout.sessions.create({
+      const session = await stripeFor().checkout.sessions.create({
         mode: "payment",
         line_items: [amountCents && line("513 Auto Clean detail", amountCents), tipCents && line("Tip", tipCents)].filter(Boolean),
         metadata: { kind: "onsite", job: job.ref.slice(0, 500), amountCents, tipCents },
@@ -322,7 +372,7 @@ async function act({ p, env, event, people, owner, me, store }) {
         success_url: `${base}/`,
         expires_at: Math.floor(now / 1000) + 31 * 60,
       });
-      await saveJob(job, (r) => { (r.cards ||= []).push({ id: session.id, at: now }); });
+      await saveJob(job, (r) => { (r.cards ||= []).push({ id: session.id, at: now, by: me.name || me.email }); });
       return { url: session.url, session: session.id };
     }
     case "card_check": {
@@ -330,15 +380,9 @@ async function act({ p, env, event, people, owner, me, store }) {
       const rec = await record(p.ref);
       // Only a session this job started, so one payment can't be claimed on two jobs.
       if (!rec?.cards?.some((c) => c.id === p.session)) throw new Refused("no_payment");
-      const cs = await new Stripe(env.STRIPE_SECRET_KEY, { maxNetworkRetries: 1, timeout: 9000 }).checkout.sessions.retrieve(p.session);
-      if (cs.payment_status !== "paid") return { paid: false, expired: cs.status === "expired" };
-      const next = await saveJob(job, (r) => {
-        if (r.payments.some((x) => x.id === cs.id)) return;
-        const tipCents = Number(cs.metadata?.tipCents) || 0;
-        r.payments.push({ id: cs.id, method: "card", amountCents: cs.amount_total - tipCents, tipCents, note: "", at: now, by: me.name || me.email, proof: "stripe" });
-      });
-      if (/done$/.test(next.outcome || "") && paidUp(job, next)) await passOn(job, { stage: "paid" });
-      return { paid: true, job: view(job, next) };
+      const next = await settle(job, rec);
+      const end = next.cards.find((c) => c.id === p.session).end;
+      return end === "paid" ? { paid: true, job: view(job, next) } : { paid: false, expired: end === "expired" };
     }
 
     // A gift card for this job. The code is checked in Stripe, and the amount comes off there first.
@@ -351,7 +395,7 @@ async function act({ p, env, event, people, owner, me, store }) {
       // The code only: a payment id is for the owner's own lookup page.
       if (/^\s*pi_/i.test(p.code || "")) throw new Refused("bad_code");
       const job = await jobFor(p.ref);
-      const stripe = new Stripe(env.STRIPE_SECRET_KEY, { maxNetworkRetries: 1, timeout: 9000 });
+      const stripe = stripeFor();
       const hit = await findCard(stripe, p.code, secret);
       if (hit.error) throw new Refused(hit.error === "bad_code" ? "bad_code" : "card_not_found");
       const pi = await stripe.paymentIntents.retrieve(hit.pi.id);
@@ -361,7 +405,10 @@ async function act({ p, env, event, people, owner, me, store }) {
       if (!again && (card.status !== "active" || isExpired(card, cincinnatiDay(now)))) throw new Refused("card_not_active");
       if (p.action === "gift_check") return { card: { balanceCents: card.balanceCents, last4: pi.metadata.gift_last4 || "" } };
       const amountCents = cents(p.amount);
-      const before = money(job, await record(p.ref));
+      const had = await record(p.ref), before = money(job, had);
+      const same = had?.payments.find((x) => x.id === id);
+      if (same?.method === "gift") return { job: view(job, had) }; // sent twice
+      if (same) throw new Refused("bad_amount"); // never take money off a card for a payment that couldn't be written down
       if (!amountCents || (!again && before.due !== null && amountCents > before.due)) throw new Refused("bad_amount");
       if (!again) {
         if (amountCents > card.balanceCents) throw new Refused("card_too_low");
