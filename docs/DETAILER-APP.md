@@ -20,6 +20,10 @@ The phone app detailers and owners use to run the day: jobs, clock, photos, gett
 
 **Business** (needs you, money today, who's working where, every job), **My day** (their own jobs, the same screens as a detailer), **Week** (hours, payments, corrections with the old times kept, spreadsheets) and **Settings** (team, payment names, review link, gift cards, what's connected).
 
+## Guides
+
+How to do each package, each extra and everything around the job, from `config/detailer-guides.json` (see [DETAILER-GUIDES.md](DETAILER-GUIDES.md)). A tab on phones, a side bar on tablets and computers. An open job shows the guides for its own package and extras, and remembers which steps are ticked on that phone.
+
 ## Getting paid
 
 One number: what the customer gave. Up to the job's price is the job, the rest is the tip.

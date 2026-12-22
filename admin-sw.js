@@ -1,9 +1,9 @@
 /* Lets the team app (/admin) open with no signal, from the first visit on. The
    network comes first, so a new version shows up right away; the saved copy is
    for when there's nothing, or when the answer takes longer than 3 seconds. It
-   only ever keeps the page and its own files: never /api, another page or
+   only ever keeps the page, its own files and the guides' pictures: never /api, another page or
    anything about a customer. */
-const SAVED = 'team-app-2';
+const SAVED = 'team-app-2', PICTURES = 'team-pictures-1';
 const PAGE = '/admin';
 const refs = (html) => [...html.matchAll(/(?:href|src)="([^":]+\.(?:css|js|png|webmanifest)(?:\?[^"]*)?)"/g)].map((m) => new URL(m[1], location.origin + PAGE).href);
 
@@ -42,6 +42,17 @@ self.addEventListener('fetch', (e) => {
       e.waitUntil(live.catch(() => {}));
       return Promise.race([live.then((r) => (r.ok ? r : saved), () => saved), new Promise((ok) => setTimeout(ok, 3000, saved))]);
     })());
+    return;
+  }
+  // A guide's pictures: kept once they've been seen, so an opened guide is whole with no signal.
+  if (/^\/images\/(?:ba|guide)-[a-z0-9-]+\.webp$/.test(u.pathname)) {
+    e.respondWith(caches.open(PICTURES).then(async (box) => {
+      const live = fetch(e.request).then((r) => { if (r.ok) e.waitUntil(box.put(e.request.url, r.clone()).catch(() => {})); return r; });
+      const saved = await box.match(e.request.url);
+      if (!saved) return live;
+      e.waitUntil(live.catch(() => {}));
+      return saved;
+    }));
     return;
   }
   // A file named with its own version never changes, so the saved one is as good as the network's.
