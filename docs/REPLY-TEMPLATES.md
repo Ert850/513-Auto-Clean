@@ -28,8 +28,8 @@ page cannot, so it is the one to check.
 | Basic Exterior | $125 | 2 hrs |
 | Full Exterior | $245 | 4 hrs |
 
-**Discounts:** interior and exterior together takes **$25 off**. Two or more
-vehicles booked together takes **10% off everything**. Paying in full takes
+**Discounts:** interior and exterior together takes **$25 off**. Each
+vehicle after the first is **20% off** when we detail them in one visit. Paying in full takes
 another **5% off**.
 
 **Travel:** the first 10 minutes of drive time are free, then it is priced on
@@ -56,10 +56,10 @@ the site. Send the link rather than retyping them.
 > Full: thorough vacuum, shampoo and scrub upholstery, treat stains, wash and
 > dress mats, condition leather, clean glass, brush detail every crevice.
 >
-> Full + Steam: everything in Full, then the whole cabin steamed and sanitized.
+> Full + Steam: everything in Full, then the whole cabin steam cleaned.
 >
-> Showroom Ready Restoration: everything in Full, then the cabin steamed and
-> sanitized, engrained fibers lifted out individually, and a ceramic coating on
+> Showroom Ready Restoration: everything in Full, then the cabin steam
+> cleaned, engrained fibers lifted out individually, and a ceramic coating on
 > the trim and interior metal.
 >
 > **Exterior:** Express Exterior ($75), Basic Exterior ($125), or Full

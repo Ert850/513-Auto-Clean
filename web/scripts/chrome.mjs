@@ -17,7 +17,6 @@
  *            form intercepts it and opens in place), index.html#book elsewhere
  *   contact  "Contact Us": the form itself on contact.html, the page elsewhere
  *   areas    footer place links: in-page on service-area.html, that page elsewhere
- *   hours    the opening hours in words, from config/business.json (the same on every page)
  *   detailing, cityguides  links to the published service and city pages (page-links.mjs; the same on every page)
  *   gift     the gift card link in the top bar, from config/gift-cards.json (every page; nothing when off)
  *   giftmenu the same link at the end of the phone menu (nothing when off)
@@ -27,7 +26,6 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { hoursText } from "../../netlify/functions/_pricing.mjs";
 
 export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 import { generatedPages, loadLocations, loadServices } from "./locations.mjs";
@@ -54,7 +52,6 @@ export function valuesFor(page, html) {
     book: /CHROME:SCRIPTS:START|\bid="bookFunnel"/.test(html) ? "book.html" : "index.html#book",
     contact: page === "contact.html" ? "#inquiry" : "contact.html",
     areas: page === "service-area.html" ? "" : "service-area.html",
-    hours: hoursText(),
     // Published service and city pages, linked from every page (page-links.mjs).
     detailing: footerDetailing(loadServices()),
     cityguides: footerCities(loadLocations()),

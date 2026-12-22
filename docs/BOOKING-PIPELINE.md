@@ -245,6 +245,8 @@ The modal is up to 680px wide (`book.css:41`).
 
 ### 5.5 Selecting a time
 
+> **Replaced as the first screen on December 22, 2026** by a day, then Morning, Afternoon or Evening (`docs/SESSION-CHANGES-time-picker.md`). The week below is now behind "See more times".
+
 - A cell is a **start hour**, not the whole appointment. The cell is available if `computeSlots()` returns any start in `[hour, hour + 60)` for this job's length. Its color is the best price among those starts.
 - **One tap selects** the suggested start in that hour: the `:00` start if there is one, otherwise `:30`. Use `recommendStarts()` within the hour so a start right after an existing job wins, as the bands do now.
 - If both `:00` and `:30` exist, show two small chips under the grid ("10:00am" / "10:30am") with the suggested one selected. No extra tap needed.

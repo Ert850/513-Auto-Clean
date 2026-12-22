@@ -24,7 +24,7 @@ describe("the terms page is generated, not hand-maintained", () => {
   it("still carries every marker, so the next build can rewrite it", () => {
     for (const name of [
       "EFFECTIVE", "CONFIRMATION", "TRAVEL_BASIS", "PAYMENT_METHODS",
-      "MESSAGES", "LADDER", "CHANGES", "LATE_MOVE", "CREDIT", "HOWTOCHANGE",
+      "MESSAGES", "LADDER", "CHANGES", "LATE_MOVE", "CREDIT", "FEE_CHOICE", "HOWTOCHANGE",
     ]) {
       expect(terms, name).toContain(`<!-- TERMS:${name}:START -->`);
       expect(terms, name).toContain(`<!-- TERMS:${name}:END -->`);
@@ -52,6 +52,12 @@ describe("every number matches the pricing rules", () => {
     expect(text).toContain(`It stays ${fee} every time`);
     // The compounding misreading must not creep back in.
     expect(text).not.toMatch(/goes up by another/i);
+  });
+
+  it("says charging is our choice, and a fee can wait for the next booking (Elijah, December 22)", () => {
+    expect(text).toContain("Whether we charge a cancellation fee is up to us, and often we do not. If we do, we may add it to your next booking instead of charging it right away.");
+    expect(text).toContain(`it does not change the reschedule credit or the ${R.lateRescheduleFeeBp / 100}% late move fee above. If you do not book again, we let it go.`);
+    expect(text).not.toContain("We do not have to enforce any of the above");
   });
 
   it("quotes the credit window", () => {
@@ -123,5 +129,21 @@ describe("no claim outruns the build", () => {
     for (const c of CAPABILITIES.filter((x) => !x.live)) {
       expect(c.blockedBy, c.id).toBeTruthy();
     }
+  });
+});
+
+describe("what steam and ozone can do", () => {
+  it("section 7 carries the note Elijah approved, word for word", () => {
+    const section = terms.slice(terms.indexOf('id="results"'), terms.indexOf('id="damage"'));
+    expect(section).toContain(
+      "When we say we steam clean or sanitize, we mean we clean the surface and go over it with high-heat steam, which lowers the amount of bacteria on it. We don't test for germs. It is not a medical or disinfection service, and we don't promise that all germs, allergens or smells are gone.",
+    );
+  });
+
+  it("the catalog doesn't claim more than the note does", () => {
+    const catalog = ["addons.ts", "seed.ts"]
+      .map((f) => readFileSync(new URL(`../catalog/${f}`, import.meta.url), "utf8"))
+      .join("\n");
+    expect(catalog).not.toMatch(/sanitiz|kills bacteria|dries in minutes|leaves nothing behind|seat foam/i);
   });
 });

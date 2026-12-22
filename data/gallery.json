@@ -20,6 +20,132 @@
   ],
   "pairs": [
     {
+      "slug": "infiniti-floor",
+      "caption": "Back floor, Basic Interior",
+      "altBefore": "Before: food, wrappers and crumbs on the back floor mat",
+      "altAfter": "After: back floor mat and carpet cleared and cleaned",
+      "services": [
+        "basic-interior"
+      ],
+      "video": null,
+      "widths": [
+        420,
+        760,
+        1120
+      ],
+      "source": "2026-09-08 Basic Interior, pair 07"
+    },
+    {
+      "slug": "back-seat-toys",
+      "caption": "Back seat, Full Interior",
+      "altBefore": "Before: toys, napkins and crumbs across a back seat and floor",
+      "altAfter": "After: the same back seat and floor, cleared and cleaned",
+      "services": [
+        "full-interior"
+      ],
+      "video": null,
+      "widths": [
+        420,
+        760,
+        1120
+      ],
+      "source": "2026-07-09 job folder, 1000007048 and 1000007054"
+    },
+    {
+      "slug": "camry-trunk",
+      "caption": "Trunk, Full Interior",
+      "altBefore": "Before: leaves, crumbs and a dried spill on a Toyota Camry trunk mat",
+      "altAfter": "After: the same trunk mat, cleaned",
+      "services": [
+        "full-interior"
+      ],
+      "video": null,
+      "widths": [
+        420,
+        760,
+        1120
+      ],
+      "source": "2026-08-23 Full Interior, IMG_0537 and IMG_0552"
+    },
+    {
+      "slug": "crv-front",
+      "caption": "Heavily soiled front seat and floor, Honda CR-V",
+      "altBefore": "Before: dirt and debris on the seat, console and floor mat of a Honda CR-V",
+      "altAfter": "After: the same seat, console and floor mat, cleaned",
+      "services": [],
+      "video": null,
+      "widths": [
+        420,
+        760,
+        1120
+      ],
+      "source": "2026-06-02 job folder, IMG_8445 and IMG_8460"
+    },
+    {
+      "slug": "civic-back-floor",
+      "caption": "Back floor, Full Interior",
+      "altBefore": "Before: grass and dirt on the back floor of a sedan",
+      "altAfter": "After: the same back floor, vacuumed and cleaned",
+      "services": [
+        "full-interior"
+      ],
+      "video": null,
+      "widths": [
+        420,
+        760,
+        1120
+      ],
+      "source": "2026-09-20 Full Interior, pair 03"
+    },
+    {
+      "slug": "audi-seat",
+      "caption": "Back seat, Basic Interior",
+      "altBefore": "Before: crumbs, marks and spills on a leather back seat",
+      "altAfter": "After: the same leather back seat, wiped down and vacuumed",
+      "services": [
+        "basic-interior"
+      ],
+      "video": null,
+      "widths": [
+        420,
+        760,
+        1120
+      ],
+      "source": "2026-07-06 Basic Interior, pair 03"
+    },
+    {
+      "slug": "crv-cargo",
+      "caption": "Cargo area, Full Interior",
+      "altBefore": "Before: dirt and debris on the cargo carpet of a Honda CR-V",
+      "altAfter": "After: the same cargo carpet, cleaned, with vacuum lines",
+      "services": [
+        "full-interior"
+      ],
+      "video": null,
+      "widths": [
+        420,
+        760,
+        1120
+      ],
+      "source": "2026-05-30 Full Interior, pair 04"
+    },
+    {
+      "slug": "audi-cargo",
+      "caption": "Cargo mat, Basic Interior",
+      "altBefore": "Before: dirt, hair and leaves on a rubber cargo mat",
+      "altAfter": "After: the same cargo mat, washed",
+      "services": [
+        "basic-interior"
+      ],
+      "video": null,
+      "widths": [
+        420,
+        760,
+        1120
+      ],
+      "source": "2026-07-06 Basic Interior, pair 01"
+    },
+    {
       "slug": "pethair",
       "caption": "Pet hair removal, Full Interior",
       "altBefore": "Before: heavy pet hair on the floor and carpet",
@@ -108,6 +234,36 @@
         420,
         760
       ]
+    },
+    {
+      "slug": "muddy-back-floor",
+      "caption": "Muddy back floor",
+      "altBefore": "Before: dried mud across the back floor carpet of a car",
+      "altAfter": "After: the same back floor carpet, clean",
+      "services": [],
+      "video": null,
+      "widths": [
+        420,
+        760,
+        1120
+      ],
+      "source": "West Price Hill job folder, IMG_6809 and IMG_6810; approved by Elijah December 22",
+      "reviewed": true
+    },
+    {
+      "slug": "rusty-wheel",
+      "caption": "Rusty wheel",
+      "altBefore": "Before: brown rust stains around a silver wheel",
+      "altAfter": "After: the same wheel, cleaned, with a few small marks left",
+      "services": [],
+      "video": null,
+      "widths": [
+        420,
+        760,
+        1120
+      ],
+      "source": "West Price Hill job folder, IMG_1193 and IMG_1195; approved by Elijah December 22",
+      "reviewed": true
     }
   ]
 }

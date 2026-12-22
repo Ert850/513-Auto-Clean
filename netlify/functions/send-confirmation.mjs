@@ -1,10 +1,11 @@
-import { priceFromWire, validateWire, findPackage, findAddon, vehicleSize, isLive, ADVICE_HOLD_MIN, ARRIVAL_WINDOW_MIN, businessPhone, multiDayEvents, LONG_JOB_STARTS, CORRECTION_RULES, wireNeeds, SCHEDULING, parseDetailers } from "./_pricing.mjs";
+import { priceFromWire, validateWire, findPackage, findAddon, vehicleSize, isLive, ADVICE_HOLD_MIN, adviceNext, ARRIVAL_WINDOW_MIN, businessPhone, multiDayEvents, LONG_JOB_STARTS, CORRECTION_RULES, wireNeeds, SCHEDULING, parseDetailers } from "./_pricing.mjs";
 
 /** Inside this, a booking is a request until a detailer accepts it (config/scheduling.json). */
 const SHORT_NOTICE_MS = SCHEDULING.shortNoticeHours * 3_600_000;
 /** The drive allowed for when it could not be measured, as the booking form allows. */
 const DRIVE_FALLBACK_MIN = SCHEDULING.driveFallbackMinutes;
-import { blockFeeFor, detailerFor, homeFor, inTime, slotStatus, timeFeeWaived } from "./_detailers.mjs";
+import { blockFeeFor, crewFor, detailerFor, homeFor, inTime, slotStatus, timeFeeWaived } from "./_detailers.mjs";
+import { markBooked } from "./_followup.mjs";
 import { createBookingEvent, findBookingEvent, gcalAuthMode, gcalConfigured } from "./_gcal.mjs";
 import { MASTER_CALENDAR, copyBookingToMaster, masterCalendarId, mwarn } from "./_mastercal.mjs";
 import { addressLine, measureRoundTrip, measuredOneWayMinutes } from "./_routes.mjs";
@@ -236,9 +237,8 @@ ${receiptRows(priced)}`,
    * A HELD TIME WITH NO PRICE ON IT.
    *
    * They pressed "help me decide", so the appointment is real and the
-   * package is not. Both halves have to be said, in that order: the thing
-   * that is settled first, so the email reads as a confirmation rather than
-   * as a loose end, then the thing that is still open and when it closes.
+   * package is not. The time comes first, then what happens on the day
+   * (adviceNext, the same words the booking form shows).
    *
    * There is no receipt, because priced.lines is empty, and receiptRows()
    * already returns nothing for that. A total of $0.00 would be worse than
@@ -247,8 +247,8 @@ ${receiptRows(priced)}`,
   const advice = kind === "advice";
 
   const opening = advice
-    ? `<p style="margin:0 0 14px">Your time is <strong>${confirmed ? "held" : "requested"}</strong>. What we have not settled yet is which detail you want, which is the part you asked us about.</p>` +
-      `<p style="margin:0 0 14px">We will work that out with you: from what you have told us if there is enough to go on, otherwise on the day, looking at the vehicle together. <strong>You hear the price before we start anything</strong>, and if none of it is worth it to you we will leave and there is nothing to pay.</p>`
+    ? (confirmed ? "" : `<p style="margin:0 0 14px">We will confirm the time with you as fast as we can. Treat it as requested until you hear back.</p>`) +
+      `<p style="margin:0 0 14px">${adviceNext({ measured: priced?.travelSource === "routes", travelCents: priced?.travelCents })}</p>`
     : confirmed
       ? `<p style="margin:0 0 14px">Thank you for your trust and support. We hope you're as excited as we are!</p>`
       : `<p style="margin:0 0 14px">We will confirm this with you shortly, usually within a few hours. Treat the time as requested until you hear back.</p>`;
@@ -273,7 +273,7 @@ ${receiptRows(priced)}`,
 
   return {
     subject: advice
-      ? `Your time is held for ${when}`
+      ? confirmed ? `Your time is held for ${when}` : `We have your request for ${when}`
       : soon
         ? `We have your short-notice request for ${when}`
         : confirmed
@@ -281,7 +281,7 @@ ${receiptRows(priced)}`,
           : `We have your booking for ${when}`,
     html: SHELL(
       advice
-        ? `Thanks ${name}, your time is held`
+        ? confirmed ? `Thanks ${name}, your time is held` : `Thanks ${name}, we have your request`
         : soon
           ? `Thanks ${name}, we have your request`
           : confirmed
@@ -292,11 +292,7 @@ ${receiptRows(priced)}`,
 ${advice ? "" : `${label("Duration")}
 <p style="margin:0 0 16px;font-size:18px;font-weight:700">${durationText(minutes, days?.length ?? 1)}</p>`}
 <p style="margin:0 0 14px">${arrival} ${textsOk ? "We will text you an ETA before we set off." : "If anything changes we will call or email you."}</p>
-${
-  advice
-    ? `<p style="margin:0 0 14px">We have set aside <strong>${Math.round(ADVICE_HOLD_MIN / 60)} hours</strong>, which covers our longest single-vehicle detail. If what you pick needs less, we finish earlier and you pay less.</p>`
-    : ""
-}${receiptRows(priced)}`,
+${receiptRows(priced)}`,
     ),
   };
 }
@@ -541,6 +537,41 @@ export function stillFreeJob({ cart, priced, kind, measuredMin }) {
   };
 }
 
+/**
+ * WHO GETS THE JOB: the first detailer who is free for it, by the "Priority: N"
+ * on each availability calendar (Kris before Elijah), whoever the form had
+ * (owner, December 22). The form gives a time to the same person, so this
+ * only changes anything when it could not: a calendar it failed to read, an
+ * opening that came back since, or a request edited by hand.
+ *
+ * Returns { detailer, measured } to change to, or null to leave it alone:
+ * nobody ahead is free for certain, or this booking is already on a calendar
+ * (a retry has to find its first try, not write a second one).
+ */
+async function firstChoice({ cart, priced, kind, requested, key }) {
+  // Help me decide could turn out to be any job, so it stays with whoever does all of them.
+  if (!cart.slot || kind !== "booking" || !gcalConfigured()) return null;
+  const able = crewFor(cart);
+  if (able.length < 2) return null;
+  const mine = requested?.id ?? "owner";
+  const look = async () => {
+    const tries = key
+      ? await Promise.all(able.map((d) => findBookingEvent({ key, calendarId: d.owner ? "" : d.bookingsCalendarId, aroundMs: cart.slot })))
+      : [];
+    if (tries.some(Boolean)) return null;
+    const seen = await Promise.all(able.map(async (d) => {
+      const detailer = d.owner ? null : d;
+      const measured = await measuredOneWayMinutes(cart, homeFor(detailer)).catch(() => null);
+      return { id: d.id, detailer, measured, st: await slotStatus(detailer, stillFreeJob({ cart, priced, kind, measuredMin: measured })) };
+    }));
+    // Down the priority list as far as whoever has it now, never past them.
+    const first = seen.sort((a, b) => (a.st.priority ?? 999) - (b.st.priority ?? 999)).find((x) => x.id === mine || x.st.status === "free");
+    return first.id !== mine ? { detailer: first.detailer, measured: first.measured } : null;
+  };
+  // One time limit for all of it: slow or failing, the booking goes on as it came.
+  return inTime(look()).catch((e) => { console.error("first choice", String(e).slice(0, 200)); return null; });
+}
+
 // `written` collects each event as it was written (with its id and key), for
 // the copy on 513 All Jobs; it never reaches the reply.
 async function writeCalendar({ contact, cart, priced, extras, payInFull, key, kind, detailer, measuredMin, standardHours = false, written = [] }) {
@@ -727,16 +758,24 @@ export async function handler(event) {
   // no-fee hours (Kris at 6 to 7pm) are applied here too, so the receipt in
   // the email matches the price the customer saw, and the drive is measured
   // from their home (DETAILER_HOMES).
-  const detailer = detailerFor(payload?.detailer, cart);
+  let detailer = detailerFor(payload?.detailer, cart);
   // Out of time is the same as unmeasured: the form's fallback drive (_detailers.mjs inTime).
-  const measured = await inTime(measuredOneWayMinutes(cart, homeFor(detailer))).catch(() => null);
-  const priced = priceFromWire(cart, {
-    measuredOneWayMinutes: measured,
+  let measured = await inTime(measuredOneWayMinutes(cart, homeFor(detailer))).catch(() => null);
+  const priceFor = async (who, drive) => priceFromWire(cart, {
+    measuredOneWayMinutes: drive,
     nowMs: Date.now(),
     payInFull,
-    timeOfDayWaived: timeFeeWaived(detailer, cart.slot),
-    blockFeeBp: await blockFeeFor(detailer, cart.slot, payload?.timeFeeBp),
+    timeOfDayWaived: timeFeeWaived(who, cart.slot),
+    blockFeeBp: await blockFeeFor(who, cart.slot, payload?.timeFeeBp),
   });
+  let priced = await priceFor(detailer, measured);
+  const first = await firstChoice({ cart, priced, kind, requested: detailer, key: text(payload?.idempotencyKey, 120) });
+  if (first) {
+    ({ detailer, measured } = first);
+    // Never more than the customer was shown for the person they had.
+    const theirs = await priceFor(detailer, measured);
+    if (!payInFull && theirs.totalCents < priced.totalCents) priced = theirs;
+  }
   const when = whenLabel(cart.slot);
   const ctx = { contact, when, priced, kind, cart, slot: cart.slot ?? null, detailer, measured, consent, textsOk: consent.sms === true };
 
@@ -788,6 +827,7 @@ export async function handler(event) {
   const calendarOut = { ...calendar, auth: gcalAuthMode() };
 
   if (calendar.duplicate) {
+    await markBooked(event, contact.email);
     return json(200, { sent: false, duplicate: true, calendar: calendarOut });
   }
   // Someone else has the time now: no event, no emails. The form reopens
@@ -797,6 +837,8 @@ export async function handler(event) {
   }
   const key = text(payload?.idempotencyKey, 120);
   const done = async (mail) => {
+    // They booked: no "you didn't finish" email (_followup.mjs).
+    await markBooked(event, contact.email);
     await copyToMaster({ calendar, written, detailer });
     bookingLine({ key, detailer, written, calendar, noTime, ...mail });
   };
@@ -817,5 +859,5 @@ export async function handler(event) {
   const toCustomer = contact.email ? await send(apiKey, from, contact.email, customerEmail(ctx)) : false;
   await done({ owner: toOwner ? "sent" : "failed", customer: contact.email ? (toCustomer ? "sent" : "failed") : "none" });
 
-  return json(200, { sent: toOwner || toCustomer, owner: toOwner, customer: toCustomer, calendar: calendarOut });
+  return json(200, { sent: toOwner || toCustomer, owner: toOwner, customer: toCustomer, calendar: calendarOut, detailer: detailer?.id ?? "owner" });
 }

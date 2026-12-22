@@ -409,6 +409,10 @@
 
     var foot = document.querySelector('#revFallback .rf-text');
     if (foot) foot.innerHTML = '<b>' + n + word + '</b> on Google';
+
+    // The story on Meet the Team. Only a perfect 5.0 means every one is five stars.
+    var story = document.getElementById('storyReviews');
+    if (story && r === 5) story.textContent = n + ' five-star' + word;
   }
 
   load()

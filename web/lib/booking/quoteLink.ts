@@ -69,6 +69,8 @@ export interface QuotePayload {
   nt?: string;
   /** Who built it, for the customer's benefit: "513 Auto Clean". */
   by?: string;
+  /** Hours it stays good, when not QUOTE_TTL_HOURS: the unfinished-booking email's link (config/followup.json linkDays). */
+  h?: number;
 }
 
 /* ---------------- base64url, without padding ---------------- */
@@ -105,6 +107,9 @@ export function encodeQuote(payload: QuotePayload): string {
   const json = JSON.stringify(trimmed);
   return toBase64Url(new TextEncoder().encode(json));
 }
+
+const ttlHours = (payload: QuotePayload) =>
+  typeof payload.h === "number" && payload.h > 0 ? payload.h : QUOTE_TTL_HOURS;
 
 export interface DecodedQuote {
   ok: boolean;
@@ -147,7 +152,7 @@ export function decodeQuote(text: string, nowMs: number = Date.now()): DecodedQu
     return { ok: false, reason: "This link is not valid yet. Check your device's clock." };
   }
 
-  if (ageHours > QUOTE_TTL_HOURS) {
+  if (ageHours > ttlHours(payload)) {
     return {
       ok: false,
       ageHours,
@@ -162,7 +167,7 @@ export function decodeQuote(text: string, nowMs: number = Date.now()): DecodedQu
 
 /** Hours left before it expires. Negative once it has. */
 export function hoursRemaining(payload: QuotePayload, nowMs: number = Date.now()): number {
-  return QUOTE_TTL_HOURS - (nowMs - (payload.ts ?? 0) * 1000) / 3_600_000;
+  return ttlHours(payload) - (nowMs - (payload.ts ?? 0) * 1000) / 3_600_000;
 }
 
 /** The full link, fragment and all. */

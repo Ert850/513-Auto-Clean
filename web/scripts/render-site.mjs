@@ -19,17 +19,15 @@ import {
   ADDONS,
   addonIcon,
   addonsFor,
+  REPO_PHONE,
   CORRECTION_RULES,
   COATING_COVERAGE,
   COATING_EXPLAINER,
   CORRECTION_TIERS,
   DEFAULT_RULES,
-  HOURS,
-  hoursText,
   SEED_CATALOG,
   componentsOf,
   findPackage,
-  MAX_ONE_WAY_MINUTES,
   packagesFor,
   unavailableReason,
   BOOK_INTENTS,
@@ -44,7 +42,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 // The catalog is split across pages now: packages on the home page, add-ons
 // on services.html, the FAQ (and its price sentence) on faq.html, and the
 // reviews block that carries the rating on about.html.
-const PAGES = ["index.html", "services.html", "faq.html", "about.html", "lp-golf.html", "lp-prestige.html", "booking.html"];
+const PAGES = ["index.html", "services.html", "faq.html", "about.html", "lp-golf.html", "lp-prestige.html", "lp-instagram.html", "booking.html"];
 const read = (f) => fs.readFileSync(path.join(root, f), "utf8");
 
 const money = (c) => {
@@ -196,13 +194,13 @@ ${feats}
     : body;
 
   return `        <article class="svc-card${p.featured ? " featured" : ""}${wide} reveal">
-${p.featured ? '          <span class="svc-tag">Most Popular</span>\n' : ""}${
+${p.featured || p.tag ? `          <span class="svc-tag">${p.featured ? "Most Popular" : esc(p.tag)}</span>\n` : ""}${
     p.comingSoon ? '          <span class="svc-tag soon">Coming soon</span>\n' : ""
   }${inner}
         </article>`;
 }
 
-function servicesHtml({ fold = false, level = 3 } = {}) {
+function servicesHtml({ fold = false, level = 3, exterior = true } = {}) {
   const panel = (cat) => {
     const cards = packagesFor(cat)
       // Maintenance is returning-customer pricing and is not offered publicly.
@@ -217,14 +215,12 @@ ${cards}
   };
 
   return `${panel("interior")}
-
-${panel("exterior")}
-
+${exterior ? `\n${panel("exterior")}\n` : ""}
     <div class="svc-note reveal">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
-      <div class="svc-offers">
-        <p>Booking interior <em>and</em> exterior together? Take <strong>${money(DEFAULT_RULES.comboDiscountCents)} off automatically${fold ? "." : " when you book together."}</strong></p>
-        <p>Have multiple vehicles? <strong>Get ${DEFAULT_RULES.additionalVehicleDiscountBp / 100}% off everything</strong> when you book them together!</p>
+      <div class="svc-offers">${exterior ? `
+        <p>Booking interior <em>and</em> exterior together? Take <strong>${money(DEFAULT_RULES.comboDiscountCents)} off automatically${fold ? "." : " when you book together."}</strong></p>` : ""}
+        <p>More than one vehicle? <strong>Each one after the first is ${DEFAULT_RULES.additionalVehicleSeparateVisitBp / 100}-${DEFAULT_RULES.additionalVehicleDiscountBp / 100}% off.</strong></p>
       </div>${
         // services.html: the banner ends the first screen, so it says where
         // the page goes next. The add-ons section follows straight after it.
@@ -289,10 +285,12 @@ function addonsHtml() {
     const list = addonsFor(scope);
     if (!list.length) return "";
     // h3: under the section's h2 ("Add-ons for any package").
-    return `      <h3 class="addon-grp">${scope === "interior" ? "Interior" : "Exterior"}</h3>
-      <div class="addon-grid">
+    // Exterior is open in the page; script.js folds it on phones.
+    const grid = `      <div class="addon-grid">
 ${list.map(card).join("\n")}
       </div>`;
+    if (scope === "interior") return `      <h3 class="addon-grp">Interior</h3>\n${grid}`;
+    return `      <details class="addon-fold" open><summary><h3 class="addon-grp">Exterior</h3></summary>\n${grid}\n      </details>`;
   });
 
   // No "Add-ons" heading here: the section above already says "Add-ons for any
@@ -315,9 +313,9 @@ function faqPriceText() {
 
   return (
     `Packages start at ${money(cheapest)}. Pricing depends on the package, add-ons, ` +
-    `and travel distance, all confirmed before we book, with no surprise upsells. ` +
+    `travel distance, and the time you pick (early${DEFAULT_RULES.surcharge.weekendCents ? ", late, and weekend" : " and late"} starts can cost more), all confirmed before we book, with no surprise upsells. ` +
     `Book interior and exterior together and you save ${money(DEFAULT_RULES.comboDiscountCents)} automatically, ` +
-    `and booking two or more vehicles at once takes ${DEFAULT_RULES.additionalVehicleDiscountBp / 100}% off everything.`
+    `and each vehicle after the first is ${DEFAULT_RULES.additionalVehicleDiscountBp / 100}% off when we detail them in one visit.`
   );
 }
 
@@ -366,10 +364,15 @@ function splice(file, html, name, body, { inline = false } = {}) {
   return html.slice(0, i + start.length) + wrapped + html.slice(j);
 }
 
+// The home page's exterior switch (config/home-services.json showExterior).
+const homeCfg = JSON.parse(read("config/home-services.json"));
+if (typeof homeCfg.showExterior !== "boolean") throw new Error("config/home-services.json: showExterior must be true or false");
+const homeExterior = homeCfg.showExterior;
+
 const pages = Object.fromEntries(PAGES.map((f) => [f, read(f)]));
 // The full cards on both: the home page shows them as it always has, and
 // services.html carries them above the add-ons.
-pages["index.html"] = splice("index.html", pages["index.html"], "SERVICES", servicesHtml());
+pages["index.html"] = splice("index.html", pages["index.html"], "SERVICES", servicesHtml({ exterior: homeExterior }));
 pages["services.html"] = splice("services.html", pages["services.html"], "SERVICES", servicesHtml({ fold: true, level: 2 }));
 pages["index.html"] = splice("index.html", pages["index.html"], "OFFERS", offersHtml());
 pages["services.html"] = splice("services.html", pages["services.html"], "ADDONS", addonsHtml());
@@ -419,6 +422,14 @@ pages["faq.html"] = splice("faq.html", pages["faq.html"], "FAQPRICE_JSON", JSON.
   }
 }
 
+// The Instagram page's "Text us a question": the number from config/business.json
+// (build-dist swaps it at publish like every other copy, phone-stamp.mjs).
+{
+  const f = "lp-instagram.html", sms = /href="sms:[^"]*"/g;
+  if ((pages[f].match(sms) ?? []).length !== 1) throw new Error(`render-site: ${f} needs exactly one sms: link`);
+  pages[f] = pages[f].replace(sms, `href="sms:${REPO_PHONE.e164}"`);
+}
+
 for (const f of PAGES) fs.writeFileSync(path.join(root, f), pages[f]);
 
 /* ---------------- business numbers in hand-written pages, from their settings ---------------- */
@@ -439,10 +450,14 @@ for (const f of PAGES) fs.writeFileSync(path.join(root, f), pages[f]);
     return p;
   };
   const num = (n) => String(Math.round(n * 100) / 100);
+  const { carsDetailed } = JSON.parse(read("config/business.json"));
+  const fiveStar = JSON.parse(read("data/reviews.json")).reviews.filter((r) => r.rating === 5).length;
+  if (!(Number.isInteger(carsDetailed) && carsDetailed > 0 && fiveStar > 0)) {
+    throw new Error("render-site: carsDetailed (config/business.json) and the five-star reviews (data/reviews.json) must be whole numbers above 0");
+  }
   // [file, pattern (a group around each number), the numbers in order, matches expected]
   const STAMPS = [
-    ["service-area.html", /(first )\d+( minutes are free)/g, [R.mileage.freeMinutes], 1],
-    ["service-area.html", /(travel up to <b>)\d+( hours each way)/g, [MAX_ONE_WAY_MINUTES / 60], 1],
+    ["service-area.html", /(first )\d+( minutes of driving are free)/g, [R.mileage.freeMinutes], 1],
     ["terms.html", /(first )\d+( minutes of drive time are free)/g, [R.mileage.freeMinutes], 1],
     ["terms.html", /([Mm]ore than )\d+( hours notice)/g, [R.refundFullWindowHours], 2],
     ["terms.html", /(Inside )\d+( hours the day is half committed and hard to refill; inside )\d+( hours it is gone)/g,
@@ -453,6 +468,9 @@ for (const f of PAGES) fs.writeFileSync(path.join(root, f), pages[f]);
       [pkg("basic-interior").priceCents / 100, pkg("basic-interior").priceCents / 100], 1],
     ["faq.html", /(basic details around )[\d.]+( hours, and full details about )[\d.]+( hours)/g,
       [pkg("basic-interior").durationMin / 60, pkg("full-interior").durationMin / 60], 2],
+    // Elijah's story (December 21)
+    ["about.html", /(a small team with )\d+(\+ cars detailed and <span id="storyReviews">)\d+( five-star reviews<\/span> on Google)/g,
+      [carsDetailed, fiveStar], 1],
   ];
   const files = {};
   for (const [f, re, values, expected] of STAMPS) {
@@ -570,7 +588,13 @@ for (const f of PAGES) fs.writeFileSync(path.join(root, f), pages[f]);
     if (ba && !(JSON.parse(read("data/gallery.json")).pairs ?? []).some((p) => p.slug === ba[1])) bad(`"${src}" is from "${ba[1]}", which isn't a pair in data/gallery.json`);
     return src;
   };
-  const cards = cfg.buttons.map((b, i) => {
+  const isExterior = (b) => {
+    const k = b.book ?? {};
+    return k.intent === "exterior" || findPackage(k.package ?? k.interest)?.category === "exterior";
+  };
+  const shown = cfg.buttons.filter((b) => homeExterior || !isExterior(b));
+  if (!shown.length) bad("showExterior false leaves no buttons");
+  const cards = shown.map((b, i) => {
     const where = `buttons[${i}]`;
     if (typeof b.label !== "string" || !b.label) bad(`${where}.label is missing`);
     if (typeof b.alt !== "string" || !b.alt) bad(`${where}.alt is missing`);
@@ -594,48 +618,34 @@ for (const f of PAGES) fs.writeFileSync(path.join(root, f), pages[f]);
   const body = `<section class="svc-pick" aria-labelledby="svcPickH">
   <div class="wrap">
     <h2 id="svcPickH">${esc(cfg.title)}</h2>
-    <div class="svc-pick-grid">
+    <div class="svc-pick-grid${cards.length === 2 ? " pk-two" : ""}">
 ${cards.join("\n")}
     </div>
-    <p class="svc-pick-more">Available 7 days a week, 6 AM to midnight</p>
   </div>
 </section>`;
+  const line = cfg.heroLine;
+  if (typeof line !== "string" || !line) bad("heroLine is missing");
   let html = read("index.html");
-  const start = "<!-- HOME:SERVICES:START -->\n";
-  const end = "<!-- HOME:SERVICES:END -->";
-  const i = html.indexOf(start);
-  const j = html.indexOf(end);
-  if (i < 0 || j < 0) throw new Error("render-site: HOME:SERVICES markers not found in index.html");
-  html = html.slice(0, i + start.length) + body + "\n" + html.slice(j);
-  fs.writeFileSync(path.join(root, "index.html"), html);
-}
-
-/* ---------------- opening hours, from config/business.json ---------------- */
-
-// "7 days a week, 7 AM to 10 PM" was typed into four places while the hidden
-// business data said 06:00 to 22:00 (A2P plan T4, November 12). The words and
-// the data now both come from the setting. The footer gets them through the
-// header and footer partials ({{hours}}); these are the hand-written lines.
-{
-  const T = "(?:\\d{1,2}(?::\\d\\d)? (?:AM|PM)|noon|midnight)";
-  const words = new RegExp(`(7 days a week, |7 days/week · )${T} to ${T}`, "g");
-  const HOURS_STAMPS = [
-    // [file, pattern, replacement, matches expected (the footer counts too)]
-    // the hero, the service buttons, the footer, and the copied Contact section when it's on (config/contact-form.json onHomePage)
-    ["index.html", words, `$1${hoursText()}`, loadContactForm().onHomePage ? 4 : 3],
-    ["contact.html", words, `$1${hoursText()}`, 2],
-    ["index.html", /("opens": ")[\d:]+(", "closes": ")[\d:]+(")/g, `$1${HOURS.opens}$2${HOURS.closes}$3`, 1],
-  ];
-  const files = {};
-  for (const [f, re, to, expected] of HOURS_STAMPS) {
-    const before = files[f] ?? read(f);
-    const hits = (before.match(re) || []).length;
-    if (hits !== expected) {
-      throw new Error(`render-site: ${f} matched ${re} ${hits} times, expected ${expected}. Reworded? Update HOURS_STAMPS.`);
-    }
-    files[f] = before.replace(re, to);
+  for (const [name, part] of [
+    ["SERVICES", body + "\n"],
+    ["HEROLINE", `      <p class="hero-sub hero-sub2 reveal" data-d="2">${esc(line).replace(/'|&#39;/g, "&rsquo;")}</p>\n`],
+    // One panel needs no tabs. The add-ons link that sat beside them goes under the packages.
+    ["TABS", homeExterior ? read("web/partials/home-tabs.html").replace(/\r\n/g, "\n").replace(/^<!--.*-->\n/, "") : ""],
+    ["ADDONS", homeExterior ? "" : '    <p class="svc-addons-more"><a class="btn btn-ghost" href="services.html#addons">See all add-ons</a></p>\n'],
+  ]) {
+    const start = `<!-- HOME:${name}:START -->\n`;
+    const end = `<!-- HOME:${name}:END -->`;
+    const i = html.indexOf(start);
+    const j = html.indexOf(end);
+    if (i < 0 || j < 0) throw new Error(`render-site: HOME:${name} markers not found in index.html`);
+    html = html.slice(0, i + start.length) + part + html.slice(j);
   }
-  for (const [f, html] of Object.entries(files)) fs.writeFileSync(path.join(root, f), html);
+  // Photos of exterior work only (every service they show is an exterior add-on or package) are left out by js/gallery.js.
+  const outside = new Set([...addonsFor("exterior"), ...packagesFor("exterior")].map((x) => x.id));
+  const skip = homeExterior ? [] : JSON.parse(read("data/gallery.json")).pairs
+    .filter((p) => p.services?.length && p.services.every((id) => outside.has(id))).map((p) => p.slug);
+  html = html.replace(/(<div class="ba-track" id="baGrid")(?: data-skip="[^"]*")?/, `$1${skip.length ? ` data-skip="${skip.join(" ")}"` : ""}`);
+  fs.writeFileSync(path.join(root, "index.html"), html);
 }
 
 const count =

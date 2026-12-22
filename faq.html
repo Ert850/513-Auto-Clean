@@ -22,7 +22,7 @@
 <link rel="manifest" href="manifest.webmanifest" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link rel="stylesheet" href="styles.css?v=8483d2e2de" />
+<link rel="stylesheet" href="styles.css?v=9fc9063707" />
 <!-- CHROME:HEAD:START -->
 <!-- Public configuration and third party loaders live in js/, not inline,
      so the Content-Security-Policy can forbid inline scripts outright.
@@ -69,7 +69,15 @@
       "name": "What do you need from me on the day?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Just a place to park the vehicle and access where possible. We handle the rest. If water or power access is a question, mention it when booking and we'll sort it out, it's rarely an issue."
+        "text": "Just a place to park the vehicle and access where possible. We handle the rest."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can you detail my car without my water or power?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes, any detail. We bring everything we need. If you have an outdoor tap or outlet we could use, tell us when you book, but it's optional."
       }
     },
     {
@@ -77,7 +85,7 @@
       "name": "How much does it cost, and how do I pay?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "<!-- CATALOG:FAQPRICE_JSON:START -->Packages start at $75. Pricing depends on the package, add-ons, and travel distance, all confirmed before we book, with no surprise upsells. Book interior and exterior together and you save $25 automatically, and booking two or more vehicles at once takes 10% off everything.<!-- CATALOG:FAQPRICE_JSON:END -->"
+        "text": "<!-- CATALOG:FAQPRICE_JSON:START -->Packages start at $75. Pricing depends on the package, add-ons, travel distance, and the time you pick (early, late, and weekend starts can cost more), all confirmed before we book, with no surprise upsells. Book interior and exterior together and you save $25 automatically, and each vehicle after the first is 20% off when we detail them in one visit.<!-- CATALOG:FAQPRICE_JSON:END -->"
       }
     },
     {
@@ -86,6 +94,14 @@
       "acceptedAnswer": {
         "@type": "Answer",
         "text": "Then it's not done. If anything's off after we leave, reach out and we'll come back and make it right. That's the deal."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Are you insured?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes. We carry general liability insurance."
       }
     }
   ]
@@ -201,15 +217,23 @@
       </details>
       <details class="faq-item reveal">
         <summary>What do you need from me on the day? <span class="q-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg></span></summary>
-        <div class="faq-a">Just a place to park the vehicle and access where possible. We handle the rest. If water or power access is a question, mention it when booking and we'll sort it out, it's rarely an issue.</div>
+        <div class="faq-a">Just a place to park the vehicle and access where possible. We handle the rest.</div>
+      </details>
+      <details class="faq-item reveal">
+        <summary>Can you detail my car without my water or power? <span class="q-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg></span></summary>
+        <div class="faq-a">Yes, any detail. We bring everything we need. If you have an outdoor tap or outlet we could use, tell us when you book, but it's optional.</div>
       </details>
       <details class="faq-item reveal">
         <summary>How much does it cost, and how do I pay? <span class="q-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg></span></summary>
-        <div class="faq-a"><!-- CATALOG:FAQPRICE:START -->Packages start at $75. Pricing depends on the package, add-ons, and travel distance, all confirmed before we book, with no surprise upsells. Book interior and exterior together and you save $25 automatically, and booking two or more vehicles at once takes 10% off everything.<!-- CATALOG:FAQPRICE:END --></div>
+        <div class="faq-a"><!-- CATALOG:FAQPRICE:START -->Packages start at $75. Pricing depends on the package, add-ons, travel distance, and the time you pick (early, late, and weekend starts can cost more), all confirmed before we book, with no surprise upsells. Book interior and exterior together and you save $25 automatically, and each vehicle after the first is 20% off when we detail them in one visit.<!-- CATALOG:FAQPRICE:END --></div>
       </details>
       <details class="faq-item reveal">
         <summary>What if I'm not happy with the result? <span class="q-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg></span></summary>
         <div class="faq-a">Then it's not done. If anything's off after we leave, reach out and we'll come back and make it right. That's the deal.</div>
+      </details>
+      <details class="faq-item reveal">
+        <summary>Are you insured? <span class="q-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg></span></summary>
+        <div class="faq-a">Yes. We carry general liability insurance.</div>
       </details>
     </div>
   </div>
@@ -258,7 +282,7 @@
         <ul class="f-contact">
           <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.9.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg> <a href="tel:+15132792915">(513) 279-2915</a></li>
           <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 7l-10 6L2 7"/></svg> <a href="mailto:513autoclean@gmail.com">513autoclean@gmail.com</a></li>
-          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l3 2"/></svg> 7 days/week · 6 AM to midnight</li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l3 2"/></svg> 7 days a week</li>
         </ul>
         <a class="btn btn-primary" href="book.html" style="margin-top:.4rem">Book Now</a>
       </div>
@@ -284,12 +308,12 @@
      promises. Balanced masking alone hides inputs, not the Review screen. -->
 <div id="bookFunnel" hidden data-clarity-mask="true"></div>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700;12..96,800&family=Hanken+Grotesk:wght@400;500;600;700&display=swap" />
-<link rel="stylesheet" href="book.css?v=ddd553527c" />
+<link rel="stylesheet" href="book.css?v=02e74757e6" />
 <!-- Deferred, so they run in this order: the pricing bundle before the
      booking form and before any page script that prices (travel.js). -->
-<script src="js/pricing.bundle.js?v=3b63fd06f4" defer></script>
-<script src="js/funnel.js?v=fc849a0733" defer></script>
-<script src="script.js?v=d82d46f98a" defer></script>
+<script src="js/pricing.bundle.js?v=4d63278a97" defer></script>
+<script src="js/funnel.js?v=a9cf193608" defer></script>
+<script src="script.js?v=642006738f" defer></script>
 <!-- CHROME:SCRIPTS:END -->
 </body>
 </html>

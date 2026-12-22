@@ -46,7 +46,7 @@
       href="images/hero-exterior-960.webp"
       imagesrcset="images/hero-exterior-640.webp 640w, images/hero-exterior-960.webp 960w, images/hero-exterior-1280.webp 1280w, images/hero-exterior-1600.webp 1600w"
       imagesizes="100vw" />
-<link rel="stylesheet" href="styles.css?v=8483d2e2de" />
+<link rel="stylesheet" href="styles.css?v=9fc9063707" />
 <!-- CHROME:HEAD:START -->
 <!-- Public configuration and third party loaders live in js/, not inline,
      so the Content-Security-Policy can forbid inline scripts outright.
@@ -450,7 +450,6 @@
     }
   ],
   "address": { "@type": "PostalAddress", "addressLocality": "Cincinnati", "addressRegion": "OH", "addressCountry": "US" },
-  "openingHoursSpecification": [{ "@type": "OpeningHoursSpecification", "dayOfWeek": ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"], "opens": "06:00", "closes": "24:00" }],
   "geo": { "@type": "GeoCoordinates", "latitude": 39.1031, "longitude": -84.5120 },
   "hasMap": "https://maps.app.goo.gl/PAAdpX7owQmc1cAz9",
   "paymentAccepted": "Cash, Credit Card, Debit Card, Apple Pay, Google Pay, PayPal, Venmo",
@@ -502,7 +501,7 @@
     {
       "@type": "Offer",
       "name": "Full Interior + Steam",
-      "description": "Our most popular detail: Full Interior with the whole cabin steam sanitized.",
+      "description": "Full Interior with the whole cabin steam cleaned.",
       "price": "315.00",
       "priceCurrency": "USD",
       "availability": "https://schema.org/InStock",
@@ -512,7 +511,7 @@
     {
       "@type": "Offer",
       "name": "Express Exterior",
-      "description": "A clean hand wash and dry to bring back the shine.",
+      "description": "A quick hand wash and dry.",
       "price": "75.00",
       "priceCurrency": "USD",
       "availability": "https://schema.org/InStock",
@@ -532,7 +531,7 @@
     {
       "@type": "Offer",
       "name": "Full Exterior",
-      "description": "Strips what a wash cannot reach, then protects the paint underneath. Decontaminated, clayed, engine bay cleaned and finished with a ceramic wax sealant.",
+      "description": "A deeper clean for the paint, plus the engine bay. We finish with a ceramic wax sealant.",
       "price": "245.00",
       "priceCurrency": "USD",
       "availability": "https://schema.org/InStock",
@@ -542,7 +541,7 @@
     {
       "@type": "Offer",
       "name": "Paint Correction and Protection",
-      "description": "Everything in Full Exterior, then the swirls come out and a real ceramic coating goes on. Pick how far to take it below.",
+      "description": "Everything in Full Exterior, plus machine polishing and a ceramic coating.",
       "price": "245.00",
       "priceCurrency": "USD",
       "availability": "https://schema.org/PreOrder",
@@ -662,8 +661,10 @@
       <span class="hero-badge reveal"><span class="hb-stars" aria-hidden="true">★★★★★</span> <span class="hb-text">Rated 5.0 from 32 reviews on Google</span></span>
       <!-- A/B test "hero-headline" (config/experiments.json): the control's words are here; js/analytics.js swaps in a version's. -->
       <h1 class="reveal" data-d="1" data-exp-words="hero-headline" data-exp-cincinnati="Professional mobile detailing in &lt;span class=&quot;grad&quot;&gt;Cincinnati.&lt;/span&gt;" data-exp-the-513="Professional mobile detailing across &lt;span class=&quot;grad&quot;&gt;the 513.&lt;/span&gt;">Professional mobile detailing in <span class="grad">Greater Cincinnati.</span></h1>
-      <p class="hero-sub reveal" data-d="2">UC student-owned team bringing professional interior and exterior detailing to you.</p>
-      <p class="hero-sub hero-sub2 reveal" data-d="2">Support genuine people you can trust when you go with us.</p>
+      <p class="hero-sub reveal" data-d="2">We&rsquo;re a small UC student-owned team you can trust.</p>
+<!-- HOME:HEROLINE:START -->
+      <p class="hero-sub hero-sub2 reveal" data-d="2">We detail your car inside and out, at your home or work.</p>
+<!-- HOME:HEROLINE:END -->
       <div class="hero-cta reveal" data-d="3">
         <a class="btn btn-primary btn-lg" href="#quote">
           Book Now
@@ -688,13 +689,10 @@
 <section class="svc-pick" aria-labelledby="svcPickH">
   <div class="wrap">
     <h2 id="svcPickH">What does your car need?</h2>
-    <div class="svc-pick-grid">
+    <div class="svc-pick-grid pk-two">
       <a class="pk" href="book.html" data-book-intent="interior" aria-label="Interior: A clean, freshly detailed car interior"><img src="images/ba-crv-interior-after-760.webp" alt="" loading="lazy" decoding="async" /><span class="pk-l">Interior <i aria-hidden="true">&rarr;</i></span></a>
-      <a class="pk" href="book.html" data-book-intent="exterior" aria-label="Exterior: A glossy white SUV after an exterior detail"><img src="images/hero-exterior-960.webp" alt="" loading="lazy" decoding="async" /><span class="pk-l">Exterior <i aria-hidden="true">&rarr;</i></span></a>
       <a class="pk" href="book.html" data-book-intent="interior" aria-label="Spills and Stains: A cluttered, dirty car interior before, and after the clean"><span class="pk-split"><img src="images/ba-sonic-interior-before-760.webp" alt="" loading="lazy" decoding="async" /><img src="images/ba-sonic-interior-after-760.webp" alt="" loading="lazy" decoding="async" /></span><span class="pk-l">Spills and Stains <i aria-hidden="true">&rarr;</i></span></a>
-      <a class="pk" href="book.html" data-book-interest="showroom-exterior" aria-label="Paint Correction + Ceramic Coatings: Clear, restored headlight after polishing"><img src="images/ba-headlight-after-760.webp" alt="" loading="lazy" decoding="async" /><span class="pk-l">Paint Correction + Ceramic Coatings <i aria-hidden="true">&rarr;</i></span></a>
     </div>
-    <p class="svc-pick-more">Available 7 days a week, 6 AM to midnight</p>
   </div>
 </section>
 <!-- HOME:SERVICES:END -->
@@ -754,7 +752,7 @@
          also adds the carousel controls under the photos. -->
     <div class="ba-carousel reveal" id="baCarousel" role="region" aria-roledescription="carousel" aria-label="Before and after photos">
       <div class="ba-viewport">
-        <div class="ba-track" id="baGrid" aria-live="off" aria-atomic="false"></div>
+        <div class="ba-track" id="baGrid" data-skip="headlight" aria-live="off" aria-atomic="false"></div>
       </div>
     </div>
 
@@ -772,25 +770,13 @@
 <section class="services" id="services">
   <div class="wrap">
     <div class="section-head reveal">
-      <span class="eyebrow">Services &amp; Pricing</span>
-      <h2>Detailing packages for daily drivers, family vehicles &amp; work trucks.</h2>
-      <p>Clear, honest pricing. Pick a package below. Every detail is done by hand at your home or office. Prices are starting points for most cars; larger or heavily soiled vehicles may vary.</p>
+      <!-- Short on the home page (Elijah, December 22). The longer heading and text are on services.html. -->
+      <h2>Detailing packages and prices</h2>
+      <p>Starting prices. Larger or heavily soiled vehicles may cost more.</p>
     </div>
 
-    <!-- The tabs and the way to the add-ons on one line. -->
-    <div class="svc-tabs-row">
-      <div class="svc-tabs reveal" role="tablist">
-        <button class="svc-tab active" data-panel="interior" role="tab" aria-selected="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l1-5a2 2 0 0 1 2-1.5h12A2 2 0 0 1 20 6l1 5"/><path d="M5 16h14M7 16v3M17 16v3"/><rect x="3" y="11" width="18" height="5" rx="2"/></svg>
-          Interior
-        </button>
-        <button class="svc-tab" data-panel="exterior" role="tab" aria-selected="false">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 13l1.5-4.5A2 2 0 0 1 8.4 7h7.2a2 2 0 0 1 1.9 1.5L19 13"/><path d="M3 13h18v4a1 1 0 0 1-1 1h-1a1 1 0 0 1-1-1v-1H6v1a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/></svg>
-          Exterior
-        </button>
-      </div>
-      <a class="btn btn-ghost svc-addons-link reveal" href="services.html#addons">See all add-ons</a>
-    </div>
+<!-- HOME:TABS:START -->
+<!-- HOME:TABS:END -->
 
     <!-- CATALOG:SERVICES:START -->
     <div class="svc-panel active" id="panel-interior">
@@ -813,7 +799,8 @@
           <div class="svc-foot"><a class="btn btn-ghost btn-block" href="book.html" data-book-package="basic-interior">Book Basic Interior</a></div>
         </article>
 
-        <article class="svc-card reveal">
+        <article class="svc-card featured reveal">
+          <span class="svc-tag">Most Popular</span>
           <h3>Full Interior</h3>
           <div class="svc-meta">
             <span class="price">$235</span>
@@ -824,139 +811,34 @@
           <ul class="feat">
             <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6L9 17l-5-5"/></svg> Thorough vacuum of seats, carpet and trunk</li>
             <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6L9 17l-5-5"/></svg> Remove engrained particles</li>
-            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6L9 17l-5-5"/></svg> Shampoo scrub upholstery</li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6L9 17l-5-5"/></svg> Scrub upholstery</li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6L9 17l-5-5"/></svg> Treat and reduce minor stains</li>
             <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6L9 17l-5-5"/></svg> Wash and dress floor mats</li>
             <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6L9 17l-5-5"/></svg> Condition leather</li>
             <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6L9 17l-5-5"/></svg> Clean glass</li>
             <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6L9 17l-5-5"/></svg> Clean door jambs</li>
-            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6L9 17l-5-5"/></svg> Brush detail every crack and crevice</li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6L9 17l-5-5"/></svg> Brush detail crevices</li>
           </ul>
-          <details class="svc-how"><summary>How it works</summary><p>Everything in Basic, then the deep work: engrained particles pulled out of the carpet, upholstery shampooed and scrubbed, mats washed and dressed, leather conditioned, glass and door jambs cleaned, and every crack and crevice brush detailed. Stain reduction is part of it. It does NOT guarantee a stain comes out completely, steam sanitize the whole vehicle, or remove the seats to get underneath them. Most engrained fibers and pet hair come out at this level, but the truly stubborn ones woven deep into the carpet backing need the individual fiber lifting in Showroom Ready Restoration. Deep set stains want the Stain Treatment extra and lingering smells want the Ozone Odor Reset.</p></details>
-          <div class="svc-foot"><a class="btn btn-ghost btn-block" href="book.html" data-book-package="full-interior">Book Full Interior</a></div>
+          <details class="svc-how"><summary>How it works</summary><p>Everything in Basic, then the deep work: engrained particles pulled out of the carpet, upholstery scrubbed, minor stains treated and reduced, mats washed and dressed, leather conditioned, glass and door jambs cleaned, and every crevice brush detailed. It does NOT guarantee a stain comes out completely, steam clean the whole vehicle, or remove the seats to get underneath them. Most engrained fibers and pet hair come out at this level, but the truly stubborn ones woven deep into the carpet backing need the individual fiber lifting in Showroom Ready Restoration. Deep set stains want the Stain Treatment extra and lingering smells want the Ozone Odor Reset.</p></details>
+          <div class="svc-foot"><a class="btn btn-primary btn-block" href="book.html" data-book-package="full-interior">Book Full Interior</a></div>
         </article>
 
-        <article class="svc-card featured reveal">
-          <span class="svc-tag">Most Popular</span>
+        <article class="svc-card reveal">
+          <span class="svc-tag">Most thorough package</span>
           <h3>Full Interior + Steam</h3>
           <div class="svc-meta">
             <span class="price">$315</span>
             <span class="dur"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l3 2"/></svg> 5 hrs</span>
           </div>
-          <p class="svc-desc">Our most popular detail: Full Interior with the whole cabin steam sanitized.</p>
+          <p class="svc-desc">Full Interior with the whole cabin steam cleaned.</p>
           
           <ul class="feat">
             <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6L9 17l-5-5"/></svg> <strong>Everything in Full Interior</strong></li>
             <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6L9 17l-5-5"/></svg> Full upholstery and applicable trim steam treatment</li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6L9 17l-5-5"/></svg> Light stain extraction</li>
           </ul>
-          <details class="svc-how"><summary>How it works</summary><p>Everything in Full Interior, then the whole vehicle steamed: every safe surface sanitized and scrubbed with heat rather than chemicals, into the vents, seams and seat rails that no cloth reaches. The heat kills bacteria on contact and everything dries in minutes. It does NOT guarantee a stain comes out completely or repair damage. Deep set stains want the Stain Treatment extra and lingering smells want the Ozone Odor Reset.</p></details>
-          <div class="svc-foot"><a class="btn btn-primary btn-block" href="book.html" data-book-package="full-steam-interior">Book Full Interior + Steam</a></div>
-        </article>
-      </div>
-    </div>
-
-    <div class="svc-panel" id="panel-exterior">
-      <div class="svc-grid">
-        <article class="svc-card reveal">
-          <h3>Express Exterior</h3>
-          <div class="svc-meta">
-            <span class="price">$75</span>
-            <span class="dur"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l3 2"/></svg> 1 hr 15 min</span>
-          </div>
-          <p class="svc-desc">A clean hand wash and dry to bring back the shine.</p>
-          
-          <ul class="feat">
-            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6L9 17l-5-5"/></svg> Rinse exterior and scrub hubcaps</li>
-            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6L9 17l-5-5"/></svg> Gentle hand wash</li>
-            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6L9 17l-5-5"/></svg> Clean windows and mirrors</li>
-            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6L9 17l-5-5"/></svg> Towel dry all surfaces</li>
-          </ul>
-          <details class="svc-how"><summary>How it works</summary><p>A rinse, hubcaps scrubbed, a gentle hand wash and a towel dry, with the windows and mirrors cleaned. It takes the surface dirt off and it is quick. It does NOT decontaminate or clay the paint, dress the tires, touch the engine bay, or leave any protection behind. The paint will still feel rough to the touch afterwards, because a wash cannot remove what is bonded to it.</p></details>
-          <div class="svc-foot"><a class="btn btn-ghost btn-block" href="book.html" data-book-package="express-exterior">Book Express Exterior</a></div>
-        </article>
-
-        <article class="svc-card featured reveal">
-          <span class="svc-tag">Most Popular</span>
-          <h3>Basic Exterior</h3>
-          <div class="svc-meta">
-            <span class="price">$125</span>
-            <span class="dur"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l3 2"/></svg> 2 hrs</span>
-          </div>
-          <p class="svc-desc">A thorough hand wash with wheels and tires done properly.</p>
-          
-          <ul class="feat">
-            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6L9 17l-5-5"/></svg> Pre-wash</li>
-            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6L9 17l-5-5"/></svg> Bug removal</li>
-            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6L9 17l-5-5"/></svg> Hand wash</li>
-            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6L9 17l-5-5"/></svg> Blow dry and towel dry</li>
-            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6L9 17l-5-5"/></svg> Wheels: hubcaps, tires and wheel wells scrubbed</li>
-            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6L9 17l-5-5"/></svg> Tire dressing</li>
-          </ul>
-          <details class="svc-how"><summary>How it works</summary><p>A pre-wash to lift the loose grit before anything touches the paint, bug removal, a proper hand wash, blow dry and towel dry, and the wheels done properly: hubcaps, tires and wheel wells scrubbed, then tires dressed. It does NOT decontaminate or clay the paint, remove water spotting, clean the engine bay, or leave a ceramic wax sealant on it. The paint is clean but still not smooth, and there is no lasting protection. That is the step up to Full.</p></details>
-          <div class="svc-foot"><a class="btn btn-primary btn-block" href="book.html" data-book-package="basic-exterior">Book Basic Exterior</a></div>
-        </article>
-
-        <article class="svc-card reveal">
-          <h3>Full Exterior</h3>
-          <div class="svc-meta">
-            <span class="price">$245</span>
-            <span class="dur"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l3 2"/></svg> 4 hrs</span>
-          </div>
-          <p class="svc-desc">Strips what a wash cannot reach, then protects the paint underneath. Decontaminated, clayed, engine bay cleaned and finished with a ceramic wax sealant.</p>
-          
-          <ul class="feat">
-            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6L9 17l-5-5"/></svg> <strong>Everything in Basic Exterior</strong></li>
-            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6L9 17l-5-5"/></svg> Paint decontamination</li>
-            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6L9 17l-5-5"/></svg> Clay towel</li>
-            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6L9 17l-5-5"/></svg> Hard water spot treatment</li>
-            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6L9 17l-5-5"/></svg> Engine bay clean and protect</li>
-            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6L9 17l-5-5"/></svg> Ceramic wax sealant applied</li>
-          </ul>
-          <details class="svc-how"><summary>How it works</summary><p>Everything in Basic, then the paint is actually decontaminated: iron and fallout dissolved chemically, a clay towel to shear off what is left, hard water spotting treated, the engine bay cleaned and protected, and a ceramic wax sealant applied so water beads and dirt struggles to stick. It does NOT correct the paint. Swirl marks, scratches and etching stay exactly as they are, and the sealant goes on over the top of them. Removing those means machine polishing, which is Paint Correction and Protection.</p></details>
-          <div class="svc-foot"><a class="btn btn-ghost btn-block" href="book.html" data-book-package="full-exterior">Book Full Exterior</a></div>
-        </article>
-
-        <article class="svc-card wide reveal">
-          <span class="svc-tag soon">Coming soon</span>
-          <div class="swide-main">
-          <h3>Paint Correction and Protection</h3>
-          <div class="svc-meta">
-            <span class="price">$245+</span>
-            <span class="dur"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l3 2"/></svg> 4 hrs</span>
-          </div>
-          <p class="svc-desc">Everything in Full Exterior, then the swirls come out and a real ceramic coating goes on. Pick how far to take it below.</p>
-          <p class="svc-soon">We are building up to correction work. Register your interest and we will come to you first when it opens.</p>
-          <ul class="feat">
-            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6L9 17l-5-5"/></svg> <strong>Everything in Full Exterior</strong></li>
-          </ul>
-          <details class="svc-how"><summary>How it works</summary><p>Everything in Full Exterior, then the paint is machine corrected and a durable ceramic coating goes on the paint, wheels, plastic trim and glass. How much correction depends on the tier you pick below. It does NOT repair physical damage. Dents, rock chips and any scratch deep enough to have gone through the clear coat cannot be polished out, because correction removes a little clear coat, it does not add any. We will tell you what will and will not come out before we start.</p></details>
-          <div class="svc-foot"><a class="btn btn-ghost btn-block" href="book.html" data-book-interest="showroom-exterior">Register interest</a></div>
-          </div>
-          <div class="svc-corr">
-            <h4>Paint correction and ceramic coating</h4>
-            <details class="svc-explain">
-              <summary>How it works: What is a ceramic coating?</summary>
-              <div class="how-body">
-              <p>A liquid polymer that chemically bonds to your clear coat and cures into a hard, glass-like layer. It is not a wax sitting on top that washes away in a few months, it becomes part of the surface and stays there for years.</p>
-              <p class="ex-h">What it does</p>
-              <ul class="ex-yes"><li>Makes the paint strongly hydrophobic, so water beads up and rolls off instead of sheeting and drying into spots</li><li>Keeps dirt, brake dust and road film from keying into the surface, so the car stays cleaner between washes and washes far faster</li><li>Blocks UV, which is what oxidizes and fades paint over time</li><li>Resists the things that actually etch paint: bird droppings, bug guts, tree sap, road salt</li><li>Adds real depth and gloss, and holds it rather than dulling after a month</li></ul>
-              <p class="ex-h">What it does not do</p>
-              <ul class="ex-no"><li>Stop rock chips. Nothing you can apply to paint does; a coating is microns thick and a stone at highway speed is not going to notice it</li><li>Prevent dents, door dings or scratches deep enough to reach the clear coat</li><li>Remove defects that are already there. Whatever the paint looks like when it goes on is what gets sealed in, which is why correction comes first</li><li>Mean you never wash the car again. It means washing is quicker and the results last</li></ul>
-              <p class="ex-h">How long it takes</p>
-              <ul class="ex-time"><li>Coating only, about 9 hours. Wash, decontaminate, clay, panel wipe, then apply and level the coating by hand and let it cure.</li><li>1 step correction, about 16 hours, usually across two days.</li><li>2 step correction, about 22 hours, two to three days.</li><li>3 to 4 step correction, about 34 hours, three to four days.</li></ul>
-              <p>Nearly all of that is labour. Correction is levelling paint by hand, one pass at a time, checking under inspection lighting between each, and hard paint can add another 20 to 30% on top. The coating itself then has to be applied and levelled panel by panel before it flashes.</p>
-              <p class="ex-why">Worth it if you keep your vehicles a while, park outside, or are tired of the paint looking tired. If you are about to sell, or the car lives in a garage and rarely gets dirty, a sealant is usually the better value.</p>
-              <p class="ex-h">What is covered</p>
-              <p>Every coating covers the whole vehicle: paint, wheels, plastic trim and glass.</p>
-              </div>
-            </details>
-            <ul class="corr-tiers">
-              <li><strong>Ceramic coating only</strong><b class="corr-price">+$550</b><span class="corr-meta">3 to 5 years of protection, no correction</span><span class="corr-meta">About 9 hrs of work</span></li>
-              <li><strong>1 step paint correction, then coating</strong><b class="corr-price">+$850</b><span class="corr-meta">Looks perfect from about 5 feet away</span><span class="corr-meta">About 16 hrs of work</span></li>
-              <li><strong>2 step paint correction, then coating</strong><b class="corr-price">+$1,495</b><span class="corr-meta">Looks perfect from about 2 feet away</span><span class="corr-meta">About 22 hrs of work</span></li>
-              <li><strong>3 to 4 step paint correction, then coating</strong><b class="corr-price">+$2,250</b><span class="corr-meta">Our most thorough correction, reflective trim included</span><span class="corr-meta">About 34 hrs of work</span></li>
-            </ul>
-            <p class="svc-coverage">Booked at least 14 days out, on weekend mornings, because the work runs across days.</p>
-          </div>
+          <details class="svc-how"><summary>How it works</summary><p>Everything in Full Interior, then the whole vehicle steamed: every safe surface steam cleaned and scrubbed with heat rather than chemicals, into the vents, seams and seat rails that no cloth reaches. Light stain extraction is included, for stains near the surface. The heat kills many of the bacteria it reaches and most surfaces dry quickly. It does NOT guarantee a stain comes out completely or repair damage. Set-in stains that have soaked into the padding want the Deep stain treatment extra, and lingering smells want the Ozone Odor Reset.</p></details>
+          <div class="svc-foot"><a class="btn btn-ghost btn-block" href="book.html" data-book-package="full-steam-interior">Book Full Interior + Steam</a></div>
         </article>
       </div>
     </div>
@@ -964,11 +846,13 @@
     <div class="svc-note reveal">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
       <div class="svc-offers">
-        <p>Booking interior <em>and</em> exterior together? Take <strong>$25 off automatically when you book together.</strong></p>
-        <p>Have multiple vehicles? <strong>Get 10% off everything</strong> when you book them together!</p>
+        <p>More than one vehicle? <strong>Each one after the first is 10-20% off.</strong></p>
       </div>
     </div>
     <!-- CATALOG:SERVICES:END -->
+<!-- HOME:ADDONS:START -->
+    <p class="svc-addons-more"><a class="btn btn-ghost" href="services.html#addons">See all add-ons</a></p>
+<!-- HOME:ADDONS:END -->
 
 
   </div>
@@ -983,7 +867,7 @@
       <div class="contact-info">
         <span class="eyebrow reveal">Book Now</span>
         <h2 class="reveal" data-d="1">Let&rsquo;s get your car booked.</h2>
-        <p class="reveal" data-d="1">Pick your package and a time online, and see your exact price as you go. Prefer to talk? Call or text us directly.</p>
+        <p class="reveal" data-d="1">Book online and see your price as you go. You can also call or text us.</p>
 
         <div class="contact-quick">
           <a class="cq reveal" data-d="1" href="tel:+15132792915">
@@ -1001,17 +885,17 @@
         </div>
         <div class="contact-hours reveal" data-d="3">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l3 2"/></svg>
-          Available 7 days a week, 6 AM to midnight
+          Available 7 days a week
         </div>
       </div>
 
       <!-- BOOK CTA -->
       <div class="book-cta on-paper reveal" data-d="1" id="formCard">
         <h3>Ready to book?</h3>
-        <p class="bc-sub">Pick your package, add any extras, and tell us when suits. Takes about two minutes, and you&rsquo;ll see your price as you go.</p>
+        <p class="bc-sub">Pick a package and a time. It takes about two minutes.</p>
         <ul class="bc-points">
           <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6L9 17l-5-5"/></svg> See your exact price before you commit</li>
-          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6L9 17l-5-5"/></svg> <span><a href="services.html">Explore our detailing packages</a> and find the right service for your vehicle</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6L9 17l-5-5"/></svg> <span>Not sure what you need? <a href="services.html">See every package</a>.</span></li>
           <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6L9 17l-5-5"/></svg> Pay on site once your detail is complete</li>
         </ul>
         <a class="btn btn-primary btn-lg btn-block" href="book.html">
@@ -1070,7 +954,7 @@
         <ul class="f-contact">
           <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.9.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg> <a href="tel:+15132792915">(513) 279-2915</a></li>
           <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 7l-10 6L2 7"/></svg> <a href="mailto:513autoclean@gmail.com">513autoclean@gmail.com</a></li>
-          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l3 2"/></svg> 7 days/week · 6 AM to midnight</li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l3 2"/></svg> 7 days a week</li>
         </ul>
         <a class="btn btn-primary" href="book.html" style="margin-top:.4rem">Book Now</a>
       </div>
@@ -1113,14 +997,14 @@
      promises. Balanced masking alone hides inputs, not the Review screen. -->
 <div id="bookFunnel" hidden data-clarity-mask="true"></div>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700;12..96,800&family=Hanken+Grotesk:wght@400;500;600;700&display=swap" />
-<link rel="stylesheet" href="book.css?v=ddd553527c" />
+<link rel="stylesheet" href="book.css?v=02e74757e6" />
 <!-- Deferred, so they run in this order: the pricing bundle before the
      booking form and before any page script that prices (travel.js). -->
-<script src="js/pricing.bundle.js?v=3b63fd06f4" defer></script>
-<script src="js/funnel.js?v=fc849a0733" defer></script>
-<script src="script.js?v=d82d46f98a" defer></script>
+<script src="js/pricing.bundle.js?v=4d63278a97" defer></script>
+<script src="js/funnel.js?v=a9cf193608" defer></script>
+<script src="script.js?v=642006738f" defer></script>
 <!-- CHROME:SCRIPTS:END -->
-<script src="js/gallery.js?v=e072ceb59c" defer></script>
-<script src="js/reviews.js?v=40e2c90218" defer></script>
+<script src="js/gallery.js?v=da676ee5fc" defer></script>
+<script src="js/reviews.js?v=3178469dbb" defer></script>
 </body>
 </html>

@@ -63,6 +63,12 @@
 [functions."jobs-mirror"]
   schedule = "*/10 * * * *"
 
+# The unfinished-booking emails to customers, sent 5 to 7 minutes after they
+# leave (netlify/functions/_followup.mjs), on the published site only. Does
+# nothing while FOLLOWUP_SECRET or MAIL_POSTAL_ADDRESS is unset.
+[functions."cart-followup"]
+  schedule = "*/2 * * * *"
+
 # A fresh build on the sale's first day and the day after it ends, at about
 # 00:15 Cincinnati time (05:15 UTC), so the page's HTML matches the checkout.
 [functions."gift-rebuild"]
@@ -132,6 +138,14 @@
 [[redirects]]
   from = "/prestige"
   to = "/lp-prestige.html?utm_source=prestige&utm_medium=print&utm_campaign=qr"
+  status = 302
+
+# The Instagram bio link (Elijah, December 22): a short address to a simple
+# page with three choices, labelled the same way so a booking says it came from
+# Instagram. 302, so where it leads can still change.
+[[redirects]]
+  from = "/ig"
+  to = "/lp-instagram.html?utm_source=instagram&utm_medium=social&utm_campaign=bio"
   status = 302
 
 # The old booking page is a section of the home page now.
@@ -216,6 +230,11 @@
 [[redirects]]
   from = "/api/cart-capture"
   to = "/.netlify/functions/cart-capture"
+  status = 200
+
+[[redirects]]
+  from = "/api/email-optout"
+  to = "/.netlify/functions/email-optout"
   status = 200
 
 # ---------------------------------------------------------------------------

@@ -90,9 +90,24 @@ function lateMove() {
   return `<p>You can still do it, and your money still follows you. There is one extra charge: <strong>a flat ${fee} late move fee, charged each time you move a booking at that notice.</strong> It stays ${fee} every time. Moving twice means two separate ${fee} charges, not ${fee} and then ${twice}.</p>`;
 }
 
+/** Elijah's words, December 22: charging is our choice, and it can wait for the next booking. */
+function feeChoice() {
+  return `Whether we charge a cancellation fee is up to us, and often we do not. If we do, we may add it to your next booking instead of charging it right away. It is added to that booking's price, and it does not change the reschedule credit or the ${pct(R.lateRescheduleFeeBp)} late move fee above. If you do not book again, we let it go.`;
+}
+
 function credit() {
   const days = R.rescheduleCreditDays;
   return `<p>Credit from a reschedule is good for <strong>${days} days</strong> from the appointment you moved, and comes straight off the price of the new booking. If the new detail costs more, you pay the difference. If it costs less, we hold the rest for you for the remainder of the ${days} days.</p>`;
+}
+
+/** The fees that move the price (terms, section 3), from the pricing rules. */
+function priceFees() {
+  const s = R.surcharge;
+  const clock = (min) => `${(min / 60) % 12 || 12}${min < 720 ? "am" : "pm"}`;
+  const weekend = s.weekendCents
+    ? ` A start from Friday to Sunday adds $${s.weekendCents / 100}. The two never add up: you pay whichever is larger. Paint correction only starts on weekends, so it never pays the weekend fee.`
+    : "";
+  return `<p><strong>Early${s.weekendCents ? ", late and weekend" : " and late"} starts.</strong> A start before ${clock(s.earlyBeforeMinutes)} or from ${clock(s.lateFromMinutes)} usually adds ${pct(s.timeOfDayBp)} to the price of the detail.${weekend} Any fee is shown beside the time before you pick it, and in the total before you confirm.</p>`;
 }
 
 /* ======================================================================
@@ -112,7 +127,7 @@ function collectList() {
   ];
   if (isLive("checkoutFollowUp")) {
     items.push(
-      "If you reach checkout and leave without booking: the name, phone number and email you typed there, the city and ZIP, the services and time you had picked, and how you found us",
+      "If you start a booking and leave without finishing: the name and email you typed at the start, any phone number you typed at checkout, the city and ZIP, the services and time you had picked, and how you found us",
     );
   }
   if (isLive("giftCardSales")) {
@@ -170,7 +185,7 @@ function useList() {
       : "Settle up when the work is done",
   );
   if (isLive("checkoutFollowUp")) {
-    items.push("Follow up once about a booking you started and did not finish, if you gave us your contact details at checkout");
+    items.push("Follow up once about a booking you started and did not finish: one email from us a few minutes after you leave, with a link to finish it and a link to stop these emails");
   }
   items.push("Follow up after service to make sure you are happy with the work");
   items.push("Keep the business and tax records the law requires");
@@ -199,8 +214,12 @@ function cookiesParas() {
       ? ["If you arrive through a link we tagged, such as the QR code in a magazine ad, your browser remembers which link it was until you close the tab, and it is sent with a booking or question so we know how you found us. That works whether or not you accept analytics, identifies nobody, and goes to no one else."]
       : []),
     "Now and then we try two versions of a page to see which one helps people more. If you are shown one, your browser remembers which version you saw, so it stays the same when you come back, and that is sent with a booking so we can count which version led to it. It identifies nobody and goes to no one else" + (isLive("siteAnalytics") ? ", except that Google Analytics and Microsoft Clarity are told which version you saw if you accept analytics." : "."),
+    "While you look around, your browser remembers the vehicle size, services, extras and promo code you picked, so they are already set when you open booking. That list never holds your name, address or contact details, and it is gone when you book or close the tab.",
+    ...(isLive("checkoutFollowUp")
+      ? ["If you type your name and contact details and leave without booking, your browser remembers what we received: your name, phone number, email, what you had picked, and your town and ZIP code if you entered them. That way we don't receive the same thing twice, and our email to you waits while you are back in the form. It is gone when you book or close the tab."]
+      : []),
     "Apart from those, there is one more thing we can keep in your browser, and only if you ask for it. If you start a booking and leave before finishing, we offer to keep your answers so they are still there next time. Say yes and they are stored in your own browser for " + DRAFT_KEEP_DAYS + " days, so that the next time you tap Book Now you carry on where you stopped. " + (isLive("checkoutFollowUp")
-      ? "That saved copy stays on your device, and you can throw it away from the same screen that offered to keep it. Say no, or say nothing, and there is nothing to throw away. This is separate from checkout: if you type your contact details there and leave without booking, we receive them and what you had picked, so we can follow up once, as described above."
+      ? "That saved copy stays on your device, and you can throw it away from the same screen that offered to keep it. Say no, or say nothing, and there is nothing to throw away. This is separate from your contact details: if you type your name and email and leave without booking, we receive them and what you had picked, so we can follow up once, as described above."
       : "That information stays on your device, never reaches us until you actually book, and you can throw it away from the same screen that offered to keep it. Say no, or say nothing, and there is nothing to throw away."),
     "If you are part way through booking and choose to ask us a question instead, what you had entered is carried to the question form in your browser for that one step, then deleted.",
   ];
@@ -274,6 +293,7 @@ const inline = { inline: true };
   s("EFFECTIVE", `Effective ${longDate(LEGAL.termsEffective)} &middot; Version ${LEGAL.termsEffective}`, inline);
   s("CONFIRMATION", copyFor("confirmation"), inline);
   s("TRAVEL_BASIS", copyFor("travelBasis"), inline);
+  s("PRICE_FEES", priceFees());
   s("PAYMENT_METHODS", copyFor("paymentMethods"), inline);
   s("WHO_CAN_BOOK", copyFor("whoCanBook"), inline);
   s("CARD_AT_BOOKING", copyFor("cardAtBooking"), inline);
@@ -287,6 +307,7 @@ const inline = { inline: true };
   s("CHANGES", changeRules());
   s("LATE_MOVE", lateMove(), inline);
   s("CREDIT", credit(), inline);
+  s("FEE_CHOICE", feeChoice(), inline);
   s("HOWTOCHANGE", `<p>${copyFor("howToChange")}</p>
     <p>If you want to move it rather than cancel, say so, because moving is nearly always cheaper for you. Tell us roughly when suits and we will find you something.</p>`);
   fs.writeFileSync(TERMS, html);
