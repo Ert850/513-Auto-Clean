@@ -1,0 +1,1014 @@
+/* The team app after sign-in (admin.html, docs/DETAILER-APP.md): the day, the
+   jobs, payments, photos, the week, and the owner's screens. The rules live on
+   the server (netlify/functions/crew.mjs); this draws them.
+
+   How it holds together:
+   - Every tap that records something goes through tap(). It shows at once,
+     is kept on the phone (IndexedDB), and is sent as soon as there's signal,
+     with the time it was made. What's on screen is always the server's last
+     answer plus the taps still waiting.
+   - Screens are strings. paint() swaps one in only when it changed.
+   - Buttons carry data-do="name"; ACTIONS has the function. */
+window.Team = (function () {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const TZ = 'America/New_York';
+  const DAY = 86400000;
+  let me = null, host = null, tab = '', day = null, over = null, team = null, weekData = null, weekAt = '';
+  let offset = 0, stale = false, loaded = {};
+  let past = {}, pics = {};
+
+  // ---- words, times and money -------------------------------------------------
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const now = () => Date.now() + offset;
+  const fmt = (o) => { const f = new Intl.DateTimeFormat('en-US', Object.assign({ timeZone: TZ }, o)); return (ms) => f.format(ms).replace(/\u202f/g, ' '); };
+  const clockTime = fmt({ hour: 'numeric', minute: '2-digit' });
+  const longDay = fmt({ weekday: 'long', month: 'long', day: 'numeric' });
+  const weekday = fmt({ weekday: 'long' });
+  const shortDate = fmt({ month: 'short', day: 'numeric' });
+  const isoDay = (ms) => new Date(ms).toLocaleDateString('en-CA', { timeZone: TZ });
+  const noon = (iso) => Date.parse(iso + 'T17:00:00Z');
+  const addDays = (iso, n) => new Date(noon(iso) + n * DAY).toISOString().slice(0, 10);
+  const today = () => isoDay(now());
+  const dayName = (iso) => (iso === today() ? 'Today' : iso === addDays(today(), 1) ? 'Tomorrow' : weekday(noon(iso)));
+  const usd = (c) => '$' + (c % 100 ? (c / 100).toFixed(2) : String(c / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  const plain = (c) => (c % 100 ? (c / 100).toFixed(2) : String(c / 100));
+  const cents = (v) => { const m = String(v).trim().replace(/[$,\s]/g, ''); return m === '' ? 0 : /^\d{1,5}(\.\d{0,2})?$/.test(m) ? Math.round(Number(m) * 100) : null; };
+  const span = (ms) => { const m = Math.max(0, Math.floor(ms / 60000)); return m < 60 ? m + 'm' : Math.floor(m / 60) + 'h' + (m % 60 ? ' ' + (m % 60) + 'm' : ''); };
+  const first = (n) => String(n || '').trim().split(/\s+/)[0] || 'this customer';
+  const phone = (p) => (p && p.length === 10 ? '(' + p.slice(0, 3) + ') ' + p.slice(3, 6) + '-' + p.slice(6) : p || '');
+  const car = (v) => String(v.label || '').replace(/\s*\[[^\]]*\]/g, '').trim();
+  const size = (v) => (String(v.label || '').match(/\[([^\]]+)\]/) || [])[1] || '';
+  const what = (j) => (j.vehicles.length ? j.vehicles.map((v) => car(v) || 'Vehicle').join(' + ') : j.title);
+  const work = (j) => (j.vehicles.length ? j.vehicles.map((v) => v.work[0]).filter(Boolean).join(' + ') : '');
+  const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
+  const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, '0')).join('');
+  const owner = () => me && me.role === 'owner';
+  const buzz = () => { try { if (navigator.vibrate) navigator.vibrate(12); } catch (e) { /* not allowed */ } };
+  /** "2026-12-22T18:05", read as Cincinnati time. */
+  const fromLocal = (s) => { const g = Date.parse(s + ':00Z'); if (!g) return NaN; const t = g + 5 * 3600000; return toLocal(t) === s ? t : g + 4 * 3600000; };
+  const toLocal = (ms) => new Date(ms).toLocaleString('sv-SE', { timeZone: TZ }).slice(0, 16).replace(' ', 'T');
+
+  // ---- icons (24px, 2px line) ------------------------------------------------
+  const PATHS = {
+    phone: '<path d="M5 3h3.5l1.7 4.6-2.2 1.6a12 12 0 0 0 6.8 6.8l1.6-2.2L21 15.500V19a2 2 0 0 1-2.200 2A17 17 0 0 1 3 5.200 2 2 0 0 1 5 3z"/>',
+    text: '<path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-8l-5 4v-4H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/>',
+    go: '<path d="M20.500 3.500 3.500 10.700l7.200 2.600 2.600 7.200z"/>',
+    today: '<path d="M12 7v5l3.200 2"/><circle cx="12" cy="12" r="9"/>',
+    days: '<rect x="3.500" y="5" width="17" height="15.500" rx="3"/><path d="M3.500 10h17M8 3v4M16 3v4"/>',
+    week: '<path d="M5 20v-6M12 20V5M19 20v-9"/>',
+    help: '<circle cx="12" cy="12" r="9"/><path d="M9.300 9.300a2.800 2.800 0 1 1 4 2.500c-.9.5-1.300 1-1.300 2M12 17v.01"/>',
+    all: '<path d="M4 7h16M4 12h16M4 17h10"/>',
+    gear: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+    camera: '<path d="M4 8h3l1.600-2.500h6.800L17 8h3a1 1 0 0 1 1 1v9.500a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.300" r="3.600"/>',
+    images: '<rect x="3" y="6.500" width="14.500" height="13.500" rx="2.500"/><path d="M7.500 3.500H18a3 3 0 0 1 3 3V16M3.500 17l4-4 5 5.500"/>',
+    chev: '<path d="m9 5 7 7-7 7"/>', back: '<path d="m15 5-7 7 7 7"/>', x: '<path d="M6 6l12 12M18 6 6 18"/>', ok: '<path d="m5 12.500 4.700 4.700L19 7.500"/>',
+    cash: '<rect x="2.500" y="6" width="19" height="12" rx="2.500"/><circle cx="12" cy="12" r="2.800"/><path d="M6 12v.01M18 12v.01"/>',
+    venmo: '<rect x="3.500" y="3.500" width="17" height="17" rx="4.500"/><path d="m8.500 8.500 2.600 7.500h.4C13.500 13.500 15.300 11 15.300 8.300"/>',
+    tap: '<path d="M7 9.500a5 5 0 0 1 0 5M11 7a9 9 0 0 1 0 10M15 4.500a13 13 0 0 1 0 15"/>',
+    qr: '<rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2.500v2.500M20 14v.01M20 20h-3M14 20v-1.500M20 17.500v.01"/>',
+    more: '<path d="M6 12v.01M12 12v.01M18 12v.01" stroke-width="3.200"/>',
+    pause: '<path d="M8.500 5.500v13M15.500 5.500v13"/>', play: '<path d="M7.500 5v14l11-7z"/>',
+    warn: '<path d="M12 4 2.800 19.500h18.400zM12 10v4.200M12 17v.01"/>',
+    cloud: '<path d="M7 18.500a4.500 4.500 0 0 1-.500-9 6 6 0 0 1 11.500 1.300 3.900 3.900 0 0 1-.500 7.700zM12 11.500v3.500M12 17v.01"/>',
+    note: '<path d="M4.500 19.500 5.500 15 16 4.500l3.500 3.500L9 18.500z"/>', star: '<path d="m12 3.500 2.600 5.500 6 .800-4.400 4.200 1.100 6L12 17.100 6.700 20l1.100-6L3.400 9.800l6-.800z"/>',
+    out: '<path d="M14 4h-8v16h8M10 12h11M17.500 8.500 21 12l-3.500 3.500"/>', add: '<path d="M12 5v14M5 12h14"/>', gift: '<rect x="4" y="11" width="16" height="9.500" rx="1.500"/><path d="M3 7.500h18V11H3zM12 7.500v13M12 7.500C9 7.500 7.500 6.500 7.500 5S10.500 2.500 12 7.500c1.500-5 4.500-4 4.500-2.500S15 7.500 12 7.500z"/>',
+    book: '<path d="M12 6.500C10 5 7 4.500 3.500 5v13.500c3.500-.5 6.500 0 8.500 1.500 2-1.500 5-2 8.500-1.500V5C17 4.500 14 5 12 6.500zM12 6.500V20"/>',
+    road: '<path d="M6 20 9 4M18 20 15 4M12 5v2M12 11v2M12 17v2"/>', person: '<circle cx="12" cy="8" r="4"/><path d="M4.500 20.500c.8-4 3.800-6 7.500-6s6.700 2 7.500 6"/>',
+    link: '<path d="M10 14a4 4 0 0 0 5.700 0l3-3A4 4 0 0 0 13 5.300l-1 1M14 10a4 4 0 0 0-5.700 0l-3 3a4 4 0 0 0 5.700 5.700l1-1"/>'
+  };
+  const icon = (n, s) => '<svg viewBox="0 0 24 24" width="' + (s || 24) + '" height="' + (s || 24) + '" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + PATHS[n] + '</svg>';
+  const chev = '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + PATHS.chev + '</svg>';
+
+  // ---- talking to the server -------------------------------------------------
+  const WORDS = {
+    network: 'No connection. Try again when you have signal.', slow_down: 'Too many taps at once. Wait a few seconds.', calendar_down: 'Couldn’t read the calendar just now. Try again in a minute.',
+    finish_job_first: 'Finish the job you have open first.', end_break_first: 'End your break first.', clock_in_first: 'Clock in first.', start_job_first: 'Start this job first.', job_closed: 'That job is already finished.',
+    jobs_left: 'There’s still a job open today.', not_paid: 'This job isn’t paid yet.', say_why: 'Add a few words first.', bad_amount: 'Check the amount.', no_job: 'That job isn’t on the calendar any more.', not_yours: 'That job isn’t on your calendar.',
+    fill_all: 'Fill in every box.', bad_photo: 'That photo couldn’t be read.', too_many_photos: 'This job already has 40 photos.', bad_times: 'Check those times. The end has to be after the start, and not in the future.',
+    bad_handle: 'That username has a character it can’t have.', bad_review_link: 'Use the review link from your Google profile. It starts with https://g.page or https://search.google.com.', no_stripe: 'Card payments aren’t switched on yet.', stripe_payment: 'A card payment can only be refunded in Stripe.',
+    busy: 'Still checking the last payment. Try again in a few seconds.',
+    bad_code: 'That doesn’t look like a gift card code.', card_not_found: 'No gift card with that code.', card_not_active: 'That card is used up, expired or cancelled.', card_too_low: 'There isn’t that much left on the card.', no_gift: 'Gift cards aren’t set up yet.',
+    already_on_list: 'That address is already on the team.', not_yourself: 'You can’t do that to your own account.', too_big: 'That’s too big to send.'
+  };
+  const words = (r) => WORDS[r.error] || 'That didn’t work. Try again.';
+
+  /** One request. A connection that hangs counts as no signal, so it can't hold up everything behind it. */
+  function call(body) {
+    const who = me, stop = new AbortController(), t = setTimeout(() => stop.abort(), body.action === 'photo_add' ? 60000 : 20000);
+    return fetch('/api/crew', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ who: who && who.email }, body)), signal: stop.signal })
+      .then((r) => r.text().then((x) => {
+        let j; try { j = JSON.parse(x); } catch (e) { j = { error: 'failed', _odd: true }; }
+        j._status = r.status;
+        if (who === me && r.status === 401) lost();
+        if (who === me && j.error === 'wrong_person') location.reload(); // someone else signed in here, in another tab
+        return j;
+      })).catch(() => ({ error: 'network', _status: 0 })).finally(() => clearTimeout(t));
+  }
+  /** Signed out: nothing about a customer stays behind. Taps still waiting do. */
+  function forget() {
+    try { localStorage.removeItem(CACHE); } catch (e) { /* private mode */ }
+    me = day = over = D = O = team = weekData = asking = null; past = {}; pics = {};
+    loaded = {}; stale = false;
+    clearInterval(timer); if (sheets.length) history.go(-sheets.length); closeAll();
+    for (const x of ['app', 'foot']) { $(x).innerHTML = ''; $(x)._was = null; }
+  }
+  function lost() { if (!me) return; const h = host; forget(); h.signedOut(); }
+
+  // ---- taps kept until they're sent ------------------------------------------
+  const RUN = String(Date.now());
+  // `queue` goes out in order. `stuck` is what the server said no to: kept and shown until someone deals with it.
+  let lastTap = 0, queue = [], stuck = [], netDown = false, retry = 0, sentCount = 0, unsaved = false;
+  const busy = { taps: false, photos: false };
+  const isPhoto = (q) => q.body.action === 'photo_add';
+  const idb = (() => {
+    let db = null;
+    const open = () => (db = db || new Promise((ok, no) => {
+      const r = indexedDB.open('513-team', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('taps', { keyPath: 'key' });
+      r.onsuccess = () => { r.result.onclose = r.result.onversionchange = () => { db = null; }; ok(r.result); };
+      r.onerror = () => no(r.error);
+    }));
+    const once = (mode, fn) => open().then((d) => new Promise((ok, no) => { const t = d.transaction('taps', mode); const q = fn(t.objectStore('taps')); t.oncomplete = () => ok(q && q.result); t.onerror = t.onabort = () => no(t.error); }));
+    // A phone can drop the connection while the app is in the background: open it again and try once more.
+    const run = (mode, fn) => once(mode, fn).catch(() => { db = null; return once(mode, fn); }).catch(() => { db = null; return false; });
+    return { put: (x) => run('readwrite', (s) => s.put(x)), del: (k) => run('readwrite', (s) => s.delete(k)), all: () => run('readonly', (s) => s.getAll()).then((x) => x || []) };
+  })();
+
+  /** Records something: on screen now, on the server as soon as it can be. */
+  function tap(body) {
+    const q = { key: String(now()).padStart(15, '0') + newId(), who: me.email, at: now(), tries: 0, body: Object.assign({ id: newId() }, body) };
+    queue.push(q);
+    idb.put(q).then((ok) => { if ((ok === false) !== unsaved) { unsaved = ok === false; draw(); } });
+    buzz();
+    lastTap = Date.now();
+    draw();
+    send();
+    return q.body.id;
+  }
+  // The server says "already so" when an earlier try got through and its answer didn't.
+  const FINE = { clock_in: 'already_in', break_start: 'on_break', break_end: 'not_on_break', clock_out: 'clock_in_first' };
+  function send() { lane('taps', (q) => !isPhoto(q)); lane('photos', isPhoto); }
+  const mineNow = () => queue.filter((q) => me && q.who === me.email);
+  const stuckNow = () => stuck.filter((q) => me && q.who === me.email);
+  async function lane(name, mine) {
+    if (busy[name]) return;
+    busy[name] = true;
+    clearTimeout(retry);
+    let sent = false;
+    for (let q; me && (q = queue.find((x) => mine(x) && x.who === me.email));) {
+      const r = await call(Object.assign({ at: Math.round(q.at) }, q.body));
+      if (!me) break;
+      if (r._status === 401) break;
+      // Trouble that passes: wait and try again. Only a clear no, or half an hour of failing on this one tap, sets it aside.
+      const later = r._status === 0 || r._status === 429 || r._status >= 500 || r._odd || ['calendar_down', 'busy', 'slow_down', 'unconfigured'].includes(r.error);
+      if (later && r._status !== 0) { q.tries++; q.first = q.first || Date.now(); }
+      if (later && (r._status === 0 || q.tries < 40 || Date.now() - q.first < 1800000)) {
+        netDown = r._status === 0;
+        retry = setTimeout(send, r._status === 0 ? 5000 : 3000 * Math.min(8, q.tries));
+        break;
+      }
+      netDown = false;
+      sent = true;
+      sentCount++;
+      queue = queue.filter((x) => x !== q);
+      if (r.error && FINE[q.body.action] !== r.error) { q.no = r.error; stuck.push(q); idb.put(q); toast('That didn’t go through: ' + words(r), true); }
+      else { idb.del(q.key); keep(q, r); }
+    }
+    busy[name] = false;
+    draw();
+    if (sent && !queue.some(mine)) refresh();
+  }
+  /** Folds a tap that got through into the last answer, so nothing flickers. */
+  function keep(q, r) {
+    sentCount++;
+    for (const d of [day, over]) if (d) {
+      if (r.job) d.jobs = d.jobs.map((j) => (j.ref === r.job.ref ? Object.assign({}, r.job, { who: j.who }) : j));
+      else applyTo(d, q);
+    }
+    if (day && r.shift !== undefined) day.shift = r.shift;
+  }
+
+  const live = (j) => j.payments.filter((p) => !p.void);
+  function recount(j) {
+    const m = j.money;
+    m.paid = live(j).reduce((n, p) => n + p.amountCents, 0);
+    m.tips = live(j).reduce((n, p) => n + p.tipCents, 0);
+    m.due = j.paidOnline ? 0 : m.total === null ? null : Math.max(0, m.total - m.paid);
+  }
+  /** What a tap does to the day, the same way the server will. */
+  function applyTo(d, q) {
+    const b = q.body, s = d.shift, j = b.ref && d.jobs.find((x) => x.ref === b.ref);
+    const open = s && s.jobs.find((x) => !x.end);
+    const rest = s && s.breaks.find((x) => !x.end);
+    const A = b.action;
+    if ('finished' in d) {
+      if (A === 'clock_in' && !s) d.shift = { day: isoDay(q.at), in: q.at, breaks: [], jobs: [] };
+      if (A === 'break_start' && s && !rest) s.breaks.push({ start: q.at });
+      if (A === 'break_end' && rest) rest.end = q.at;
+      if (A === 'job_start' && s && !open) s.jobs.push({ ref: b.ref, start: q.at });
+      if ((A === 'job_complete' || A === 'job_cant') && open && open.ref === b.ref) open.end = q.at;
+      if (A === 'clock_out' && s) { s.out = q.at; s.minutes = minutes(s); d.finished = d.finished.concat(s); d.shift = null; }
+    }
+    if (!j) return;
+    if (A === 'job_complete' || A === 'job_cant' || A === 'job_close') { j.status = 'closed'; j.outcome = A === 'job_cant' ? 'cant' : 'done'; }
+    if (A === 'pay' && !j.payments.some((p) => p.id === b.id)) j.payments.push({ id: b.id, method: b.method, amountCents: cents(b.amount), tipCents: cents(b.tip), at: q.at, proof: 'by hand' });
+    if (A === 'pay_void') j.payments.forEach((p) => { if (p.id === b.id) p.void = {}; });
+    if (A === 'set_total') j.money.total = cents(b.total);
+    if (A === 'note') j.note = b.note;
+    if (A === 'photo_add' && !j.photos.some((p) => p.id === b.id)) { j.photos.push({ id: b.id, kind: b.kind, at: q.at, waiting: true }); pics[b.id] = 'data:image/jpeg;base64,' + b.data; }
+    recount(j);
+  }
+  const minutes = (s, t) => { const end = s.out || t || now(); return { total: Math.round((end - s.in) / 60000), breaks: Math.round(s.breaks.reduce((n, b) => n + Math.max(0, (b.end || end) - b.start), 0) / 60000) }; };
+
+  const withTaps = (d) => {
+    if (!d) return null;
+    const c = JSON.parse(JSON.stringify(d));
+    for (const q of queue) if (q.who === me.email) applyTo(c, q);
+    return c;
+  };
+  let D = null, O = null; // what's drawn: the last answer plus the waiting taps
+  const job = (ref) => (D && D.jobs.find((j) => j.ref === ref)) || (O && O.jobs.find((j) => j.ref === ref)) || null;
+
+  // ---- keeping up to date ----------------------------------------------------
+  const CACHE = '513-team-day';
+  function remember() { try { localStorage.setItem(CACHE, JSON.stringify({ me, day, on: today() })); } catch (e) { /* full or private */ } }
+  /** Who was signed in, and their jobs. Yesterday's copy already has today's jobs in it, so a morning with no signal still works. */
+  function recall() {
+    try {
+      const x = JSON.parse(localStorage.getItem(CACHE)), on = isoDay(Date.now());
+      if (!x || !x.me || !x.day || !(noon(on) - noon(x.on) < 7.5 * 86400000)) return null;
+      if (x.on !== on) {
+        const from = x.day.shift ? x.day.shift.day : on;
+        x.day.jobs = x.day.jobs.filter((j) => j.day >= from); x.day.finished = x.day.finished.filter((s) => s.day === on);
+      }
+      return x;
+    } catch (e) { return null; }
+  }
+
+  let asking = null;
+  function refresh() {
+    if (!me || asking) return asking;
+    // An answer that was already on its way when a tap got through doesn't know about the tap: ask again.
+    const who = me, at = sentCount;
+    let old = false;
+    const good = () => who === me && (at === sentCount || !(old = true));
+    const jobs = [call({ action: 'day' }).then((r) => {
+      if (!good()) return;
+      if (r.error) { netDown = r._status === 0; if (day) stale = true; else loaded.day = r; return; }
+      netDown = false;
+      offset = r.now - Date.now();
+      // A calendar that didn't answer: keep the jobs already on screen.
+      if (!r.calendar && r.linked && day && day.jobs.length) { r.jobs = day.jobs; stale = true; } else stale = !r.calendar && r.linked;
+      day = r; loaded.day = null; remember();
+    })];
+    if (owner()) jobs.push(call({ action: 'overview' }).then((r) => { if (!good()) return; if (!r.error) { over = r; loaded.over = null; } else if (!over) loaded.over = r; }));
+    const mine = asking = Promise.all(jobs).then(() => { if (asking !== mine || who !== me) return; asking = null; draw(); if (old) refresh(); if (queue.length) send(); });
+    return asking;
+  }
+  function loadWeek(at) {
+    weekAt = at || weekAt || today();
+    const want = weekAt;
+    return call({ action: 'week', day: want }).then((r) => { if (want === weekAt) { weekData = r.error && weekData && weekData.start ? weekData : r; draw(); } });
+  }
+  const loadTeam = () => host.api({ action: 'list' }).then((r) => { if (r.people) { team = r; draw(); } });
+
+  // ---- drawing ---------------------------------------------------------------
+  function paint(node, html) {
+    if (node._was === html) return false;
+    node._was = html;
+    const a = document.activeElement, inside = a && node.contains(a), id = inside ? a.id : '', act = inside && !id && a.dataset ? [a.dataset.do, a.dataset.v] : null, at = id && 'selectionStart' in a ? a.selectionStart : null;
+    node.innerHTML = html;
+    if (id && $(id)) { $(id).focus({ preventScroll: true }); if (at !== null) try { $(id).setSelectionRange(at, at); } catch (e) { /* number box */ } }
+    // A screen reader keeps its place when the part it's on is drawn again.
+    if (act && act[0]) { const b = [...node.querySelectorAll('[data-do="' + act[0] + '"]')].find((x) => x.dataset.v === act[1]); if (b) b.focus({ preventScroll: true }); }
+    return true;
+  }
+  function draw() {
+    if (!me) return;
+    D = withTaps(day); O = withTaps(over);
+    if (location.hash.slice(1) in TABS() && location.hash.slice(1) !== tab) tab = location.hash.slice(1);
+    const t = TABS()[tab];
+    paint($('app'), notices() + t.draw());
+    paint($('foot'), dock() + '<nav class="tabs" aria-label="Sections">' + Object.keys(TABS()).map((k) => '<button data-do="tab" data-v="' + k + '"' + (k === tab ? ' aria-current="page"' : '') + '>' + icon(TABS()[k].icon) + TABS()[k].name + (TABS()[k].count && TABS()[k].count() ? '<b>' + TABS()[k].count() + '</b>' : '') + '</button>').join('') + '</nav>');
+    document.documentElement.style.setProperty('--foot', $('foot').offsetHeight + 'px');
+    sheets.forEach(drawSheet);
+    stayOn(!!document.querySelector('#sheets .on .qr'));
+    tick();
+    fetchPics();
+  }
+  function tick() {
+    document.querySelectorAll('[data-since]').forEach((e) => { e.textContent = span(now() - Number(e.dataset.since) - Number(e.dataset.less || 0)); });
+    document.querySelectorAll('[data-meter]').forEach((e) => { const [s, l] = e.dataset.meter.split(',').map(Number); const at = 'scaleX(' + Math.min(1, Math.max(.02, (now() - s) / l)) + ')'; if (!e.style.transform) { e.style.transition = 'none'; e.style.transform = at; void e.offsetWidth; e.style.transition = ''; } else e.style.transform = at; });
+  }
+  const since = (ms, less) => '<span class="num" data-since="' + ms + '" data-less="' + (less || 0) + '">' + span(now() - ms - (less || 0)) + '</span>';
+
+  let toasting = 0;
+  function toast(text, bad) {
+    const t = $('toast');
+    t.innerHTML = icon(bad ? 'warn' : 'ok') + '<span>' + esc(text) + '</span>';
+    t.className = 'toast on' + (bad ? ' bad' : ' good');
+    clearTimeout(toasting);
+    toasting = setTimeout(() => { t.className = 'toast' + (bad ? ' bad' : ' good'); }, bad ? 5200 : 2600);
+  }
+
+  // ---- pieces ----------------------------------------------------------------
+  const btn = (label, act, o) => { o = o || {}; return '<button type="button" class="btn ' + (o.cls || '') + '" data-do="' + act + '"' + (o.v !== undefined ? ' data-v="' + esc(o.v) + '"' : '') + (o.off ? ' disabled' : '') + '>' + (o.wait ? '<span class="spin"></span>' : o.icon ? icon(o.icon, 22) : '') + (label ? '<span>' + label + '</span>' : '') + '</button>'; };
+  const link = (label, act, v, cls) => '<div class="center"><button type="button" class="link ' + (cls || '') + '" data-do="' + act + '" data-v="' + esc(v || '') + '">' + label + '</button></div>';
+  const head = (small, title, right) => '<div class="top"><div><p>' + small + '</p><h1>' + title + '</h1></div>' + (right || '') + '</div>';
+  const empty = (i, t, p) => '<div class="card empty' + (i === 'ok' ? ' ok' : '') + '">' + icon(i) + '<b>' + t + '</b><p>' + p + '</p></div>';
+  const skeleton = () => '<div class="sk" style="height:52px;width:60%"></div><div class="sk" style="height:250px"></div><div class="sk" style="height:76px"></div>';
+  const initials = (n) => esc(String(n || '?').split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase());
+
+  function notices() {
+    const wait = mineNow(), no = stuckNow();
+    let h = '';
+    if (no.length) h += '<button class="note bad" data-do="stuck">' + icon('warn') + '<span><b>' + plural(no.length, 'thing') + ' didn’t go through.</b> Tap to see ' + (no.length === 1 ? 'it' : 'them') + '.</span></button>';
+    if (unsaved && wait.length) h += '<div class="note bad">' + icon('warn') + '<span>This phone couldn’t save your last tap. Keep the app open until you have signal.</span></div>';
+    if (netDown && !(unsaved && wait.length)) h += '<button class="note" data-do="retry">' + icon('cloud') + '<span>No signal. Keep going: ' + (wait.length ? plural(wait.length, 'thing') + ' saved on this phone will send when you’re back.' : 'what you tap is saved and sent when you’re back.') + '</span></button>';
+    else if (stale) h += '<button class="note" data-do="retry">' + icon('warn') + '<span>Couldn’t read the calendar just now. Tap to try again.</span></button>';
+    return h;
+  }
+
+  function dueTag(j) {
+    if (j.outcome === 'cant') return '<span class="tag warn">Not finished</span>';
+    if (j.outcome === 'owner') return '<span class="tag">Closed</span>';
+    const m = j.money, days = j.part ? 'Day ' + j.part[0] + ' of ' + j.part[1] : '';
+    if (days && j.part[0] < j.part[1]) return j.status === 'closed' ? '<span class="tag ok">Day ' + j.part[0] + ' done</span>' : '<span class="tag">' + days + '</span>';
+    if (days && j.status !== 'closed') return '<span class="tag">' + days + '</span>';
+    if (m.due === 0) return j.status === 'closed' ? '<span class="tag ok">Done, paid</span>' : '<span class="tag ok">Paid' + (j.paidOnline ? ' online' : '') + '</span>';
+    if (j.status === 'closed') return m.due === null ? '<span class="tag ok">Done</span>' : '<span class="tag warn">Done, ' + usd(m.due) + ' not paid</span>';
+    return '';
+  }
+  function jobRow(j, o) {
+    o = o || {};
+    const t = clockTime(j.startMs).split(' ');
+    const on = O && O.team.some((p) => p.shift && p.shift.jobs.some((x) => x.ref === j.ref && !x.end));
+    return '<li><button type="button" class="row' + (j.status === 'closed' ? ' done' : '') + '" data-do="job" data-v="' + esc(j.ref) + '"><span class="when num">' + t[0] + '<small>' + t[1] + '</small></span><div><b>' + esc(j.name) + '</b><span>' + esc(what(j)) + '</span>' +
+      (o.who && j.who ? '<span class="tag">' + esc(first(j.who)) + '</span>' : '') + (on && j.status !== 'closed' ? '<span class="tag ok">Working now</span>' : '') + dueTag(j) + '</div>' +
+      (j.status !== 'closed' && j.money.due ? '<span class="end num">' + usd(j.money.due) + '</span>' : '') + chev + '</button></li>';
+  }
+  const jobList = (l, o) => '<ul class="list">' + l.map((j) => jobRow(j, o)).join('') + '</ul>';
+
+  const maps = (a) => 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(a);
+  function contact(j) {
+    return '<div class="acts">' +
+      (j.address ? '<a href="' + esc(maps(j.address)) + '" target="_blank" rel="noopener">' + icon('go') + 'Directions</a>' : '') +
+      (j.phone ? '<a href="tel:+1' + j.phone + '">' + icon('phone') + 'Call</a><a href="sms:+1' + j.phone + '">' + icon('text') + 'Text</a>' : '') + '</div>';
+  }
+  function hero(j, active) {
+    const s = active && D.shift.jobs.find((x) => x.ref === j.ref && !x.end);
+    const plan = Math.max(1800000, j.endMs - j.startMs);
+    const rest = s ? D.shift.breaks.filter((b) => (b.end || now()) > s.start).reduce((n, b) => n + (b.end || now()) - Math.max(b.start, s.start), 0) : 0;
+    return '<div class="card job' + (active ? ' live' : '') + '"><p class="at"><span>' + (active ? (resting() ? 'On a break' : 'Working now') : 'Arrive about ' + clockTime(j.startMs)) + '</span><span>' + (active ? 'Booked ' + clockTime(j.startMs) : span(plan) + ' job') + '</span></p>' +
+      '<h2>' + esc(j.name) + '</h2>' + (j.part ? '<p class="place"><b>Day ' + j.part[0] + ' of ' + j.part[1] + '</b></p>' : '') + (j.address ? '<p class="place">' + esc(j.address).replace(/,\s*/, '<br>') + '</p>' : '') + contact(j) +
+      (s ? '<p class="clock"><b>' + (now() - s.start < 60000 ? 'Just started' : since(s.start, rest) + ' on this job') + '</b><span>Planned ' + span(plan) + '</span></p><div class="meter"><i data-meter="' + (s.start + rest) + ',' + plan + '"></i></div>' : '') + '</div>';
+  }
+  const cars = (j) => (j.vehicles.length ? '<div class="card">' + j.vehicles.map((v) => '<div class="car"><b>' + esc(car(v) || 'Vehicle') + '</b>' + (size(v) ? ' <span class="soft">' + esc(size(v)) + '</span>' : '') + '<ul>' + v.work.map((w) => (w[0] === '+' ? '<li class="add">' + esc(w.slice(1).trim()) : '<li>' + esc(w)) + '</li>').join('') + '</ul></div>').join('') + '</div>' : '') +
+    (j.notes ? '<div class="card"><h3>From the calendar</h3><p class="pre">' + esc(j.notes) + '</p></div>' : '') +
+    (j.arrival.length ? '<div class="card"><h3>When you arrive</h3><ul class="lines">' + j.arrival.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul></div>' : '');
+
+  function moneyCard(j, can) {
+    const m = j.money, pays = live(j);
+    const right = m.due === 0 ? '<span class="tag ok" style="margin:0!important">Paid' + (j.paidOnline ? ' online' : '') + '</span>' : '';
+    let h = '<div class="list"><' + (can && m.due !== 0 ? 'button type="button" data-do="pay" data-v="' + esc(j.ref) + '"' : 'div') + ' class="row"><div><b>' + (m.due === 0 ? 'Payment' : 'To collect') + '</b><span>' + (m.total === null ? (j.paidOnline ? 'On the website' : 'No price on this booking') : m.paid && m.due ? usd(m.paid) + ' of ' + usd(m.total) + ' paid' : m.due ? 'Nothing paid yet' : 'Job total ' + usd(m.total)) + '</span></div>' +
+      (m.due === 0 ? right : '<span class="end num" style="font-size:19px">' + (m.due === null ? 'Set price' : usd(m.due)) + '</span>' + (can ? chev : '')) + '</' + (can && m.due !== 0 ? 'button' : 'div') + '>';
+    h += pays.map((p) => '<button type="button" class="row" data-do="payment" data-v="' + esc(j.ref + '|' + p.id) + '"><div><b>' + usd(p.amountCents + p.tipCents) + ' ' + esc(method(p.method)) + '</b><span>' + clockTime(p.at) + (p.tipCents ? ', ' + usd(p.tipCents) + ' tip' : '') + '</span></div>' + chev + '</button>').join('');
+    if (can && m.due === 0) h += '<button type="button" class="row" data-do="pay" data-v="' + esc(j.ref) + '"><div><b>Add a tip</b></div>' + icon('add', 20) + '</button>';
+    return h + '</div>';
+  }
+  const method = (k) => ({ tap: 'tap to pay', card: 'card', cash: 'cash', other: 'other', check: 'check', gift: 'gift card' })[k] || ((D && D.methods[k]) || k);
+
+  function photoCard(j) {
+    const ps = j.photos;
+    return '<div class="card"><h3>Photos' + (ps.length ? '<span class="num">' + ps.length + '</span>' : '') + '</h3>' +
+      (ps.length ? '<div class="photos">' + ps.map((p) => '<button type="button" data-do="photo" data-v="' + esc(j.ref + '|' + p.id) + '" aria-label="' + p.kind + ' photo">' + (pics[p.id] ? '<img src="' + pics[p.id] + '" alt="">' : '<span data-pic="' + esc(j.ref + '|' + p.id) + '">' + icon('camera') + '</span>') + '<em>' + p.kind[0].toUpperCase() + p.kind.slice(1) + '</em>' + (p.waiting ? '<span class="spin"></span>' : '') + '</button>').join('') + '</div>' : '') +
+      '<div class="shoot">' + btn('Before', 'shoot', { v: j.ref + '|before', icon: 'camera' }) + btn('After', 'shoot', { v: j.ref + '|after', icon: 'camera' }) + '</div></div>';
+  }
+  function extras(j) {
+    const h = past[j.ref];
+    return '<div class="list"><button type="button" class="row" data-do="note" data-v="' + esc(j.ref) + '">' + icon('note', 22) + '<div><b>' + (j.note ? 'Your note' : 'Add a note for next time') + '</b>' + (j.note ? '<span>' + esc(j.note) + '</span>' : '') + '</div>' + chev + '</button>' +
+      (h && h.length ? '<button type="button" class="row" data-do="past" data-v="' + esc(j.ref) + '">' + icon('today', 22) + '<div><b>' + plural(h.length, 'past visit') + '</b><span>Last ' + shortDate(noon(h[0].day)) + (h[0].by ? ', ' + esc(first(h[0].by)) : '') + '</span></div>' + chev + '</button>' : '') + '</div>';
+  }
+  /** The customer's earlier jobs, asked for once per job. */
+  function askPast(ref) {
+    if (past[ref] || !ref) return;
+    past[ref] = [];
+    call({ action: 'history', ref }).then((r) => { if (r.error) { delete past[ref]; return; } past[ref] = r.jobs; if (r.jobs.length) draw(); });
+  }
+  let picking = 0;
+  function fetchPics() {
+    document.querySelectorAll('[data-pic]').forEach((e) => {
+      const [ref, id] = e.dataset.pic.split('|');
+      if (pics[id] !== undefined || picking > 3) return;
+      picking++; pics[id] = '';
+      call({ action: 'photo', ref, id }).then((r) => {
+        picking--;
+        if (r.data) pics[id] = 'data:image/jpeg;base64,' + r.data; else if (!r._status) delete pics[id];
+        if (r._status) draw();
+      });
+    });
+  }
+
+  // ---- today -----------------------------------------------------------------
+  const openJob = () => { const o = D && D.shift && D.shift.jobs.find((x) => !x.end); return o ? job(o.ref) : null; };
+  const resting = () => (D && D.shift && D.shift.breaks.find((b) => !b.end)) || null;
+  const mineToday = () => D.jobs.filter((j) => j.day <= today());
+  const nextJob = () => mineToday().find((j) => j.status !== 'closed') || null;
+  const overnight = () => D.shift && D.shift.day < today();
+
+  function statusPill() {
+    const s = D.shift, b = resting();
+    if (!s) return '';
+    return b ? '<button type="button" class="pill break" data-do="clock"><i></i>Break ' + since(b.start) + '</button>' : '<button type="button" class="pill on" data-do="clock"><i></i>' + since(s.in, minutes(s).breaks * 60000) + '</button>';
+  }
+  function drawToday() {
+    if (!D) return loaded.day ? head(longDay(now()), 'Today') + empty('cloud', 'Couldn’t load your day', words(loaded.day)) + link('Try again', 'retry') : skeleton();
+    const s = D.shift, all = mineToday(), open = openJob(), next = nextJob();
+    let h = head(longDay(now()), owner() ? 'My day' : 'Today', statusPill());
+    if (overnight()) h += '<button type="button" class="note" data-do="overnight">' + icon('warn') + '<span>You’re still clocked in from ' + weekday(noon(s.day)) + '. Tap to fix it.</span></button>';
+    if (!D.linked && !owner()) return h + empty('link', 'No calendar yet', 'Your jobs show up here once the owner connects your calendar. You can still clock in.');
+    if (open) {
+      askPast(open.ref);
+      h += (open.gone ? '<div class="note">' + icon('warn') + '<span>This job was taken off the calendar. If it’s cancelled, tap “Can’t finish this job” below.</span></div>' : '') +
+        '<div class="job">' + hero(open, true) + '</div><h2 class="sec">The work</h2>' + cars(open) + '<h2 class="sec">Photos and payment</h2>' + photoCard(open) + '<div style="height:12px"></div>' + moneyCard(open, true) + '<div style="height:12px"></div>' + extras(open) +
+        link('Can’t finish this job', 'cant', open.ref, 'plain');
+    } else if (next) {
+      askPast(next.ref);
+      h += '<div class="job">' + hero(next) + '</div><div style="height:12px"></div>' + cars(next) + '<div style="height:12px"></div>' + (next.money.due !== null || next.money.total !== null ? moneyCard(next, false) : '') + ((past[next.ref] || []).length ? '<div style="height:12px"></div>' + extras(next) : '');
+    } else if (D.finished.length && !s) h += dayDone();
+    else if (all.length) h += empty('ok', 'All jobs done', s ? 'Clock out when you’re finished for the day.' : 'Nothing left today.');
+    else h += empty('days', 'No jobs today', D.jobs.length ? 'Next up: ' + esc(D.jobs[0].name) + ', ' + dayName(D.jobs[0].day) + ' at ' + clockTime(D.jobs[0].startMs) + '.' : 'Nothing booked for the next week.');
+    const rest = all.filter((j) => j !== open && j !== next);
+    if (rest.length) h += '<h2 class="sec">' + (open || next ? 'Also today' : 'Today’s jobs') + '</h2>' + jobList(rest);
+    return h;
+  }
+  function dayDone() {
+    const m = D.finished.reduce((n, s) => n + s.minutes.total - s.minutes.breaks, 0), js = mineToday();
+    const tips = js.reduce((n, j) => n + j.money.tips, 0);
+    return '<div class="card" style="text-align:center;padding:26px 18px"><div class="tick" style="margin-top:0">' + icon('ok') + '</div><p class="say">Done for today</p><p class="soft" style="margin-top:5px">Clocked out at ' + clockTime(D.finished[D.finished.length - 1].out) + '</p></div><div style="height:12px"></div><div class="stats"><div><b class="num">' + span(m * 60000) + '</b><span>Worked</span></div><div><b class="num">' + js.filter((j) => /done$/.test(j.outcome)).length + '</b><span>Jobs done</span></div><div><b class="num">' + usd(tips) + '</b><span>Tips</span></div></div>';
+  }
+  /** One clear next thing, at the bottom, always. */
+  function dock() {
+    if (tab !== 'today' || !D) return '';
+    const s = D.shift, open = openJob(), next = nextJob(), rest = resting();
+    let a = '';
+    if (!s) a = next || !D.jobs.length || !D.linked || !D.finished.length ? btn(D.finished.length ? 'Clock back in' : 'Clock in', 'clock_in', { cls: next && !D.finished.length ? 'go' : '', icon: 'today' }) : '';
+    else if (rest) a = btn('Back to work', 'break_end', { cls: 'go', icon: 'play' });
+    else if (open) a = btn('', 'break_start', { cls: 'side brk', icon: 'pause' }) + btn('Finish up', 'finish', { v: open.ref, cls: 'go' });
+    else if (next) a = btn('', 'break_start', { cls: 'side brk', icon: 'pause' }) + btn('Start ' + esc(first(next.name)) + '’s job', 'job_start', { v: next.ref, cls: 'go' });
+    else a = btn('Clock out', 'clock_out_ask', { cls: 'go', icon: 'out' });
+    const tip = !s && next && !D.finished.length ? '<p class="cap">Tap when you get to the job</p>' : '';
+    return a ? '<div class="dock">' + tip + a.replace('data-do="break_start"', 'data-do="break_start" aria-label="Start a break"') + '</div>' : '';
+  }
+
+  // ---- coming up -------------------------------------------------------------
+  function drawSoon() {
+    if (!D) return drawToday();
+    const l = D.jobs.filter((j) => j.day > today()), days = [...new Set(l.map((j) => j.day))];
+    return head('Next 7 days', 'Coming up') + (days.length ? days.map((d) => '<h2 class="sec">' + dayName(d) + '<small>' + shortDate(noon(d)) + '</small></h2>' + jobList(l.filter((j) => j.day === d))).join('') : empty('days', 'Nothing booked yet', 'New bookings show up here on their own.'));
+  }
+
+  // ---- the week --------------------------------------------------------------
+  const net = (s) => s.minutes.total - s.minutes.breaks;
+  function drawWeek() {
+    const w = weekData, start = w && w.start;
+    const nav = '<div class="weeknav"><button type="button" class="round" data-do="week" data-v="-7" aria-label="Earlier week">' + icon('back') + '</button><b>' + (start ? shortDate(noon(start)) + ' to ' + shortDate(noon(addDays(start, 6))) : 'Loading') + '</b><button type="button" class="round" data-do="week" data-v="7" aria-label="Later week"' + (start && addDays(start, 7) > today() ? ' style="visibility:hidden"' : '') + '>' + icon('chev') + '</button></div>';
+    const h = head('Sunday to Saturday', owner() ? 'Week' : 'My week') + nav;
+    if (!w) return h + skeleton();
+    if (w.error) return h + empty('cloud', 'Couldn’t load this week', words(w)) + link('Try again', 'week', '0');
+    const nowOn = D && D.shift && !owner() && D.shift.day >= start && D.shift.day <= w.end ? Object.assign({}, D.shift, { minutes: minutes(D.shift), current: true }) : null;
+    const shifts = w.shifts.concat(nowOn || []), mins = shifts.reduce((n, s) => n + net(s), 0);
+    const miles = Math.round(w.miles.reduce((n, m) => n + m.miles, 0) * 10) / 10;
+    const paid = (w.payments || []).reduce((n, p) => n + p.amountCents, 0);
+    let b = '<div class="stats' + (owner() ? ' four' : '') + '"><div><b class="num">' + span(mins * 60000) + '</b><span>Worked</span></div>' + (owner() ? '<div><b class="num">' + usd(paid) + '</b><span>Collected</span></div>' : '') + '<div><b class="num">' + usd(w.tipsCents) + '</b><span>Tips</span></div><div><b class="num">' + miles + '</b><span>Miles</span></div></div>';
+    const per = [0, 1, 2, 3, 4, 5, 6].map((n) => { const d = addDays(start, n); return { d, m: shifts.filter((s) => s.day === d).reduce((k, s) => k + net(s), 0) }; }), top = Math.max(60, ...per.map((x) => x.m));
+    if (mins) b += '<div class="card" style="margin-top:12px"><h3>Hours each day</h3><div class="bars" role="img" aria-label="' + per.map((x) => weekday(noon(x.d)) + ' ' + span(x.m * 60000)).join(', ') + '">' + per.map((x) => '<div class="' + (x.m ? '' : 'off') + (x.d === today() ? ' now' : '') + '"><span class="num">' + (x.m > 2 ? (Math.round(x.m / 6) / 10) : '') + '</span><i style="--h:' + Math.round(100 * x.m / top) + '%"></i><span>' + weekday(noon(x.d)).slice(0, 3) + '</span></div>').join('') + '</div></div>';
+    if (owner()) b += weekOwner(w);
+    else {
+      b += '<h2 class="sec">Clock</h2>' + (shifts.length ? '<div class="list">' + shifts.map(shiftRow).join('') + '</div>' : empty('today', 'No hours this week', 'They add up here once you clock in.')) + link('A time looks wrong', 'report', 'time', 'plain');
+      if (w.tips.length) b += '<h2 class="sec">Tips<small>' + usd(w.tipsCents) + '</small></h2><div class="list">' + w.tips.map((t) => '<div class="row"><div><b>' + esc(t.customer) + '</b><span>' + weekday(t.at) + ', ' + esc(method(t.method)) + '</span></div><span class="end num">' + usd(t.tipCents) + '</span></div>').join('') + '</div>';
+    }
+    b += '<h2 class="sec">Miles' + (w.miles.length ? '<small>' + miles + '</small>' : '') + '</h2><div class="list">' + w.miles.map((m) => '<div class="row"><div><b>' + esc(m.from) + ' to ' + esc(m.to) + '</b><span>' + weekday(noon(m.day)) + (owner() ? ', ' + esc(first(m.name)) : '') + ', ' + esc(m.purpose) + '</span></div><span class="end num">' + m.miles + '</span></div>').join('') + '<button type="button" class="row" data-do="miles">' + icon('road', 22) + '<div><b>Add a drive</b></div>' + icon('add', 20) + '</button></div>';
+    return h + b;
+  }
+  function shiftRow(s) {
+    const tags = (s.current ? '<span class="tag ok">On the clock now</span>' : '') + (s.edits && s.edits.length ? '<span class="tag">Fixed by the owner</span>' : '') + (s.late && s.late.length && owner() ? '<span class="tag">Sent late, no signal</span>' : '') + (s.unchecked && owner() ? '<span class="tag warn">Jobs not checked</span>' : '');
+    const o = owner() && !s.current;
+    return '<' + (o ? 'button type="button" data-do="fix" data-v="' + s.id + '"' : 'div') + ' class="row"><div><b>' + (owner() ? esc(s.name) : weekday(noon(s.day))) + '</b><span class="num">' + (owner() ? weekday(noon(s.day)).slice(0, 3) + ', ' : '') + clockTime(s.in) + ' to ' + (s.out ? clockTime(s.out) : 'now') + (s.minutes.breaks ? ', ' + s.minutes.breaks + 'm break' : '') + '</span>' + tags + '</div><span class="end num">' + span(net(s) * 60000) + '</span>' + (o ? chev : '') + '</' + (o ? 'button' : 'div') + '>';
+  }
+  function weekOwner(w) {
+    const by = {};
+    for (const s of w.shifts) (by[s.name] = by[s.name] || { m: 0, t: 0 }).m += net(s);
+    for (const p of w.payments) if (p.tipCents) { const n = p.worked || p.by; (by[n] = by[n] || { m: 0, t: 0 }).t += p.tipCents; }
+    const ways = {};
+    for (const p of w.payments) ways[p.method] = (ways[p.method] || 0) + p.amountCents + p.tipCents;
+    const names = Object.keys(by);
+    return (names.length ? '<h2 class="sec">People</h2><div class="list">' + names.map((n) => '<div class="row"><span class="dot">' + initials(n) + '</span><div><b>' + esc(n) + '</b><span>' + usd(by[n].t) + ' in tips</span></div><span class="end num">' + span(by[n].m * 60000) + '</span></div>').join('') + '</div>' : '') +
+      (w.payments.length ? '<h2 class="sec">How they paid</h2><div class="list">' + Object.keys(ways).sort((a, b) => ways[b] - ways[a]).map((k) => '<div class="row"><div><b>' + esc(cap(method(k))) + '</b></div><span class="end num">' + usd(ways[k]) + '</span></div>').join('') + '</div>' : '') +
+      '<h2 class="sec">Clock</h2>' + (w.shifts.length ? '<div class="list">' + w.shifts.map(shiftRow).join('') + '</div>' : empty('today', 'No finished shifts yet', 'Each one shows up here once they clock out.')) +
+      '<h2 class="sec">Spreadsheets</h2><div class="csvs">' + btn('Hours', 'csv', { v: 'hours' }) + btn('Payments', 'csv', { v: 'payments' }) + btn('Miles', 'csv', { v: 'miles' }) + '</div>';
+  }
+  const TAPS = { clock_in: 'Clock in', clock_out: 'Clock out', break_start: 'Start a break', break_end: 'End a break', job_start: 'Start the job', job_complete: 'Complete the job', job_cant: 'Can’t finish', pay_void: 'Undo a payment', set_total: 'Set the price', photo_add: 'A photo', note: 'A note', miles_add: 'A drive', report: 'A message to the owner' };
+  const cap = (s) => s[0].toUpperCase() + s.slice(1);
+
+  // ---- help ------------------------------------------------------------------
+  const GUIDES = [
+    ['Your day', 'today', ['Tap <b>Clock in</b> when you get to the first job.', 'Tap <b>Start</b> when you begin a car. Only one job can be open at a time.', 'Going to lunch? Tap the pause button. Tap <b>Back to work</b> after.', 'When the car is done, tap <b>Finish up</b>: photos, payment and the review code are all there. Then <b>This customer is complete</b>.', 'After the last job, tap <b>Clock out</b>. It only works once every job today is complete, or marked as one you couldn’t finish.']],
+    ['Getting paid', 'cash', ['Tap <b>Finish up</b>, then <b>Collect</b>.', 'Did they tip? Tap an amount, or tap the big number and type the full amount they gave you. Anything over the job price counts as the tip.', 'Pick how they’re paying. For Venmo, turn your phone around and let them scan. Wait until they show you it went through.', 'Card on their phone: they scan the code and pay. This screen turns green by itself.', 'Tapped the wrong thing? Open the payment on the job and tap <b>Undo this payment</b>.']],
+    ['Tap to pay', 'tap', ['This uses the free <b>Stripe Dashboard</b> app, with the login the owner gives you. It needs an iPhone XS or newer, or Android 13 or newer.', 'In this app, pick <b>Tap to pay</b> and copy the amount.', 'In the Stripe app, tap <b>+</b>, enter the amount, then choose <b>Tap to Pay</b>.', 'They hold their card or phone near the top of yours.', 'Once Stripe says it’s paid, come back here and tap <b>It went through</b>.']],
+    ['Photos', 'camera', ['Take <b>Before</b> photos before you touch anything: each seat, the floors, the trunk and any stain.', 'Take <b>After</b> photos from the same spot, in the same light.', 'See a scratch, a tear or a broken part? Take a <b>damage</b> photo before you start, from <b>Help</b>, <b>Report damage</b>.', 'No signal? They’re kept on your phone and sent later. Don’t sign out until they’re sent.']],
+    ['Reviews', 'star', ['Ask every customer, the same way, after the walk-around.', 'Show the code from <b>Finish up</b>. They scan it and write what they like.', 'Don’t ask if they’ll leave 5 stars, and don’t offer anything for it. Google doesn’t allow either.']],
+    ['When something goes wrong', 'warn', ['Someone is hurt? Call 911 first if it’s serious. Then call the owner, then send an injury report here.', 'Can’t finish or the customer cancels? Tap <b>Can’t finish this job</b> at the bottom of the job and say why. You can clock out after.', 'Forgot to clock in or out? Send a time correction with the real time. The owner fixes it.']]
+  ];
+  function drawHelp() {
+    return head('513 Auto Clean', 'Help') + '<div class="list">' + REPORTS.map((r) => '<button type="button" class="row" data-do="report" data-v="' + r[0] + '">' + icon(r[2], 22) + '<div><b>' + r[1] + '</b></div>' + chev + '</button>').join('') + '</div>' + guides() + account();
+  }
+  const guides = () => '<h2 class="sec">How to</h2><div class="list">' + GUIDES.map((g, i) => '<button type="button" class="row" data-do="guide" data-v="' + i + '">' + icon(g[1], 22) + '<div><b>' + g[0] + '</b></div>' + chev + '</button>').join('') + '</div>';
+  const account = () => '<h2 class="sec">You</h2><div class="list"><div class="row"><span class="dot">' + initials(me.name || me.email) + '</span><div><b>' + esc(me.name || me.email) + '</b><span>' + esc(me.email) + '</span></div></div>' +
+    (install ? '<button type="button" class="row" data-do="install">' + icon('add', 22) + '<div><b>Put this on your home screen</b></div>' + chev + '</button>' : '') +
+    '<button type="button" class="row" data-do="sign_out">' + icon('out', 22) + '<div><b>Sign out</b></div></button></div>';
+  const REPORTS = [['damage', 'Report damage', 'warn'], ['injury', 'Report an injury', 'person'], ['time', 'Fix a time', 'today'], ['other', 'Tell the owner something', 'text']];
+
+  // ---- the owner -------------------------------------------------------------
+  const where = (p) => { const o = p.shift && p.shift.jobs.find((x) => !x.end), j = o && O.jobs.find((x) => x.ref === o.ref); return !p.shift ? 'Not clocked in' : p.onBreak ? 'On a break' : j ? 'At ' + first(j.name) + '’s, ' + (car(j.vehicles[0] || {}) || 'detail') : 'Between jobs'; };
+  function drawOver() {
+    if (!O) return loaded.over ? head(longDay(now()), 'Business') + empty('cloud', 'Couldn’t load', words(loaded.over)) + link('Try again', 'retry') : skeleton();
+    const t = today(), tm = addDays(t, 1), js = O.jobs.filter((j) => j.day === t), pays = O.jobs.flatMap((j) => live(j)).filter((p) => isoDay(p.at) === t);
+    const got = pays.reduce((n, p) => n + p.amountCents, 0), left = js.filter((j) => j.outcome !== 'cant' && j.outcome !== 'owner' && !js.some((x) => j.root && x !== j && (x.ref === j.root || (x.root === j.root && x.day < j.day)))).reduce((n, j) => n + (j.money.due || 0), 0);
+    const long = O.team.filter((p) => p.shift && now() - p.shift.in > 14 * 3600000);
+    let h = head(longDay(now()), 'Business');
+    h += (O.reports.length || long.length ? '<h2 class="sec" style="margin-top:0">Needs you</h2><div class="list">' + long.map((p) => '<button type="button" class="row" data-do="fix" data-v="' + p.shift.id + '"><span class="dot warn">' + icon('today', 22) + '</span><div><b>' + esc(first(p.name)) + ' never clocked out</b><span>Clocked in ' + weekday(p.shift.in) + ' at ' + clockTime(p.shift.in) + '</span></div>' + chev + '</button>').join('') +
+      O.reports.map((r) => '<button type="button" class="row" data-do="see_report" data-v="' + r.id + '"><span class="dot warn">' + icon(r.type === 'time' ? 'today' : r.type === 'other' ? 'text' : 'warn', 22) + '</span><div><b>' + esc(r.words.length > 84 ? r.words.slice(0, 82) + '…' : r.words) + '</b><span>' + esc(first(r.by)) + ', ' + ago(r.at) + '</span></div>' + chev + '</button>').join('') + '</div><div style="height:14px"></div>' : '');
+    h += '<div class="stats"><div><b class="num">' + usd(got) + '</b><span>Collected today</span></div><div><b class="num">' + usd(left) + '</b><span>Still to collect</span></div></div>';
+    const people = O.team.filter((p) => p.role === 'detailer' || p.shift);
+    if (people.length) h += '<h2 class="sec">Team</h2><div class="list">' + people.map((p) => '<div class="row"><span class="dot ' + (p.shift ? (p.onBreak ? 'warn' : 'ok') : '') + '">' + initials(p.name) + '</span><div><b>' + esc(p.name) + '</b><span>' + esc(where(p)) + '</span></div>' + (p.shift ? '<span class="end">' + since(p.shift.in, minutes(p.shift).breaks * 60000) + '</span>' : '') + '</div>').join('') + '</div>';
+    if (!O.calendar) h += '<div style="height:14px"></div><button type="button" class="note" data-do="retry">' + icon('warn') + '<span>A calendar didn’t answer, so jobs may be missing. Tap to try again.</span></button>';
+    h += '<h2 class="sec">Today<small>' + plural(js.length, 'job') + '</small></h2>' + (js.length ? jobList(js, { who: true }) : empty('days', 'No jobs today', 'Enjoy it.'));
+    const later = O.jobs.filter((j) => j.day > t), days = [...new Set(later.map((j) => j.day))];
+    return h + days.map((d) => '<h2 class="sec">' + dayName(d) + '<small>' + (d === tm ? plural(later.filter((j) => j.day === d).length, 'job') : shortDate(noon(d))) + '</small></h2>' + jobList(later.filter((j) => j.day === d), { who: true })).join('');
+  }
+  const ago = (ms) => { const m = (now() - ms) / 60000; return m < 2 ? 'just now' : m < 60 ? Math.round(m) + ' min ago' : isoDay(ms) === today() ? clockTime(ms) : weekday(ms) + ' ' + clockTime(ms); };
+
+  function drawSettings() {
+    const s = (O && O.settings) || {}, k = O && O.links;
+    const set = (v, blank) => '<span>' + (v ? esc(v) : blank || 'Not set') + '</span>';
+    const state = (x) => (!x.on ? 'Not connected' : x.error ? 'Having trouble. It keeps trying' : x.waiting ? 'Sending ' + x.waiting : 'Connected');
+    return head('513 Auto Clean', 'Settings') + '<h2 class="sec" style="margin-top:0">Team</h2>' + (team ? '<div class="list">' + team.people.map((p) => '<button type="button" class="row" data-do="person" data-v="' + esc(p.email) + '"><span class="dot">' + initials(p.name || p.email) + '</span><div><b>' + esc(p.name || p.email) + '</b><span>' + (p.role === 'owner' ? 'Owner' : 'Detailer') + (p.status === 'active' ? '' : ', hasn’t signed in yet') + '</span>' + (p.role === 'detailer' && !p.detailerId ? '<span class="tag warn">Pick their calendar</span>' : '') + '</div>' + chev + '</button>').join('') + '<button type="button" class="row" data-do="add_person">' + icon('add', 22) + '<div><b>Add someone</b></div></button></div>' : '<div class="sk" style="height:120px"></div>') +
+      '<h2 class="sec">Getting paid</h2><div class="list"><button type="button" class="row" data-do="settings"><div><b>Venmo</b>' + set(s.venmo && '@' + s.venmo) + '</div>' + chev + '</button><button type="button" class="row" data-do="settings"><div><b>Zelle, Cash App, PayPal</b>' + set([s.zelle && 'Zelle', s.cashapp && 'Cash App', s.paypal && 'PayPal'].filter(Boolean).join(', ')) + '</div>' + chev + '</button><button type="button" class="row" data-do="settings"><div><b>Google review link</b>' + set(s.reviewUrl && 'Set') + '</div>' + chev + '</button><a class="row" href="gift-admin.html">' + icon('gift', 22) + '<div><b>Gift cards</b><span>Look one up, resend or cancel it</span></div>' + chev + '</a></div>' +
+      (k ? '<h2 class="sec">Connections</h2><div class="list"><div class="row"><div><b>Stripe cards</b><span>' + (k.card ? 'Connected' : 'Not connected') + '</span></div></div><div class="row"><div><b>GoHighLevel</b><span>' + state(k.ghl) + '</span></div></div><div class="row"><div><b>Google Drive photos</b><span>' + state(k.photos) + '</span></div></div></div>' : '') + guides() + account();
+  }
+
+  const DETAILER = {
+    today: { name: 'Today', icon: 'today', draw: drawToday }, soon: { name: 'Coming up', icon: 'days', draw: drawSoon },
+    week: { name: 'My week', icon: 'week', draw: drawWeek }, help: { name: 'Help', icon: 'help', draw: drawHelp }
+  };
+  const OWNER = {
+    business: { name: 'Business', icon: 'all', draw: drawOver, count: () => (O ? O.reports.length : 0) }, today: { name: 'My day', icon: 'today', draw: drawToday },
+    week: { name: 'Week', icon: 'week', draw: drawWeek }, settings: { name: 'Settings', icon: 'gear', draw: drawSettings }
+  };
+  const TABS = () => (owner() ? OWNER : DETAILER);
+
+  // ---- sheets ----------------------------------------------------------------
+  // Each open sheet is one step in the browser's history, so the phone's back button closes it.
+  const sheets = [];
+  let after = null, closing = false;
+  const topSheet = () => sheets[sheets.length - 1];
+  function openSheet(kind, o) {
+    const s = Object.assign({ kind }, o), from = document.activeElement;
+    s.opener = from && from !== document.body ? from : null;
+    s.shade = document.createElement('div'); s.shade.className = 'shade'; s.shade.dataset.do = 'close';
+    s.node = document.createElement('div');
+    s.node.className = 'sheet' + (SHEETS[kind].tall ? ' tall' : '');
+    s.node.setAttribute('role', 'dialog'); s.node.setAttribute('aria-modal', 'true'); s.node.tabIndex = -1;
+    s.node.innerHTML = '<header></header><div class="in"></div><div class="act"></div>';
+    $('sheets').append(s.shade, s.node);
+    sheets.push(s);
+    if ($('toast').classList.contains('good')) $('toast').classList.remove('on');
+    history.pushState({ sheet: sheets.length, run: RUN }, '');
+    $('team').inert = true;
+    sheets.slice(0, -1).forEach((x) => { x.node.inert = true; x.node.classList.add('under'); });
+    drawSheet(s);
+    document.body.style.overflow = 'hidden';
+    s.node.getBoundingClientRect();
+    s.shade.classList.add('on'); s.node.classList.add('on');
+    s.node.focus({ preventScroll: true });
+    fetchPics();
+    return s;
+  }
+  function drawSheet(s) {
+    const k = SHEETS[s.kind], b = k.draw(s);
+    if (!b) return;
+    const [bar, box, act] = s.node.children;
+    paint(bar, (b.back ? '<button type="button" class="round" data-do="step_back" aria-label="Back">' + icon('back') + '</button>' : '<span></span>') + '<h2 class="t">' + b.title + '</h2><button type="button" class="round" data-do="close" aria-label="Close">' + icon('x') + '</button>');
+    s.node.setAttribute('aria-label', b.title.replace(/<[^>]*>/g, ''));
+    if (paint(box, b.body) && s.moved) { box.scrollTop = 0; s.moved = false; }
+    paint(act, b.act || '');
+    if (k.drawn) k.drawn(s);
+  }
+  function drop() {
+    const s = sheets.pop();
+    if (!s) return;
+    if (SHEETS[s.kind].closed) SHEETS[s.kind].closed(s);
+    s.shade.classList.remove('on'); s.node.classList.remove('on', 'drag'); s.node.style.transform = '';
+    s.shade.style.pointerEvents = 'none'; s.node.inert = true;
+    setTimeout(() => { s.shade.remove(); s.node.remove(); }, 460);
+    if (topSheet()) { topSheet().node.inert = false; topSheet().node.classList.remove('under'); }
+    else { $('team').inert = false; document.body.style.overflow = ''; }
+    if (s.opener && s.opener.isConnected) s.opener.focus({ preventScroll: true });
+  }
+  /** Closes the top n sheets, then does the next thing. */
+  function close(n, then) {
+    if (closing) return;
+    if (!sheets.length) { if (then) then(); return; } after = then || null; closing = true; setTimeout(() => { closing = false; }, 900); history.go(-Math.min(n || 1, sheets.length));
+  }
+  function closeAll() { while (sheets.length) drop(); }
+  addEventListener('popstate', (e) => {
+    closing = false;
+    const want = (e.state && e.state.run === RUN && e.state.sheet) || 0; // a step from before a reload has no sheet
+    if (want > sheets.length) { history.go(sheets.length - want); return; } // the Forward button: that sheet is gone
+    while (sheets.length > want) drop();
+    const f = after; after = null;
+    if (f) f(); else draw();
+  });
+  // Pull a sheet down by its top bar to close it.
+  let pull = null;
+  document.addEventListener('pointerdown', (e) => {
+    const bar = e.target.closest('.sheet header'), s = topSheet();
+    if (!bar || !s || e.target.closest('button') || bar.parentNode !== s.node) return;
+    pull = { s, y: e.clientY, t: e.timeStamp, d: 0 };
+    bar.setPointerCapture(e.pointerId);
+    s.node.classList.add('drag');
+  });
+  document.addEventListener('pointermove', (e) => { if (pull) { pull.d = Math.max(0, e.clientY - pull.y); pull.s.node.style.transform = 'translateY(' + pull.d + 'px)'; } });
+  const letGo = (e) => {
+    if (!pull) return;
+    const { s, d, t } = pull; pull = null;
+    s.node.classList.remove('drag'); s.node.style.transform = '';
+    if (d > 120 || (d > 30 && d / (e.timeStamp - t) > .6)) close(1);
+  };
+  document.addEventListener('pointerup', letGo);
+  document.addEventListener('pointercancel', letGo);
+
+  // ---- the sheets themselves -------------------------------------------------
+  const field = (label, name, s, o) => { o = o || {}; const at = 'id="f-' + name + '" data-in="' + name + '"' + (o.max ? ' maxlength="' + o.max + '"' : '') + (o.mode ? ' inputmode="' + o.mode + '"' : '') + ' placeholder="' + esc(o.hint || '') + '" autocomplete="off"' + (o.raw ? ' autocapitalize="off" spellcheck="false"' : ''); return '<label class="f"><span>' + label + '</span>' + (o.area ? '<textarea ' + at + '>' + esc(s[name] || '') + '</textarea>' : '<input type="' + (o.type || 'text') + '" ' + at + ' value="' + esc(s[name] || '') + '">') + (o.note ? '<small>' + o.note + '</small>' : '') + '</label>'; };
+  const qrSvg = (text) => { const q = window.qrcode(0, 'M'); q.addData(text); q.make(); return '<div class="qr">' + q.createSvgTag({ cellSize: 4, margin: 0, scalable: true, alt: 'QR code' }) + '</div>'; };
+  const canWork = (j) => owner() || (openJob() && openJob().ref === j.ref);
+
+  const WAYS = [['cash', 'Cash', 'cash'], ['venmo', 'Venmo', 'venmo'], ['tap', 'Tap to pay', 'tap'], ['card', 'Card on their phone', 'qr']];
+  const MORE = [['zelle', 'Zelle'], ['cashapp', 'Cash App'], ['paypal', 'PayPal'], ['applecash', 'Apple Cash'], ['check', 'Check'], ['gift', 'Gift card'], ['other', 'Something else']];
+  /** One number: what they paid. Up to what's due is the job; the rest is the tip. */
+  function split(s) {
+    const j = job(s.ref), due = j.money.due || 0, total = cents(s.total);
+    return total === null ? null : { due, total, amount: Math.min(total, due), tip: Math.max(0, total - due) };
+  }
+  function explain(x) {
+    if (!x) return 'Type an amount, like 255';
+    if (!x.total) return 'How much did they pay?';
+    if (!x.due) return 'All of it is a tip';
+    if (x.total < x.due) return usd(x.due - x.total) + ' will still be due';
+    return x.tip ? usd(x.amount) + ' for the job, ' + usd(x.tip) + ' tip' : 'The full job, no tip';
+  }
+  const payUrl = (m, c) => { const p = D.pay; return m === 'venmo' && p.venmo ? 'https://venmo.com/' + encodeURIComponent(p.venmo) + '?txn=pay&amount=' + (c / 100).toFixed(2) + '&note=' + encodeURIComponent('513 Auto Clean') : m === 'cashapp' && p.cashapp ? 'https://cash.app/$' + encodeURIComponent(p.cashapp) + '/' + (c / 100).toFixed(2) : m === 'paypal' && p.paypal ? 'https://paypal.me/' + encodeURIComponent(p.paypal) + '/' + (c / 100).toFixed(2) : ''; };
+
+  const SHEETS = {
+    job: { tall: true, draw(s) {
+      const j = job(s.ref); if (!j) return null;
+      askPast(j.ref);
+      const can = canWork(j) && j.status !== 'closed' || owner();
+      const start = D && !D.jobs.some((x) => x.ref === j.ref) ? false : j.status !== 'closed' && j.day <= today() && D && D.shift && !openJob() && !resting();
+      return { title: dayName(j.day) + ', ' + clockTime(j.startMs), body: '<div class="job">' + hero(j) + '</div>' + (dueTag(j) || j.who ? '<p style="margin:10px 4px 0">' + (j.who ? '<span class="tag">' + esc(j.who) + '</span>' : '') + dueTag(j) + '</p>' : '') + '<div style="height:12px"></div>' + cars(j) + '<div style="height:12px"></div>' + moneyCard(j, can) + '<div style="height:12px"></div>' + photoCard(j) + '<div style="height:12px"></div>' + extras(j) +
+        (owner() && j.status !== 'closed' ? link('Close without finishing', 'owner_close', j.ref, 'plain') : ''),
+        act: owner() && j.status !== 'closed' ? (j.money.due !== 0 ? btn(j.money.due === null ? 'Set the price' : 'Collect ' + usd(j.money.due), 'pay', { v: j.ref, cls: 'go' }) + (start ? link('Start this job', 'job_start', j.ref) : '') : start ? btn('Start this job', 'job_start', { v: j.ref, cls: 'go' }) : btn('Mark complete', 'owner_done', { v: j.ref, cls: 'go' })) : start && j !== nextJob() ? btn('Start this job', 'job_start', { v: j.ref, cls: 'go' }) : '' };
+    } },
+    finish: { draw(s) {
+      const j = job(s.ref); if (!j) return null;
+      const m = j.money, more = j.part && j.part[0] < j.part[1], paid = m.due === 0 || (m.due === null && m.paid > 0), n = j.photos.filter((p) => p.kind === 'after').length;
+      const row = (ok, t, sub, act) => '<button type="button" class="row" data-do="' + act + '" data-v="' + esc(j.ref + (act === 'shoot' ? '|after' : '')) + '"><span class="check' + (ok ? ' ok' : '') + '">' + icon('ok') + '</span><div><b>' + t + '</b><span>' + sub + '</span></div>' + chev + '</button>';
+      return { title: 'Finish up with ' + esc(first(j.name)), body: '<div class="list">' + row(n > 0, 'After photos', n ? plural(n, 'photo') + ' taken' : 'Same spots as your before photos', 'shoot') +
+        row(paid, 'Payment', paid ? (j.paidOnline && !live(j).length ? 'Paid online' : usd(m.paid) + ' paid' + (m.tips ? ', ' + usd(m.tips) + ' tip' : '')) : m.due === null ? 'This booking has no price yet' : usd(m.due) + ' to collect' + (m.paid ? ', ' + usd(m.paid) + ' paid so far' : ''), 'pay') +
+        (more ? '' : row(s.asked || j.asked || reviewed[j.ref], 'Google review', 'Show them the code', 'review')) + '</div>' + (more ? '<p class="hint" style="text-align:center">Day ' + j.part[0] + ' of ' + j.part[1] + '. They can pay on the last day.</p>' : paid ? '' : link('They’re not paying today', 'unpaid', j.ref, 'plain')),
+        act: more ? btn('Done for day ' + j.part[0], 'complete', { v: j.ref, cls: 'go', icon: 'ok' }) : paid ? btn('This customer is complete', 'complete', { v: j.ref, cls: 'go', icon: 'ok' }) : btn(m.due === null ? 'Set the price' : 'Collect ' + usd(m.due), 'pay', { v: j.ref, cls: 'go' }) };
+    } },
+    pay: { draw(s) {
+      const j = job(s.ref); if (!j) return null;
+      const m = j.money;
+      if (s.done) {
+        const x = s.done;
+        return { title: 'Paid', body: '<div class="tick">' + icon('ok') + '</div><div class="big"><strong class="num">' + usd(x.total) + '</strong><p>' + (x.tip && x.amount ? usd(x.amount) + ' for the job, ' + usd(x.tip) + ' tip' : x.tip ? 'Tip' : esc(cap(method(s.way)))) + '</p></div>' + (m.due ? '<p class="say" style="margin-top:14px">' + usd(m.due) + ' still to collect</p>' : ''), act: m.due ? btn('Collect the rest', 'pay_more', { cls: 'go' }) : btn('Done', 'close', { cls: 'go' }) + (s.way === 'card' ? '' : '<div class="center" style="margin:0"><button type="button" class="link plain" data-do="pay_undo">Undo</button></div>') };
+      }
+      if (m.total === null && !j.paidOnline) return { title: 'Set the price', body: '<div class="big"><label>$<input id="f-price" class="num" data-in="price" inputmode="decimal" autocomplete="off" aria-label="Job price" value="' + esc(s.price || '') + '" placeholder="0"></label><p>This booking has no price. What’s the job?</p></div>', act: btn('Continue', 'price', { cls: 'go', off: !cents(s.price || '') }) };
+      if (s.total === undefined) s.total = m.due ? plain(m.due) : '';
+      const x = split(s), due = m.due || 0;
+      const amount = '<div class="big"><label>$<input id="f-total" class="num" data-in="total" inputmode="decimal" autocomplete="off" aria-label="Amount they paid" value="' + esc(s.total) + '" placeholder="0">' + icon('note', 20) + '</label><p id="split">' + explain(x) + '</p></div>';
+      if (!s.way) {
+        const tips = due ? [0, 1000, 2000, 4000] : [1000, 2000, 3000, 5000];
+        return { title: due ? 'Collect from ' + esc(first(j.name)) : 'Tip from ' + esc(first(j.name)), body: amount + '<div class="chips" role="group" aria-label="Tip">' + tips.map((t) => '<button type="button" class="num" data-do="tip" data-v="' + t + '" aria-pressed="' + (!!x && x.total === due + t) + '">' + (t ? (due ? '+' : '') + usd(t) : 'No tip') + '</button>').join('') + '</div><div class="ways">' + WAYS.map((w) => '<button type="button" data-do="way" data-v="' + w[0] + '">' + icon(w[2]) + w[1] + '</button>').join('') + '</div>' + (s.more ? '<div class="ways" style="margin-top:10px">' + MORE.filter((w) => due || w[0] !== 'gift').map((w) => '<button type="button" class="sm" style="min-height:58px" data-do="way" data-v="' + w[0] + '">' + w[1] + '</button>').join('') + '</div>' : link('Other ways to pay', 'more_ways', '', 'plain')) };
+      }
+      return payWay(s, j, x);
+    }, closed(s) { clearTimeout(s.poll); }, drawn(s) { const i = s.node.querySelector('.big input'); if (i) fit(i); } },
+    payment: { draw(s) {
+      const j = job(s.ref), p = j && j.payments.find((x) => x.id === s.id); if (!p) return null;
+      const can = canWork(j) && p.proof !== 'stripe' && !p.void;
+      return { title: p.void ? 'Payment undone' : 'Payment', body: '<div class="big"><strong class="num">' + usd(p.amountCents + p.tipCents) + '</strong><p>' + esc(cap(method(p.method))) + ', ' + clockTime(p.at) + (p.by ? ', ' + esc(first(p.by)) : '') + '</p></div><div class="list" style="margin-top:12px"><div class="row"><div><b>Job</b></div><span class="end num">' + usd(p.amountCents) + '</span></div><div class="row"><div><b>Tip</b></div><span class="end num">' + usd(p.tipCents) + '</span></div></div><p class="hint">' + (p.proof === 'stripe' ? 'Stripe confirmed this one. Refunds happen in Stripe.' : 'Recorded by hand.') + '</p>', act: can ? btn('Undo this payment', 'void') : '' };
+    } },
+    review: { draw(s) {
+      const u = D && D.pay && D.reviewUrl;
+      return { title: 'Google review', body: u ? '<p class="say" style="margin-top:10px">Would you mind leaving an honest Google review? It really helps a student business.</p>' + qrSvg(u) + '<p class="hint" style="text-align:center">Have them scan it with their camera.</p>' : empty('star', 'No review link yet', owner() ? 'Add your Google review link in Settings.' : 'The owner needs to add the Google review link.'), act: btn('Done', 'close', { cls: 'go' }) };
+    } },
+    note: { draw: (s) => ({ title: 'Note for next time', body: field('What should we know about this car or customer?', 'note', s, { area: true, max: 1000, hint: 'Hidden third row, dog in the yard, prefers texts' }) + '<p class="hint">Whoever does their next detail will see this.</p>', act: btn('Save', 'note_save', { cls: 'go' }) }) },
+    past: { draw(s) { return { title: 'Past visits', body: '<div>' + (past[s.ref] || []).map((v) => '<div class="card"><h3><span>' + shortDate(noon(v.day)) + ', ' + v.day.slice(0, 4) + '</span><span>' + esc(v.by) + '</span></h3>' + v.vehicles.map((c) => '<p><b style="font-weight:650">' + esc(car(c) || 'Vehicle') + '</b><br><span class="soft">' + esc(c.work.join(', ')) + '</span></p>').join('') + (v.vehicles.length ? '' : '<p>' + esc(v.title) + '</p>') + (v.note ? '<p class="pre" style="margin-top:8px">' + esc(v.note) + '</p>' : '') + '</div>').join('') + '</div>' }; } },
+    why: { draw: (s) => ({ title: s.title, body: (s.lead ? '<p class="hint" style="margin:4px 4px 0">' + s.lead + '</p>' : '') + (s.quick ? '<div class="ways" style="margin-top:14px">' + s.quick.map((q) => '<button type="button" class="sm" style="min-height:52px;font-size:16px" data-do="quick" data-v="' + esc(q) + '">' + esc(q) + '</button>').join('') + '</div>' : '') + field(s.label || 'What happened?', 'words', s, { area: true, max: 500 }), act: btn(s.button, 'why_send', { cls: 'go', off: !String(s.words || '').trim() }) }) },
+    report: { draw(s) {
+      const open = openJob() || (D && D.jobs.find((j) => j.ref === s.ref));
+      const t = REPORTS.find((r) => r[0] === s.type);
+      const ask = { damage: 'What’s damaged, and was it there before you started?', injury: 'Who’s hurt, and what happened?', time: 'Which day, and what were the real times?', other: 'What should the owner know?' }[s.type];
+      return { title: t[1], body: (s.type === 'injury' ? '<div class="note bad">' + icon('warn') + '<span>If it’s serious, call 911 first.</span></div>' : '') + (s.type === 'damage' && open ? '<div class="shoot" style="grid-template-columns:1fr">' + btn('Take a damage photo', 'shoot', { v: open.ref + '|damage', icon: 'camera' }) + '</div>' : '') + field(ask, 'words', s, { area: true, max: 1500 }) + '<p class="hint">' + (open && s.type !== 'time' ? 'Goes to the owner with ' + esc(first(open.name)) + '’s job attached.' : 'Goes straight to the owner.') + '</p>', act: btn('Send to the owner', 'report_send', { cls: 'go', off: !String(s.words || '').trim() }) };
+    } },
+    guide: { draw(s) { const g = GUIDES[s.i]; return { title: g[0], body: '<div class="card"><ol class="how">' + g[2].map((x) => '<li>' + x + '</li>').join('') + '</ol></div>' }; } },
+    clock: { draw() {
+      const s = D && D.shift; if (!s) return { title: 'Your clock', body: '' };
+      const m = minutes(s);
+      return { title: 'Your clock', body: '<div class="big"><strong class="num">' + since(s.in, m.breaks * 60000) + '</strong><p>Clocked in at ' + clockTime(s.in) + '</p></div><div class="list" style="margin-top:14px">' + s.jobs.map((x) => { const j = job(x.ref); return '<div class="row"><div><b>' + esc(j ? j.name : 'Job') + '</b><span class="num">' + clockTime(x.start) + ' to ' + (x.end ? clockTime(x.end) : 'now') + '</span></div><span class="end num">' + span((x.end || now()) - x.start) + '</span></div>'; }).join('') + s.breaks.map((b) => '<div class="row"><div><b>Break</b><span class="num">' + clockTime(b.start) + ' to ' + (b.end ? clockTime(b.end) : 'now') + '</span></div><span class="end num">' + span((b.end || now()) - b.start) + '</span></div>').join('') + '</div>' + link('A time looks wrong', 'report', 'time', 'plain') };
+    } },
+    out: { draw(s) {
+      const x = D && D.shift; if (!x) return null;
+      const m = minutes(x), js = mineToday(), tips = js.reduce((n, j) => n + j.money.tips, 0);
+      return { title: 'Clock out?', body: '<div class="stats" style="margin-top:6px"><div><b class="num">' + span((m.total - m.breaks) * 60000) + '</b><span>Worked</span></div><div><b class="num">' + x.jobs.length + '</b><span>' + (x.jobs.length === 1 ? 'Job' : 'Jobs') + '</span></div><div><b class="num">' + usd(tips) + '</b><span>Tips</span></div></div><p class="hint">In at ' + clockTime(x.in) + (m.breaks ? ', with ' + m.breaks + ' minutes of breaks' : '') + '.</p>', act: btn('Clock out', 'clock_out', { cls: 'go' }) };
+    } },
+    overnight: { draw(s) {
+      const x = D && D.shift; if (!x) return null;
+      const left = D.jobs.filter((j) => j.day <= x.day && j.status !== 'closed');
+      return { title: 'Still clocked in', body: '<p class="hint" style="margin-top:4px">You clocked in ' + weekday(noon(x.day)) + ' at ' + clockTime(x.in) + ' and didn’t clock out. ' + (left.length ? 'Finish or close ' + esc(first(left[0].name)) + '’s job first, then come back here.' : 'When did you really stop?') + '</p>' + (left.length ? '' : field('The time you stopped', 'stop', s, { type: 'time' })) + '<p class="hint">The owner gets this and fixes the time.</p>', act: btn('Clock out and tell the owner', 'overnight_send', { cls: 'go', off: !!left.length || !s.stop }) };
+    } },
+    miles: { draw: (s) => ({ title: 'Add a drive', body: '<p class="hint" style="margin-top:4px">Drives for work, like job to job or a supply run. Home to your first job and back doesn’t count.</p>' + field('From', 'from', s, { max: 160, hint: 'Address or place' }) + field('To', 'to', s, { max: 160, hint: 'Address or place' }) + field('What for', 'purpose', s, { max: 200, hint: 'Next job, supplies' }) + '<div class="f2">' + field('Miles', 'miles', s, { mode: 'decimal', hint: '12.4' }) + field('Day', 'day', s, { type: 'date' }) + '</div>', act: btn('Save', 'miles_save', { cls: 'go', off: !(s.from && s.to && s.purpose && Number(s.miles) > 0) }) }) },
+    see: { draw(s) {
+      const r = O && O.reports.find((x) => x.id === s.id); if (!r) return null;
+      return { title: { damage: 'Damage', injury: 'Injury', time: 'Time correction', other: 'Message' }[r.type], body: '<div class="card"><h3><span>' + esc(r.by) + '</span><span>' + ago(r.at) + '</span></h3><p class="pre">' + esc(r.words) + '</p></div>' + (r.ref && job(r.ref) ? '<div style="height:12px"></div>' + jobList([job(r.ref)]) : r.job ? '<p class="hint">' + esc(r.job) + '</p>' : '') + (r.type === 'time' ? '<p class="hint">Fix the times in Week, then mark this done.</p>' : ''), act: btn('Mark done', 'report_done', { v: r.id, cls: 'go', wait: s.wait, off: s.wait }) };
+    } },
+    fix: { draw: (s) => ({ title: 'Fix ' + esc(first(s.name)) + '’s times', body: field('Clocked in', 'in', s, { type: 'datetime-local' }) + field('Clocked out', 'out', s, { type: 'datetime-local' }) + field('Why', 'reason', s, { max: 300, hint: 'Forgot to clock out' }) + '<p class="hint">The old times are kept with the shift.</p>', act: btn('Save times', 'fix_save', { cls: 'go', wait: s.wait, off: s.wait || !s.in || !s.out || !String(s.reason || '').trim() }) }) },
+    settings: { tall: true, draw: (s) => ({ title: 'Getting paid', body: field('Venmo username', 'venmo', s, { raw: 1, hint: '@your-name', note: 'Your team shows a code that opens Venmo with your name and the amount filled in.' }) + field('Zelle phone or email', 'zelle', s, { raw: 1 }) + field('Cash App $cashtag', 'cashapp', s, { raw: 1 }) + field('PayPal.me name', 'paypal', s, { raw: 1 }) + field('Google review link', 'reviewUrl', s, { raw: 1, mode: 'url', hint: 'https://g.page/r/...', note: 'In your Google Business Profile, tap Ask for reviews and copy the link.' }), act: btn('Save', 'settings_save', { cls: 'go', wait: s.wait, off: s.wait }) }) },
+    person: { draw(s) {
+      const p = team && team.people.find((x) => x.email === s.email); if (!p) return null;
+      const self = p.email === me.email;
+      return { title: esc(p.name || p.email), body: '<p class="hint" style="margin:0 4px;text-align:center">' + esc(p.email) + '<br>' + (p.role === 'owner' ? 'Owner' : 'Detailer') + ', ' + (p.status === 'active' ? 'signed in and set up' : 'invited, not set up yet') + '</p>' +
+        (p.role === 'detailer' ? '<label class="f"><span>Bookings calendar</span><select id="f-cal" data-in="cal"><option value="">None yet</option>' + team.calendars.map((c) => '<option value="' + esc(c) + '"' + (c === p.detailerId ? ' selected' : '') + '>' + esc(cap(c)) + '</option>').join('') + '</select><small>Their jobs come from this calendar.' + (team.calendars.length ? '' : ' None are set up in Netlify yet.') + '</small></label>' : '') +
+        '<div class="list" style="margin-top:16px">' + (p.status !== 'active' ? '<button type="button" class="row" data-do="team" data-v="resend"><div><b>Send the invite again</b></div></button>' : self ? '' : '<button type="button" class="row" data-do="team" data-v="reset"><div><b>Reset their code</b><span>For a lost or new phone</span></div></button>') + (p.fixed || self ? '' : '<button type="button" class="row" data-do="team" data-v="remove"><div><b style="color:var(--red-ink)">Remove from the team</b></div></button>') + '</div>' };
+    } },
+    stuck: { draw: () => ({ title: 'Didn’t go through', body: stuckNow().map((q) => {
+      const b = q.body, j = b.ref && job(b.ref), money = b.action === 'pay' ? usd(cents(b.amount) + cents(b.tip)) + ' ' + ((D && D.methods && D.methods[b.method]) || b.method) : '';
+      return '<div class="card"><h3><span>' + (money || TAPS[b.action] || 'Something you tapped') + (j ? ', ' + esc(first(j.name)) : '') + '</span><span class="num">' + clockTime(q.at) + '</span></h3><p>' + (b.action === 'pay' && q.no === 'start_job_first' ? 'The job was already closed when this got here. Ask the owner to add it.' : esc(WORDS[q.no] || 'The server couldn’t take it.')) + '</p>' + (b.words || b.reason || b.note ? '<p class="hint">' + esc(b.words || b.reason || b.note) + '</p>' : '') +
+        '<div class="two">' + btn('Remove', 'stuck_drop', { v: q.key, cls: 'sm' }) + btn('Try again', 'stuck_again', { v: q.key, cls: 'sm' }) + '</div></div>';
+    }).join('') + '<p class="hint">Not sure? Leave it here and ask the owner. Nothing is lost until you remove it.</p>' }) },
+    sure: { draw: (s) => ({ title: s.title, body: '<p class="say" style="font-weight:500;font-size:17px;margin:8px 8px 4px">' + s.text + '</p>', act: btn(s.button, 'sure_yes', { cls: 'go', wait: s.wait, off: s.wait }) }) },
+    add: { draw: (s) => ({ title: 'Add someone', body: '<div class="seg" role="group" aria-label="Role"><button type="button" data-do="role" data-v="detailer" aria-pressed="' + (s.role === 'detailer') + '">Detailer</button><button type="button" data-do="role" data-v="owner" aria-pressed="' + (s.role === 'owner') + '">Owner</button></div><p class="hint">' + (s.role === 'owner' ? 'Owners see everything: every job, all payments, the team and settings.' : 'Detailers see their own jobs, hours, tips and miles.') + '</p>' + field('Name', 'name', s, { max: 60 }) + field('Gmail address', 'email', s, { type: 'email', raw: 1 }) + (s.role === 'detailer' && team && team.calendars.length ? '<label class="f"><span>Bookings calendar</span><select data-in="cal" id="f-cal"><option value="">Pick later</option>' + team.calendars.map((c) => '<option value="' + esc(c) + '"' + (c === s.cal ? ' selected' : '') + '>' + esc(cap(c)) + '</option>').join('') + '</select></label>' : ''), act: btn('Send the invite', 'invite', { cls: 'go', wait: s.wait, off: s.wait || !s.name || !/^\S+@\S+\.\S+$/.test(s.email || '') }) }) }
+  };
+  const reviewed = {};
+
+  function payWay(s, j, x) {
+    const w = s.way, total = x ? x.total : 0, off = !total;
+    const top = '<div class="big" style="padding-top:2px"><strong class="num">' + usd(total) + '</strong><p>' + explain(x) + '</p></div>';
+    const o = { back: true, title: cap(method(w)), body: top };
+    const got = (label) => btn(label, 'paid', { cls: 'go', icon: 'ok', off });
+    const url = payUrl(w, total);
+    if (w === 'card') {
+      if (!D.pay.card) o.body += empty('qr', 'Cards aren’t switched on yet', 'The owner needs to connect Stripe. Pick another way for now.');
+      else if (s.cardErr) { o.body += empty('cloud', 'Couldn’t make the code', words(s.cardErr)); o.act = btn('Try again', 'card_again', { cls: 'go' }); }
+      else if (!s.url) o.body += '<div class="wait" style="min-height:300px"><span class="spin"></span>Making the code</div>';
+      else o.body += '<p class="say">Scan to pay by card, Apple Pay or Google Pay</p>' + qrSvg(s.url) + '<p class="wait" role="status"><span class="spin"></span>Waiting for their payment</p>';
+    } else if (w === 'tap') {
+      o.body += '<div class="center" style="margin:0 0 8px">' + '<button type="button" class="link" data-do="copy" data-v="' + plain(total) + '">Copy ' + usd(total) + '</button></div><div class="card"><ol class="how"><li>Open the <b>Stripe</b> app on this phone.</li><li>Tap <b>+</b>, enter ' + usd(total) + ', then <b>Tap to Pay</b>.</li><li>They hold their card or phone near the top of yours.</li></ol></div>';
+      o.act = got('It went through');
+    } else if (url) {
+      o.body += '<p class="say">Scan to pay with ' + esc(D.methods[w]) + '</p>' + qrSvg(url) + '<p class="hint" style="text-align:center">To <b>' + esc((w === 'venmo' ? '@' : w === 'cashapp' ? '$' : '') + D.pay[w]) + '</b>. Wait until their screen says it’s sent.</p>';
+      o.act = got('They paid');
+    } else if (w === 'zelle' && D.pay.zelle) {
+      o.body += '<div class="card" style="text-align:center"><h3 style="justify-content:center">Send Zelle to</h3><p class="say" style="overflow-wrap:anywhere">' + esc(D.pay.zelle) + '</p></div>';
+      o.act = got('They paid');
+    } else if (w === 'gift') {
+      o.body += field('Code on the card', 'code', s, { raw: 1, hint: '513-XXXX-XXXX-XXXX' }) + (s.card ? '<p class="hint"><b>' + usd(s.card.balanceCents) + '</b> is on this card.' + (s.card.balanceCents < (j.money.due || 0) ? ' Collect the rest another way.' : '') + '</p>' : '<p class="hint">Gift cards pay for the job. Take a tip separately.</p>');
+      const take = s.card ? Math.min(s.card.balanceCents, j.money.due || 0) : 0;
+      o.act = s.card ? btn('Use ' + usd(take) + ' from the card', 'gift_use', { cls: 'go', wait: s.wait, off: s.wait || !take }) : btn('Check the card', 'gift_check', { cls: 'go', wait: s.wait, off: s.wait || String(s.code || '').length < 12 });
+    } else {
+      const say = { cash: 'Count it before you put it away.', check: 'Made out to 513 Auto Clean.', other: '' }[w];
+      o.body += (w === 'venmo' || w === 'cashapp' || w === 'paypal' || w === 'zelle' ? '<p class="hint" style="text-align:center">There’s no ' + esc(D.methods[w]) + ' name saved in the app yet. Give it to them yourself, and wait until it’s sent.</p>' : say ? '<p class="hint" style="text-align:center">' + say + '</p>' : '') + (w === 'other' ? field('What was it?', 'what', s, { max: 200 }) : '');
+      o.act = got(w === 'cash' ? 'I have the cash' : w === 'check' ? 'I have the check' : 'They paid');
+    }
+    return o;
+  }
+  const fit = (i) => { i.style.width = Math.max(1, (i.value || i.placeholder).length + (/\./.test(i.value) ? -.4 : .15)) + 'ch'; };
+
+  async function startCard(s) {
+    const x = split(s);
+    s.url = ''; s.cardErr = null; drawSheet(s);
+    const r = await call({ action: 'card_start', ref: s.ref, amount: plain(x.amount), tip: plain(x.tip) });
+    if (s !== topSheet() || s.way !== 'card') return;
+    if (r.error) { s.cardErr = r; return drawSheet(s); }
+    // The code from before was paid after all.
+    if (r.paid) { keep({ body: {} }, r); const p = r.job.payments[r.job.payments.length - 1]; s.done = { total: p.amountCents + p.tipCents, amount: p.amountCents, tip: p.tipCents }; s.moved = true; buzz(); return draw(); }
+    s.url = r.url; s.session = r.session; drawSheet(s);
+    const look = async () => {
+      if (!sheets.includes(s) || s.way !== 'card' || s.session !== r.session || s.done) return;
+      const c = await call({ action: 'card_check', ref: s.ref, session: r.session });
+      if (c.paid) { keep({ body: {} }, c); if (sheets.includes(s)) { s.done = x; s.moved = true; } buzz(); draw(); return; }
+      if (c.expired) { s.cardErr = { error: '' }; s.url = ''; return drawSheet(s); }
+      s.poll = setTimeout(look, 3000);
+    };
+    s.poll = setTimeout(look, 4000);
+  }
+
+  // ---- photos ----------------------------------------------------------------
+  let shot = null;
+  const camera = document.createElement('input');
+  camera.type = 'file'; camera.accept = 'image/*'; camera.multiple = true; camera.hidden = true; camera.id = 'camera';
+  camera.addEventListener('change', async () => {
+    const files = [...camera.files], to = shot; camera.value = '';
+    let bad = 0;
+    for (const f of files) {
+      try { tap({ action: 'photo_add', ref: to.ref, kind: to.kind, data: await shrink(f) }); } catch (e) { bad++; }
+    }
+    if (bad) toast(bad === 1 ? 'One photo couldn’t be read.' : bad + ' photos couldn’t be read.', true);
+    else if (files.length) toast(plural(files.length, 'photo') + ' added');
+  });
+  /** Turned the right way up, at most 2000px, as a JPEG under the server's limit. */
+  async function shrink(file) {
+    const url = URL.createObjectURL(file);
+    try {
+      const img = new Image();
+      img.src = url;
+      await img.decode();
+      const k = Math.min(1, 2000 / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      for (const q of [.82, .66, .45]) {
+        const d = c.toDataURL('image/jpeg', q).split(',')[1];
+        if (d.length < 3200000) return d;
+      }
+      throw new Error('big');
+    } finally { URL.revokeObjectURL(url); }
+  }
+
+  // ---- what the buttons do ---------------------------------------------------
+  const pair = (v) => { const i = v.lastIndexOf('|'); return [v.slice(0, i), v.slice(i + 1)]; };
+  const ask = (o) => openSheet('why', o);
+  const ACTIONS = {
+    tab(v) { if (v === tab) { scrollTo({ top: 0, behavior: 'smooth' }); return; } tab = v; history.replaceState(history.state, '', '#' + v); scrollTo(0, 0); draw(); if (v === 'week') loadWeek(today()); if (v === 'settings') loadTeam(); },
+    retry() { stale = false; refresh(); send(); },
+    close() { close(1); },
+    step_back() { const s = topSheet(); clearTimeout(s.poll); s.way = ''; s.card = null; s.moved = true; drawSheet(s); },
+    job(v) { openSheet('job', { ref: v }); },
+    clock() { openSheet('clock'); },
+    clock_in() { tap({ action: 'clock_in' }); toast('Clocked in at ' + clockTime(now())); },
+    break_start() { tap({ action: 'break_start' }); toast('Break started'); },
+    break_end() { tap({ action: 'break_end' }); toast('Welcome back'); },
+    job_start(v) { const go = () => { tap({ action: 'job_start', ref: v }); tab = 'today'; history.replaceState(history.state, '', '#today'); draw(); scrollTo(0, 0); }; if (sheets.length) close(sheets.length, go); else go(); },
+    finish(v) { openSheet('finish', { ref: v }); },
+    complete(v) { const j = job(v); close(sheets.length, () => { tap({ action: 'job_complete', ref: v }); scrollTo(0, 0); toast(j.part && j.part[0] < j.part[1] ? 'Day ' + j.part[0] + ' is done' : first(j.name) + ' is complete'); }); },
+    unpaid(v) { ask({ title: 'Not paid today', lead: 'The owner gets told, and you can still finish the job.', label: 'Why?', quick: ['Owner said it’s fine', 'They’ll pay later'], button: 'Complete without payment', send: (w) => { const j = job(v); close(sheets.length, () => { tap({ action: 'job_complete', ref: v, unpaidReason: w }); scrollTo(0, 0); toast(first(j.name) + ' is complete. The owner knows it’s not paid.'); }); } }); },
+    cant(v) { ask({ title: 'Can’t finish this job', lead: 'This closes the job and tells the owner. You’ll be able to clock out.', quick: ['Customer cancelled', 'Nobody home', 'Ran out of time', 'Weather'], button: 'Close this job', send: (w) => close(sheets.length, () => { tap({ action: 'job_cant', ref: v, reason: w }); scrollTo(0, 0); toast('Closed. The owner knows.'); }) }); },
+    quick(v) { const s = topSheet(); s.words = v; drawSheet(s); },
+    why_send() { const s = topSheet(); s.send(String(s.words).trim()); },
+    clock_out_ask() { openSheet('out'); },
+    clock_out() { close(1, () => { tap({ action: 'clock_out' }); scrollTo(0, 0); }); },
+    overnight() { openSheet('overnight'); },
+    overnight_send() { const s = topSheet(), d = D.shift.day; close(1, () => { tap({ action: 'report', type: 'time', words: 'Forgot to clock out on ' + weekday(noon(d)) + ', ' + shortDate(noon(d)) + '. Really stopped at ' + s.stop + '.' }); tap({ action: 'clock_out' }); toast('Clocked out. The owner will fix the time.'); }); },
+
+    pay(v) { openSheet('pay', { ref: v }); },
+    price() { const s = topSheet(); tap({ action: 'set_total', ref: s.ref, total: plain(cents(s.price)) }); s.total = undefined; s.moved = true; draw(); },
+    tip(v) { const s = topSheet(), j = job(s.ref); s.total = plain((j.money.due || 0) + Number(v)); drawSheet(s); },
+    more_ways() { const s = topSheet(); s.more = true; drawSheet(s); },
+    way(v) { const s = topSheet(), x = split(s); if (!x || !x.total) { toast('Type how much they’re paying first.', true); $('f-total').focus(); return; } s.way = v; s.moved = true; if (v === 'card' && D.pay.card) startCard(s); else drawSheet(s); },
+    card_again() { startCard(topSheet()); },
+    paid() { const s = topSheet(), x = split(s); s.payId = tap({ action: 'pay', ref: s.ref, method: s.way, amount: plain(x.amount), tip: plain(x.tip), note: s.what || '' }); s.done = x; s.moved = true; drawSheet(s); },
+    pay_more() { const s = topSheet(); s.done = null; s.payId = null; s.way = ''; s.total = undefined; s.card = null; s.moved = true; drawSheet(s); },
+    pay_undo() { const s = topSheet(); tap({ action: 'pay_void', ref: s.ref, id: s.payId }); ACTIONS.pay_more(); toast('Undone'); },
+    payment(v) { const [ref, id] = pair(v); openSheet('payment', { ref, id }); },
+    void() { const s = topSheet(); close(1, () => { tap({ action: 'pay_void', ref: s.ref, id: s.id }); toast('Payment undone'); }); },
+    async gift_check() { const s = topSheet(); s.wait = true; drawSheet(s); const r = await call({ action: 'gift_check', ref: s.ref, code: s.code }); s.wait = false; if (r.error) toast(words(r), true); else s.card = r.card; if (sheets.includes(s)) drawSheet(s); },
+    async gift_use() {
+      const s = topSheet(), take = Math.min(s.card.balanceCents, job(s.ref).money.due); s.wait = true; s.giftId = s.giftId || newId(); drawSheet(s);
+      const r = await call({ action: 'gift_use', ref: s.ref, code: s.code, amount: plain(take), id: s.giftId }); s.wait = false;
+      if (r.error) { toast(words(r), true); refresh(); } else { keep({ body: {} }, r); s.done = { total: take, amount: take, tip: 0 }; s.way = 'card'; s.giftId = null; s.moved = true; buzz(); }
+      draw();
+    },
+    review(v) { reviewed[v] = true; openSheet('review'); },
+    copy(v, e) { navigator.clipboard.writeText(v).then(() => { e.textContent = 'Copied'; }, () => toast('Couldn’t copy. It’s ' + v + '.', true)); },
+
+    shoot(v) { const [ref, kind] = pair(v); shot = { ref, kind }; camera.click(); },
+    photo(v) {
+      const id = pair(v)[1], j = job(pair(v)[0]), p = j.photos.find((x) => x.id === id); if (!pics[id]) return;
+      const n = document.createElement('div'); n.className = 'view'; n.setAttribute('role', 'dialog'); n.setAttribute('aria-label', 'Photo');
+      n.innerHTML = '<button type="button" class="round" aria-label="Close">' + icon('x') + '</button><img src="' + pics[id] + '" alt=""><p>' + cap(p.kind) + ', ' + clockTime(p.at) + '</p>';
+      const s = { kind: 'viewer', node: n, shade: document.createElement('div'), opener: document.activeElement };
+      sheets.push(s); history.pushState({ sheet: sheets.length }, ''); document.body.append(n); n.firstChild.focus(); n.onclick = () => close(1);
+    },
+    note(v) { openSheet('note', { ref: v, note: job(v).note }); },
+    note_save() { const s = topSheet(); close(1, () => { tap({ action: 'note', ref: s.ref, note: String(s.note || '').trim() }); toast('Note saved'); }); },
+    past(v) { openSheet('past', { ref: v }); },
+    report(v) { const o = () => openSheet('report', { type: v, ref: openJob() && openJob().ref }); if (sheets.length) close(sheets.length, o); else o(); },
+    report_send() { const s = topSheet(); close(1, () => { tap({ action: 'report', type: s.type, words: s.words.trim(), ref: s.type === 'time' ? undefined : s.ref || undefined }); toast('Sent to the owner'); }); },
+    guide(v) { openSheet('guide', { i: Number(v) }); },
+    miles() { const s = {}; s.day = today(); openSheet('miles', s); },
+    miles_save() { const s = topSheet(); close(1, () => { tap({ action: 'miles_add', from: s.from, to: s.to, purpose: s.purpose, miles: s.miles, day: s.day }); toast('Drive saved'); setTimeout(() => loadWeek(), 900); }); },
+    week(v) { const base = (weekData && weekData.start) || today(); weekData = null; loadWeek(addDays(base, Number(v))); draw(); },
+
+    see_report(v) { openSheet('see', { id: v }); },
+    async report_done(v) { const s = topSheet(); s.wait = true; drawSheet(s); const r = await call({ action: 'report_done', id: v }); if (r.error) { s.wait = false; toast(words(r), true); return drawSheet(s); } over.reports = over.reports.filter((x) => x.id !== v); close(1); },
+    owner_done(v) { close(sheets.length, () => { tap({ action: 'job_close', ref: v, done: true }); toast('Marked complete'); }); },
+    owner_close(v) { ask({ title: 'Close this job', lead: 'For a job that won’t happen or was handled another way. It stops holding up anyone’s clock-out.', label: 'Why?', button: 'Close this job', send: (w) => close(sheets.length, () => { tap({ action: 'job_close', ref: v, reason: w }); toast('Closed'); }) }); },
+    fix(v) {
+      const p = O && O.team.find((x) => x.shift && x.shift.id === v), x = p ? p.shift : weekData && weekData.shifts && weekData.shifts.find((s) => s.id === v);
+      if (x) openSheet('fix', { id: x.id, person: p ? p.key : x.person, day: x.day, name: p ? p.name : x.name, in: toLocal(x.in), out: x.out ? toLocal(x.out) : '' });
+    },
+    async fix_save() { const s = topSheet(); s.wait = true; drawSheet(s); const r = await call({ action: 'shift_fix', person: s.person, id: s.id, day: s.day, in: fromLocal(s.in), out: fromLocal(s.out), reason: s.reason }); s.wait = false; if (r.error) { toast(words(r), true); return drawSheet(s); } close(1, () => { toast('Times fixed'); refresh(); loadWeek(); }); },
+    async csv(v) { const r = await call({ action: 'export', what: v, day: weekData.start }); if (r.error) return toast(words(r), true); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + r.csv], { type: 'text/csv' })); a.download = r.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); },
+    settings() { openSheet('settings', Object.assign({}, O && O.settings)); },
+    async settings_save() { const s = topSheet(); s.wait = true; drawSheet(s); const r = await call({ action: 'settings_save', venmo: s.venmo, cashapp: s.cashapp, paypal: s.paypal, zelle: s.zelle, reviewUrl: s.reviewUrl }); s.wait = false; if (r.error) { toast(words(r), true); return drawSheet(s); } over.settings = r.settings; close(1, () => { toast('Saved'); refresh(); }); },
+    person(v) { openSheet('person', { email: v }); },
+    add_person() { openSheet('add', { role: 'detailer' }); },
+    role(v) { const s = topSheet(); s.role = v; drawSheet(s); },
+    async invite() { const s = topSheet(); s.wait = true; drawSheet(s); const r = await host.api({ action: 'invite', name: s.name, email: s.email.trim(), role: s.role, detailerId: s.cal || undefined }); s.wait = false; if (r.error) { toast(words(r), true); return drawSheet(s); } team.people = r.people; close(1, () => { draw(); toast(r.emailed ? 'Invite sent to ' + first(s.name) : 'Added, but the email didn’t send. Send them ' + location.origin + '/admin', !r.emailed); }); },
+    team(v) {
+      const p = team.people.find((x) => x.email === topSheet().email), n = esc(first(p.name || p.email));
+      const run = async (s, back) => { const r = await host.api({ action: v, email: p.email }); if (r.error) { if (s) { s.wait = false; drawSheet(s); } return toast(words(r), true); } team.people = r.people; close(back, () => { draw(); toast(v === 'remove' ? n + ' is off the team' : v === 'reset' ? 'Code reset. They set it up again next time.' : r.emailed ? 'Invite sent again' : 'The email didn’t send.', v === 'resend' && !r.emailed); }); };
+      if (v === 'resend') return run(null, 1);
+      openSheet('sure', v === 'remove' ? { title: 'Remove ' + n + '?', text: 'They’re signed out right away. Their past hours and jobs stay.', button: 'Remove ' + n, yes: (s) => run(s, 2) } : { title: 'Reset ' + n + '’s code?', text: 'They’re signed out, and set up a new code the next time they sign in.', button: 'Reset the code', yes: (s) => run(s, 2) });
+    },
+    stuck() { openSheet('stuck'); },
+    stuck_again(k) { const q = stuck.find((x) => x.key === k); stuck = stuck.filter((x) => x !== q); delete q.no; q.tries = 0; q.first = 0; queue.push(q); idb.put(q); if (stuckNow().length) draw(); else close(1); send(); },
+    stuck_drop(k) { stuck = stuck.filter((x) => x.key !== k); idb.del(k); if (stuckNow().length) draw(); else close(1); },
+    sure_yes() { const s = topSheet(); s.wait = true; drawSheet(s); s.yes(s); },
+    install() { if (install) { install.prompt(); install.userChoice.then(() => { install = null; draw(); }); } },
+    sign_out() {
+      const n = mineNow().length;
+      openSheet('sure', { title: 'Sign out?', text: n ? plural(n, 'thing') + ' still waiting to send. ' + (n === 1 ? 'It stays' : 'They stay') + ' on this phone and will send the next time you sign in here.' : 'You’ll need your Google account and a 6-digit code to get back in.', button: 'Sign out', yes: async (s) => {
+        if (!await host.signOut()) { s.wait = false; drawSheet(s); return toast(WORDS.network, true); }
+        forget();
+      } });
+    }
+  };
+  document.addEventListener('click', (e) => {
+    const el = e.target.closest('[data-do]');
+    // A second tap that lands on whatever just took the first button's place isn't meant.
+    if (el && me && ACTIONS[el.dataset.do] && Date.now() - lastTap > 420) ACTIONS[el.dataset.do](el.dataset.v || '', el);
+  });
+  const typed = (e) => {
+    const n = e.target.dataset && e.target.dataset.in, s = topSheet();
+    if (!n || !s) return;
+    s[n] = e.target.value;
+    if (n === 'code') s.card = null;
+    if (n === 'cal' && s.kind === 'person') { host.api({ action: 'calendar', email: s.email, detailerId: s.cal }).then((r) => { if (r.error) return toast(words(r), true); team.people = r.people; draw(); toast('Calendar saved'); }); return; }
+    // Only what depends on the box is drawn again, never the box being typed in.
+    const b = SHEETS[s.kind].draw(s);
+    if (b) paint(s.node.children[2], b.act || '');
+    if (n === 'total') { $('split').textContent = explain(split(s)); s.node.querySelectorAll('.chips button').forEach((c) => { const x = split(s); c.setAttribute('aria-pressed', !!x && x.total === (job(s.ref).money.due || 0) + Number(c.dataset.v)); }); }
+    if (e.target.closest('.big')) fit(e.target);
+    s.node.children[1]._was = b ? b.body : '';
+  };
+  document.addEventListener('input', typed);
+  document.addEventListener('focusin', (e) => { if (e.target.id === 'f-total') setTimeout(() => e.target.select(), 0); });
+  document.addEventListener('keydown', (e) => {
+    if (!me) return;
+    if (e.key === 'Escape' && sheets.length) close(1);
+    if (e.key === 'Enter' && e.target.matches('.sheet input')) { e.preventDefault(); e.target.blur(); }
+  });
+  addEventListener('online', () => { if (me) { refresh(); send(); } });
+  addEventListener('hashchange', () => { if (me) draw(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && me) refresh(); });
+  // Lift the sheet above the phone's keyboard, so its button stays in reach.
+  if (window.visualViewport) {
+    const lift = () => { const v = visualViewport, k = v.scale > 1.05 ? 0 : Math.max(0, innerHeight - v.height - v.offsetTop); document.documentElement.style.setProperty('--kb', (k > 80 ? k : 0) + 'px'); };
+    visualViewport.addEventListener('resize', lift); visualViewport.addEventListener('scroll', lift);
+  }
+  // The screen stays on while a customer is scanning it.
+  let awake = null;
+  function stayOn(on) { if (!navigator.wakeLock || on === !!awake) return; if (on) { awake = navigator.wakeLock.request('screen').catch(() => (awake = null)); } else { Promise.resolve(awake).then((l) => { if (l) l.release(); }); awake = null; } }
+
+  let install = null;
+  addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); install = e; if (me) draw(); });
+
+  // ---- start -----------------------------------------------------------------
+  let timer = 0;
+  function start(who, h) {
+    me = who; host = h;
+    // Reloaded with a sheet open: that step in the history is an ordinary one now.
+    if (history.state && history.state.sheet) history.replaceState(null, '');
+    SHEETS.viewer = SHEETS.viewer || { draw: () => null };
+    if (!camera.isConnected) document.body.append(camera);
+    const old = recall();
+    if (old && old.me.email === me.email) { day = old.day; stale = false; } else { day = null; try { localStorage.removeItem(CACHE); } catch (e) { /* private mode */ } }
+    over = team = weekData = null; weekAt = '';
+    const want = location.hash.slice(1);
+    tab = want in TABS() ? want : Object.keys(TABS())[0];
+    idb.all().then((all) => { const have = new Set(queue.map((q) => q.key)); stuck = all.filter((q) => q.no); queue = all.filter((q) => !q.no && !have.has(q.key)).concat(queue).sort((a, b) => (a.key < b.key ? -1 : 1)); draw(); send(); });
+    draw(); refresh();
+    if (tab === 'week') loadWeek(today());
+    if (tab === 'settings') loadTeam();
+    clearInterval(timer);
+    let n = 0;
+    timer = setInterval(() => { tick(); if (++n % 12 === 0 && !document.hidden) refresh(); }, 5000);
+    if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('/admin-sw.js', { scope: '/admin' }).catch(() => {});
+  }
+  return { start, saved: () => { const x = recall(); return x && x.me; } };
+})();

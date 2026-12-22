@@ -1,0 +1,16 @@
+{
+  "_read_me": [
+    "The automatic email to someone who started a booking and left (netlify/functions/_followup.mjs). A change goes live on the next deploy; a mistake fails the build.",
+    "delayMinutes: how long after they leave it goes. Coming back to the form stops the clock; leaving again starts it over.",
+    "expireMinutes: an email still not sent this long after it was due is dropped, never sent late.",
+    "quietDays: at most one email per address in this many days, and none for this many days after that address books.",
+    "linkDays: how long the email's finish link works. The email says this number.",
+    "perIpPerDay: emails one visitor's connection can cause in a day. perDay: the most this site sends in a day, whoever asks."
+  ],
+  "delayMinutes": 5,
+  "expireMinutes": 60,
+  "quietDays": 30,
+  "linkDays": 14,
+  "perIpPerDay": 3,
+  "perDay": 20
+}

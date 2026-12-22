@@ -8,9 +8,11 @@
     "test": "cd web && npm test",
     "check:live": "node web/scripts/check-live.mjs",
     "gcal:token": "node web/scripts/gcal-token.mjs",
+    "drive:token": "node web/scripts/gcal-token.mjs --drive",
     "typecheck": "cd web && npm run typecheck"
   },
   "dependencies": {
+    "@netlify/blobs": "^11.1.15",
     "stripe": "^22.6.1"
   }
 }

@@ -22,14 +22,18 @@ var COMPONENTS = [
   /* ---- interior: full ---- */
   c("int-vac-deep", "Thorough vacuum of seats, carpet and trunk", "interior", 45, false),
   c("int-engrained", "Remove engrained particles", "interior", 40),
-  c("int-shampoo", "Shampoo scrub upholstery", "interior", 60),
+  c("int-shampoo", "Scrub upholstery", "interior", 60),
+  // No time of its own: it happens during the scrub (Elijah's list, December 22).
+  c("int-minor-stains", "Treat and reduce minor stains", "interior", 0),
   c("int-mats-dress", "Wash and dress floor mats", "interior", 20),
   c("int-leather", "Condition leather", "interior", 30),
   c("int-glass", "Clean glass", "interior", 15),
   c("int-jams", "Clean door jambs", "interior", 15),
-  c("int-crevice", "Brush detail every crack and crevice", "interior", 45),
+  c("int-crevice", "Brush detail crevices", "interior", 45),
   /* ---- interior: showroom ---- */
   c("int-steam-full", "Full upholstery and applicable trim steam treatment", "interior", 60),
+  // Part of the steam hour. Set-in stains are the Deep stain treatment extra.
+  c("int-light-extract", "Light stain extraction", "interior", 0),
   c("int-fiber-removal", "Individual removal of engrained fibers in upholstery", "interior", 90),
   c("int-mat-protect", "Floor mat water resistant protection", "interior", 20),
   c("int-trim-ceramic", "Full trim ceramic sealant coating and protection", "interior", 45),
@@ -56,6 +60,7 @@ var FULL_INT_IDS = [
   "int-vac-deep",
   "int-engrained",
   "int-shampoo",
+  "int-minor-stains",
   "int-mats-dress",
   "int-leather",
   "int-glass",
@@ -111,14 +116,14 @@ var PACKAGES = [
     name: "Full Interior",
     category: "interior",
     tagline: "A deep, top to bottom detail that makes it feel new again.",
-    note: "Everything in Basic, then the deep work: engrained particles pulled out of the carpet, upholstery shampooed and scrubbed, mats washed and dressed, leather conditioned, glass and door jambs cleaned, and every crack and crevice brush detailed. Stain reduction is part of it. It does NOT guarantee a stain comes out completely, steam sanitize the whole vehicle, or remove the seats to get underneath them. Most engrained fibers and pet hair come out at this level, but the truly stubborn ones woven deep into the carpet backing need the individual fiber lifting in Showroom Ready Restoration. Deep set stains want the Stain Treatment extra and lingering smells want the Ozone Odor Reset.",
-    notIncluded: ["Every set-in stain gone completely: some only fade", "Steam sanitizing the whole vehicle", "Taking the seats out to clean underneath"],
+    note: "Everything in Basic, then the deep work: engrained particles pulled out of the carpet, upholstery scrubbed, minor stains treated and reduced, mats washed and dressed, leather conditioned, glass and door jambs cleaned, and every crevice brush detailed. It does NOT guarantee a stain comes out completely, steam clean the whole vehicle, or remove the seats to get underneath them. Most engrained fibers and pet hair come out at this level, but the truly stubborn ones woven deep into the carpet backing need the individual fiber lifting in Showroom Ready Restoration. Deep set stains want the Stain Treatment extra and lingering smells want the Ozone Odor Reset.",
+    notIncluded: ["Every set-in stain gone completely: some only fade", "Steam cleaning the whole vehicle", "Taking the seats out to clean underneath"],
     tip: "Deep stains or smells? Add a Stain Treatment or the Ozone Odor Reset. The most stubborn pet hair needs Showroom Ready Restoration.",
     priceCents: 23500,
     durationMin: 240,
     componentIds: [...FULL_INT_IDS],
-    // "Most popular" moved to Full Interior + Steam, the lead offer (Elijah, November 12).
-    featured: false,
+    // "Most popular" is this one: it is what people book most (Elijah, December 22).
+    featured: true,
     sortOrder: 2
   },
   {
@@ -129,15 +134,17 @@ var PACKAGES = [
     slug: "full-steam-interior",
     name: "Full Interior + Steam",
     category: "interior",
-    tagline: "Our most popular detail: Full Interior with the whole cabin steam sanitized.",
-    note: "Everything in Full Interior, then the whole vehicle steamed: every safe surface sanitized and scrubbed with heat rather than chemicals, into the vents, seams and seat rails that no cloth reaches. The heat kills bacteria on contact and everything dries in minutes. It does NOT guarantee a stain comes out completely or repair damage. Deep set stains want the Stain Treatment extra and lingering smells want the Ozone Odor Reset.",
-    notIncluded: ["Every set-in stain gone completely: some only fade", "Repairing tears, burns or worn out material"],
-    tip: "Deep stains or smells? Add a Stain Treatment or the Ozone Odor Reset.",
+    tagline: "Full Interior with the whole cabin steam cleaned.",
+    note: "Everything in Full Interior, then the whole vehicle steamed: every safe surface steam cleaned and scrubbed with heat rather than chemicals, into the vents, seams and seat rails that no cloth reaches. Light stain extraction is included, for stains near the surface. The heat kills many of the bacteria it reaches and most surfaces dry quickly. It does NOT guarantee a stain comes out completely or repair damage. Set-in stains that have soaked into the padding want the Deep stain treatment extra, and lingering smells want the Ozone Odor Reset.",
+    notIncluded: ["Every stain gone completely: stains usually improve more than with Full Interior, but some still only fade", "Repairing tears, burns or worn out material"],
+    tip: "Deep stains or smells? Add the Deep stain treatment or the Ozone Odor Reset.",
     priceCents: 31500,
     // Steam counts as an hour on top of Full here (Elijah, November 12).
     durationMin: 300,
-    componentIds: [...FULL_INT_IDS, "int-steam-full"],
-    featured: true,
+    componentIds: [...FULL_INT_IDS, "int-steam-full", "int-light-extract"],
+    featured: false,
+    // Elijah, December 22.
+    tag: "Most thorough package",
     sortOrder: 3,
     supersetOf: "full-interior"
   },
@@ -147,7 +154,7 @@ var PACKAGES = [
     slug: "express-exterior",
     name: "Express Exterior",
     category: "exterior",
-    tagline: "A clean hand wash and dry to bring back the shine.",
+    tagline: "A quick hand wash and dry.",
     note: "A rinse, hubcaps scrubbed, a gentle hand wash and a towel dry, with the windows and mirrors cleaned. It takes the surface dirt off and it is quick. It does NOT decontaminate or clay the paint, dress the tires, touch the engine bay, or leave any protection behind. The paint will still feel rough to the touch afterwards, because a wash cannot remove what is bonded to it.",
     notIncluded: ["Decontaminating or claying the paint", "Tire dressing", "The engine bay", "Any lasting protection"],
     tip: "Paint still rough to the touch? A wash cannot remove what is bonded to it. Basic or Full can.",
@@ -177,7 +184,7 @@ var PACKAGES = [
     slug: "full-exterior",
     name: "Full Exterior",
     category: "exterior",
-    tagline: "Strips what a wash cannot reach, then protects the paint underneath. Decontaminated, clayed, engine bay cleaned and finished with a ceramic wax sealant.",
+    tagline: "A deeper clean for the paint, plus the engine bay. We finish with a ceramic wax sealant.",
     note: "Everything in Basic, then the paint is actually decontaminated: iron and fallout dissolved chemically, a clay towel to shear off what is left, hard water spotting treated, the engine bay cleaned and protected, and a ceramic wax sealant applied so water beads and dirt struggles to stick. It does NOT correct the paint. Swirl marks, scratches and etching stay exactly as they are, and the sealant goes on over the top of them. Removing those means machine polishing, which is Paint Correction and Protection.",
     notIncluded: ["Correcting swirl marks, scratches or etching"],
     tip: "Want those gone? That takes machine polishing, which is Paint Correction and Protection.",
@@ -205,7 +212,7 @@ var PACKAGES = [
     // Everything in Full Exterior, then a required correction or coating
     // tier on top. The base here is the Full Exterior work; the tier adds its
     // own price and hours. See CORRECTION_TIERS in ./addons.ts.
-    tagline: "Everything in Full Exterior, then the swirls come out and a real ceramic coating goes on. Pick how far to take it below.",
+    tagline: "Everything in Full Exterior, plus machine polishing and a ceramic coating.",
     note: "Everything in Full Exterior, then the paint is machine corrected and a durable ceramic coating goes on the paint, wheels, plastic trim and glass. How much correction depends on the tier you pick below. It does NOT repair physical damage. Dents, rock chips and any scratch deep enough to have gone through the clear coat cannot be polished out, because correction removes a little clear coat, it does not add any. We will tell you what will and will not come out before we start.",
     notIncluded: ["Repairing dents, rock chips or scratches through the clear coat"],
     tip: "We will tell you what will and will not come out before we start.",
@@ -215,7 +222,7 @@ var PACKAGES = [
     // Not taking these yet. Listed with a price and an explanation so people
     // can see it is coming and say they want it.
     comingSoon: true,
-    comingSoonNote: "We are building up to correction work. Register your interest and we will come to you first when it opens.",
+    comingSoonNote: "We don\u2019t offer this yet. Leave your details and we\u2019ll tell you first when we do.",
     schedulingDurationMin: 480,
     componentIds: [
       ...BASIC_EXT_IDS,
@@ -297,7 +304,7 @@ var ADDONS = [
     scope: "interior",
     icon: "droplet",
     description: "Two levels. Pick the one that matches what you are dealing with.",
-    note: "A stain is either sitting on the fibers or has soaked into them. Treatment breaks the bond so it can be agitated loose and wiped away, which deals with what is on the surface. The deep treatment goes further: heat and moisture draw what has soaked in back up out of the padding, and an extractor takes it away rather than pushing it deeper. That is why the deeper option costs more time, not just more product. How much of a stain lifts depends on what it is, how long it has set and the fabric, so we never promise it all comes out.",
+    note: "A stain is either sitting on the fibers or has soaked into them. Treatment breaks the bond so it can be agitated loose and wiped away, which deals with what is on the surface. The deep treatment goes further: heat and moisture draw what has soaked in back up out of the padding, and an extractor takes it away rather than pushing it deeper. That is why the deeper option costs more time, not just more product. Full Interior + Steam already includes light stain extraction; this is for the stains that need more than that. How much of a stain lifts depends on what it is, how long it has set and the fabric, so we never promise it all comes out.",
     tiers: [
       {
         id: "minor",
@@ -323,8 +330,8 @@ var ADDONS = [
     name: "Full Vehicle Steam Treatment",
     scope: "interior",
     icon: "steam",
-    description: "Every safe surface sanitized and scrubbed with a steamer.",
-    note: "Steam cleans with heat rather than chemicals. It softens grease and grime so it wipes off instead of being scrubbed at, gets into vents, seams and seat rails that no cloth reaches, and the heat kills bacteria on contact. Everything dries in minutes because there is very little water involved.",
+    description: "Every safe surface steam cleaned and scrubbed.",
+    note: "Steam cleans with heat rather than chemicals. It softens grease and grime so it wipes off instead of being scrubbed at, gets into vents, seams and seat rails that no cloth reaches, and the heat kills many of the bacteria it reaches. Most surfaces dry quickly because there is very little water involved.",
     // $80 with Full Interior (Full + Steam $305 at today's $225), $115 on any
     // other package (Elijah, November 13).
     tiers: [{ id: "std", label: "Full vehicle", priceCents: 11500, withPackage: { "full-interior": 8e3 }, durationMin: 90 }],
@@ -346,7 +353,7 @@ var ADDONS = [
     scope: "interior",
     icon: "restore",
     description: "Everything in Full, taken as far as an interior goes.",
-    note: "The whole cabin steamed and sanitized, engrained fibers lifted out individually rather than vacuumed at, floor mats given a water resistant treatment, and a ceramic coating on the trim and on the interior metal and paint so it stays this way. It does NOT repair damage: tears, burns, cracked trim and worn out material stay as they are. It makes everything that is there as good as it can get.",
+    note: "The whole cabin steam cleaned, engrained fibers lifted out individually rather than vacuumed at, floor mats given a water resistant treatment, and a ceramic coating on the trim and on the interior metal and paint so it stays this way. It does NOT repair damage: tears, burns, cracked trim and worn out material stay as they are. It makes everything that is there as good as it can get.",
     tiers: [
       {
         id: "std",
@@ -368,7 +375,7 @@ var ADDONS = [
     scope: "interior",
     icon: "molecule",
     description: "An ozone treatment for smells that linger, run after the source is cleaned.",
-    note: "A generator converts the oxygen in the air (O2) into ozone (O3). That extra atom is unstable, so it breaks away and oxidizes odor molecules, bacteria and smoke residue on contact. Because it works as a gas it reaches the vents, headliner and seat foam that wiping cannot. It then reverts to ordinary oxygen and leaves nothing behind. The vehicle is sealed while it runs and aired out afterwards. How much it helps depends on the smell and how long it has set in. It has to be paired with a stain treatment, or with a Full Interior or above, because ozone cannot remove what is still soaked into the fabric.",
+    note: "A generator converts the oxygen in the air (O2) into ozone (O3). That extra atom is unstable, so it breaks away and can oxidize odor molecules and smoke residue. Because it works as a gas it reaches the vents and headliner that wiping cannot. It then reverts to ordinary oxygen. The vehicle is closed up while it runs and aired out afterwards. Nobody is in the car while the ozone runs, and we air it out before you get back in. How much it helps depends on the smell and how long it has set in. It has to be paired with a stain treatment, or with a Full Interior or above, because ozone cannot remove what is still soaked into the fabric.",
     tiers: [{ id: "std", label: "Ozone treatment", priceCents: 5e3, durationMin: 60 }],
     // Ozone attacks what is left in the air and the plastics. Running it over
     // material that has not been extracted first mostly wastes the customer's
@@ -747,6 +754,61 @@ function componentsOf(pkg, catalog) {
   return pkg.componentIds.map((id) => catalog.components[id]).filter((c2) => c2 !== void 0);
 }
 
+// ../config/scheduling.json
+var scheduling_default = {
+  _read_me: [
+    "Scheduling numbers the booking form and the booking functions both read. A change goes live on the next deploy; a mistake fails the build instead of reaching customers.",
+    "minNoticeMinutes: the soonest a booking can start, counted from now (owner, November 10: an hour).",
+    "shortNoticeHours: a booking starting sooner than this is a request until a detailer accepts it, in the form, the emails and the calendar title.",
+    `arrivalWindowMinutes: how long after the start time we may arrive ("we arrive between 6 and 7pm"). A detailer's own arrivalWindow in DETAILERS overrides it for them.`,
+    "driveFallbackMinutes: the one-way drive allowed for when the drive could not be measured.",
+    "correctionWeekdays: the days paint correction may start, 0 Sunday to 6 Saturday.",
+    "bookAheadDays: how far ahead the form offers times. acceptAheadDays: how far ahead the server accepts one; keep it a little above bookAheadDays.",
+    'weekendDays: Friday to Sunday, 0 Sunday to 6 Saturday. On days only Elijah works these wait behind "See more times", and they are the days weekendFeeDollars applies to.',
+    "weekendFeeDollars: extra dollars for a start on one of weekendDays. 0 is off. On at $20 since December 22 (owner). It never stacks with the early or late fee: the customer pays the larger of the two. The rush fee is separate and still adds. Paint correction, which only starts on weekends, never pays it. The terms, the FAQ and the form's wording all read this number.",
+    "Moved here from code on November 14, 2026 (calendar fix 5), with no change in behaviour."
+  ],
+  minNoticeMinutes: 60,
+  shortNoticeHours: 24,
+  arrivalWindowMinutes: 60,
+  driveFallbackMinutes: 30,
+  correctionWeekdays: [0, 6],
+  weekendDays: [5, 6, 0],
+  weekendFeeDollars: 20,
+  bookAheadDays: 365,
+  acceptAheadDays: 400
+};
+
+// lib/availability/scheduling.ts
+function checkScheduling(input) {
+  const o = input ?? {};
+  const bad = (field, what) => {
+    throw new Error(`config/scheduling.json: ${field}: ${what}`);
+  };
+  const whole = (field, min, max) => {
+    const v = o[field];
+    return typeof v === "number" && Number.isInteger(v) && v >= min && v <= max ? v : bad(field, `must be a whole number from ${min} to ${max}`);
+  };
+  const dayList = (field) => {
+    const days = o[field];
+    return Array.isArray(days) && days.length && days.every((d) => Number.isInteger(d) && d >= 0 && d <= 6) ? [...new Set(days)].sort() : bad(field, "must be a list of days, 0 Sunday to 6 Saturday");
+  };
+  const s = {
+    minNoticeMinutes: whole("minNoticeMinutes", 0, 7 * 24 * 60),
+    shortNoticeHours: whole("shortNoticeHours", 0, 14 * 24),
+    arrivalWindowMinutes: whole("arrivalWindowMinutes", 0, 240),
+    driveFallbackMinutes: whole("driveFallbackMinutes", 0, 240),
+    correctionWeekdays: dayList("correctionWeekdays"),
+    weekendDays: dayList("weekendDays"),
+    weekendFeeDollars: whole("weekendFeeDollars", 0, 200),
+    bookAheadDays: whole("bookAheadDays", 1, 730),
+    acceptAheadDays: whole("acceptAheadDays", 1, 800)
+  };
+  if (s.acceptAheadDays < s.bookAheadDays) bad("acceptAheadDays", "must be at least bookAheadDays, or the server refuses times the form offers");
+  return s;
+}
+var SCHEDULING = checkScheduling(scheduling_default);
+
 // ../config/rush-fee.json
 var rush_fee_default = {
   _read_me: [
@@ -801,8 +863,9 @@ var DEFAULT_RULES = {
     // +20%
     priorityBp: 2e3,
     // +20%
-    maxTotalBp: 3e3
+    maxTotalBp: 3e3,
     // 20% each, +30% when both apply
+    weekendCents: SCHEDULING.weekendFeeDollars * 100
   },
   // The rush window now comes from config/rush-fee.json (pricing/rush.ts
   // rushWindow), per booking. This is that file's default, kept here so
@@ -813,8 +876,10 @@ var DEFAULT_RULES = {
   comboDiscountCents: 2500,
   // $25 for interior and exterior together
   comboPerVehicle: true,
-  additionalVehicleDiscountBp: 1e3,
-  // 10% off everything at 2+ vehicles
+  additionalVehicleDiscountBp: 2e3,
+  // 20% off each vehicle after the first, same visit
+  additionalVehicleSeparateVisitBp: 1e3,
+  // 10% when it needs its own visit
   addonRateCents: 5e3,
   // $50/hr
   addonMinHours: 1,
@@ -906,8 +971,15 @@ function computeTax(taxableBaseCents, zip, table, currentYear) {
 
 // lib/time/zone.ts
 var DAY_MS = 864e5;
+var formatters = /* @__PURE__ */ new Map();
+function zoneFormat(key, locale, opts) {
+  const id = `${key}|${opts.timeZone}`;
+  let f = formatters.get(id);
+  if (!f) formatters.set(id, f = new Intl.DateTimeFormat(locale, opts));
+  return f;
+}
 function zoneOffsetMs(utcMs, timeZone) {
-  const dtf = new Intl.DateTimeFormat("en-US", {
+  const dtf = zoneFormat("offset", "en-US", {
     timeZone,
     hour12: false,
     year: "numeric",
@@ -944,7 +1016,7 @@ function zonedToUtc(y, mo, d, h, mi, s, timeZone) {
   return guess - Math.min(off2, off3);
 }
 function localParts(ms, timeZone) {
-  const dtf = new Intl.DateTimeFormat("en-CA", {
+  const dtf = zoneFormat("parts", "en-CA", {
     timeZone,
     year: "numeric",
     month: "2-digit",
@@ -962,11 +1034,14 @@ function localTimeOnDay(dayStartMs, daysAhead, minutesOfDay2, timeZone) {
   return zonedToUtc(y, mo, d, 0, minutesOfDay2, 0, timeZone);
 }
 function localWeekday(ms, timeZone) {
-  const name = new Intl.DateTimeFormat("en-US", { timeZone, weekday: "short" }).format(new Date(ms));
+  const name = zoneFormat("weekday", "en-US", { timeZone, weekday: "short" }).format(new Date(ms));
   return ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(name);
 }
 
 // lib/pricing/surcharge.ts
+function isWeekendStart(slotMs, correction) {
+  return !correction && SCHEDULING.weekendDays.includes(localWeekday(slotMs, "America/New_York"));
+}
 function computeSurcharge(ctx, r) {
   const isEarlyOrLate = !ctx.timeOfDayWaived && (ctx.startMinutesLocal < r.earlyBeforeMinutes || ctx.startMinutesLocal >= r.lateFromMinutes);
   const fromCalendar = typeof ctx.blockFeeBp === "number" && ctx.blockFeeBp >= 0;
@@ -979,6 +1054,13 @@ function computeSurcharge(ctx, r) {
 }
 function applySurchargeCents(baseCents, appliedBp) {
   return Math.round(baseCents * appliedBp / 1e4);
+}
+function surchargeCharge(baseCents, ctx, r) {
+  const bd = computeSurcharge(ctx, r);
+  const cents = applySurchargeCents(baseCents, bd.appliedBp);
+  if (!ctx.weekend || !r.weekendCents || baseCents <= 0) return { cents, weekend: false, bd };
+  const withWeekend = applySurchargeCents(baseCents, bd.priorityBp) + r.weekendCents;
+  return withWeekend > cents ? { cents: withWeekend, weekend: true, bd } : { cents, weekend: false, bd };
 }
 function slotNeedsPriority(slotMs, nowMs, r, timeZone = "America/New_York") {
   if (!Number.isFinite(slotMs) || !Number.isFinite(nowMs)) return false;
@@ -1080,55 +1162,6 @@ function rushWindow(b, nowMs, s = RUSH_SETTINGS, timeZone = "America/New_York") 
   const rule = rushRuleFor(b, nowMs, s, timeZone);
   return { minLeadDays: rule ? rule.rushDays : s.defaultRushDays };
 }
-
-// ../config/scheduling.json
-var scheduling_default = {
-  _read_me: [
-    "Scheduling numbers the booking form and the booking functions both read. A change goes live on the next deploy; a mistake fails the build instead of reaching customers.",
-    "minNoticeMinutes: the soonest a booking can start, counted from now (owner, November 10: an hour).",
-    "shortNoticeHours: a booking starting sooner than this is a request until a detailer accepts it, in the form, the emails and the calendar title.",
-    `arrivalWindowMinutes: how long after the start time we may arrive ("we arrive between 6 and 7pm"). A detailer's own arrivalWindow in DETAILERS overrides it for them.`,
-    "driveFallbackMinutes: the one-way drive allowed for when the drive could not be measured.",
-    "correctionWeekdays: the days paint correction may start, 0 Sunday to 6 Saturday.",
-    "bookAheadDays: how far ahead the form offers times. acceptAheadDays: how far ahead the server accepts one; keep it a little above bookAheadDays.",
-    "Moved here from code on November 14, 2026 (calendar fix 5), with no change in behaviour."
-  ],
-  minNoticeMinutes: 60,
-  shortNoticeHours: 24,
-  arrivalWindowMinutes: 60,
-  driveFallbackMinutes: 30,
-  correctionWeekdays: [0, 6],
-  bookAheadDays: 365,
-  acceptAheadDays: 400
-};
-
-// lib/availability/scheduling.ts
-function checkScheduling(input) {
-  const o = input ?? {};
-  const bad = (field, what) => {
-    throw new Error(`config/scheduling.json: ${field}: ${what}`);
-  };
-  const whole = (field, min, max) => {
-    const v = o[field];
-    return typeof v === "number" && Number.isInteger(v) && v >= min && v <= max ? v : bad(field, `must be a whole number from ${min} to ${max}`);
-  };
-  const days = o["correctionWeekdays"];
-  if (!Array.isArray(days) || !days.length || days.some((d) => !Number.isInteger(d) || d < 0 || d > 6)) {
-    bad("correctionWeekdays", "must be a list of days, 0 Sunday to 6 Saturday");
-  }
-  const s = {
-    minNoticeMinutes: whole("minNoticeMinutes", 0, 7 * 24 * 60),
-    shortNoticeHours: whole("shortNoticeHours", 0, 14 * 24),
-    arrivalWindowMinutes: whole("arrivalWindowMinutes", 0, 240),
-    driveFallbackMinutes: whole("driveFallbackMinutes", 0, 240),
-    correctionWeekdays: [...new Set(days)].sort(),
-    bookAheadDays: whole("bookAheadDays", 1, 730),
-    acceptAheadDays: whole("acceptAheadDays", 1, 800)
-  };
-  if (s.acceptAheadDays < s.bookAheadDays) bad("acceptAheadDays", "must be at least bookAheadDays, or the server refuses times the form offers");
-  return s;
-}
-var SCHEDULING = checkScheduling(scheduling_default);
 
 // lib/availability/slots.ts
 var ZONE = "America/New_York";
@@ -1288,7 +1321,7 @@ function matchesPreferred(ms, wanted, timeZone) {
   return list.includes(mins);
 }
 function localMinutesOfDay(ms, timeZone = "America/New_York") {
-  const parts = new Intl.DateTimeFormat("en-US", {
+  const parts = zoneFormat("minutes", "en-US", {
     timeZone,
     hour: "2-digit",
     minute: "2-digit",
@@ -1543,6 +1576,9 @@ function mileageFeeCents(oneWayMinutes, r) {
 }
 
 // lib/pricing/quote.ts
+function weekendLabel(priorityBp) {
+  return priorityBp > 0 ? "Rush (" + priorityBp / 100 + "%) and weekend fee" : "Weekend fee, Friday to Sunday";
+}
 function surchargeLabel(bd, startMinutesLocal) {
   const pct = " (" + bd.appliedBp / 100 + "%)";
   const hour = startMinutesLocal !== void 0 && startMinutesLocal < 12 * 60 ? "early start" : "late start";
@@ -1624,49 +1660,46 @@ function quote(cart, r, taxTable = SEED_TAX_TABLE, year = (/* @__PURE__ */ new D
     lines.push(...vLines);
   });
   const serviceListCents = lines.reduce((s, l) => s + l.amountCents, 0);
+  const listOf = (vi) => lines.reduce((s, l) => l.vehicleIndex === vi ? s + l.amountCents : s, 0);
+  const vehicleList = cart.vehicles.map((_, vi) => listOf(vi));
+  const percentOf = (cents, bp) => Math.max(0, Math.round(cents * bp / 1e4));
   const promoLookup = cart.promoCode ? findPromo(cart.promoCode, { serviceCents: serviceListCents }) : { promo: null, rejected: null };
-  const takePercent = (bp, kind, label) => {
-    if (bp <= 0 || serviceListCents <= 0) return 0;
-    const cents = Math.round(serviceListCents * bp / 1e4);
-    if (cents <= 0) return 0;
-    lines.push({ kind, label, vehicleIndex: null, amountCents: -cents, durationMin: 0 });
+  const discount = (kind, label, cents) => {
+    if (cents > 0) lines.push({ kind, label, vehicleIndex: null, amountCents: -cents, durationMin: 0 });
     return cents;
   };
-  const multiVehicleDiscountCents = cart.vehicles.length > 1 ? takePercent(
-    r.additionalVehicleDiscountBp,
-    "additional_vehicle_discount",
-    cart.vehicles.length + " vehicles, " + r.additionalVehicleDiscountBp / 100 + "% off"
-  ) : 0;
   const promoBp = promoLookup.promo?.percentBp ?? 0;
+  const extraBp = (cart.visits ?? 1) > 1 ? r.additionalVehicleSeparateVisitBp : r.additionalVehicleDiscountBp;
+  const codeOnExtras = promoBp > extraBp;
+  let multiVehicleDiscountCents = 0;
+  if (!codeOnExtras) {
+    vehicleList.forEach((cents, vi) => {
+      if (vi > 0) {
+        multiVehicleDiscountCents += discount(
+          "additional_vehicle_discount",
+          "Vehicle " + (vi + 1) + ", " + extraBp / 100 + "% off",
+          percentOf(cents, extraBp)
+        );
+      }
+    });
+  }
   let promoDiscountCents2 = 0;
-  if (promoLookup.promo && promoBp > 0) {
-    promoDiscountCents2 = takePercent(promoBp, "promo_discount", promoLookup.promo.label);
-  } else if (promoLookup.promo) {
-    promoDiscountCents2 = promoDiscountCents(promoLookup.promo, serviceListCents);
-    if (promoDiscountCents2 > 0) {
-      lines.push({
-        kind: "promo_discount",
-        label: promoLookup.promo.label,
-        vehicleIndex: null,
-        amountCents: -promoDiscountCents2,
-        durationMin: 0
-      });
-    }
+  if (promoLookup.promo) {
+    const firstOnly = vehicleList.length > 1 && !codeOnExtras;
+    const worth = promoBp > 0 ? (codeOnExtras ? vehicleList : vehicleList.slice(0, 1)).reduce((s, cents) => s + percentOf(cents, promoBp), 0) : promoDiscountCents(promoLookup.promo, vehicleList[0] ?? 0);
+    promoDiscountCents2 = discount("promo_discount", promoLookup.promo.label + (firstOnly ? " (vehicle 1)" : ""), worth);
   }
   const payInFullSavingsCents = serviceListCents > 0 ? Math.round(serviceListCents * r.payInFullDiscountBp / 1e4) : 0;
-  const payInFullDiscountCents = cart.payInFull ? takePercent(
-    r.payInFullDiscountBp,
-    "pay_in_full_discount",
-    "Paid in full, " + r.payInFullDiscountBp / 100 + "% off"
-  ) : 0;
+  const payInFullDiscountCents = cart.payInFull ? discount("pay_in_full_discount", "Paid in full, " + r.payInFullDiscountBp / 100 + "% off", payInFullSavingsCents) : 0;
   const serviceSubtotalCents = lines.reduce((s, l) => s + l.amountCents, 0);
   const serviceDurationMin = lines.reduce((s, l) => s + l.durationMin, 0);
-  const bd = cart.surchargeContext ? computeSurcharge(cart.surchargeContext, r.surcharge) : { timeOfDayBp: 0, priorityBp: 0, appliedBp: 0, capped: false };
-  const surchargeCents = applySurchargeCents(serviceSubtotalCents, bd.appliedBp);
+  const fee = cart.surchargeContext ? surchargeCharge(serviceSubtotalCents, cart.surchargeContext, r.surcharge) : { cents: 0, weekend: false, bd: { timeOfDayBp: 0, priorityBp: 0, appliedBp: 0, capped: false } };
+  const bd = fee.bd;
+  const surchargeCents = fee.cents;
   if (surchargeCents > 0) {
     lines.push({
       kind: "surcharge",
-      label: surchargeLabel(bd, cart.surchargeContext?.startMinutesLocal),
+      label: fee.weekend ? weekendLabel(bd.priorityBp) : surchargeLabel(bd, cart.surchargeContext?.startMinutesLocal),
       vehicleIndex: null,
       amountCents: surchargeCents,
       durationMin: 0
@@ -1698,7 +1731,7 @@ function quote(cart, r, taxTable = SEED_TAX_TABLE, year = (/* @__PURE__ */ new D
     });
   }
   const totalCents = taxableBase + t.taxCents;
-  const grossBeforeMultiCents = multiVehicleDiscountCents > 0 ? quote(cart, { ...r, additionalVehicleDiscountBp: 0 }, taxTable, year).totalCents : totalCents;
+  const grossBeforeMultiCents = multiVehicleDiscountCents > 0 ? quote(cart, { ...r, additionalVehicleDiscountBp: 0, additionalVehicleSeparateVisitBp: 0 }, taxTable, year).totalCents : totalCents;
   const depositCents = Math.round(totalCents * r.depositBp / 1e4);
   return {
     promoCode: promoLookup.promo ? promoLookup.promo.code : null,
@@ -1707,7 +1740,7 @@ function quote(cart, r, taxTable = SEED_TAX_TABLE, year = (/* @__PURE__ */ new D
     lines,
     serviceSubtotalCents,
     surchargeCents,
-    surchargeBp: bd.appliedBp,
+    surchargeBp: fee.weekend ? bd.priorityBp : bd.appliedBp,
     surchargeCapped: bd.capped,
     travelCents,
     travelIsEstimate,
@@ -1813,6 +1846,11 @@ function normalisePhone(raw) {
 }
 var EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 var ADVICE_HOLD_MIN = 240;
+var ADVICE_NEXT = "We\u2019re looking forward to your detail. We\u2019ll give you an on-site inspection to see what your vehicle needs, and you can go forward or not, depending on what you think is the best fit for you and your family.";
+var ADVICE_DECLINE = "If you decide not to, you only pay the travel fee, plus tax.";
+function adviceNext(travel) {
+  return travel.measured && travel.travelCents === 0 ? ADVICE_NEXT : `${ADVICE_NEXT} ${ADVICE_DECLINE}`;
+}
 function validateWire(body, opts) {
   const fail = (error, message) => ({ ok: false, error, message });
   if (!isObj(body)) return fail("bad_body", "The request was not understood.");
@@ -2052,7 +2090,10 @@ var LEGAL = {
    * terms describe taking a card again, and the privacy policy names two
    * more processors.
    */
-  termsEffective: "2026-11-25",
+  termsEffective: "2026-12-22",
+  // 2026-12-22: section 7 says what we mean by steam clean or sanitize, and what we don't promise.
+  // 2026-12-22: section 5 says charging a cancellation fee is our choice, may wait for the next booking, and is let go if there is none.
+  // 2026-12-22: section 3 says when a start costs more, with the $20 Friday to Sunday fee.
   // 2026-11-25: gift cards last 5 years from purchase (the date is printed on the card), not "never expire".
   // 2026-11-23: section 4 has the gift card rules while gift cards are sold online (giftCardSales).
   // 2026-11-14: section 11 describes the text program for the toll-free number verification.
@@ -2073,7 +2114,8 @@ var LEGAL = {
   // not exist, and the record of what was agreed names the terms' date.
   // 2026-11-11 (later): A/B tests (config/experiments.json) remember which
   // version a visitor saw and send it with a booking. Same day, nothing live.
-  privacyEffective: "2026-11-27"
+  privacyEffective: "2026-12-22"
+  // 2026-12-21: name and email are asked at the start of booking, and an unfinished booking gets one email to the customer (checkoutFollowUp).
   // 2026-11-25: Amazon Pay named while it is offered for gift cards.
   // 2026-11-23: Stripe for gift cards, and what a gift card purchase collects (giftCardSales).
   // 2026-11-14: opt-in data "will not be shared with any third parties or affiliates" (no carve-out), and a text messaging provider in the list.
@@ -3573,15 +3615,13 @@ function planMirror(sources, master, s = MASTER_CALENDAR, idFor) {
 // ../config/business.json
 var business_default = {
   _read_me: [
-    "The business's phone number and opening hours. A mistake in this file fails the build.",
+    "The business's phone number and the count of cars detailed. A mistake in this file fails the build.",
     "phone: today's number, the one every page in the repo is written with. To use a different number, set BUSINESS_PHONE in Netlify (10 US digits, any format) and redeploy: the build swaps it into every published page and script, and the booking emails read the same variable. Leave this value alone unless the pages are rewritten with a new number.",
-    'hours: opens and closes as 24-hour times ("24:00" is midnight), the same every day. The pages say them in words ("6 AM to midnight") and the hidden business data for Google carries them as written here.'
+    'No opening hours: every page says "7 days a week" and nothing more (Elijah, December 22). The times a customer can book come from the calendar.',
+    `carsDetailed: how many cars we've detailed, rounded down. The Meet the Team page says it with a plus ("100+ cars detailed"). The five-star review count beside it comes from data/reviews.json.`
   ],
   phone: "(513) 279-2915",
-  hours: {
-    opens: "06:00",
-    closes: "24:00"
-  }
+  carsDetailed: 100
 };
 
 // lib/site/business.ts
@@ -3624,22 +3664,6 @@ function phoneTrace(text, p) {
   const m = text.match(new RegExp(`(?<!\\d)(?:1\\D{0,2})?(?:${a}\\D{0,7})?${b}\\D{0,2}${c2}(?!\\d)`));
   return m ? m[0] : null;
 }
-var HHMM = /^([01]\d|2[0-4]):([0-5]\d)$/;
-function hourWords(t) {
-  const m = HHMM.exec(t);
-  if (!m) throw new Error(`config/business.json hours: "${t}" is not a 24-hour time like 06:00`);
-  const h = Number(m[1]);
-  const min = m[2];
-  if (h === 24 || h === 0 && min === "00") return "midnight";
-  if (h === 12 && min === "00") return "noon";
-  const h12 = h % 12 === 0 ? 12 : h % 12;
-  return `${h12}${min === "00" ? "" : ":" + min} ${h < 12 ? "AM" : "PM"}`;
-}
-var HOURS = { opens: String(business_default.hours?.opens), closes: String(business_default.hours?.closes) };
-function hoursText(h = HOURS) {
-  return `${hourWords(h.opens)} to ${hourWords(h.closes)}`;
-}
-hoursText();
 
 // ../config/booking-page.json
 var booking_page_default = {
@@ -3701,6 +3725,147 @@ function parseArrival(search) {
     if (v !== null && arrivalValueOk(k, v)) return { kind: k, id: v };
   }
   return null;
+}
+
+// ../config/followup.json
+var followup_default = {
+  _read_me: [
+    "The automatic email to someone who started a booking and left (netlify/functions/_followup.mjs). A change goes live on the next deploy; a mistake fails the build.",
+    "delayMinutes: how long after they leave it goes. Coming back to the form stops the clock; leaving again starts it over.",
+    "expireMinutes: an email still not sent this long after it was due is dropped, never sent late.",
+    "quietDays: at most one email per address in this many days, and none for this many days after that address books.",
+    "linkDays: how long the email's finish link works. The email says this number.",
+    "perIpPerDay: emails one visitor's connection can cause in a day. perDay: the most this site sends in a day, whoever asks."
+  ],
+  delayMinutes: 5,
+  expireMinutes: 60,
+  quietDays: 30,
+  linkDays: 14,
+  perIpPerDay: 3,
+  perDay: 20
+};
+
+// lib/booking/quoteLink.ts
+var QUOTE_VERSION = 1;
+var QUOTE_TTL_HOURS = 24;
+function toBase64Url(bytes) {
+  let bin = "";
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+function fromBase64Url(text) {
+  const padded = text.replace(/-/g, "+").replace(/_/g, "/");
+  const bin = atob(padded + "=".repeat((4 - padded.length % 4) % 4));
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+var QUOTE_NOTE_MAX = 500;
+var QUOTE_LABEL_MAX = 60;
+function encodeQuote(payload) {
+  const trimmed = {
+    ...payload,
+    ...Array.isArray(payload.vs) ? { vs: payload.vs.map((v) => v && v.l ? { ...v, l: v.l.slice(0, QUOTE_LABEL_MAX) } : v) } : {},
+    ...typeof payload.nt === "string" ? { nt: payload.nt.slice(0, QUOTE_NOTE_MAX) } : {}
+  };
+  const json = JSON.stringify(trimmed);
+  return toBase64Url(new TextEncoder().encode(json));
+}
+var ttlHours = (payload) => typeof payload.h === "number" && payload.h > 0 ? payload.h : QUOTE_TTL_HOURS;
+function decodeQuote(text, nowMs = Date.now()) {
+  if (!text) return { ok: false, reason: "empty" };
+  let payload;
+  try {
+    payload = JSON.parse(new TextDecoder().decode(fromBase64Url(text)));
+  } catch {
+    return { ok: false, reason: "This link is damaged. Ask us to send a fresh one." };
+  }
+  if (!payload || typeof payload !== "object" || !Array.isArray(payload.vs)) {
+    return { ok: false, reason: "This link is damaged. Ask us to send a fresh one." };
+  }
+  if (payload.v !== QUOTE_VERSION) {
+    return { ok: false, reason: "This link is from an older version of our booking page. Ask us for a new one." };
+  }
+  if (typeof payload.ts !== "number" || !Number.isFinite(payload.ts)) {
+    return { ok: false, reason: "This link is damaged. Ask us to send a fresh one." };
+  }
+  const ageHours = (nowMs - payload.ts * 1e3) / 36e5;
+  if (ageHours < -2) {
+    return { ok: false, reason: "This link is not valid yet. Check your device's clock." };
+  }
+  if (ageHours > ttlHours(payload)) {
+    return {
+      ok: false,
+      ageHours,
+      reason: `This quote was put together ${Math.round(ageHours / 24) || 1} day${ageHours > 48 ? "s" : ""} ago and has expired. Prices and times move, so ask us for a fresh one.`
+    };
+  }
+  return { ok: true, payload, ageHours };
+}
+function quoteUrl(payload, base = "https://513autoclean.com/") {
+  return `${base.replace(/#.*$/, "")}#q=${encodeQuote(payload)}`;
+}
+
+// lib/booking/followup.ts
+function readFollowup(from) {
+  const n = (field) => {
+    const v = from[field];
+    if (typeof v !== "number" || !Number.isInteger(v) || v < 1) {
+      throw new Error(`config/followup.json: ${field}: must be a whole number, 1 or more`);
+    }
+    return v;
+  };
+  return {
+    delayMinutes: n("delayMinutes"),
+    expireMinutes: n("expireMinutes"),
+    quietDays: n("quietDays"),
+    linkDays: n("linkDays"),
+    perIpPerDay: n("perIpPerDay"),
+    perDay: n("perDay")
+  };
+}
+var FOLLOWUP = readFollowup(followup_default);
+function greetingName(typed) {
+  const first = String(typed ?? "").trim().split(/\s+/)[0] ?? "";
+  return new RegExp("^\\p{L}[\\p{L}\\p{M}'\\u2019-]{0,19}$", "u").test(first) ? first : "";
+}
+function finishLink(resume, { email, name, site, nowMs = Date.now() }) {
+  const plain = { url: `${site}/book`, packageName: "" };
+  const frag = /#q=([A-Za-z0-9_-]+)$/.exec(String(resume ?? "").slice(0, 8e3));
+  const got = frag ? decodeQuote(frag[1], nowMs) : null;
+  if (!got?.ok || !got.payload) return plain;
+  const p = got.payload;
+  const vs = [];
+  for (const v of p.vs.slice(0, 6)) {
+    if (!v || typeof v !== "object") continue;
+    const ids = (Array.isArray(v.p) ? v.p : []).filter((id) => typeof id === "string" && findPackage(id)).slice(0, 4);
+    if (!ids.length) continue;
+    const addons = (Array.isArray(v.a) ? v.a : []).filter((a) => Array.isArray(a) && findAddon(a[0])?.tiers.some((t) => t.id === a[1])).map((a) => [a[0], a[1]]).slice(0, 20);
+    vs.push({
+      ...typeof v.z === "string" && vehicleSize(v.z) ? { z: v.z } : {},
+      ...v.i === "interior" || v.i === "exterior" || v.i === "both" ? { i: v.i } : {},
+      p: ids,
+      ...addons.length ? { a: addons } : {},
+      ...typeof v.c === "string" && findCorrectionTier(v.c) ? { c: v.c } : {},
+      ...typeof v.t === "string" && findCoatingTerm(v.t) ? { t: v.t } : {},
+      ...v.g ? { g: 1 } : {}
+    });
+  }
+  const first = vs[0]?.p?.[0];
+  if (!first) return plain;
+  const promo = typeof p.pc === "string" ? findPromo(p.pc).promo : null;
+  return {
+    url: quoteUrl({
+      v: p.v,
+      ts: Math.floor(nowMs / 1e3),
+      h: FOLLOWUP.linkDays * 24,
+      vs,
+      ct: [name, "", email],
+      ...typeof p.sl === "number" && p.sl > nowMs ? { sl: Math.round(p.sl) } : {},
+      ...promo ? { pc: promo.code } : {}
+    }, `${site}/book`),
+    packageName: findPackage(first).name
+  };
 }
 
 // lib/travel/zipGeo.ts
@@ -3879,6 +4044,7 @@ function priceFromWire(wire, opts = {}) {
     surchargeContext: wire.slot ? {
       startMinutesLocal: localMinutesOfDay(wire.slot),
       priorityBooking: priority,
+      weekend: isWeekendStart(wire.slot, vehicles.some((v) => "correction" in v)),
       ...opts.timeOfDayWaived ? { timeOfDayWaived: true } : {},
       ...typeof opts.blockFeeBp === "number" ? { blockFeeBp: opts.blockFeeBp } : {}
     } : null,
@@ -3896,6 +4062,7 @@ function priceFromWire(wire, opts = {}) {
     oneWayMinutes: cart.oneWayMinutes,
     priority,
     travelSource: opts.measuredOneWayMinutes != null ? "routes" : cart.oneWayMinutes != null ? "estimate" : "none",
+    travelCents: q.travelCents,
     promoCode: q.promoCode,
     promoDiscountCents: q.promoDiscountCents,
     lines: q.lines.map((l) => ({ label: l.label, amountCents: l.amountCents })),
@@ -3921,7 +4088,9 @@ function wireNeeds(wire) {
 }
 export {
   ADDONS,
+  ADVICE_DECLINE,
   ADVICE_HOLD_MIN,
+  ADVICE_NEXT,
   ARRIVAL_WINDOW_MIN,
   BOOK_INTENTS,
   BOOK_LINK_PARAMS,
@@ -3934,8 +4103,8 @@ export {
   CORRECTION_TIERS,
   DEFAULT_RULES,
   DRAFT_KEEP_DAYS,
+  FOLLOWUP,
   GIFT_CARDS,
-  HOURS,
   JOBS_SYNC_DETAILER,
   JOBS_SYNC_OFFICE,
   JOBS_SYNC_SKIP_TITLE,
@@ -3951,6 +4120,7 @@ export {
   VEHICLE_SIZES,
   addonIcon,
   addonsFor,
+  adviceNext,
   arrivalQuery,
   blockFeeAt,
   businessPhone,
@@ -3972,9 +4142,10 @@ export {
   expiresOn,
   findAddon,
   findPackage,
+  finishLink,
   giftCardProblems,
   giftOffer,
-  hoursText,
+  greetingName,
   isCancelledCopy,
   isJob,
   isLive,

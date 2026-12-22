@@ -12,6 +12,8 @@ export interface Scheduling {
   arrivalWindowMinutes: number;
   driveFallbackMinutes: number;
   correctionWeekdays: number[];
+  weekendDays: number[];
+  weekendFeeDollars: number;
   bookAheadDays: number;
   acceptAheadDays: number;
 }
@@ -27,16 +29,20 @@ export function checkScheduling(input: unknown): Scheduling {
       ? v
       : bad(field, `must be a whole number from ${min} to ${max}`);
   };
-  const days = o["correctionWeekdays"];
-  if (!Array.isArray(days) || !days.length || days.some((d) => !Number.isInteger(d) || d < 0 || d > 6)) {
-    bad("correctionWeekdays", "must be a list of days, 0 Sunday to 6 Saturday");
-  }
+  const dayList = (field: string): number[] => {
+    const days = o[field];
+    return Array.isArray(days) && days.length && days.every((d) => Number.isInteger(d) && d >= 0 && d <= 6)
+      ? [...new Set(days as number[])].sort()
+      : bad(field, "must be a list of days, 0 Sunday to 6 Saturday");
+  };
   const s: Scheduling = {
     minNoticeMinutes: whole("minNoticeMinutes", 0, 7 * 24 * 60),
     shortNoticeHours: whole("shortNoticeHours", 0, 14 * 24),
     arrivalWindowMinutes: whole("arrivalWindowMinutes", 0, 240),
     driveFallbackMinutes: whole("driveFallbackMinutes", 0, 240),
-    correctionWeekdays: [...new Set(days as number[])].sort(),
+    correctionWeekdays: dayList("correctionWeekdays"),
+    weekendDays: dayList("weekendDays"),
+    weekendFeeDollars: whole("weekendFeeDollars", 0, 200),
     bookAheadDays: whole("bookAheadDays", 1, 730),
     acceptAheadDays: whole("acceptAheadDays", 1, 800),
   };

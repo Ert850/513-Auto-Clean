@@ -31,7 +31,7 @@ import {
 import { componentsOf } from "./catalog/types.js";
 import { DEFAULT_RULES } from "./pricing/rules.js";
 import { SEED_TAX_TABLE } from "./pricing/tax.js";
-import { minutesOfDay, slotNeedsPriority } from "./pricing/surcharge.js";
+import { isWeekendStart, minutesOfDay, slotNeedsPriority } from "./pricing/surcharge.js";
 import { rushWindow } from "./pricing/rush.js";
 import { localMinutesOfDay } from "./availability/slots.js";
 import { estimateOneWayMinutes } from "./travel/zipRanges.js";
@@ -78,6 +78,8 @@ export interface PricedCart {
   oneWayMinutes: number | null;
   /** "routes" when measured from the address, "estimate" when from ZIP bands. */
   travelSource: "routes" | "estimate" | "none";
+  /** Travel alone, before sales tax. */
+  travelCents: number;
   /** Derived from the slot on the server. The browser's flag is ignored. */
   priority: boolean;
   /** The code that survived server side lookup. Null when none did. */
@@ -179,6 +181,7 @@ export function priceFromWire(wire: WireCart, opts: PriceOptions = {}): PricedCa
     // word of the request. Without a slot there is no window to be inside.
     surchargeContext: wire.slot
       ? { startMinutesLocal: localMinutesOfDay(wire.slot), priorityBooking: priority,
+          weekend: isWeekendStart(wire.slot, vehicles.some((v) => "correction" in v)),
           ...(opts.timeOfDayWaived ? { timeOfDayWaived: true } : {}),
           ...(typeof opts.blockFeeBp === "number" ? { blockFeeBp: opts.blockFeeBp } : {}) }
       : null,
@@ -203,6 +206,7 @@ export function priceFromWire(wire: WireCart, opts: PriceOptions = {}): PricedCa
         : cart.oneWayMinutes != null
           ? "estimate"
           : "none",
+    travelCents: q.travelCents,
     promoCode: q.promoCode,
     promoDiscountCents: q.promoDiscountCents,
     lines: q.lines.map((l) => ({ label: l.label, amountCents: l.amountCents })),
@@ -213,7 +217,7 @@ export function priceFromWire(wire: WireCart, opts: PriceOptions = {}): PricedCa
 import { addonIcon } from "./catalog/icons.js";
 
 export { MAX_ONE_WAY_MINUTES } from "./travel/zipRanges.js";
-export { validateWire, driveTooFar, ADVICE_HOLD_MIN } from "./pricing/wire.js";
+export { validateWire, driveTooFar, ADVICE_HOLD_MIN, ADVICE_NEXT, ADVICE_DECLINE, adviceNext } from "./pricing/wire.js";
 export { MAX_BOOKING_CENTS } from "./pricing/rules.js";
 export { LEGAL, longDate } from "./site/legal.js";
 export { legalFingerprint } from "./site/legalFingerprint.js";
@@ -254,7 +258,7 @@ export { LONG_JOB_STARTS, multiDayEvents } from "./availability/multiDay.js";
 export { checkRange, slotStillFree } from "./availability/stillFree.js";
 export { SCHEDULING } from "./availability/scheduling.js";
 export { MASTER_CALENDAR, checkMasterCalendar, masterCopy, masterTitle, masterDescription, cancelledPatch, isCancelledCopy, sameCopy, planMirror, keyOf, splitSourceId, sourceIdOf, colorFor, notAJob, isJob, titleDetailer, copyPatch, JOBS_SYNC_SKIP_TITLE, JOBS_SYNC_OFFICE, JOBS_SYNC_DETAILER, CANCELLED_PREFIX } from "./availability/masterCalendar.js";
-export { HOURS, REPO_PHONE, businessPhone, hoursText, parsePhone, phoneTrace, swapPhone } from "./site/business.js";
+export { REPO_PHONE, businessPhone, parsePhone, phoneTrace, swapPhone } from "./site/business.js";
 export { estimateOneWayMinutes } from "./travel/zipRanges.js";
 
 export {
@@ -277,6 +281,7 @@ export {
   vehicleSize,
 };
 export { BOOK_LINK_PARAMS, BOOK_INTENTS, arrivalQuery, parseArrival } from "./booking/bookLinks.js";
+export { FOLLOWUP, finishLink, greetingName } from "./booking/followup.js";
 export { zipGeo } from "./travel/zipGeo.js";
 export { cincinnatiDay, CHECKOUT_METHODS, coverTable, coverage, dollarsToCents, expiresOn, giftCardProblems, giftOffer, GIFT_CARDS, maxTaxRateBp, saleEndedNext, saleOn, salePriceCents, SIZE_WORDS } from "./catalog/giftCards.js";
 export { VEHICLE_SIZES } from "./catalog/seed.js";

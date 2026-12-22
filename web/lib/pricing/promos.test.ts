@@ -117,26 +117,6 @@ describe("promo codes inside a quote", () => {
     expect(line!.label).toContain("LIKENEW");
   });
 
-  it("stacks under the multi-vehicle discount rather than replacing it", () => {
-    const two = {
-      vehicles: [
-        { label: "A", packages: [FULL_INT], addons: [] },
-        { label: "B", packages: [FULL_INT], addons: [] },
-      ],
-    };
-    const plain = quote(cart(two), R);
-    const promo = quote(cart({ ...two, promoCode: "LIKENEW" }), R);
-
-    expect(plain.multiVehicleDiscountCents).toBeGreaterThan(0);
-    // Adding a code does not shrink the vehicle discount, because they are
-    // not applied one after the other any more.
-    expect(promo.multiVehicleDiscountCents).toBe(plain.multiVehicleDiscountCents);
-    // 10% of the LIST price, the same base the vehicle discount used.
-    const list = 2 * 21500;
-    expect(promo.promoDiscountCents).toBe(Math.round(list * 0.1));
-    expect(promo.multiVehicleDiscountCents).toBe(Math.round(list * 0.1));
-  });
-
   it("every rate comes off the same base, so paying in full is worth the same either way", () => {
     const both = quote(cart({ promoCode: "LIKENEW", payInFull: true }), R);
     const promoOnly = quote(cart({ promoCode: "LIKENEW" }), R);
@@ -202,77 +182,41 @@ describe("every code in the table", () => {
   });
 });
 
-describe("discounts stack, and in the right order", () => {
-  const two = (code?: string) =>
-    quote(
-      cart({
-        vehicles: [
-          { label: "Car one", packages: [FULL_INT], addons: [] },
-          { label: "Car two", packages: [FULL_INT], addons: [] },
-        ],
-        ...(code ? { promoCode: code } : {}),
-      }),
-      R,
-    );
+describe("a code and the extra-vehicle rate: per vehicle, the bigger one, never both (owner, December 21)", () => {
+  const BIG = { label: "Car one", packages: [FULL_INT], addons: [] }; // $215
+  const minus = (over: Record<string, unknown>) => {
+    const q = quote(cart({ vehicles: [BIG, BIG], ...over }), R);
+    return { q, off: q.lines.filter((l) => l.amountCents < 0).map((l) => [l.label, l.amountCents]) };
+  };
 
-  it("a promo code and the multi-vehicle discount both apply", () => {
-    const plain = two();
-    const coded = two("LIKENEW");
-
-    // Both figures are non-zero on the same quote. Whichever one had been
-    // swallowed, this is the test that would have said so.
-    expect(coded.multiVehicleDiscountCents).toBeGreaterThan(0);
-    expect(coded.promoDiscountCents).toBeGreaterThan(0);
-    expect(coded.multiVehicleDiscountCents).toBe(plain.multiVehicleDiscountCents);
-    expect(coded.totalCents).toBeLessThan(plain.totalCents);
+  it("a 10% code: vehicle 1 takes the code, vehicle 2 its 20%", () => {
+    const { q, off } = minus({ promoCode: "LIKENEW" });
+    expect(off).toEqual([["Vehicle 2, 20% off", -4300], ["LIKENEW, 10% off (vehicle 1)", -2150]]);
+    expect(q.serviceSubtotalCents).toBe(43000 - 4300 - 2150);
   });
 
-  it("adds the rates rather than compounding them: 10 + 10 + 5 is 25% off", () => {
-    // The whole point. Three discounts off one base, so the figures on screen
-    // add up to the total and the headline percentages are the real ones.
-    // Compounded they would be 0.9 x 0.9 x 0.95, which is 23.05% and not what
-    // anybody was promised.
-    const list = 2 * 21500;
-    const q = quote(
-      cart({
-        vehicles: [
-          { label: "Car one", packages: [FULL_INT], addons: [] },
-          { label: "Car two", packages: [FULL_INT], addons: [] },
-        ],
-        promoCode: "LIKENEW",
-        payInFull: true,
-      }),
-      R,
-    );
-
-    expect(q.multiVehicleDiscountCents).toBe(Math.round(list * 0.1));
-    expect(q.promoDiscountCents).toBe(Math.round(list * 0.1));
-    expect(q.payInFullDiscountCents).toBe(Math.round(list * 0.05));
-    expect(q.serviceSubtotalCents).toBe(Math.round(list * 0.75));
-
-    // And every one of them is its own line, because a customer given three
-    // discounts should be able to count three discounts.
-    const kinds = q.lines.filter((l) => l.amountCents < 0).map((l) => l.kind);
-    expect(kinds).toContain("additional_vehicle_discount");
-    expect(kinds).toContain("promo_discount");
-    expect(kinds).toContain("pay_in_full_discount");
+  it("a 25% code beats 20%, so it takes both vehicles and the 20% none", () => {
+    const { q, off } = minus({ promoCode: "FRIANDFAM" });
+    expect(off).toEqual([["FRIANDFAM, 25% off", -10750]]);
+    expect(q.multiVehicleDiscountCents).toBe(0);
   });
 
-  it("stacks with the friends and family rate too, at 10 + 25 + 5", () => {
-    const list = 2 * 21500;
-    const q = quote(
-      cart({
-        vehicles: [
-          { label: "Car one", packages: [FULL_INT], addons: [] },
-          { label: "Car two", packages: [FULL_INT], addons: [] },
-        ],
-        promoCode: "FRIANDFAM",
-        payInFull: true,
-      }),
-      R,
-    );
-    expect(q.promoDiscountCents).toBe(Math.round(list * 0.25));
-    expect(q.serviceSubtotalCents).toBe(Math.round(list * 0.6));
+  it("separate visits: 10% each way, and a 10% code is not added to it", () => {
+    expect(minus({ visits: 2, promoCode: "LIKENEW" }).off).toEqual([["Vehicle 2, 10% off", -2150], ["LIKENEW, 10% off (vehicle 1)", -2150]]);
+  });
+
+  it("no code can take more than the better of the two off either vehicle", () => {
+    for (const p of PROMOS.filter((x) => x.active)) for (const visits of [1, 2]) {
+      const { q } = minus({ promoCode: p.code, visits });
+      const best = Math.max(p.percentBp ?? 0, visits > 1 ? 1000 : 2000);
+      expect(q.multiVehicleDiscountCents + q.promoDiscountCents, p.code).toBeLessThanOrEqual(Math.round((21500 * ((p.percentBp ?? 10_000) + best)) / 10_000));
+    }
+  });
+
+  it("paying in full comes off on top, from the same list price", () => {
+    const { q } = minus({ promoCode: "LIKENEW", payInFull: true });
+    expect(q.payInFullDiscountCents).toBe(2150);
+    expect(q.serviceSubtotalCents).toBe(43000 - 4300 - 2150 - 2150);
   });
 
   it("stacks on top of a premium time surcharge without eating it", () => {

@@ -77,7 +77,9 @@ const cities = loadLocations().filter(live);
 
 for (const p of pages) {
   const url = `${SITE}/${p.slug}`;
-  const ctaAttrs = p.book?.package ? ` data-book-package="${esc(p.book.package)}"` : p.book?.intent ? ` data-book-intent="${esc(p.book.intent)}"` : "";
+  // data-book-general: these say Book Now, so they only suggest this page's
+  // service; anything the visitor already chose stays (js/funnel.js applyIntent).
+  const ctaAttrs = p.book?.package ? ` data-book-package="${esc(p.book.package)}" data-book-general` : p.book?.intent ? ` data-book-intent="${esc(p.book.intent)}" data-book-general` : "";
   // The hero carousel holds every before/after of the page: the chosen first
   // pair, then the service's other pairs (they had their own row until the
   // carousel, November 15).
@@ -94,7 +96,7 @@ ${p.packages.map((id) => {
   const k = findPackage(id);
   const parts = componentsOf(k, SEED_CATALOG).map((c) => c.name);
   return `      <article class="svp-level${k.featured ? " featured" : ""}">
-        ${k.featured ? '<span class="svc-tag">Most Popular</span>' : ""}<h3>${esc(k.name)}</h3>
+        ${k.featured || k.tag ? `<span class="svc-tag">${k.featured ? "Most Popular" : esc(k.tag)}</span>` : ""}<h3>${esc(k.name)}</h3>
         <p class="svp-price"><b>from ${money(k.priceCents)}</b> <span>${hrs(k.durationMin)}</span></p>
         <p class="svp-tag">${esc(k.tagline)}</p>
         <ul>${parts.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>

@@ -1,5 +1,5 @@
 /**
- * The business's phone number and hours, from config/business.json.
+ * The business's phone number, from config/business.json.
  *
  * The phone: the repo's pages, scripts and legal text are written with
  * today's number (config/business.json "phone"). A new number for texting
@@ -77,32 +77,3 @@ export function phoneTrace(text: string, p: Phone): string | null {
   const m = text.match(new RegExp(`(?<!\\d)(?:1\\D{0,2})?(?:${a}\\D{0,7})?${b}\\D{0,2}${c}(?!\\d)`));
   return m ? m[0] : null;
 }
-
-/* ---------------- hours ---------------- */
-
-export interface Hours {
-  opens: string;
-  closes: string;
-}
-
-const HHMM = /^([01]\d|2[0-4]):([0-5]\d)$/;
-
-function hourWords(t: string): string {
-  const m = HHMM.exec(t);
-  if (!m) throw new Error(`config/business.json hours: "${t}" is not a 24-hour time like 06:00`);
-  const h = Number(m[1]);
-  const min = m[2]!;
-  if (h === 24 || (h === 0 && min === "00")) return "midnight";
-  if (h === 12 && min === "00") return "noon";
-  const h12 = h % 12 === 0 ? 12 : h % 12;
-  return `${h12}${min === "00" ? "" : ":" + min} ${h < 12 ? "AM" : "PM"}`;
-}
-
-export const HOURS: Hours = { opens: String(raw.hours?.opens), closes: String(raw.hours?.closes) };
-
-/** "6 AM to midnight" */
-export function hoursText(h: Hours = HOURS): string {
-  return `${hourWords(h.opens)} to ${hourWords(h.closes)}`;
-}
-// Checked on load, so a mistake fails the build.
-hoursText();

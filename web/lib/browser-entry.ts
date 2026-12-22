@@ -51,7 +51,8 @@ import {
   computeSlots,
   localMinutesOfDay,
 } from "./availability/slots.js";
-import { addWeeks, buildWeek, daySuggestions, dayOpenShare, lastRowForSlots, stretchStarts, timelineRange, recommendBestDays, TIME_RECOMMENDATION_RULES, weekStartOf, weekFromToday } from "./availability/week.js";
+import { addWeeks, buildWeek, daySuggestions, dayOpenShare, lastRowForSlots, stretchStarts, timelineRange, TIME_RECOMMENDATION_RULES, weekStartOf, weekFromToday } from "./availability/week.js";
+import { DAY_PARTS, nextOpening, partOf, pickerDays } from "./availability/dayParts.js";
 import { coldPause, parseGridpoint, WEATHER_RULES, weatherVerdict } from "./availability/weather.js";
 import { assignStarts, canDo, parseDetailers, waivesFeeAt } from "./availability/crew.js";
 import { componentsOf } from "./catalog/types.js";
@@ -62,8 +63,10 @@ import { DEFAULT_RULES } from "./pricing/rules.js";
 import {
   computeSurcharge,
   earliestBookableDate,
+  isWeekendStart,
   minutesOfDay,
   slotNeedsPriority,
+  surchargeCharge,
 } from "./pricing/surcharge.js";
 import { quote } from "./pricing/quote.js";
 import { discountKinds, barLabel, savingSummary } from "./pricing/savings.js";
@@ -93,7 +96,7 @@ import { recommendAddons } from "./catalog/recommend.js";
 import { ZIP_GEO, zipGeo } from "./travel/zipGeo.js";
 // How long a "help me decide" visit holds. The funnel fits slots to it and
 // the confirmation function ends the calendar event with it. One definition.
-import { ADVICE_HOLD_MIN } from "./pricing/wire.js";
+import { ADVICE_HOLD_MIN, adviceNext } from "./pricing/wire.js";
 import {
   MAX_ONE_WAY_MINUTES,
   estimateOneWayMinutes,
@@ -162,7 +165,6 @@ const api = {
   dayOpenShare,
   stretchStarts,
   timelineRange,
-  recommendBestDays,
   daySuggestions,
   TIME_RECOMMENDATION_RULES,
   lastRowForSlots,
@@ -190,6 +192,7 @@ const api = {
   ZIP_GEO,
   MAX_ONE_WAY_MINUTES,
   ADVICE_HOLD_MIN,
+  adviceNext,
   zipGeo,
   estimateOneWayMinutes,
   lookupZip,
@@ -200,6 +203,12 @@ const api = {
   minutesOfDay,
   earliestBookableDate,
   slotNeedsPriority,
+  isWeekendStart,
+  surchargeCharge,
+  DAY_PARTS,
+  nextOpening,
+  partOf,
+  pickerDays,
   rushWindow,
   BOOK_LINK_PARAMS,
   BOOK_INTENTS,

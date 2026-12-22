@@ -72,6 +72,25 @@ describe("validation pass 4 (November 16)", () => {
     expect(stillFreeJob({ cart, priced, kind: "booking", measuredMin: null }).serviceMin).toBe(priced.serviceDurationMin);
   });
 
+  it("Help me decide says no costs only the travel fee, unless the measured drive is free", async () => {
+    const { ADVICE_NEXT, ADVICE_DECLINE } = await import("./server-entry.js");
+    const only: WireCart = { ...cart, vehicles: [] };
+    const send = (measured: number | null) => {
+      const p = priceFromWire(only, { nowMs: NOW, ...(measured === null ? {} : { measuredOneWayMinutes: measured }) });
+      return { p, body: text(customerEmail({ contact: { name: "Ada" }, when: "Sunday", priced: p, kind: "advice", slot: SLOT, cart: only, detailer: null, measured, textsOk: true }).html as string) };
+    };
+    const far = send(45);
+    expect(far.p.travelCents).toBeGreaterThan(0);
+    // No package, so nothing but travel (and its sales tax) can be in the total.
+    expect(far.p.lines.map((l) => l.label.replace(/^.*(travel|sales tax).*$/i, "$1").toLowerCase()).sort()).toEqual(["sales tax", "travel"]);
+    expect(far.body).toContain(`${ADVICE_NEXT} ${ADVICE_DECLINE}`);
+    expect(send(null).body).toContain(ADVICE_DECLINE);
+    const near = send(3);
+    expect(near.p.travelCents).toBe(0);
+    expect(near.body).toContain(ADVICE_NEXT);
+    expect(near.body).not.toContain(ADVICE_DECLINE);
+  });
+
   it("tells Elijah when a vehicle with nothing chosen was left out, in the subject and the body", async () => {
     const { ownerEmail } = await load();
     const base = { contact: { name: "Ada", phone: "+15135551212", email: "a@example.com" }, when: "Sunday", priced, kind: "booking", cart: { ...cart, kind: "booking" }, detailer: null, asked: "", notes: "" };

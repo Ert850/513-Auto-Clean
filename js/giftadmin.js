@@ -12,6 +12,14 @@
   var current = null;
   var armed = null;
   try { localStorage.removeItem('ac-gift-admin-key'); } catch (e) { /* private mode */ }
+  // An owner signed in to the team app needs no key.
+  fetch('/api/admin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"action":"me"}' })
+    .then(function (r) { return r.json(); })
+    .then(function (j) {
+      if (!j.me || j.me.role !== 'owner') return;
+      $('gcaKeyField').hidden = true; keyIn.required = false; $('gcaBack').hidden = false; msg.textContent = '';
+      if (codeIn.value) { current = null; call({ action: 'lookup' }); } // scanned before the sign-in was known
+    }).catch(function () { /* the key still works */ });
 
   function dollars(c) { return '$' + (c % 100 ? (c / 100).toFixed(2) : String(c / 100)); }
   function longDate(iso) { return new Date(iso + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' }); }
@@ -21,7 +29,7 @@
     return Array.prototype.map.call(a, function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
   }
   var WORDS = {
-    wrong_key: 'That key isn’t right.',
+    wrong_key: 'That key isn’t right. Or sign in to the team app as an owner, and this page needs no key.',
     not_found: 'No card with that code. A card bought in the last minute can take a minute to show up.',
     bad_code: 'That doesn’t look like a card code (513 and twelve letters or numbers) or a Stripe payment id (pi_...).',
     too_much: 'That’s more than is left on the card.',
@@ -110,7 +118,7 @@
     try { history.replaceState(null, '', location.pathname); } catch (e) { /* harmless */ }
     codeIn.value = c;
     codeIn.dispatchEvent(new Event('input'));
-    if (keyIn.value) { current = null; call({ action: 'lookup' }); return; }
+    if (keyIn.value || !keyIn.required) { current = null; call({ action: 'lookup' }); return; }
     msg.textContent = 'Card scanned. Enter your key and tap Look up.';
     keyIn.focus();
     lookUpWhenFilled(c);
