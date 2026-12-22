@@ -5684,8 +5684,7 @@
       ? '<li><b>A call before we set off</b>, if anything changes. You said no to texts, so we email or call.</li>'
       : texts
         ? '<li><b>A reminder before the day</b>, and a text when we are on the way.</li>'
-        : '<li><b>A text before we set off</b>, with an ETA. We send that one by hand, so if you need to ' +
-          'move anything, replying to it reaches a person.</li>');
+        : '<li><b>We\u2019ll text you when we\u2019re on the way.</b> Just reply if you need anything.</li>');
 
     if (state.advice && state.slot) {
       out.push('<li><b>Pay when it is done</b>, by ' + IN_PERSON + ', for whatever we agreed to do. ' +
@@ -5941,8 +5940,7 @@
               (state.slot && !isInquiry() && shortNotice(state.slot)
                 // Owner, November 10: an hour's notice is fine, as long as
                 // nobody thinks a short-notice time is settled before we say so.
-                ? 'This is short notice, so it is a request until a detailer accepts it. ' +
-                  'We reply as fast as we can, and nothing is charged either way.'
+                ? 'This is short notice, so we need to check first. We\u2019ll get back to you as fast as we can.'
                 : P.isLive('liveCalendar') && state.slot && !isInquiry()
                 ? 'You\u2019re good to go.'
                 : isInquiry()
@@ -7658,10 +7656,9 @@
               '</b>' : '') + '. There is no total yet, because we have not recommended anything yet. ' +
             'We will do that with you before we start, and nothing is charged until you have agreed to it.'
           : shortNotice(state.slot)
-          ? 'We have your short-notice request for <b>' +
+          ? 'We got your request for <b>' +
               longWhen(state.slot) +
-              '</b>. It is not confirmed until we reply, which depends on whether a detailer can take it. ' +
-              'We will be in touch as fast as we can. Your total is <b>' + $(quote.totalCents) + '</b>' + travelWord(quote) + '.'
+              '</b>. It\u2019s not confirmed yet. We\u2019ll let you know as fast as we can. Your total is <b>' + $(quote.totalCents) + '</b>' + travelWord(quote) + '.'
           : state.unconfirmed
           // The calendar could not be confirmed (validation cycle 1, November
           // 16): the title says "Request sent", so the body says request too.

@@ -29,7 +29,6 @@ import {
   SEED_CATALOG,
   componentsOf,
   findPackage,
-  MAX_ONE_WAY_MINUTES,
   packagesFor,
   unavailableReason,
   BOOK_INTENTS,
@@ -446,8 +445,7 @@ for (const f of PAGES) fs.writeFileSync(path.join(root, f), pages[f]);
   }
   // [file, pattern (a group around each number), the numbers in order, matches expected]
   const STAMPS = [
-    ["service-area.html", /(first )\d+( minutes are free)/g, [R.mileage.freeMinutes], 1],
-    ["service-area.html", /(travel up to <b>)\d+( hours each way)/g, [MAX_ONE_WAY_MINUTES / 60], 1],
+    ["service-area.html", /(first )\d+( minutes of driving are free)/g, [R.mileage.freeMinutes], 1],
     ["terms.html", /(first )\d+( minutes of drive time are free)/g, [R.mileage.freeMinutes], 1],
     ["terms.html", /([Mm]ore than )\d+( hours notice)/g, [R.refundFullWindowHours], 2],
     ["terms.html", /(Inside )\d+( hours the day is half committed and hard to refill; inside )\d+( hours it is gone)/g,

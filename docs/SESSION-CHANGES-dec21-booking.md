@@ -89,3 +89,5 @@ Asked by Elijah (owner) on December 21. Preview first; he approves the merge.
 - **Not changed:** the "no good location" help, and "Flexible on the time?", which customers can still reach.
 - **The hero lines changed while the headline test runs (to December 24).** Every version of the test shows the same new lines.
 - **To test:** the home hero, the Book Now section, the offers banner and the Exterior tab at 375 and 1440; in the form, two vehicles on the Time step.
+- **Contact and Range & Travel** use his shorter lines. The page no longer says "12 hours each way", so that stamp is gone; the form's own limit (`MAX_ONE_WAY_MINUTES`) is unchanged.
+- **End of booking:** shorter lines for a short-notice request (before and after sending) and for the text on the way. The "Help me decide" line stays until he has seen where it shows.
