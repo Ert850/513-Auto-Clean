@@ -9,11 +9,12 @@ import { routeBookLinks } from "../../scripts/book-links.mjs";
 
 const root = path.resolve(__dirname, "../../..");
 const cfg = JSON.parse(fs.readFileSync(path.join(root, "config/home-services.json"), "utf8"));
+const season = JSON.parse(fs.readFileSync(path.join(root, "config/season.json"), "utf8"));
 const home = fs.readFileSync(path.join(root, "index.html"), "utf8");
 type Button = { label: string; image?: string; split?: string[]; book: { intent?: string; interest?: string } };
 /** The buttons on the page now: exterior ones are out while showExterior is false. */
 const isExterior = (b: Button) => b.book.intent === "exterior" || b.book.interest === "showroom-exterior";
-const shown: Button[] = cfg.buttons.filter((b: Button) => cfg.showExterior || !isExterior(b));
+const shown: Button[] = cfg.buttons.filter((b: Button) => season.showExterior || !isExterior(b));
 const region = home.slice(home.indexOf("<!-- HOME:SERVICES:START -->"), home.indexOf("<!-- HOME:SERVICES:END -->"));
 
 describe("the service buttons", () => {
@@ -32,7 +33,7 @@ describe("the service buttons", () => {
     for (const t of tags) expect(t).toContain('href="book.html"');
     const routed = routeBookLinks(region).html;
     expect(routed).toContain('href="/book?intent=interior"');
-    if (cfg.showExterior) expect(routed).toContain('href="/book?interest=showroom-exterior"');
+    if (season.showExterior) expect(routed).toContain('href="/book?interest=showroom-exterior"');
   });
 });
 
@@ -61,7 +62,7 @@ describe("showExterior, the home page's exterior switch (Elijah, December 22)", 
   fs.mkdirSync(path.join(tmp, "images")); // render-site only checks that a photo exists
   for (const f of fs.readdirSync(path.join(root, "images"))) fs.writeFileSync(path.join(tmp, "images", f), "");
   const render = (showExterior: boolean, env: Record<string, string> = { CONTEXT: "production" }) => {
-    fs.writeFileSync(path.join(tmp, "config/home-services.json"), JSON.stringify({ ...cfg, showExterior }));
+    fs.writeFileSync(path.join(tmp, "config/season.json"), JSON.stringify({ ...season, showExterior }));
     execFileSync(process.execPath, [path.join(tmp, "web/scripts/render-site.mjs")], { stdio: "pipe", env: { ...process.env, PREVIEW_BUILD: "", ...env } });
     return Object.fromEntries(["index.html", "services.html", "faq.html", "booking.html"].map((f) => [f, fs.readFileSync(path.join(tmp, f), "utf8")]));
   };
@@ -80,7 +81,9 @@ describe("showExterior, the home page's exterior switch (Elijah, December 22)", 
   });
   it("on: everything is back, and off again gives the same page", () => {
     const text = body(on["index.html"]!);
-    for (const w of ["Register interest", "Book Full Exterior", 'data-panel="exterior"', "together?", "Paint Correction + Ceramic Coatings"]) expect(text, w).toContain(w);
+    for (const w of ["Book Full Exterior", 'data-panel="exterior"', "together?"]) expect(text, w).toContain(w);
+    // Not ready to sell: it shows in neither position (owner, December 22).
+    for (const h of [on, off]) for (const f of Object.keys(h)) expect(body(h[f]!), f).not.toMatch(/Register interest|Paint Correction and Protection|Paint Correction \+|coming soon/i);
     // The headlight pair is back. The two pairs only an area page uses stay out ("mainGallery": false).
     expect(text).toMatch(/id="baGrid" data-skip="muddy-back-floor rusty-wheel"/);
     expect(text.match(/See all add-ons/g)).toHaveLength(1);
@@ -92,10 +95,11 @@ describe("showExterior, the home page's exterior switch (Elijah, December 22)", 
     const drafts = fs.readdirSync(path.join(root, "config/services")).map((f) => JSON.parse(fs.readFileSync(path.join(root, "config/services", f), "utf8"))).filter((s) => s.status === "draft");
     for (const d of drafts) expect(cards(off["index.html"]!)).not.toContain(`${d.slug}.html`);
   });
-  it("changes only the home page, and not what search engines read there", () => {
-    for (const f of ["services.html", "faq.html", "booking.html"]) expect(on[f], f).toBe(off[f]);
+  it("changes every page that lists services, and what search engines read there", () => {
+    expect(on["services.html"]).toContain("Full Exterior");
+    expect(body(off["services.html"]!).replace(/<!-- EXTERIOR:START -->[\s\S]*?<!-- EXTERIOR:END -->/g, "").replace(/<!--[\s\S]*?-->/g, "")).not.toMatch(/Full Exterior|Basic Exterior|Express Exterior/);
     const head = (h: string) => h.slice(0, h.indexOf("</head>"));
-    expect(head(on["index.html"]!)).toBe(head(off["index.html"]!));
-    expect(head(off["index.html"]!)).toContain('"name": "Full Exterior"');
+    expect(head(on["index.html"]!)).toContain('"name": "Full Exterior"');
+    expect(head(off["index.html"]!)).not.toContain("Exterior\"");
   });
 });

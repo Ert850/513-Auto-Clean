@@ -1,6 +1,7 @@
 {
   "_read_me": "Service page (draft, December 22). The price and time come from the catalog. One before/after so far; publish needs 2+.",
   "status": "draft",
+  "season": "exterior",
   "slug": "headlight-restoration-cincinnati",
   "name": "Headlight Restoration",
   "explains": { "addon": "headlight", "link": "How headlight restoration works" },

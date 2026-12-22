@@ -334,7 +334,7 @@ export function ownerEmail({ contact, when, priced, kind, cart, detailer, asked,
     // Elijah's inbox preview (November 13): price, job, date and time, place.
     html: ((title, inner) => SHELL(title, inner, [
       kind === "advice" ? "Help me decide" : $(priced?.totalCents ?? 0),
-      (cart?.vehicles ?? []).flatMap((v) => (v.packageIds ?? []).map((id) => findPackage(id)?.name)).filter(Boolean).join(" + ") ||
+      jobNames(cart).join(" + ") ||
         (kind === "advice" ? "package to work out" : ""),
       when || (asked ? `asked for ${asked}` : "no time yet"),
       [a.city, a.zip].filter(Boolean).join(" "),
@@ -453,6 +453,13 @@ export function eventDescription({ contact, cart, priced, extras, payInFull, kin
   return lines.join("\n");
 }
 
+/** What was booked, by name. A vehicle in for glass alone has no package, so its extras name it. */
+function jobNames(cart) {
+  return (cart?.vehicles ?? []).flatMap((v) => (v.packageIds?.length
+    ? v.packageIds.map((id) => findPackage(id)?.name)
+    : (v.addons ?? []).map((a) => findAddon(a.addonId)?.name))).filter(Boolean);
+}
+
 /** The event title (read by JobsSync too: "Kris:" names the detailer). */
 export function eventTitle({ kind, slotMs, nowMs, detailer, names, contactName }) {
   return (kind === "booking" && slotMs - nowMs < SHORT_NOTICE_MS ? "SHORT NOTICE, accept or decline: " : "") +
@@ -470,9 +477,7 @@ export function eventTitle({ kind, slotMs, nowMs, detailer, names, contactName }
  * so the job is counted once (jobs-sync-contract.test.ts).
  */
 export function bookingEvents({ contact, cart, priced, extras, payInFull, kind, detailer, nowMs, measuredMin }) {
-  const names = (cart.vehicles ?? [])
-    .flatMap((v) => (v.packageIds ?? []).map((id) => findPackage(id)?.name))
-    .filter(Boolean);
+  const names = jobNames(cart);
   /*
    * A "help me decide" visit has no package, so it has no duration, and
    * `?? 120` did not save it: zero is not null, so the event would have ended

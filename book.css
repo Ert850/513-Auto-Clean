@@ -289,7 +289,11 @@ body.bk-open { overflow: hidden; }
 .bk-dp-q { margin: 0 0 .5rem; font-size: 1rem; }
 .bk-dp-days + .bk-dp-q { margin-top: 1.1rem; }
 .bk-dp-days { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5rem; }
-.bk-dp-parts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
+.bk-dp-times { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+.bk-dp-times.rest { grid-template-columns: repeat(auto-fill, minmax(6.4rem, 1fr)); margin-top: .5rem; }
+.bk-dp-times:not(.rest) .bk-dp-b b { font-size: 1.1rem; }
+.bk-dp-open { display: inline-flex; align-items: center; gap: .3rem; min-height: 44px; margin-top: .3rem; padding: 0; border: 0; background: none; font: inherit; font-size: .9rem; font-weight: 700; color: var(--red); cursor: pointer; }
+.bk-dp-open svg { width: 16px; height: 16px; transform: rotate(90deg); }
 .bk-dp-b {
   min-height: 56px; padding: .45rem .3rem; font: inherit; text-align: center; cursor: pointer; color: var(--text);
   background: var(--paper-2); border: 1.5px solid var(--line); border-radius: var(--r-md);
@@ -776,16 +780,9 @@ button.bk-tl-s {
   cursor: pointer; text-decoration: underline; text-underline-offset: 3px;
 }
 @media (hover: hover) { .bk-addveh:hover { color: var(--red-deep); } }
-/* The review's last line: another vehicle, as one slim light card, quieter
-   than Confirm in the bar below it. */
-.bk-morevehs {
-  display: flex; flex-wrap: wrap; align-items: center; gap: .3rem 1rem;
-  margin: 1.1rem 0 0; padding: .6rem .9rem;
-  background: var(--paper-2); border: 1.5px solid var(--line); border-radius: var(--r-md);
-}
-.bk-morevehs-l { flex: 1; min-width: 14rem; margin: 0; font-size: .86rem; line-height: 1.5; color: var(--text-soft); }
-.bk-morevehs-l b { color: var(--text); }
-.bk-morevehs .bk-addveh { margin-top: 0; flex: none; }
+/* The review's last line: another vehicle, one quiet button. */
+.bk-morevehs { margin: .7rem 0 0; }
+.bk-morevehs:not(.many) .bk-addveh { width: 100%; min-height: 44px; margin: 0; border: 1.5px dashed var(--line); border-radius: var(--r-sm); text-decoration: none; }
 .bk-morevehs.many { display: block; }
 .bk-morevehs.many .bk-vehs { margin: .6rem 0 .2rem; }
 
@@ -1386,6 +1383,7 @@ button.bk-tl-s {
 
 /* Picture cards in a row of three: vehicle size, and what it needs. */
 .bk-pics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .55rem; }
+.bk-pics.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .bk-pic {
   display: flex; flex-direction: column; align-items: center; text-align: center; gap: .2rem;
   font: inherit; cursor: pointer; color: var(--text); padding: .85rem .5rem .8rem;
@@ -1763,3 +1761,27 @@ html[data-offer] #bookFunnel .bk-terms-line { margin-top: .5rem; }
   #bookFunnel .bk-modal .bk-navstep b { color: var(--red); margin-right: .35rem; }
   #bookFunnel .bk-modal.ck .bk-navstep { display: inline; padding: 0; font: inherit; }
 }
+
+/* ---------- The last page as a summary (owner, December 22) ---------- */
+#bookFunnel .bk-sumcard { border: 1.5px solid var(--line); border-radius: var(--r-md); overflow: hidden; background: var(--paper-2); }
+#bookFunnel .bk-sumrow { width: 100%; display: flex; align-items: center; gap: .75rem; min-height: 52px; padding: .6rem .95rem; border: 0; background: none; font: inherit; color: var(--text); text-align: left; }
+#bookFunnel button.bk-sumrow { cursor: pointer; }
+#bookFunnel .bk-sumrow + .bk-sumrow { border-top: 1px solid var(--line); }
+#bookFunnel .bk-sumrow span { flex: none; width: 3.4rem; font-size: .8rem; color: var(--text-soft); }
+#bookFunnel .bk-sumrow b { flex: 1; min-width: 0; font-size: .95rem; line-height: 1.35; overflow-wrap: anywhere; }
+#bookFunnel .bk-sumrow i { display: block; font-style: normal; font-weight: 400; font-size: .85rem; color: var(--text-soft); }
+#bookFunnel .bk-sumrow em { flex: none; font-style: normal; font-size: .8rem; font-weight: 700; color: var(--red); }
+@media (hover: hover) { #bookFunnel button.bk-sumrow:hover em { text-decoration: underline; } }
+#bookFunnel .bk-price > summary span { font-size: 1rem; }
+#bookFunnel .bk-price-amt { margin-left: .4rem; font-size: 1.3rem; }
+#bookFunnel .bk-price .bk-review { margin: 0; padding: 0; border: 0; background: none; }
+#bookFunnel .bk-price .bk-fine { margin: .5rem 0 0; }
+#bookFunnel .bk-paynote { margin: .8rem 0; font-size: .88rem; line-height: 1.5; color: var(--text-soft); }
+#bookFunnel .bk-paynote b { color: var(--text); }
+
+/* ---------- Leaving: the owner's number first (owner, December 22) ---------- */
+#bookFunnel .bk-leave-num { display: block; margin: 0 0 1rem; font-family: var(--font-display); font-size: 1.7rem; font-weight: 700; color: var(--text); text-decoration: none; user-select: all; }
+#bookFunnel .bk-leave-pair a { display: flex; align-items: center; justify-content: center; min-height: 48px; border: 1.5px solid var(--line); border-radius: var(--r-md); font-weight: 700; text-decoration: none; color: var(--text); }
+#bookFunnel .bk-leave-pair a.bk-leave-go { background: var(--red); border-color: var(--red); color: #fff; }
+#bookFunnel .bk-leave-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 1.2rem; margin: .5rem 0 0; }
+#bookFunnel .bk-leave-links button { min-height: 44px; font-size: .86rem; color: var(--text-soft); }

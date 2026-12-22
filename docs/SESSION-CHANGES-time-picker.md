@@ -1,5 +1,7 @@
 # Session changes: picking a time, and remembered choices (branch `elijah-time-picker`)
 
+> Replaced December 22 (evening): the step now shows two times for each day, then "More times this day". `dayTimes.ts` took over from `dayParts.ts`. See SESSION-CHANGES-one-site.md.
+
 Asked by Elijah (owner) on December 22. Local only until they approve it. Based on `elijah-dec21-booking`.
 
 ## Picking a time (all booking)

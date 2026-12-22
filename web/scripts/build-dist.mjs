@@ -21,7 +21,7 @@ import { stampPhone } from "./phone-stamp.mjs";
 import { slimHtml } from "./slim-html.mjs";
 import { applyCleanUrls, checkDist } from "./site-urls.mjs";
 import { llmsTxt } from "./llms-txt.mjs";
-import { SEED_CATALOG, businessPhone } from "../../netlify/functions/_pricing.mjs";
+import { SEED_CATALOG, isOffered, businessPhone } from "../../netlify/functions/_pricing.mjs";
 import { routeDist } from "./book-links.mjs";
 import { distPages, isPreviewBuild, unreviewedPairs } from "./locations.mjs";
 import { signinPages } from "./signin.mjs";
@@ -156,11 +156,15 @@ for (const rel of MINIFY) {
 }
 bytes -= saved;
 
+// Exterior work in a page's own words: left out of the built site while config/season.json has it off.
+const SEASON = JSON.parse(fs.readFileSync(path.join(root, "config/season.json"), "utf8"));
+const inSeason = (html) => SEASON.showExterior ? html : html.replace(/<!-- EXTERIOR:START -->[\s\S]*?<!-- EXTERIOR:END -->/g, "");
+
 // Pages: comments and indentation out, everything visible unchanged (slim-html.mjs).
 for (const rel of FILES.filter((f) => f.endsWith(".html"))) {
   const to = path.join(dist, rel);
   const source = fs.readFileSync(to, "utf8");
-  const out = slimHtml(source);
+  const out = slimHtml(inSeason(source));
   fs.writeFileSync(to, out);
   saved += Buffer.byteLength(source) - Buffer.byteLength(out);
   bytes -= Buffer.byteLength(source) - Buffer.byteLength(out);
@@ -180,7 +184,7 @@ for (const rel of FILES.filter((f) => f.endsWith(".html"))) {
 const cleanPageCount = applyCleanUrls(dist).length;
 fs.writeFileSync(path.join(dist, "llms.txt"), llmsTxt({
   dist,
-  catalog: SEED_CATALOG,
+  catalog: { ...SEED_CATALOG, packages: SEED_CATALOG.packages.filter((p) => isOffered(p, SEASON.showExterior)) },
   phone: businessPhone().display, // reads BUSINESS_PHONE itself; the stamp below then checks no old number is left
 }));
 

@@ -1,6 +1,7 @@
 {
   "_read_me": "Service page (draft, December 22). Prices, contents and times come from the catalog; only the words are here. No before/after of an exterior package is approved yet, so the hero is one photo of finished work (already the home page's). Publish needs 2+ before/after pairs of this service.",
   "status": "draft",
+  "season": "exterior",
   "slug": "exterior-car-detailing-cincinnati",
   "name": "Exterior Car Detailing",
   "explains": { "tab": "exterior", "link": "About exterior detailing" },

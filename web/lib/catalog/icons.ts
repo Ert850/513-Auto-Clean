@@ -70,6 +70,16 @@ export const ADDON_ICONS: Record<string, string> = {
     '<path d="M16.4 11.4c1.5 1.8 2.2 3.1 2.2 4.1a2.2 2.2 0 1 1-4.4 0c0-1 .7-2.3 2.2-4.1z"/>' +
     '<path d="M3.5 20.5 20.5 3.5"/>',
 
+  /** A windshield with a wiper across it. */
+  windshield:
+    '<path d="M5.5 6.5h13l2.7 10.2c-5.9 1.7-12.5 1.7-18.4 0z"/>' +
+    '<path d="M12 17.8 16.6 10"/><path d="M7.4 9.6 6.6 13"/>',
+
+  /** A side window with drops on it. */
+  glass:
+    '<path d="M3 17.5V13l5.4-6.5H21v11z"/>' +
+    '<path d="M11.2 10c.9 1.1 1.4 1.9 1.4 2.5a1.4 1.4 0 1 1-2.8 0c0-.6.5-1.4 1.4-2.5z"/><path d="M16.8 11.6c.8 1 1.2 1.6 1.2 2.1a1.2 1.2 0 1 1-2.4 0c0-.5.4-1.1 1.2-2.1z"/>',
+
   /** An engine block with an intake. */
   engine:
     '<rect x="3.5" y="10" width="12" height="7.5" rx="1.5"/>' +

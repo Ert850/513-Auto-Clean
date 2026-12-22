@@ -30,7 +30,9 @@ import {
   componentsOf,
   findPackage,
   packagesFor,
-  unavailableReason,
+  offeredPackages,
+  offeredAddons,
+  isOffered,
   BOOK_INTENTS,
   arrivalQuery,
 } from "../../netlify/functions/_pricing.mjs";
@@ -44,6 +46,10 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 // The catalog is split across pages now: packages on the home page, add-ons
 // on services.html, the FAQ (and its price sentence) on faq.html, and the
 // reviews block that carries the rating on about.html.
+// config/season.json: nothing exterior anywhere while it is off. Read here, not
+// from the bundle, so a changed switch always reaches the pages.
+const exterior = JSON.parse(fs.readFileSync(path.join(root, "config/season.json"), "utf8")).showExterior;
+if (typeof exterior !== "boolean") throw new Error("config/season.json: showExterior must be true or false");
 const PAGES = ["index.html", "services.html", "faq.html", "about.html", "lp-golf.html", "lp-prestige.html", "lp-instagram.html", "booking.html"];
 const read = (f) => fs.readFileSync(path.join(root, f), "utf8");
 
@@ -202,9 +208,9 @@ ${p.featured || p.tag ? `          <span class="svc-tag">${p.featured ? "Most Po
         </article>`;
 }
 
-function servicesHtml({ fold = false, level = 3, exterior = true } = {}) {
+function servicesHtml({ fold = false, level = 3 } = {}) {
   const panel = (cat) => {
-    const cards = packagesFor(cat)
+    const cards = offeredPackages(cat, exterior)
       // Maintenance is returning-customer pricing and is not offered publicly.
       .filter((p) => !p.requiresPriorDetail)
       .map((p) => packageCard(p, { fold, level }))
@@ -240,7 +246,6 @@ function addonsHtml() {
   // A published service page that explains an add-on is linked from its card (page-links.mjs).
   const services = loadServices();
   const card = (a) => {
-    const why = unavailableReason(a);
     const priced = a.tiers.filter((t) => t.priceCents !== null);
     // A price that depends on the package (steam: $80 with Full Interior).
     const deal = priced.length === 1 && priced[0].withPackage ? Object.entries(priced[0].withPackage)[0] : null;
@@ -255,19 +260,10 @@ function addonsHtml() {
         : priced.length === 1
           ? money(priced[0].priceCents)
           : null;
-    // Price AND reason, not one or the other. Something Elijah is not taking
-    // bookings for yet is still something a customer is deciding about, and
-    // hiding the number only means they have to ask to find out whether it is
-    // anywhere near their budget.
-    // A tier asterisk is the "this could change on inspection" caveat. The
-    // funnel showed it and the front page did not, which meant the first
-    // place a customer saw a price was the one place it looked unconditional.
+    // The asterisk is two words, "Starting price" (Elijah, December 22: "all
+    // this detail isn't needed"), so it sits beside the price.
     const caveat = a.tiers.find((t) => t.asterisk)?.asterisk ?? null;
-
-    const price =
-      (range ? `<i class="addon-price">${range}${caveat ? "*" : ""}</i>` : "") +
-      (why ? `<i class="addon-soon">${esc(why)}</i>` : "") +
-      (caveat ? `<i class="addon-ast">*${esc(caveat)}</i>` : "");
+    const price = `<i class="addon-price">${range}${caveat ? ` <span class="addon-from">${esc(caveat.toLowerCase())}</span>` : ""}</i>`;
     // NOTE: the (i) marker and an autoplaying clip belong here, from
     // addon.videoUrl. Neither renders yet.
     const how = a.note
@@ -275,16 +271,17 @@ function addonsHtml() {
       : "";
     // The icon says what the service IS at a glance. Fifteen identical
     // clocks said only that all fifteen take time.
-    return `        <div class="addon${why ? " addon-off" : ""} reveal">
+    return `        <div class="addon reveal">
           <span class="addon-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${addonIcon(a.icon)}</svg></span>
-          <div class="addon-body"><b>${esc(a.name)}${why ? "<sup>*</sup>" : ""}</b><span>${esc(a.description)}</span>${addonGuide(services, a.id)}${price}${how}</div>
+          <div class="addon-body"><b>${esc(a.name)}</b><span>${esc(a.description)}</span>${addonGuide(services, a.id)}${price}${how}</div>
         </div>`;
   };
 
-  const groups = ["interior", "exterior"].map((scope) => {
+  const glassPage = services.find((s) => s.book?.intent === "glass");
+  const groups = ["interior", "glass", "exterior"].map((scope) => {
     // addonsFor sorts cheapest first. Going through it rather than filtering
     // ADDONS directly is what keeps this page in the same order as the funnel.
-    const list = addonsFor(scope);
+    const list = offeredAddons(scope, exterior);
     if (!list.length) return "";
     // h3: under the section's h2 ("Add-ons for any package").
     // Exterior is open in the page; script.js folds it on phones.
@@ -292,6 +289,12 @@ function addonsHtml() {
 ${list.map(card).join("\n")}
       </div>`;
     if (scope === "interior") return `      <h3 class="addon-grp">Interior</h3>\n${grid}`;
+    if (scope === "glass") {
+      // A draft page isn't on the live site, so there the link is left out.
+      const page = glassPage && (glassPage.status !== "draft" || isPreviewBuild()) ? ` <a href="${pageFile(glassPage)}">How it works</a>` : "";
+      return `      <h3 class="addon-grp">Glass water spots</h3>
+      <p class="addon-lead">On its own or with any detail. <a href="book.html" data-book-intent="glass">Book glass</a>${page}</p>\n${grid}`;
+    }
     return `      <details class="addon-fold" open><summary><h3 class="addon-grp">Exterior</h3></summary>\n${grid}\n      </details>`;
   });
 
@@ -308,24 +311,24 @@ ${list.map(card).join("\n")}
  * is exactly the drift the catalog markers exist to stop.
  */
 function faqPriceText() {
-  const cheapest = packagesFor("interior")
-    .concat(packagesFor("exterior"))
+  const cheapest = offeredPackages("interior", exterior)
+    .concat(offeredPackages("exterior", exterior))
     .filter((p) => !p.requiresPriorDetail)
     .reduce((lo, p) => (p.priceCents < lo ? p.priceCents : lo), Infinity);
 
   return (
     `Packages start at ${money(cheapest)}. Pricing depends on the package, add-ons, ` +
     `travel distance, and the time you pick (early${DEFAULT_RULES.surcharge.weekendCents ? ", late, and weekend" : " and late"} starts can cost more), all confirmed before we book, with no surprise upsells. ` +
-    `Book interior and exterior together and you save ${money(DEFAULT_RULES.comboDiscountCents)} automatically, ` +
-    `and each vehicle after the first is ${DEFAULT_RULES.additionalVehicleDiscountBp / 100}% off when we detail them in one visit.`
+    (exterior ? `Book interior and exterior together and you save ${money(DEFAULT_RULES.comboDiscountCents)} automatically, and each` : "Each") +
+    ` vehicle after the first is ${DEFAULT_RULES.additionalVehicleDiscountBp / 100}% off when we detail them in one visit.`
   );
 }
 
 /* ---------------- structured data ---------------- */
 
 function offersHtml() {
-  const offers = packagesFor("interior")
-    .concat(packagesFor("exterior"))
+  const offers = offeredPackages("interior", exterior)
+    .concat(offeredPackages("exterior", exterior))
     .filter((p) => !p.requiresPriorDetail)
     .map((p) => ({
       "@type": "Offer",
@@ -333,10 +336,7 @@ function offersHtml() {
       description: p.tagline,
       price: (p.priceCents / 100).toFixed(2),
       priceCurrency: "USD",
-      // Do not let a search result advertise something nobody can book.
-      availability: p.comingSoon
-        ? "https://schema.org/PreOrder"
-        : "https://schema.org/InStock",
+      availability: "https://schema.org/InStock",
       category: p.category,
       // The booking page with this package chosen (book-links.mjs), not
       // book.html, which is a 301 to /#book and then a script hop.
@@ -366,15 +366,10 @@ function splice(file, html, name, body, { inline = false } = {}) {
   return html.slice(0, i + start.length) + wrapped + html.slice(j);
 }
 
-// The home page's exterior switch (config/home-services.json showExterior).
-const homeCfg = JSON.parse(read("config/home-services.json"));
-if (typeof homeCfg.showExterior !== "boolean") throw new Error("config/home-services.json: showExterior must be true or false");
-const homeExterior = homeCfg.showExterior;
-
 const pages = Object.fromEntries(PAGES.map((f) => [f, read(f)]));
 // The full cards on both: the home page shows them as it always has, and
 // services.html carries them above the add-ons.
-pages["index.html"] = splice("index.html", pages["index.html"], "SERVICES", servicesHtml({ exterior: homeExterior }));
+pages["index.html"] = splice("index.html", pages["index.html"], "SERVICES", servicesHtml());
 pages["services.html"] = splice("services.html", pages["services.html"], "SERVICES", servicesHtml({ fold: true, level: 2 }));
 pages["index.html"] = splice("index.html", pages["index.html"], "OFFERS", offersHtml());
 pages["services.html"] = splice("services.html", pages["services.html"], "ADDONS", addonsHtml());
@@ -461,11 +456,6 @@ for (const f of PAGES) fs.writeFileSync(path.join(root, f), pages[f]);
   const STAMPS = [
     ["service-area.html", /(first )\d+( minutes of driving are free)/g, [R.mileage.freeMinutes], 1],
     ["terms.html", /(first )\d+( minutes of drive time are free)/g, [R.mileage.freeMinutes], 1],
-    ["terms.html", /([Mm]ore than )\d+( hours notice)/g, [R.refundFullWindowHours], 2],
-    ["terms.html", /(Inside )\d+( hours the day is half committed and hard to refill; inside )\d+( hours it is gone)/g,
-      [R.refundFullWindowHours, R.refundMidWindowHours], 1],
-    ["terms.html", /(Moving a booking inside )\d+( hours)/g, [R.refundMidWindowHours], 1],
-    ["terms.html", /(counts as a cancellation inside )\d+( hours)/g, [R.refundMidWindowHours], 1],
     ["terms.html", /(A Basic Interior at \$)\d+( is a Basic Interior at \$)\d+()/g,
       [pkg("basic-interior").priceCents / 100, pkg("basic-interior").priceCents / 100], 1],
     ["faq.html", /(basic details around )[\d.]+( hours, and full details about )[\d.]+( hours)/g,
@@ -591,12 +581,15 @@ for (const f of PAGES) fs.writeFileSync(path.join(root, f), pages[f]);
     if (ba && !(JSON.parse(read("data/gallery.json")).pairs ?? []).some((p) => p.slug === ba[1])) bad(`"${src}" is from "${ba[1]}", which isn't a pair in data/gallery.json`);
     return src;
   };
-  const isExterior = (b) => {
+  // Only what is offered today (offered.ts): in season, and bookable.
+  const canShow = (b) => {
     const k = b.book ?? {};
-    return k.intent === "exterior" || findAddon(k.addon)?.scope === "exterior" || findPackage(k.package ?? k.interest)?.category === "exterior";
+    if (k.intent) return exterior || k.intent !== "exterior";
+    const item = k.addon ? findAddon(k.addon) : findPackage(k.package ?? k.interest);
+    return !item || isOffered(item, exterior);
   };
-  const shown = cfg.buttons.filter((b) => homeExterior || !isExterior(b));
-  if (!shown.length) bad("showExterior false leaves no buttons");
+  const shown = cfg.buttons.filter(canShow);
+  if (!shown.length) bad("no button is offered today");
   const cards = shown.map((b, i) => {
     const where = `buttons[${i}]`;
     if (typeof b.label !== "string" || !b.label) bad(`${where}.label is missing`);
@@ -656,8 +649,8 @@ ${quotes.map((r, i) => `      <figure${i ? ' class="exp-on" data-exp="home-revie
     ["SERVICES", body + "\n"],
     ["HEROLINE", `      <p class="hero-sub hero-sub2 reveal exp-on" data-d="2" data-exp="home-lines:two">${esc(line).replace(/'|&#39;/g, "&rsquo;")}</p>\n`],
     // One panel needs no tabs. The add-ons link that sat beside them goes under the packages.
-    ["TABS", homeExterior ? read("web/partials/home-tabs.html").replace(/\r\n/g, "\n").replace(/^<!--.*-->\n/, "") : ""],
-    ["ADDONS", homeExterior ? "" : '    <p class="svc-addons-more"><a class="btn btn-ghost" href="services.html#addons">See all add-ons</a></p>\n'],
+    ["TABS", exterior ? read("web/partials/home-tabs.html").replace(/\r\n/g, "\n").replace(/^<!--.*-->\n/, "") : ""],
+    ["ADDONS", exterior ? "" : '    <p class="svc-addons-more"><a class="btn btn-ghost" href="services.html#addons">See all add-ons</a></p>\n'],
   ]) {
     const start = `<!-- HOME:${name}:START -->\n`;
     const end = `<!-- HOME:${name}:END -->`;
@@ -670,7 +663,7 @@ ${quotes.map((r, i) => `      <figure${i ? ' class="exp-on" data-exp="home-revie
   const outside = new Set([...addonsFor("exterior"), ...packagesFor("exterior")].map((x) => x.id));
   // A pair with "mainGallery": false is only for the service or area page that names it.
   const skip = JSON.parse(read("data/gallery.json")).pairs
-    .filter((p) => p.mainGallery === false || (!homeExterior && p.services?.length && p.services.every((id) => outside.has(id)))).map((p) => p.slug);
+    .filter((p) => p.mainGallery === false || (!exterior && p.services?.length && p.services.every((id) => outside.has(id)))).map((p) => p.slug);
   html = html.replace(/(<div class="ba-track" id="baGrid")(?: data-skip="[^"]*")?/, `$1${skip.length ? ` data-skip="${skip.join(" ")}"` : ""}`);
   fs.writeFileSync(path.join(root, "index.html"), html);
 }
@@ -683,9 +676,8 @@ for (const page of ["index.html", "service-area.html"]) {
   fs.writeFileSync(path.join(root, page), html.slice(0, i + s.length) + quoteBlock("") + "\n" + html.slice(j));
 }
 
-const count =
-  packagesFor("interior").concat(packagesFor("exterior")).filter((p) => !p.requiresPriorDetail).length;
-const bookable = ADDONS.filter((a) => !unavailableReason(a)).length;
+const count = offeredPackages("interior", exterior).concat(offeredPackages("exterior", exterior)).filter((p) => !p.requiresPriorDetail).length;
+const bookable = ADDONS.filter((a) => isOffered(a, exterior)).length;
 console.log(
-  `rendered ${count} packages, ${ADDONS.length} add-ons (${bookable} bookable, ${ADDONS.length - bookable} listed only) into ${PAGES.join(", ")}`,
+  `rendered ${count} packages, ${bookable} of ${ADDONS.length} add-ons into ${PAGES.join(", ")}`,
 );

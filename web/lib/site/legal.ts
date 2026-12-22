@@ -31,7 +31,7 @@ export const LEGAL = {
    */
   termsEffective: "2026-12-22",
   // 2026-12-22: section 7 says what we mean by steam clean or sanitize, and what we don't promise.
-  // 2026-12-22: section 5 says charging a cancellation fee is our choice, may wait for the next booking, and is let go if there is none.
+  // 2026-12-22: section 5 has no cancellation or late move fee; we may choose not to serve someone who cancels (also section 12).
   // 2026-12-22: section 3 says when a start costs more, with the $20 Friday to Sunday fee.
   // 2026-12-22: early, late and weekend starts and ad prices (section 3), photos under the terms tick on ad pages (section 10), each text box its own (section 11).
   // 2026-11-25: gift cards last 5 years from purchase (the date is printed on the card), not "never expire".

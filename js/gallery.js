@@ -548,7 +548,7 @@
   fetch('data/gallery.json', { cache: 'no-cache' })
     .then(function (r) { return r.json(); })
     .then(function (data) {
-      // Left out on this page: exterior work while it's off (config/home-services.json).
+      // Left out on this page: exterior work while it's off (config/season.json).
       var skip = (grid.getAttribute('data-skip') || '').split(' ');
       var pairs = ((data && data.pairs) || []).filter(function (p) { return skip.indexOf(p.slug) < 0; });
       if (!pairs.length) { root.remove(); return; }

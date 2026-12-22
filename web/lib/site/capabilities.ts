@@ -44,18 +44,16 @@ export const CAPABILITIES: Capability[] = [
      * cannot act on, is worse than one that never mentions a card: it is a
      * promise made to a customer that the site cannot keep.
      *
-     * A late cancellation is still charged. The cancellation policy has not
-     * moved and neither has the amount. What changed is the collection: we
-     * bill for it and settle it with the customer, rather than putting it
-     * through a card we are holding. The same fee is carried onto the new
-     * date when somebody reschedules, which is where most of it lands.
+     * There is no cancellation fee either (owner, December 22), so there is
+     * nothing a held card would be for. The wording this switch turns on
+     * still describes that fee: rewrite it before switching this on.
      *
      * Everything moves with this switch: the card field, the authorization
      * checkbox, Stripe named in the privacy policy's processor list, and the
      * sentences in the terms about taking a card.
      */
     live: false,
-    blockedBy: "No way to store a card while Stripe is muted",
+    blockedBy: "No way to store a card while Stripe is muted, and since December 22 there is no late cancellation fee to hold one for: its wording needs rewriting first",
   },
   {
     /*
@@ -353,7 +351,7 @@ export const GATED_COPY: GatedCopy[] = [
     notYet: "Ask us and we will work out the number for you before you agree to anything.",
   },
   /*
-   * The five sentences in the terms that describe taking a card.
+   * The sentences in the terms that describe taking a card.
    *
    * They were hand written, ungated, and true only while a card was actually
    * being taken. Muting payment made every one of them a false statement in a
@@ -380,8 +378,7 @@ export const GATED_COPY: GatedCopy[] = [
       "that a last-minute cancellation is not free for the person making it. See " +
       '<a href="#cancellation">cancellation</a>.',
     notYet:
-      "Nothing is charged when you book. You pay in full once the detail is finished. See " +
-      '<a href="#cancellation">cancellation</a> for what happens if you cancel late.',
+      "Nothing is charged when you book. You pay in full once the detail is finished.",
   },
   {
     /*
@@ -414,20 +411,6 @@ export const GATED_COPY: GatedCopy[] = [
     notYet:
       "<p>We do not take card details when you book, and nothing is charged before the work is " +
       "done. We record the version of these terms you agreed to alongside your booking.</p>",
-  },
-  {
-    id: "whyACard",
-    capability: "cardOnFile",
-    live:
-      "It is also why we take card details when you book. We are not charging you up front. We " +
-      "just need a late change to cost the person making it something, rather than costing " +
-      "everyone else the slot.",
-    // Deliberately NOT a shortened copy of the live sentence. The guard in
-    // terms.test.ts checks the page does not still carry the other half, and
-    // it cannot tell them apart if one is a substring of the other.
-    notYet:
-      "Nothing is taken up front. We just need a late change to cost the person making it " +
-      "something, rather than costing everyone else the slot.",
   },
   {
     id: "refunds",

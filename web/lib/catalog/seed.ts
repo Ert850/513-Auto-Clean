@@ -244,9 +244,8 @@ const PACKAGES: Package[] = [
     tagline:
       "A deeper clean for the paint, plus the engine bay. We finish with a ceramic wax sealant.",
     note:
-      "Everything in Basic, then the paint is actually decontaminated: iron and fallout dissolved chemically, a clay towel to shear off what is left, hard water spotting treated, the engine bay cleaned and protected, and a ceramic wax sealant applied so water beads and dirt struggles to stick. It does NOT correct the paint. Swirl marks, scratches and etching stay exactly as they are, and the sealant goes on over the top of them. Removing those means machine polishing, which is Paint Correction and Protection.",
+      "Everything in Basic, then the paint is actually decontaminated: iron and fallout dissolved chemically, a clay towel to shear off what is left, hard water spotting treated, the engine bay cleaned and protected, and a ceramic wax sealant applied so water beads and dirt struggles to stick. It does NOT correct the paint. Swirl marks, scratches and etching stay exactly as they are, and the sealant goes on over the top of them.",
     notIncluded: ["Correcting swirl marks, scratches or etching"],
-    tip: "Want those gone? That takes machine polishing, which is Paint Correction and Protection.",
     priceCents: 24500,
     durationMin: 240,
     componentIds: [

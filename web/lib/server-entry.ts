@@ -16,6 +16,7 @@ import {
   CORRECTION_TIERS,
   addonsFor,
   findAddon,
+  glassOnly,
   tierPriceFor,
   findCoatingTerm,
   findCorrectionTier,
@@ -129,6 +130,9 @@ export function priceFromWire(wire: WireCart, opts: PriceOptions = {}): PricedCa
       });
     }
 
+    // Glass alone is the same price and time on any vehicle.
+    const flat = glassOnly(packages.map((p) => p.id), addons.map((a) => a.id));
+
     let correction;
     if (wv.correction) {
       const tier = findCorrectionTier(wv.correction.tierId);
@@ -151,8 +155,8 @@ export function priceFromWire(wire: WireCart, opts: PriceOptions = {}): PricedCa
 
     return {
       label: wv.label ?? "Vehicle",
-      sizeUpchargeCents: size?.upchargeCents ?? 0,
-      sizeExtraMin: size?.extraMin ?? 0,
+      sizeUpchargeCents: flat ? 0 : size?.upchargeCents ?? 0,
+      sizeExtraMin: flat ? 0 : size?.extraMin ?? 0,
       sizeLabel: size?.label ?? "",
       packages,
       addons,
@@ -258,7 +262,6 @@ export function wireNeeds(wire: WireCart): string[] {
   return needs;
 }
 export { mileageFeeCents } from "./pricing/mileage.js";
-export { cancellationLadder } from "./pricing/cancellation.js";
 export { CAPABILITIES, DRAFT_KEEP_DAYS, copyFor, isLive, liveProcessors } from "./site/capabilities.js";
 export { LONG_JOB_STARTS, multiDayEvents } from "./availability/multiDay.js";
 export { checkRange, slotStillFree } from "./availability/stillFree.js";
@@ -291,6 +294,7 @@ export { FOLLOWUP, finishLink, greetingName } from "./booking/followup.js";
 export { zipGeo } from "./travel/zipGeo.js";
 export { cincinnatiDay, CHECKOUT_METHODS, coverTable, coverage, dollarsToCents, expiresOn, giftCardProblems, giftOffer, GIFT_CARDS, maxTaxRateBp, saleEndedNext, saleOn, salePriceCents, SIZE_WORDS } from "./catalog/giftCards.js";
 export { VEHICLE_SIZES } from "./catalog/seed.js";
+export { isOffered, offeredAddons, offeredPackages, SHOW_EXTERIOR } from "./catalog/offered.js";
 export { AD_TERMS_COVER, OFFERS } from "./catalog/offers.js";
 export { SIGNIN, bookingsFor, cleanEmail } from "./booking/myBookings.js";
 export { AB_AUTO, AB_TESTS, EMPTY_AB, decide, isHeld, keepClock, nextInQueue, resolveTests } from "./site/abTests.js";

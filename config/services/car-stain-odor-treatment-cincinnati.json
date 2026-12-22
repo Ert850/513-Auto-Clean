@@ -51,5 +51,41 @@
   ],
   "proofServices": [
     "stain"
-  ]
+  ],
+  "looksH2": "Which one is closest?",
+  "looks": [
+    {
+      "pair": "04",
+      "label": "Front seat stains",
+      "text": "This cream seat was treated, shampooed and extracted. Light seats show the biggest change."
+    },
+    {
+      "pair": "07",
+      "label": "Back seat spill",
+      "text": "A big spill that had soaked in. You can still see a little of it after: deep stains don't always come out all the way."
+    },
+    {
+      "pair": "34",
+      "label": "Dried spill",
+      "text": "Something dried on this floor mat. Mats come out of the car and get scrubbed on their own."
+    },
+    {
+      "pair": "85",
+      "label": "Stained carpet",
+      "text": "Years of marks in gray carpet. Set-in stains lighten, and a few can stay."
+    },
+    {
+      "pair": "59",
+      "label": "Marked cloth seat",
+      "text": "Drink marks and dirt in light cloth, shampooed and extracted."
+    },
+    {
+      "pair": "05",
+      "label": "Trunk spill",
+      "text": "A dried spill and leaves in the trunk carpet, treated and vacuumed."
+    }
+  ],
+  "wall": {
+    "h2": "More cars we've cleaned up"
+  }
 }

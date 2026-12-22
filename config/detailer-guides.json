@@ -177,6 +177,12 @@
     ],
     "ceramic-sealant": [
       "ceramic wax"
+    ],
+    "glass-windows": [
+      "glass water spots: side"
+    ],
+    "glass-windshield": [
+      "glass water spots: windshield"
     ]
   },
   "parts": {
@@ -2266,7 +2272,9 @@
           "clay-bar",
           "hard-water",
           "engine-bay",
-          "ceramic-sealant"
+          "ceramic-sealant",
+          "glass-windows",
+          "glass-windshield"
         ]
       },
       "sections": [
@@ -2287,6 +2295,21 @@
               "text": "In summer, do the outside last, when it's cooler. Spray the car with water often.",
               "src": "job-2026-06-25",
               "note": true
+            }
+          ]
+        },
+        {
+          "title": "Glass water spots",
+          "steps": [
+            {
+              "text": "Glass is taken all year, and the owner does it for now. If one shows up on your day, call the owner before you go.",
+              "src": "answers-2026-12",
+              "note": true
+            },
+            {
+              "text": "The products and the steps aren't written down yet. Ask the owner before you treat any glass.",
+              "src": "gap",
+              "gap": true
             }
           ]
         },

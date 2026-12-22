@@ -3,7 +3,10 @@
   "status": "draft",
   "slug": "interior-car-detailing-cincinnati",
   "name": "Interior Car Detailing",
-  "explains": { "tab": "interior", "link": "About interior detailing" },
+  "explains": {
+    "tab": "interior",
+    "link": "About interior detailing"
+  },
   "serviceType": "Interior car detailing",
   "title": "Interior Car Detailing in Cincinnati | 513 Auto Clean",
   "meta": "Mobile interior detailing in Cincinnati: Basic, Full and Full Interior + Steam, from {price:basic-interior}. We come to your driveway. Pay when it's done.",
@@ -59,5 +62,40 @@
     "full-interior",
     "basic-interior",
     "pet-hair"
-  ]
+  ],
+  "looks": [
+    {
+      "pair": "02",
+      "label": "Crumbs and wrappers",
+      "text": "A full vacuum, under the seats and down in the tracks, then the mats and plastics wiped down."
+    },
+    {
+      "pair": "01",
+      "label": "Mud and dirt",
+      "text": "Mats come out and get scrubbed. We brush the dirt loose from the floor, then vacuum it up."
+    },
+    {
+      "pair": "03",
+      "label": "Dog hair",
+      "text": "We brush and pull hair out of the carpet and seats before the vacuum. Heavy hair takes longer and has its own price."
+    },
+    {
+      "pair": "04",
+      "label": "Stained seats",
+      "text": "We shampoo and extract the seats. Most stains lighten a lot. Some old ones don't come out all the way."
+    },
+    {
+      "pair": "06",
+      "label": "Sticky console",
+      "text": "Cup holders, buttons and seams get brushed out and wiped clean."
+    },
+    {
+      "pair": "05",
+      "label": "Messy trunk",
+      "text": "Vacuumed edge to edge, with spills treated where we find them."
+    }
+  ],
+  "wall": {
+    "h2": "{count} before and afters from real customers"
+  }
 }

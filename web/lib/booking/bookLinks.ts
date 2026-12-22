@@ -31,8 +31,8 @@ function load(): Record<ArrivalKind, string> {
 
 export const BOOK_LINK_PARAMS: Record<ArrivalKind, string> = load();
 
-/** The sides a link can choose: the catalog's own package categories. */
-export const BOOK_INTENTS: string[] = [...new Set(SEED_CATALOG.packages.map((p) => p.category))];
+/** What a link can choose: the catalog's own package categories, and glass, which has no package. */
+export const BOOK_INTENTS: string[] = [...new Set<string>(SEED_CATALOG.packages.map((p) => p.category)), "glass"];
 
 /** Is this a value the kind accepts? Packages and interests are real catalog ids. */
 export function arrivalValueOk(kind: ArrivalKind, id: string): boolean {

@@ -39,7 +39,13 @@ export function loadServices() {
   return fs.readdirSync(SDIR)
     .filter((f) => f.endsWith(".json") && !f.startsWith("_"))
     .sort()
-    .map((f) => ({ file: `config/services/${f}`, ...JSON.parse(fs.readFileSync(path.join(SDIR, f), "utf8")) }));
+    .map((f) => ({ file: `config/services/${f}`, ...JSON.parse(fs.readFileSync(path.join(SDIR, f), "utf8")) }))
+    // Out of season is a draft that isn't on previews either (config/season.json).
+    .map((s) => (outOfSeason(s) ? { ...s, status: "draft" } : s));
+}
+/** A page about exterior work, while config/season.json has exterior off. */
+export function outOfSeason(s) {
+  return s.season === "exterior" && JSON.parse(fs.readFileSync(path.join(root, "config/season.json"), "utf8")).showExterior !== true;
 }
 
 /** Every generated page (cities and services): what the chrome, previews and stamps register. */
@@ -69,7 +75,8 @@ export function isPreviewBuild(env = process.env) {
   return PREVIEW_CONTEXTS.includes(env.CONTEXT) || env.PREVIEW_BUILD === "1";
 }
 export function distPages(env = process.env) {
-  return isPreviewBuild(env) ? generatedPages() : publishedPages();
+  const hidden = loadServices().filter(outOfSeason).map(pageFile);
+  return isPreviewBuild(env) ? generatedPages().filter((f) => !hidden.includes(f)) : publishedPages();
 }
 
 /**

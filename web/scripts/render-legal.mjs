@@ -31,7 +31,6 @@ import {
   GIFT_CARDS,
   LEGAL,
   SIGNIN,
-  cancellationLadder,
   copyFor,
   isLive,
   liveProcessors,
@@ -52,25 +51,10 @@ const pct = (bp) => `${bp / 100}%`;
    TERMS
    ====================================================================== */
 
-function ladderTable() {
-  const rows = cancellationLadder(R)
-    .map(
-      (row) => `        <tr>
-          <td>${esc(row.when)}</td>
-          <td>${esc(row.cancel)}</td>
-          <td><strong>${esc(row.reschedule)}</strong></td>
-        </tr>`,
-    )
-    .join("\n");
-
-  return `<table class="policy">
-      <thead>
-        <tr><th>Notice given</th><th>If you cancel</th><th>If you reschedule</th></tr>
-      </thead>
-      <tbody>
-${rows}
-      </tbody>
-    </table>`;
+/** No cancellation or late move fee since December 22 (owner). In its place: we may decline to book them again. */
+function cancelPolicy() {
+  return `<p><strong>There is no fee to cancel or move a booking.</strong> Please tell us as early as you can, so someone else can have the time.</p>
+      <p><strong>If you cancel your detail, we reserve the right not to serve you again.</strong> A new time is priced like any other booking, so any early, late, weekend or short notice fee for that time still applies.</p>`;
 }
 
 function changeRules() {
@@ -84,22 +68,6 @@ function changeRules() {
       <li><strong>Drop services or finish earlier.</strong> Always free. Handing time back helps us.</li>
     </ul>
     <p>The short version: keep every minute you already have and you only ever pay the rate on what you add. ${copyFor("changeSelfService")}</p>`;
-}
-
-function lateMove() {
-  const fee = pct(R.lateRescheduleFeeBp);
-  const twice = pct(R.lateRescheduleFeeBp * 2);
-  return `<p>You can still do it, and your money still follows you. There is one extra charge: <strong>a flat ${fee} late move fee, charged each time you move a booking at that notice.</strong> It stays ${fee} every time. Moving twice means two separate ${fee} charges, not ${fee} and then ${twice}.</p>`;
-}
-
-/** Elijah's words, December 22: charging is our choice, and it can wait for the next booking. */
-function feeChoice() {
-  return `Whether we charge a cancellation fee is up to us, and often we do not. If we do, we may add it to your next booking instead of charging it right away. It is added to that booking's price, and it does not change the reschedule credit or the ${pct(R.lateRescheduleFeeBp)} late move fee above. If you do not book again, we let it go.`;
-}
-
-function credit() {
-  const days = R.rescheduleCreditDays;
-  return `<p>Credit from a reschedule is good for <strong>${days} days</strong> from the appointment you moved, and comes straight off the price of the new booking. If the new detail costs more, you pay the difference. If it costs less, we hold the rest for you for the remainder of the ${days} days.</p>`;
 }
 
 /** The fees that move the price (terms, section 3), from the pricing rules, and what an ad price covers. */
@@ -137,7 +105,7 @@ function collectList() {
     "The address where the work will be done",
     "The services you picked, the time you picked, and any notes",
     "Your answers to what we ask when you book: whether you accept the terms, whether we may text you about your booking, whether you want marketing texts, whether we may film the detail, and on our ad pages whether the vehicle has a third row",
-    "Where you heard about us, if you choose to tell us",
+    "Where you heard about us",
     "Anything you tell us right after booking, if you choose to: whether there is an outdoor tap or outlet, where to park, the vehicle, and notes for the detailer",
   ];
   if (isLive("checkoutFollowUp")) {
@@ -326,7 +294,6 @@ const inline = { inline: true };
   s("CARD_AT_BOOKING", copyFor("cardAtBooking"), inline);
   s("PREPAY", copyFor("prepay"));
   s("AUTHORIZATION", copyFor("authorization"));
-  s("WHY_A_CARD", copyFor("whyACard"), inline);
   s("REFUNDS", copyFor("refunds"), inline);
   s("GIFTCARDS", giftCardTerms());
   s("MESSAGES", copyFor("messages"), inline);
@@ -334,13 +301,10 @@ const inline = { inline: true };
   s("MEDIA", media, inline);
   s("MEDIA_YES", AD_TERMS_COVER ? "yes, or leave it on," : "yes,", inline);
   s("TEXT_BOXES", textBoxes, inline);
-  s("LADDER", ladderTable());
+  s("CANCEL", cancelPolicy(), inline);
   s("CHANGES", changeRules());
-  s("LATE_MOVE", lateMove(), inline);
-  s("CREDIT", credit(), inline);
-  s("FEE_CHOICE", feeChoice(), inline);
   s("HOWTOCHANGE", `<p>${copyFor("howToChange")}</p>
-    <p>If you want to move it rather than cancel, say so, because moving is nearly always cheaper for you. Tell us roughly when suits and we will find you something.</p>`);
+    <p>If you would rather move it than cancel, say so. Tell us roughly when suits and we will find you something.</p>`);
   fs.writeFileSync(TERMS, html);
 }
 
@@ -364,6 +328,6 @@ const live = CAPABILITIES.filter((c) => c.live).length;
 console.log(
   `rendered terms.html and privacy.html: ${live}/${CAPABILITIES.length} capabilities live, ` +
     `${liveProcessors().length} processors named, ` +
-    `cancellation at ${R.refundFullWindowHours}h/${R.refundMidWindowHours}h, late move ${pct(R.lateRescheduleFeeBp)}, ` +
+    `no cancellation fee, ` +
     `terms v${LEGAL.termsEffective}, privacy v${LEGAL.privacyEffective}`,
 );

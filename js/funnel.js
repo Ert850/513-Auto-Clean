@@ -124,7 +124,7 @@
       // has not launched instead of guessing at it.
       interest: [],
       prefer: { parts: [], days: [] },
-      // "Where did you hear about us?", optional, on the checkout.
+      // "How did you hear about us?", required, on the checkout.
       heard: '',
       // The checkout's sections: which is open, and which are done.
       ckOpen: '',
@@ -197,7 +197,7 @@
     // same screen, so an unfinished booking can be followed up from the start.
     { id: 'size',     tab: 'Vehicle',  title: 'Let\u2019s get started',      auto: true,  render: rStart,   valid: vStart,   sum: sSize, skip: onOffer },
     { id: 'intent',   tab: 'Service',  title: 'What does it need?',        auto: true,  render: rIntent,  valid: vIntent,  sum: sIntent, skip: onOffer },
-    { id: 'package',  tab: 'Package',  title: 'Choose your package',       auto: true,  render: rPackage, valid: vPackage, sum: sPackage, skip: noChoices },
+    { id: 'package',  tab: 'Package',  title: 'Choose your package',       auto: true,  render: rPackage, valid: vPackage, sum: sPackage, skip: noPackageStep },
     { id: 'addons',   tab: 'Extras',   title: 'Anything extra?',           auto: false, render: rAddons,  valid: vAddons,  sum: sAddons,  skip: noChoices },
     // No Vehicles step: adding a second vehicle is one line at the end of the review.
     // WHERE BEFORE TIME (owner, November 10): the times offered depend on the
@@ -235,6 +235,20 @@
   function advising() { return state.advice; }
   function onOffer() { return Boolean(OFFER); }
   function noChoices() { return advising() || onOffer(); }
+  /** Glass has no packages: its windows are picked on the next step. */
+  function noPackageStep() { return noChoices() || veh().intent === 'glass'; }
+  /** The kinds of work a vehicle's extras come from. Glass goes with any detail. */
+  function extraSides(v) {
+    return v.intent === 'both' ? ['interior', 'exterior', 'glass'] : v.intent === 'glass' ? ['glass'] : [v.intent, 'glass'];
+  }
+  function sideName(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+  /** A vehicle with something to do: a package, or glass on its own. */
+  function hasWork(v) { return v.packageIds.length > 0 || (v.intent === 'glass' && v.addons.length > 0); }
+  /** What the job is called: its packages, or its glass. */
+  function workNames(v) {
+    return (v.packageIds.length ? v.packageIds.map(P.findPackage) : v.intent === 'glass' ? v.addons.map(function (a) { return P.findAddon(a.addonId); }) : [])
+      .filter(Boolean).map(function (x) { return x.name; });
+  }
 
   /* Short summaries under each tab, so someone can see at a glance what they
      already answered and jump straight back to it. */
@@ -242,11 +256,10 @@
   function sIntent() {
     if (state.advice) return 'Help me decide';
     var i = veh().intent;
-    return i === 'both' ? 'Inside and out' : i ? i.charAt(0).toUpperCase() + i.slice(1) : '';
+    return i === 'both' ? 'Inside and out' : i === 'glass' ? 'Glass water spots' : i ? sideName(i) : '';
   }
   function sPackage() {
-    var names = veh().packageIds.map(function (id) { return (P.findPackage(id) || {}).name; }).filter(Boolean);
-    return names.join(' + ');
+    return workNames(veh()).join(' + ');
   }
   function sAddons() {
     var n = state.vehicles.reduce(function (t, v) { return t + v.addons.length; }, 0);
@@ -301,17 +314,19 @@
    * decide no vehicle has a package, and all of them are sent.
    */
   function pricedVehicles() {
-    var some = state.vehicles.some(function (v) { return v.packageIds.length; });
-    return some ? state.vehicles.filter(function (v) { return v.packageIds.length; }) : state.vehicles;
+    var some = state.vehicles.some(hasWork);
+    return some ? state.vehicles.filter(hasWork) : state.vehicles;
   }
   function cart() {
     return {
       vehicles: pricedVehicles().map(function (v) {
         var size = v.size ? P.vehicleSize(v.size) : null;
+        // Glass alone is the same price and time on any vehicle (server-entry.ts).
+        var flat = P.glassOnly(v.packageIds, v.addons.map(function (a) { return a.addonId; }));
         return {
           label: v.label || 'Vehicle',
-          sizeUpchargeCents: size ? size.upchargeCents : 0,
-          sizeExtraMin: size ? size.extraMin : 0,
+          sizeUpchargeCents: size && !flat ? size.upchargeCents : 0,
+          sizeExtraMin: size && !flat ? size.extraMin : 0,
           sizeLabel: size ? size.label : '',
           packages: v.packageIds.map(function (id) {
             var p = P.findPackage(id);
@@ -457,13 +472,10 @@
    */
   function browseItems() {
     var out = [];
-    P.packagesFor('interior').concat(P.packagesFor('exterior')).forEach(function (p) {
+    P.offeredPackages('interior').concat(P.offeredPackages('exterior')).forEach(function (p) {
       if (p.requiresPriorDetail) return;
       out.push({
         kind: 'package', id: p.id, name: p.name, category: p.category,
-        // Shown, not pickable, as on the Package step: a pick jumped past the
-        // package check and the server refused it at Confirm (validation pass, November 16).
-        unavailable: p.comingSoon ? (p.comingSoonNote || 'Not bookable yet.') : '',
         priceCents: p.priceCents, pricePlus: Boolean(p.pricePlus),
         durationMin: p.durationMin, tagline: p.tagline, featured: p.featured, tag: p.tag,
         note: p.note || '',
@@ -476,24 +488,7 @@
           P.componentsOf(p, P.CATALOG).map(function (c) { return c.name; }).join(' ')
       });
     });
-    P.ADDONS.forEach(function (a) {
-      var why = P.unavailableReason(a);
-      if (why) {
-        // Listed so the capability is visible, but not pickable. The price
-        // still shows: the answer to "is this even in my range" should not
-        // require sending a message.
-        var pr0 = a.tiers.filter(function (t) { return t.priceCents !== null; });
-        out.push({
-          kind: 'addon', id: a.id, tierId: a.tiers[0].id, name: a.name,
-          category: a.scope,
-          priceCents: pr0.length ? pr0[0].priceCents : null,
-          pricePlus: pr0.length > 1,
-          durationMin: 0, tagline: a.description, featured: false,
-          unavailable: why, detail: '',
-          search: a.name + ' ' + a.description + ' ' + a.scope
-        });
-        return;
-      }
+    P.ADDONS.filter(function (a) { return P.isOffered(a); }).forEach(function (a) {
       a.tiers.forEach(function (t) {
         if (t.priceCents === null) return;
         // Priced with a package (Emmett, November 15: the list showed steam at
@@ -509,7 +504,7 @@
           name: a.tiers.length > 1 ? a.name + ': ' + t.label : a.name,
           category: a.scope,
           priceCents: base ? base.priceCents + (t.withPackage && t.withPackage[t.totalWith] !== undefined ? t.withPackage[t.totalWith] : t.priceCents) : t.priceCents,
-          pricePlus: Boolean(base), totalWith: base ? base.name : '', withList: withList,
+          pricePlus: Boolean(base) || Boolean(t.asterisk && a.scope === 'glass'), totalWith: base ? base.name : '', withList: withList,
           // The whole job's time beside the whole job's price (validation cycle 1:
           // "$445+ total with Full Interior" sat next to the add-on's 3 hrs).
           durationMin: base ? (base.durationMin || 0) + t.durationMin : t.durationMin, tagline: a.description, featured: false,
@@ -653,7 +648,7 @@
     if (state.advice) return 'Help me decide';
     // The first vehicle's detail, then "+1 vehicle" (final validation,
     // November 11: veh() is the active vehicle, so it showed the second one's).
-    var names = state.vehicles[0].packageIds.map(function (id) { return (P.findPackage(id) || {}).name; }).filter(Boolean);
+    var names = workNames(state.vehicles[0]);
     var more = state.vehicles.length > 1 ? ' +' + (state.vehicles.length - 1) + ' vehicle' + (state.vehicles.length > 2 ? 's' : '') : '';
     return (names.join(' + ') || 'Your detail') + more;
   }
@@ -691,13 +686,14 @@
       var st = STEPS[i];
       // Two packages need the room of the picture on a phone.
       html += '<button type="button" class="bk-donerow' + (st.id === 'package' && veh().packageIds.length > 1 ? ' two' : '') + '" data-step="' + i + '">' +
-        '<span>' + esc(st.tab) + '</span>' + doneIcon(st.id) + '<b>' + esc((st.sum && st.sum()) || 'Not picked yet') + '</b><em>Change</em></button>';
+        '<span>' + esc(st.id === 'addons' && veh().intent === 'glass' ? 'Glass' : st.tab) + '</span>' + doneIcon(st.id) + '<b>' + esc((st.sum && st.sum()) || 'Not picked yet') + '</b><em>Change</em></button>';
     }
     var s = step();
+    var glassStep = s.id === 'addons' && veh().intent === 'glass';
     // A package that is gone lands here first (startAgain).
     if (state.again && state.again.note) html = '<p class="bk-resumed" role="status">' + esc(state.again.note) + '</p>' + html;
     return html + '<section class="bk-sec' + (grew ? ' bk-sec-in' : '') + '" data-sec="' + s.id + '">' +
-      '<h3 class="bk-sec-h">' + esc(s.id === 'size' && (state.active > 0 || state.again) ? 'How big is this vehicle?' : s.title) + '</h3>' + s.render() + '</section>';
+      '<h3 class="bk-sec-h">' + esc(s.id === 'size' && (state.active > 0 || state.again) ? 'How big is this vehicle?' : glassStep ? 'Which glass?' : s.title) + '</h3>' + s.render() + '</section>';
   }
 
   /*
@@ -914,7 +910,8 @@
     '#bkCity': function () { return ['add', 'your city']; },
     '#bkZip': function () { return ['add', 'your ZIP']; },
     '#bkTerms': function () { return ['tick', 'the terms box']; },
-    '[data-media]': function () { return ['answer', 'the recording question']; }
+    '[data-media]': function () { return ['answer', 'the recording question']; },
+    '#bkHeard': function () { return ['choose', 'how you heard about us']; }
   };
   function andList(xs) {
     return xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1];
@@ -978,9 +975,51 @@
     render();
   }
 
+  /** One line of the summary: what it is, what was chosen, and Change. */
+  function sumRow(label, value, sub, attr) {
+    var inner = '<span>' + label + '</span><b>' + esc(value) + (sub ? '<i>' + esc(sub) + '</i>' : '') + '</b>';
+    return attr ? '<button type="button" class="bk-sumrow" ' + attr + '>' + inner + '<em>Change</em></button>' : '<div class="bk-sumrow">' + inner + '</div>';
+  }
+  /**
+   * The last page is a summary (owner, December 22: "just show what they need
+   * to know"): when, what, where and who, one line each. Everything else on
+   * it opens on a tap.
+   */
+  function summaryCard() {
+    var c = state.contact, a = state.address, v = state.vehicles[0];
+    var extras = v.packageIds.length ? v.addons.length : 0;
+    var size = v.size ? P.vehicleSize(v.size) : null;
+    return '<div class="bk-sumcard">' +
+      (state.slot
+        ? sumRow('When', tzDay(state.slot, { weekday: 'long', month: 'long', day: 'numeric' }),
+          'Arrive ' + arrivalWindow(state.slot) + (holdMinutes() ? ', about ' + fmtDur(holdMinutes()) : ''), 'data-cksec="when"')
+        : sumRow('When', 'Your request', preferenceSummary(), 'data-cksec="when"')) +
+      (state.vehicles.length > 1 ? '' : sumRow('Detail', state.advice ? 'Help me decide' : workNames(v).join(' + ') || 'Your detail',
+        [size ? size.label : '', extras ? extras + (extras > 1 ? ' extras' : ' extra') : ''].filter(Boolean).join(', '),
+        OFFER ? '' : 'data-step="' + lastBuildStep() + '"')) +
+      sumRow('Where', a.line1 || a.zip, a.line1 ? a.city : '', 'data-cksec="where"') +
+      sumRow('You', c.name, prettyPhone(c.phone), 'data-cksec="details"') +
+      '</div>';
+  }
+  /** The price on one line; the receipt behind it opens on a tap. */
+  function priceBlock(quote) {
+    var open = Boolean(state.revOpen && state.revOpen.price);
+    return '<details class="bk-revrow bk-price" data-revrow="price"' + (open ? ' open' : '') + '>' +
+      '<summary><span>Total <b class="bk-price-amt">' + $(quote.totalCents) + '</b></span><em>Price details</em></summary>' +
+      '<div class="bk-revrow-in"><div class="bk-review">' + lineTable(quote) + '</div>' + fineLine(quote) + '</div></details>';
+  }
+  function fineLine(quote) {
+    if (OFFER && !quote.travelIsEstimate && !quote.taxIsEstimate) return '';
+    return '<p class="bk-fine">' +
+      (quote.travelIsEstimate ? 'Travel is worked out from your address and added when we confirm. ' : 'Travel is the measured drive from us to you at that time. ') +
+      'Sales tax' + (quote.taxIsEstimate ? ' is added once we have your ZIP' : ' is ' + (quote.taxRateBp / 100).toFixed(2) + '%') + '.</p>';
+  }
+
   function rCheckout(grew) {
     var open = ckOpenId();
     var panel = state.again && open !== 'review';
+    // The summary says it all in one card, so no folded rows above it.
+    if (open === 'review' && !state.again) return ckSection(CK[ckIndex('review')], grew);
     var html = panel ? againPanel(open) : '';
     CK.forEach(function (c) {
       // Already on the panel, or (the yeses) on the review.
@@ -1003,7 +1042,8 @@
                     // "* Required" on the heading's line, not a line of its own above
           // the folded rows (owner, November 12: the travel fee sat below a
           // laptop's fold).
-          '<p class="bk-reqnote"><span class="bk-req" aria-hidden="true">*</span> Required</p>' +
+          // Nothing is asked on the summary itself, except an ad page's terms and "Book same detail".
+          (c.id === 'review' && !OFFER && !state.again ? '' : '<p class="bk-reqnote"><span class="bk-req" aria-hidden="true">*</span> Required</p>') +
           '<h3 class="bk-sec-h" tabindex="-1">' + esc(c.title) + '</h3>' + note + c.render() +
           (c.id === 'review' || OFFER ? '' : '<div class="bk-ckgo" hidden>' +
             '<p class="bk-ckhint">' + INFO_IC + '<span></span></p>' +
@@ -1247,7 +1287,7 @@
     var box = el('bkTotal');
     // An extra chosen before any package (a stains or headlights page): its price
     // alone would read as the whole job's, so no total until there's a package.
-    if (!quote.lines.length || !state.vehicles.some(function (v) { return v.packageIds.length; })) { box.hidden = true; return; }
+    if (!quote.lines.length || !state.vehicles.some(hasWork)) { box.hidden = true; return; }
     box.hidden = false;
     box.querySelector('.bk-total-amt').textContent = $(quote.totalCents);
     var dur = quote.serviceDurationMin;
@@ -1909,7 +1949,7 @@
     var was = state.active, hit = -1;
     for (var i = 0; i < state.vehicles.length && hit < 0; i++) {
       state.active = i;
-      if (vSize() || vIntent() || vPackage()) hit = i;
+      if (vSize() || vIntent() || vPackage() || vAddons()) hit = i;
     }
     state.active = was;
     return hit;
@@ -1944,6 +1984,7 @@
   /* Pictograms for the first page (owner, November 10: "less words, more
      visuals"). Line drawings in the add-on icons' style. */
   var PIC = {
+    glass: '<path d="M3.5 17.5 6.2 8.6A2.2 2.2 0 0 1 8.3 7h7.4a2.2 2.2 0 0 1 2.1 1.6l2.7 8.9z"/><path d="M9 10.6h.01M13.2 10h.01M11 13.4h.01M15.4 13.2h.01M8 15h.01M13.2 15.4h.01"/>',
     // One car shape for the family: a car, then a taller SUV, then a van.
     small: '<path d="M19 17h2a1 1 0 0 0 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4a1 1 0 0 0 1 1h2"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/><path d="M9 17h6"/>',
     medium: '<path d="M19 17h2a1 1 0 0 0 1-1v-3.4a2 2 0 0 0-.9-1.7L18 9l-1.6-3.2A1.5 1.5 0 0 0 15 5H5.5A1.5 1.5 0 0 0 4 6.3L3 9.5l-.6.5a1 1 0 0 0-.4.8V16a1 1 0 0 0 1 1h2"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/><path d="M9 17h6M2.6 10h16.8M11 5v5"/>',
@@ -2018,7 +2059,8 @@
         return '<button type="button" class="bk-pic' + (v.size === s.id ? ' on' : '') + '" data-size="' + s.id + '">' +
           pic(s.id) + '<b>' + esc(s.label) + '</b>' +
           '<span>' + esc(s.examples) + '</span>' +
-          '<i class="bk-pic-price' + (s.upchargeCents ? '' : ' none') + '">' + (s.upchargeCents ? '+' + $(s.upchargeCents) : 'No extra') + '</i>' +
+          // Glass alone costs the same on any size, so no size price there.
+          (v.intent === 'glass' ? '' : '<i class="bk-pic-price' + (s.upchargeCents ? '' : ' none') + '">' + (s.upchargeCents ? '+' + $(s.upchargeCents) : 'No extra') + '</i>') +
           '</button>';
       }).join('') + '</div>';
   }
@@ -2061,14 +2103,15 @@
     var opts = [
       ['interior', 'Interior', 'Seats, carpets, glass'],
       ['both', 'Both', 'Inside and out. Save ' + $(RULES.comboDiscountCents)],
-      ['exterior', 'Exterior', 'Wash, wheels, paint']
-    ];
+      ['exterior', 'Exterior', 'Wash, wheels, paint'],
+      ['glass', 'Glass water spots', 'Side, back and front glass']
+    ].filter(function (o) { return P.SHOW_EXTERIOR || (o[0] !== 'both' && o[0] !== 'exterior'); });
     if (state.browse) return rBrowse();
 
     // Exterior paused by the cold (owner, November 11): said before they
     // choose, with the likely day back. Still selectable, to book that day.
     // The forecast loads in the background; when it lands, draw again once.
-    var pause = exteriorPause();
+    var pause = P.SHOW_EXTERIOR ? exteriorPause() : null;
     if (pause === undefined) {
       loadWeather().then(function () { if (exteriorPause() && step().id === 'intent') render(); });
     }
@@ -2079,9 +2122,9 @@
         (back ? 'Next likely: <b>' + back + '</b>, weather permitting.' : 'They are back when it warms up.') + '</p>'
       : '';
 
-    return coldNote + '<div class="bk-pics">' +
+    return coldNote + '<div class="bk-pics' + (opts.length % 2 ? '' : ' two') + '">' +
       opts.map(function (o) {
-        var cold = pause && o[0] !== 'interior';
+        var cold = pause && o[0] !== 'interior' && o[0] !== 'glass';
         return '<button type="button" class="bk-pic' +
           (!state.advice && v.intent === o[0] ? ' on' : '') + '" data-intent="' + o[0] + '">' +
           pic(o[0]) + '<b>' + o[1] + '</b><span>' + o[2] + '</span>' +
@@ -2181,7 +2224,6 @@
     // things that can actually be booked stay at the top.
     var pOf = function (i) { return i.priceCents === null ? Infinity : i.priceCents; };
     list = list.slice().sort(function (a, b) {
-      if (a.unavailable !== b.unavailable) return a.unavailable ? 1 : -1;
       if (state.browsePkgFirst && (a.kind === 'package') !== (b.kind === 'package')) return a.kind === 'package' ? -1 : 1;
       if (state.browseSort === 'popular') {
         var d = P.popularityOf(b.id) - P.popularityOf(a.id);
@@ -2197,11 +2239,12 @@
     var kinds = [
       ['interior', 'Interior'], ['exterior', 'Exterior'],
       ['package', 'Packages'], ['addon', 'Add-ons']
-    ];
+      // Interior is every package while exterior is off, so one button says it.
+    ].filter(function (k) { return P.SHOW_EXTERIOR || (k[0] !== 'interior' && k[0] !== 'exterior'); });
     // "Up to $X" steps from the catalog, never typed (they said $215 and $395
     // after both prices had changed): add-ons, then three package steps.
     var capOf = function (id) { var p = P.findPackage(id); return p ? p.priceCents : null; };
-    var caps = [5000, capOf('basic-exterior'), capOf('full-interior'), capOf('full-steam-interior')]
+    var caps = [5000, capOf(P.SHOW_EXTERIOR ? 'basic-exterior' : 'basic-interior'), capOf('full-interior'), capOf('full-steam-interior')]
       .filter(function (c, i, all) { return c !== null && all.indexOf(c) === i; });
     var html = '<div class="bk-browsehead">' +
       // Pinned at the top with the search (owner, November 10: at the foot of
@@ -2209,7 +2252,7 @@
       '<button type="button" class="bk-browseback" id="bkBrowseBack">' + CHEV_L + 'Back to the quick picker</button>' +
       '<div class="bk-search">' +
         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>' +
-        '<input type="search" id="bkQ" data-browseq value="' + esc(state.browseQ) + '" placeholder="Search: leather, ceramic, pet hair, wash..." data-focus />' +
+        '<input type="search" id="bkQ" data-browseq value="' + esc(state.browseQ) + '" placeholder="Search: pet hair, stains, steam, glass..." data-focus />' +
         (state.browseQ ? '<button type="button" class="bk-qclear" id="bkQClear" aria-label="Clear search">&times;</button>' : '') +
       '</div>' +
       '<div class="bk-filters">' +
@@ -2253,20 +2296,14 @@
           (i.kind === 'addon' && !i.unavailable ? ' data-browsekind="addon" data-browsetier="' + esc(i.tierId) + '"' : '') + '>' +
           '<span class="bk-pkg-l">' +
             '<b>' + esc(i.name) + '</b>' +
-            '<i class="bk-cat">' + (i.category === 'interior' ? 'Interior' : 'Exterior') +
-              (i.kind === 'addon' ? ' add-on' : '') + '</i>' +
+            '<i class="bk-cat">' + sideName(i.category) +
+              (i.kind === 'addon' && i.category !== 'glass' ? ' add-on' : '') + '</i>' +
             (i.featured || i.tag ? '<i class="bk-flag">' + (i.featured ? 'Most popular' : esc(i.tag)) + '</i>' : '') +
             '<span class="bk-pkg-tag">' + esc(i.tagline) + '</span>' +
             (i.detail ? '<span class="bk-pkg-feat">' + esc(i.detail) + '</span>' : '') +
           '</span>' +
           '<span class="bk-pkg-r">' +
-          (i.unavailable
-            // Its own class: .bk-pkg-r i is nowrap, which is right for
-            // "2 hrs" and catastrophic for a sentence. A whole paragraph set
-            // to nowrap made every row wider than a phone, so the list
-            // scrolled sideways and the filters above it did not.
-            ? '<b class="bk-soon">Soon</b><i class="bk-soonwhy">' + esc(i.unavailable) + '</i>'
-            : '<b>' + svc(i.priceCents, i.pricePlus ? '+' : '') + '</b>' + (i.totalWith ? '<i>total with ' + esc(i.totalWith) + '</i>' : (i.withList || []).length ? '<i>' + i.withList.map(function (w) { return svcPlain(w.cents) + ' with ' + esc(w.name); }).join(', ') + '</i>' : '') + (dur ? '<i>' + dur + '</i>' : '')) +
+          ('<b>' + svc(i.priceCents, i.pricePlus ? '+' : '') + '</b>' + (i.totalWith ? '<i>total with ' + esc(i.totalWith) + '</i>' : (i.withList || []).length ? '<i>' + i.withList.map(function (w) { return svcPlain(w.cents) + ' with ' + esc(w.name); }).join(', ') + '</i>' : '') + (dur ? '<i>' + dur + '</i>' : '')) +
           '</span>' +
           '</button>' +
           (i.note
@@ -2280,7 +2317,7 @@
   }
   function vIntent() {
     if (state.advice) return null;
-    return veh().intent ? null : needs('Pick interior, exterior, or both.', '[data-intent]');
+    return veh().intent ? null : needs(P.SHOW_EXTERIOR ? 'Pick what it needs.' : 'Pick interior or glass.', '[data-intent]');
   }
 
   /* ================= step 3: package ================= */
@@ -2301,40 +2338,13 @@
         html += '<h3 class="bk-grp" data-grp="' + cat + '">' + (cat === 'interior' ? 'Interior' : 'Exterior') + '</h3>';
       }
       html += '<div class="bk-pkgs">';
-      P.packagesFor(cat).forEach(function (p) {
+      P.offeredPackages(cat).forEach(function (p) {
         // Maintenance is returning-customer pricing, so it is not offered to
         // someone booking for the first time through the public funnel.
         if (p.requiresPriorDetail) return;
 
         var on = v.packageIds.indexOf(p.id) > -1;
         var dur = pkgDuration(p);
-
-        // Not bookable yet, but still worth showing: hiding a service hides
-        // the demand for it. Ticking this does not select the package, so
-        // someone can register interest AND book what they came for.
-        if (p.comingSoon) {
-          var want = state.interest.indexOf(p.id) > -1;
-          html += '<button type="button" class="bk-pkg soon' + (want ? ' want' : '') +
-            '" data-interest="' + p.id + '">' +
-            '<span class="bk-pkg-l">' +
-              '<b>' + esc(p.name) + levelMeter(p) + '<i class="bk-flag soon">Coming soon</i></b>' +
-              '<span class="bk-pkg-tag">' + esc(p.tagline) + '</span>' +
-              '<span class="bk-pkg-feat">' + esc(p.comingSoonNote || 'Not bookable yet.') + '</span>' +
-            '</span>' +
-            '<span class="bk-pkg-r"><b>' + pkgPrice(p) + '</b>' +
-              '<i class="bk-want">' + (want ? 'Interested' : 'Tell me when') + '</i></span>' +
-            '</button>';
-          // Interest ON ITS OWN (bug, November 11): "Register interest" landed
-          // here with this ticked, but nothing could be sent without booking
-          // a package too. Offered while nothing bookable is chosen.
-          if (want && !v.packageIds.length) {
-            html += '<div class="bk-soon-only">' +
-              '<span>Only want this one? Leave your details and we will tell you first when it opens.</span>' +
-              '<button type="button" class="btn btn-ink" data-interest-only="' + p.id + '">Tell me when it opens</button>' +
-              '</div>';
-          }
-          return;
-        }
 
         // One line each (owner, November 10): the name, the one-line promise,
         // the price. What is included and how it goes are under "How it
@@ -2444,7 +2454,7 @@
   function vPackage() {
     var v = veh();
     // Nothing to validate: this step is not in their path at all.
-    if (state.advice) return null;
+    if (state.advice || v.intent === 'glass') return null;
     if (!v.packageIds.length) return needs('Choose a package to continue.', '[data-pkg]');
     if (needsCorrection(v) && !v.correctionTier) return needs('Pick a correction level to continue.', '[data-corr]');
     if (v.intent === 'both') {
@@ -2465,10 +2475,10 @@
    */
   function recommendedFor(v) {
     var ctx = { packageIds: v.packageIds, addonTiers: v.addons.map(function (a) { return { addonId: a.addonId, tierId: a.tierId }; }) };
-    var sides = v.intent === 'both' ? ['interior', 'exterior'] : [v.intent];
+    var sides = v.intent === 'both' ? ['interior', 'exterior'] : v.intent === 'glass' ? [] : [v.intent];
     var candidates = {};
     sides.forEach(function (side) {
-      candidates[side] = P.addonsFor(side).filter(function (a) {
+      candidates[side] = P.offeredAddons(side).filter(function (a) {
         return P.isSelectable(a) && !P.addonBlockedReason(a, ctx);
       }).map(function (a) { return a.id; });
     });
@@ -2484,7 +2494,7 @@
   function extrasLike(recs, sides, count) {
     var names = [];
     var onSide = function (side) { var ids = P.addonsFor(side).map(function (a) { return a.id; }); return recs.filter(function (a) { return ids.indexOf(a.id) > -1; }); };
-    if (sides.length > 1) sides.forEach(function (side) { var r = onSide(side)[0]; if (r) names.push(r.name); });
+    if (veh().intent === 'both') sides.forEach(function (side) { var r = onSide(side)[0]; if (r) names.push(r.name); });
     else names = recs.slice(0, 2).map(function (a) { return a.name; });
     if (!names.length) return '';
     names = names.map(function (n) { return n.toLowerCase(); });
@@ -2495,18 +2505,16 @@
   /** One add-on card, as the Extras step has always drawn it. */
   function addonCard(v, a, ctx) {
     var html = '';
-    var unavailable = P.unavailableReason(a);
-    var blocked = unavailable ? null : P.addonBlockedReason(a, ctx);
+    var blocked = P.addonBlockedReason(a, ctx);
     var chosen = v.addons.filter(function (x) { return x.addonId === a.id; })[0];
     var multi = a.tiers.length > 1;
 
     html += '<div class="bk-addon' + (chosen ? ' on' : '') +
-      (blocked || unavailable ? ' off' : '') + '">' +
+      (blocked ? ' off' : '') + '">' +
       '<div class="bk-addon-h"><span class="bk-addon-ic">' +
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
       P.addonIcon(a.icon) + '</svg></span>' +
-      '<b>' + esc(a.name) +
-      (unavailable ? '<sup class="bk-star">*</sup>' : '') + '</b>' +
+      '<b>' + esc(a.name) + '</b>' +
       (chosen ? '<button type="button" class="bk-clear" data-clear="' + a.id + '">Remove</button>' : '') +
       '</div>' +
       // "How it works" beside the description rather than under it (owner,
@@ -2519,25 +2527,7 @@
         : '') + '</div>' +
       (a.note ? '<div class="bk-how-panel" id="bkHow-' + esc(a.id) + '" hidden><p>' + esc(a.note) + '</p></div>' : '');
 
-    var wants = state.interest.indexOf(a.id) > -1;
-
-    if (unavailable) {
-      // Same reasoning as the browse list: show what it costs, then say
-      // why it cannot be booked today.
-      var shown = a.tiers.filter(function (t) { return t.priceCents !== null; });
-      if (shown.length) {
-        html += '<div class="bk-tiers' + (shown.length > 1 ? ' multi' : '') + '">' +
-          shown.map(function (t) {
-            return '<span class="bk-tier is-off">' +
-              '<span class="bk-tier-l">' + esc(t.label) + '</span>' +
-              '<span class="bk-tier-p">' + $(t.priceCents) + '</span></span>';
-          }).join('') + '</div>';
-      }
-      html += '<p class="bk-addon-block">*' + esc(unavailable) + '</p>' +
-        '<button type="button" class="bk-wantbtn' + (wants ? ' on' : '') +
-        '" data-interest="' + a.id + '">' +
-        (wants ? 'You are on the list' : 'Tell me when this opens') + '</button>';
-    } else if (blocked) {
+    if (blocked) {
       html += '<p class="bk-addon-block">' + esc(blocked) + '</p>';
     } else {
       html += '<div class="bk-tiers' + (multi ? ' multi' : '') + '">';
@@ -2560,11 +2550,17 @@
 
   function rAddons() {
     var v = veh();
-    var sides = v.intent === 'both' ? ['interior', 'exterior'] : [v.intent];
+    var sides = extraSides(v);
     var ctx = { packageIds: v.packageIds, addonTiers: v.addons.map(function (a) { return { addonId: a.addonId, tierId: a.tierId }; }) };
     var recs = recommendedFor(v);
     var recIds = recs.map(function (a) { return a.id; });
     var pkg = v.packageIds.map(function (id) { return (P.findPackage(id) || {}).name; }).filter(Boolean).join(' and ');
+
+    // Glass on its own: the glass is the job, so it is all here, not behind a button.
+    if (v.intent === 'glass') {
+      return P.offeredAddons('glass').map(function (a) { return addonCard(v, a, ctx); }).join('') +
+        '<p class="bk-sub">The price is the same for any size of vehicle.</p>';
+    }
 
     // No examples here: a fixed list named pet hair on exterior jobs, and
     // wheels on packages that already include them (owner, November 12).
@@ -2578,7 +2574,7 @@
       // Only extras this detail can still take: not "coming soon", not
       // already in the package (owner, November 12).
       var count = sides.reduce(function (n, side) {
-        return n + P.addonsFor(side).filter(function (a) { return P.isSelectable(a) && !P.addonBlockedReason(a, ctx); }).length;
+        return n + P.offeredAddons(side).filter(function (a) { return P.isSelectable(a) && !P.addonBlockedReason(a, ctx); }).length;
       }, 0);
       return html + '<button type="button" class="bk-extras-open" id="bkShowExtras">' +
         '<span><b>View additional options for your detail</b><i>' +
@@ -2596,9 +2592,9 @@
     // Everything else, listed in full under the same kind of heading: keep
     // scrolling and it is all there, nothing folded away.
     sides.forEach(function (side) {
-      var list = P.addonsFor(side).filter(function (a) { return recIds.indexOf(a.id) < 0; });
+      var list = P.offeredAddons(side).filter(function (a) { return recIds.indexOf(a.id) < 0; });
       if (!list.length) return;
-      var label = sides.length > 1 ? 'More ' + side + ' extras' : recs.length ? 'More extras' : 'Extras';
+      var label = side === 'glass' ? 'Glass' : v.intent === 'both' ? 'More ' + side + ' extras' : recs.length ? 'More extras' : 'Extras';
       html += '<h3 class="bk-grp">' + label + '</h3>';
       list.forEach(function (a) { html += addonCard(v, a, ctx); });
     });
@@ -2616,7 +2612,7 @@
     if (state.vehicles.length > 1) {
       return '<div class="bk-morevehs many">' +
         '<div class="bk-vehs">' + state.vehicles.map(function (v, i) {
-          var names = v.packageIds.map(function (id) { return (P.findPackage(id) || {}).name; }).filter(Boolean);
+          var names = workNames(v);
           var size = v.size ? P.vehicleSize(v.size) : null;
           return '<div class="bk-veh">' +
             '<div><b>Vehicle ' + (i + 1) + (size ? ', ' + esc(size.label) : '') + '</b>' +
@@ -2626,15 +2622,16 @@
         }).join('') + '</div>' +
         '<button type="button" class="bk-addveh" id="bkAddVeh">Add another vehicle, ' + pct + ' off</button></div>';
     }
-    return '<div class="bk-morevehs">' +
-      '<p class="bk-morevehs-l"><b>Have another vehicle?</b> Add it to this visit and take ' + pct + ' off its price.</p>' +
-      '<button type="button" class="bk-addveh" id="bkAddVeh">Add a vehicle</button></div>';
+    return '<div class="bk-morevehs"><button type="button" class="bk-addveh" id="bkAddVeh">+ Add another vehicle, ' + pct + ' off</button></div>';
   }
-  function vAddons() { return null; }
+  function vAddons() {
+    var v = veh();
+    return !noChoices() && v.intent === 'glass' && !v.addons.length ? needs('Pick the glass you want done.', '[data-addon]') : null;
+  }
   /** "Vehicle 1: Small, Full Interior", for the title line while another vehicle is built. */
   function vehicleLine(v, i) {
     var size = v.size ? P.vehicleSize(v.size) : null;
-    var names = v.packageIds.map(function (id) { return (P.findPackage(id) || {}).name; }).filter(Boolean);
+    var names = workNames(v);
     return 'Vehicle ' + (i + 1) + ': ' + ([size && size.label].concat(names).filter(Boolean).join(', ') || 'nothing chosen yet');
   }
   /**
@@ -2654,7 +2651,7 @@
       state.browse = false;
       return go(LAST);
     }
-    if (state.advice || vSize() || vIntent() || vPackage()) {
+    if (state.advice || vSize() || vIntent() || vPackage() || vAddons()) {
       state.vehicles.splice(i, 1);
       state.advice = false;
     }
@@ -2859,6 +2856,8 @@
     if (onReview() && !state.advice) {
       var table = root.querySelector('.bk-review'), note = root.querySelector('.bk-again-price');
       if (table) table.innerHTML = lineTable(q());
+      var amt = root.querySelector('.bk-price-amt');
+      if (amt) amt.textContent = $(q().totalCents);
       if (note) note.innerHTML = againPrice(q());
     }
     revealTravel();
@@ -3347,7 +3346,7 @@
     var needs = [];
     var interior = state.vehicles.some(function (v) {
       return v.packageIds.some(function (id) { var p = P.findPackage(id); return p && p.category === 'interior'; }) ||
-        v.addons.some(function (a) { var d = P.findAddon(a.addonId); return d && d.scope === 'interior'; });
+        v.addons.some(function (a) { var d = P.findAddon(a.addonId); return d && (d.scope === 'interior' || d.scope === 'glass'); });
     });
     if (interior) needs.push('interior');
     if (hasExterior()) needs.push('exterior');
@@ -3894,10 +3893,6 @@
   var INFO_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></svg>';
   var TICK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>';
   var STAR = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2 6.4 20.2l1.1-6.3L2.9 9.5l6.3-.9z"/></svg>';
-  // The two middle choices on the leave dialog: save for later, and ask.
-  var LEAVE_SAVE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg>';
-  var LEAVE_ASK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>';
-
   /** "EST" in winter, "EDT" in summer: the abbreviation for that date in Cincinnati. */
   function zoneName(ms) {
     try {
@@ -4029,7 +4024,7 @@
     state.slotDur = holdMinutes();
     state.whenNote = '';
     state.day = P.localDayStart(ms, TZ);
-    state.part = via === 'part' || via === 'next';
+    state.picked = via === 'top' || via === 'more' || via === 'next';
     state.detailer = (lastCalc && lastCalc.who && lastCalc.who.get(ms)) || 'owner';
     // The rush fee follows the time, so there is no box to tick for it.
     if (!hasCorrection()) state.priority = needsPriority(ms);
@@ -4220,15 +4215,14 @@
   }
 
   /**
-   * A DAY, THEN MORNING, AFTERNOON OR EVENING (owner, December 22). No clock
-   * times: a part stands for one real start, the earliest in it without an
-   * early or late fee, or the earliest with one when they all have it. Whose
-   * days show, and which parts are gray, is P.pickerDays (dayParts.ts): the
-   * first-priority detailer's only. Everything else is behind "See more
-   * times", kept small on purpose so the first choice is the easy one.
+   * A DAY, THEN ONE OF TWO TIMES (owner, December 22). Each day shows the two
+   * times we would most like to book (P.pickerDays, dayTimes.ts): the
+   * first-priority detailer's only, at the standard price when there is one.
+   * "More times" opens the rest of that day in place, and "See the full
+   * calendar" every day.
    */
   function paintPicker(box, calc, dur) {
-    var days = P.pickerDays({ members: calc.members, extra: surchargeBp }).days;
+    var days = P.pickerDays({ members: calc.members, extra: surchargeBp, travelGapMin: calc.buffer }).days;
     if (state.lost) takeNext(P.nextOpening(days, state.lost));
     // A time kept from a draft or a quote link opens its own day.
     if (!state.day && state.slot) state.day = P.localDayStart(state.slot, TZ);
@@ -4239,7 +4233,7 @@
       html += '<p class="bk-wk-none">Nothing open in the next two weeks for this detail.</p>';
     } else {
       html += '<h4 class="bk-dp-q">Pick a day</h4><div class="bk-dp-days">' + days.map(function (d) {
-        var fee = dayFee(P.DAY_PARTS.map(function (part) { return d.parts[part.id]; }).filter(Boolean));
+        var fee = dayFee(d.times);
         return '<button type="button" class="bk-dp-b' + (d === open ? ' on' : '') + '" data-pday="' + d.dayStart + '" aria-pressed="' + (d === open) +
           '" aria-label="' + esc(tzDay(d.dayStart, { weekday: 'long', month: 'long', day: 'numeric' }) + (fee ? ', ' + fee : '')) + '">' +
           '<b>' + esc(tzDay(d.dayStart, { weekday: 'short' })) + '</b><span>' + esc(tzDay(d.dayStart, { month: 'short', day: 'numeric' })) + '</span>' +
@@ -4247,18 +4241,17 @@
       }).join('') + '</div>';
     }
     if (open) {
-      html += '<h4 class="bk-dp-q">What part of the day?</h4><div class="bk-dp-parts">' + P.DAY_PARTS.map(function (part) {
-        var ms = open.parts[part.id];
-        if (!ms) return '<button type="button" class="bk-dp-b" disabled><b>' + part.label + '</b><span>Not open</span></button>';
-        var on = Boolean(state.slot) && P.localDayStart(state.slot, TZ) === open.dayStart && P.partOf(state.slot) === part.id;
-        var fee = feeText(ms);
-        return '<button type="button" class="bk-dp-b' + (on ? ' on' : '') + '" data-slot="' + ms + '" data-via="part" aria-pressed="' + on + '">' +
-          '<b>' + part.label + '</b><span>' + part.hours + '</span>' +
-          (fee ? '<em>' + esc(fee + ' ' + feeWhy(ms)) + '</em>' : '') + '</button>';
-      }).join('') + '</div>';
+      var more = P.moreTimes(startsOnDay(open.dayStart), open.times);
+      // A time chosen from "More times" (or the calendar) keeps them open.
+      var showMore = state.moreDay === open.dayStart || Boolean(state.slot && more.some(function (ms) { return sameMinute(ms, state.slot); }));
+      html += '<h4 class="bk-dp-q">When should we arrive?</h4><div class="bk-dp-times">' +
+        open.times.map(function (ms) { return timeButton(ms, 'top'); }).join('') + '</div>' +
+        (!more.length ? '' : showMore
+          ? '<div class="bk-dp-times rest">' + more.map(function (ms) { return timeButton(ms, 'more'); }).join('') + '</div>'
+          : '<button type="button" class="bk-dp-open" id="bkMoreTimes">More times this day' + CHEV_R + '</button>');
     }
     if (state.slot) html += pickedCard(state.slot, dur);
-    box.innerHTML = html + '<p class="bk-dp-more"><button type="button" class="linklike" id="bkShowAll">See more times</button></p>' +
+    box.innerHTML = html + '<p class="bk-dp-more"><button type="button" class="linklike" id="bkShowAll">See the full calendar</button></p>' +
       (days.length ? '' : callLine('Need it sooner?'));
     // The next opening may have just been picked (takeNext): Continue is ready.
     if (onCheckout()) { el('bkNext').hidden = ckNextHidden(); ckGoState(false); }
@@ -4266,6 +4259,13 @@
     renderNav();
     renderTotal();
     updatePick();
+  }
+
+  /** One time on the day picker: when we arrive, and the fee if it has one. */
+  function timeButton(ms, via) {
+    var on = Boolean(state.slot) && sameMinute(ms, state.slot), fee = feeText(ms);
+    return '<button type="button" class="bk-dp-b' + (on ? ' on' : '') + '" data-slot="' + ms + '" data-via="' + via + '" aria-pressed="' + on + '">' +
+      '<b>' + esc(arrivalWindow(ms)) + '</b>' + (fee ? '<em>' + esc(fee + ' ' + feeWhy(ms)) + '</em>' : '') + '</button>';
   }
 
   /** The picked start in full: the day, when we arrive, and the whole price with any fee in it. */
@@ -4302,8 +4302,8 @@
    * a suggestion, or when the time they picked is already one.
    */
   function steerFor(ms) {
-    // A part of the day was the whole question: no clock time to improve on.
-    if (state.steerUsed || state.part || !ms) return null;
+    // Chosen with our two times beside it: nothing to steer them to.
+    if (state.steerUsed || state.picked || !ms) return null;
     if (timeFeeApplies(ms)) return null;
     var sug = suggestionsOnDay(ms);
     if (!sug.length || sug.some(function (s) { return sameMinute(s, ms); })) return null;
@@ -5106,7 +5106,7 @@
   function vTime() {
     if (state.slot) return null;
     if (isInquiry()) return null;
-    return needs('Pick a day, then a part of the day.', '[data-pday],[data-slot]');
+    return needs('Pick a day, then a time.', '[data-pday],[data-slot]');
   }
 
   /* ================= step 8: contact ================= */
@@ -5178,19 +5178,18 @@
     'You can reply STOP to unsubscribe at any time.';
   var MARKETING_CONSENT = 'I want to receive news, feature updates, discounts &amp; offers from 513 Auto Clean.';
 
-  /** Where they heard about us: one optional choice, for the owner's ROI. */
+  /** Where they heard about us: one required choice, for the owner's ROI. */
   var HEARD_OPTIONS = ['Google search', 'Google Maps', 'Instagram', 'Facebook', 'TikTok', 'A friend or family member',
     'Saw us working nearby', 'A magazine', 'Nextdoor', 'Other'];
 
   /**
    * The few yeses before booking (owner, November 10): as short as they can
-   * be while still saying what is agreed to. The cancellation terms keep
-   * their two numbers here, because that is what someone agrees to; the
-   * full terms are one tap away.
+   * be. The full terms are one tap away. Where they heard about us is
+   * required since December 22 (owner); ad pages already know, so they don't ask.
    */
   function rAgree() {
-    var heard = state.again ? '' : '<div class="bk-field bk-heard"><label for="bkHeard">Where did you hear about us? <i>(optional)</i></label>' +
-      '<select id="bkHeard" data-heard>' +
+    var heard = state.again ? '' : '<div class="bk-field bk-heard"><label for="bkHeard">How did you hear about us? <span class="bk-req" aria-hidden="true">*</span></label>' +
+      '<select id="bkHeard" data-heard aria-required="true">' +
       '<option value="">Choose one</option>' +
       HEARD_OPTIONS.map(function (o) { return '<option' + (state.heard === o ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') +
       '</select></div>';
@@ -5202,9 +5201,7 @@
   function termsBox() {
     return consentBox('terms', 'bkTerms',
         '<b>I agree to the terms and privacy policy</b> <span class="bk-req" aria-hidden="true">*</span>',
-        pctOf(RULES.cancelMidWindowBp) + ' cancellation fee inside ' + RULES.refundFullWindowHours + ' hours, ' +
-        pctOf(RULES.cancelLateWindowBp) + ' inside ' + RULES.refundMidWindowHours + ' hours. ' +
-        '<a class="bk-readmore inline" href="terms.html#cancellation" target="_blank" rel="noopener">Terms</a> &middot; ' +
+        '<a class="bk-readmore inline" href="terms.html" target="_blank" rel="noopener">Terms</a> &middot; ' +
         '<a class="bk-readmore inline" href="privacy.html" target="_blank" rel="noopener">Privacy</a>');
   }
 
@@ -5241,6 +5238,7 @@
     var out = [];
     if (state.consent.terms !== true) out.push(needs('Please tick the box to accept the terms.', '#bkTerms'));
     if (state.consent.media === null) out.push(needs('Please answer yes or no on recording.', '[data-media]'));
+    if (!state.heard && !state.again && !OFFER) out.push(needs('Please choose how you heard about us.', '#bkHeard'));
     return out;
   }
   function vAgree() { return lAgree()[0] || null; }
@@ -5312,11 +5310,11 @@
    */
   function extraOptions(v) {
     var ctx = { packageIds: v.packageIds, addonTiers: v.addons.map(function (a) { return { addonId: a.addonId, tierId: a.tierId }; }) };
-    var scopes = v.intent === 'both' ? ['interior', 'exterior'] : [v.intent];
+    var scopes = extraSides(v);
     var out = [];
 
     scopes.forEach(function (scope) {
-      P.addonsFor(scope).forEach(function (a) {
+      P.offeredAddons(scope).forEach(function (a) {
         // Same gates as the extras step: nothing coming soon, nothing whose
         // requirement is unmet, nothing already on this vehicle.
         if (!P.isSelectable(a)) return;
@@ -5817,7 +5815,8 @@
 
     // Nothing is priced on the advice path, so an empty receipt would be the
     // first thing they saw on the last screen.
-    if (!state.advice) html += '<div class="bk-review">' + lineTable(quote) + '</div>' +
+    if (!state.again) html += summaryCard();
+    if (!state.advice) html += priceBlock(quote) +
       (state.again ? '<div class="bk-again-price">' + againPrice(quote) + '</div>' : '');
     if (state.again) html += rAgree();
 
@@ -5868,7 +5867,7 @@
         '</div>';
     } else if (!OFFER) {
       var added = state.vehicles.reduce(function (n, v) { return n + v.addons.length; }, 0);
-      html += revRow('extras', added ? 'Your extras: ' + added + ' added' : 'Add an extra', added ? 'Change' : 'See all', extrasBlock());
+      html += revRow('extras', added ? 'Extras: ' + added + ' added' : 'Add an extra', added ? 'Change' : 'See all', extrasBlock());
     }
 
     /*
@@ -5894,32 +5893,20 @@
     var wantCard = !state.advice && stripeMode() !== 'off' && P.isLive('cardOnFile');
 
     if (!wantCard) {
-      html += '<div class="bk-cardbox">' +
-        '<h4>Nothing to pay today</h4>' +
-        '<p class="bk-hint">' +
-          (state.advice && state.slot
-            ? 'If you go forward, you pay once the detail is finished.'
-            : state.advice
-            ? 'There is nothing to pay for a recommendation. When we come back with a package and a ' +
-              'price, you decide whether to book it.'
-            // Whether anybody confirms this by hand depends on the calendar.
-            // With it live, the time was taken when they picked it, and
-            // promising a confirmation nobody is going to send leaves them
-            // waiting on an email that is never coming.
-            // Elijah's words, December 21: simpler is better.
-            : 'You pay once the detail is finished. ' +
-              (state.slot && !isInquiry() && shortNotice(state.slot)
-                // Owner, November 10: an hour's notice is fine, as long as
-                // nobody thinks a short-notice time is settled before we say so.
-                ? 'This is short notice, so we need to check first. We\u2019ll get back to you as fast as we can.'
-                : P.isLive('liveCalendar') && state.slot && !isInquiry()
-                ? 'You\u2019re good to go.'
-                : isInquiry()
-                // A request is not a booking (validation, November 11).
-                ? (state.prefer.flex ? 'Send your request and we will confirm the day, usually within a few hours.'
-                  : 'Send your request and we will come back with a time, usually within a few hours.')
-                : 'Send your booking and we will confirm it, usually within a few hours.')) +
-        '</p></div>';
+      // One line (owner, December 22). What happens next is only said when it
+      // is more than "you're booked": a request, or short notice.
+      html += '<p class="bk-paynote"><b>Nothing to pay today.</b> ' +
+        (state.advice
+          ? (state.slot ? 'If you go forward, you pay once the detail is finished.' : 'We send a package and a price, and you decide.')
+          : 'You pay once the detail is finished.' +
+            (state.slot && !isInquiry() && shortNotice(state.slot)
+              // Owner, November 10: nobody should think a short-notice time is
+              // settled before we say so.
+              ? ' This is short notice, so we need to check first. We\u2019ll get back to you as fast as we can.'
+              : P.isLive('liveCalendar') && state.slot && !isInquiry() ? ''
+              // A request is not a booking (validation, November 11).
+              : isInquiry() ? '' : ' Send your booking and we will confirm it, usually within a few hours.')) +
+        '</p>';
     } else {
       html += '<div class="bk-cardbox">' +
         '<h4>' + (now ? 'How would you like to pay?' : 'Card on file') + '</h4>' +
@@ -5984,18 +5971,6 @@
           : '<p class="bk-hint">Tick the authorization above to load the secure payment form.</p>') +
         '</div>' +
         '</div>';
-    }
-
-    if (!state.advice && !(OFFER && !quote.travelIsEstimate && !quote.taxIsEstimate)) {
-      // Whether travel is still to come depends on whether it has been
-      // priced. Saying it is "added when we confirm" directly under a table
-      // that has already added it is how somebody starts wondering what else
-      // is going to turn up.
-      html += '<p class="bk-fine">' +
-        (quote.travelIsEstimate
-          ? 'Travel is worked out from your address and added when we confirm. '
-          : 'Travel is the measured drive from us to you at the time you picked, and it is in the total above. ') +
-        'Sales tax' + (quote.taxIsEstimate ? ' is added once we have your ZIP' : ' at ' + (quote.taxRateBp / 100).toFixed(2) + '% is included') + '.</p>';
     }
 
     // The bot check, for EVERY booking (November 15). It used to sit inside the
@@ -6513,7 +6488,8 @@
         esc(trSummary ? trSummary + ' each way, measured' : 'estimated from your ZIP') +
         '</i></td><td>' + $(quote.travelCents) + '</td></tr>';
     var tax = quote.taxIsEstimate ? '<tr class="pending"><td>Sales tax</td><td>added at confirmation</td></tr>' : '';
-    var when = state.slot
+    // The summary above the price already says when; "Book same detail" has no summary.
+    var when = state.slot && state.again
       // The arrival line on a row of its own, across both columns: inside the
       // price column it squeezed the labels ("Basic / Interior").
       ? '<tr class="when"><td>Your time</td><td>' +
@@ -6543,7 +6519,7 @@
       '[data-pay],[data-delveh],[data-vehback],[data-browsepick],[data-max],[data-sort],[data-pkgfirst],' +
       '[data-kind],[data-paymethod],[data-corr],[data-coating],[data-garage],[data-step],' +
       '[data-pday],[data-interest],[data-interest-only],[data-wkday],[data-steer],[data-wkfold],[data-ckcont],[data-cksec],[data-access],[data-extrarm],[data-againrow],[data-againset],#bkAgainDone,' +
-      '#bkWkPrev,#bkWkNext,#bkWkNext2,#bkWkToday,#bkWkBack,#bkShowAll,#bkShowRecs,#bkFeeWhy,' +
+      '#bkWkPrev,#bkWkNext,#bkWkNext2,#bkWkToday,#bkWkBack,#bkShowAll,#bkShowRecs,#bkMoreTimes,#bkFeeWhy,' +
       '#bkAddVeh,#bkNext,#bkBack,#bkClose,#bkScrim,#bkBrowse,#bkBrowseBack,' +
       '#bkPickChange,#bkShowExtras,' +
       '[data-thirdrow],#bkLeaveClose,#bkLeaveStay,#bkLeaveKeep,#bkLeaveAsk,#bkLeaveDrop,#bkFresh,#bkForget,' +
@@ -6616,6 +6592,7 @@
         var def = P.findAddon(t.dataset.browsepick);
         state.advice = false;
         v.intent = def.scope;
+        if (def.scope === 'glass') v.packageIds = [];
         v.addons = [{ addonId: def.id, tierId: t.dataset.browsetier }];
         // Shown at its total with a package ("$445+ total with Full
         // Interior"): start them on that package, or the add-on would be
@@ -6625,7 +6602,7 @@
           v.packageIds = [tierDef.totalWith];
         }
         state.browse = false;
-        return go(v.size ? 2 : 0);
+        return go(!v.size ? 0 : def.scope === 'glass' ? indexOfStep('addons') : 2);
       }
       var picked = P.findPackage(t.dataset.browsepick);
       // Picking one from the catalogue IS deciding, so the request goes back
@@ -6752,6 +6729,11 @@
       if (state.slot && P.localDayStart(state.slot, TZ) !== state.day) { state.slot = null; state.checkedSlot = null; }
       state.whenNote = '';
       return repaintPicker('[data-pday="' + state.day + '"]');
+    }
+    if (t.id === 'bkMoreTimes') {
+      state.moreDay = state.day;
+      track('time_view_more', {});
+      return repaintPicker('.bk-dp-times.rest button');
     }
     if (t.dataset.slot) {
       if (tlPicking) return;
@@ -7486,7 +7468,7 @@
       'VEHICLES\n' + state.vehicles.map(function (v, i) {
         var size = v.size ? P.vehicleSize(v.size) : null;
         return '  ' + (i + 1) + '. ' + [v.label, size ? '[' + size.label + ']' : ''].filter(Boolean).join(' ') +
-          '\n     ' + v.packageIds.map(function (id) { return (P.findPackage(id) || {}).name; }).join(' + ') +
+          '\n     ' + workNames(v).join(' + ') +
           (v.addons.length ? '\n     Add-ons: ' + v.addons.map(function (x) {
             var d = P.findAddon(x.addonId);
             var tr = d && d.tiers.filter(function (t) { return t.id === x.tierId; })[0];
@@ -7534,13 +7516,14 @@
 
     state.vehicles.forEach(function (v, i) {
       var size = v.size ? P.vehicleSize(v.size) : null;
-      var names = v.packageIds.map(function (id) { return OFFER ? OFFER.name : packageName(P.findPackage(id)); }).filter(Boolean);
+      var names = OFFER ? [OFFER.name] : v.packageIds.length ? v.packageIds.map(function (id) { return packageName(P.findPackage(id)); }) : workNames(v);
       var label = state.vehicles.length > 1 ? 'Vehicle ' + (i + 1) : OFFER ? 'Service' : 'Vehicle';
       add(label, [v.label, !OFFER && size && size.label, names.join(' + '), OFFER && size && 'third row'].filter(Boolean).join(', '));
       if (v.addons.length) {
-        add('Add-ons', v.addons.map(function (a) {
+        add(v.packageIds.length ? 'Add-ons' : 'Glass', v.addons.map(function (a) {
           var d = P.findAddon(a.addonId);
-          return d ? d.name : a.addonId;
+          var t = d && d.scope === 'glass' && d.tiers.length > 1 ? d.tiers.filter(function (x) { return x.id === a.tierId; })[0] : null;
+          return d ? (t ? t.label : d.name) : a.addonId;
         }).join(', '));
       }
     });
@@ -7815,11 +7798,14 @@
     var cats = {};
     v.packageIds = (v.packageIds || []).filter(function (id) {
       var p = P.findPackage(id);
-      if (!p || p.comingSoon || cats[p.category]) return false;
+      if (!p || !P.isOffered(p) || cats[p.category]) return false;
       cats[p.category] = true;
       return true;
     });
-    v.addons = (v.addons || []).filter(function (a) { return P.findAddon(a.addonId); });
+    v.addons = (v.addons || []).filter(function (a) { var d = P.findAddon(a.addonId); return d && P.isOffered(d); });
+    // Exterior from before the season's switch went off (config/season.json).
+    if (!P.SHOW_EXTERIOR && v.intent === 'exterior') v.intent = null;
+    if (!P.SHOW_EXTERIOR && v.intent === 'both') v.intent = 'interior';
   }
 
   /**
@@ -7841,12 +7827,12 @@
     }
     if (state.advice) { state.active = 0; return; }
     var building = !inCheckout(state.step) && act > -1;
-    var kept = vs.filter(function (v, i) { return v.packageIds.length || (building && i === act); });
+    var kept = vs.filter(function (v, i) { return hasWork(v) || (building && i === act); });
     if (!kept.length) kept = [vs[0]];
     var nowAt = building ? kept.indexOf(vs[act]) : -1;
     state.vehicles = kept;
     state.active = nowAt > -1 ? nowAt : 0;
-    if (!building && !kept[0].packageIds.length) state.step = 0;
+    if (!building && !hasWork(kept[0])) state.step = 0;
   }
 
   var draftAt = 0;
@@ -7971,7 +7957,7 @@
     var line = state.vehicles.map(function (v) {
       var z = v.size ? P.vehicleSize(v.size) : null;
       var names = v.packageIds.map(function (id) { return (P.findPackage(id) || {}).name; }).filter(Boolean).join(' + ');
-      var side = v.intent === 'both' ? 'Inside and out' : v.intent ? v.intent.charAt(0).toUpperCase() + v.intent.slice(1) : '';
+      var side = v.intent === 'both' ? 'Inside and out' : v.intent === 'glass' ? (v.addons.length ? '' : 'Glass water spots') : v.intent ? sideName(v.intent) : '';
       var one = v.addons.length === 1 ? (P.findAddon(v.addons[0].addonId) || {}).name : v.addons.length ? v.addons.length + ' extras' : '';
       return [z && z.label, names || side, one].filter(Boolean).join(', ');
     }).filter(Boolean);
@@ -7986,7 +7972,7 @@
   function changePicks() {
     state.recall = false;
     var v = veh();
-    go(state.advice ? lastBuildStep() : v.packageIds.length ? (vPackage() ? 2 : indexOfStep('addons')) : v.intent && v.size ? 2 : 0);
+    go(state.advice ? lastBuildStep() : v.packageIds.length ? (vPackage() ? 2 : indexOfStep('addons')) : v.intent && v.size ? (v.intent === 'glass' ? indexOfStep('addons') : 2) : 0);
   }
 
   /**
@@ -8098,7 +8084,7 @@
   function againPanel(open) {
     var rows = '';
     state.vehicles.forEach(function (v, i) {
-      rows += againRow(i + '|size') + againRow(i + '|package') + (state.advice ? '' : againRow(i + '|addons'));
+      rows += againRow(i + '|size') + (v.intent === 'glass' ? '' : againRow(i + '|package')) + (state.advice ? '' : againRow(i + '|addons'));
     });
     ['details', 'where'].forEach(function (id) { if (id !== open && state.ckDone[id]) rows += againRow('0|' + id); });
     return '<div class="bk-again"><h3 class="bk-recs-h">' +
@@ -8124,7 +8110,7 @@
   function closeAgain() {
     if (!againOpen()) return true;
     var what = state.again.edit.split('|')[1];
-    var bad = what === 'where' ? lLoc() : what === 'details' ? lDetails() : [];
+    var bad = what === 'where' ? lLoc() : what === 'details' ? lDetails() : what === 'addons' ? [vAddons()].filter(Boolean) : [];
     if (what === 'package' && !state.advice) bad = [vPackage()].filter(Boolean);
     if (bad.length) { showProblems(bad, ckOpenId()); return false; }
     state.again.edit = null;
@@ -8177,7 +8163,7 @@
     var text = what === 'size' ? sSize() : what === 'package' ? (state.advice ? sIntent() : sPackage()) : what === 'addons' ? extras || 'None'
       // Name and phone: with the email too, a phone cuts it off.
       : what === 'details' ? [state.contact.name, prettyPhone(state.contact.phone).replace(/ /g, '\u00a0').replace(/-/g, '-\u2060')].join(' · ') : CK[ckIndex(what)].sum();
-    var label = what === 'size' ? 'Vehicle' + (state.vehicles.length > 1 ? ' ' + (i + 1) : '') : what === 'package' ? 'Package' : what === 'addons' ? 'Extras' : ckTabOf(what);
+    var label = what === 'size' ? 'Vehicle' + (state.vehicles.length > 1 ? ' ' + (i + 1) : '') : what === 'package' ? 'Package' : what === 'addons' ? (v.intent === 'glass' ? 'Glass' : 'Extras') : ckTabOf(what);
     var html = '<button type="button" class="bk-donerow" data-againrow="' + row + '" aria-expanded="' + on + '"' + (on ? ' aria-controls="bkAgainEd"' : '') + '>' +
       '<span>' + label + '</span>' + (ckIndex(what) < 0 ? doneIcon(what) : '') + '<b>' + esc(text) + '</b><em>' + (on ? 'Close' : what === 'addons' && !extras ? 'Add' : 'Change') + '</em></button>';
     if (on) {
@@ -8204,13 +8190,13 @@
   function againPackages(v) {
     var has = function (cat) { return v.packageIds.some(function (id) { return P.findPackage(id).category === cat; }); };
     var all = state.advice || state.again.both, html = '', off = null;
-    ['interior', 'exterior'].forEach(function (cat) {
+    (P.SHOW_EXTERIOR ? ['interior', 'exterior'] : ['interior']).forEach(function (cat) {
       if (!all && !has(cat)) { off = cat; return; }
       html += '<div role="group" aria-label="' + (cat === 'interior' ? 'Interior' : 'Exterior') + '"' + (has(cat) ? '' : ' data-grp-new') + '>' +
         '<h4 class="bk-again-h">' + (cat === 'interior' ? 'Interior' : 'Exterior') + '</h4>';
-      P.packagesFor(cat).forEach(function (p) {
+      P.offeredPackages(cat).forEach(function (p) {
         var on = v.packageIds.indexOf(p.id) > -1;
-        if (p.comingSoon || (p.requiresPriorDetail && !on)) return;
+        if ((p.requiresPriorDetail && !on)) return;
         html += againOpt('pkg|' + p.id, on, p.name, '', pkgPrice(p)) + againMore(pkgHow(p));
       });
       if (v.packageIds.length > 1) html += '<button type="button" class="linklike" data-againset="drop|' + cat + '">Take off the ' + cat + '</button>';
@@ -8224,8 +8210,8 @@
   function againExtras(v) {
     var ctx = { packageIds: v.packageIds, addonTiers: v.addons.map(function (a) { return { addonId: a.addonId, tierId: a.tierId }; }) };
     var html = '';
-    (v.intent === 'both' ? ['interior', 'exterior'] : [v.intent]).forEach(function (side) {
-      P.addonsFor(side).forEach(function (a) {
+    extraSides(v).forEach(function (side) {
+      P.offeredAddons(side).forEach(function (a) {
         if (!P.isSelectable(a) || P.addonBlockedReason(a, ctx)) return;
         var tiers = a.tiers.filter(function (t) { return t.priceCents !== null; });
         html += tiers.map(function (t) {
@@ -8282,11 +8268,11 @@
   function draftSummary() {
     var bits = [];
     state.vehicles.forEach(function (v) {
-      var names = v.packageIds.map(nameOf).filter(Boolean);
+      var names = workNames(v);
       var size = v.size ? P.vehicleSize(v.size) : null;
       var line = [size ? size.label : '', names.join(' + ')].filter(Boolean).join(', ');
       // "Extras", the form's own word for them (validation pass, November 16).
-      if (v.addons.length) line += ' plus ' + v.addons.length + ' extra' + (v.addons.length === 1 ? '' : 's');
+      if (v.addons.length && v.packageIds.length) line += ' plus ' + v.addons.length + ' extra' + (v.addons.length === 1 ? '' : 's');
       if (line) bits.push(line);
     });
     if (state.slot) {
@@ -8414,9 +8400,13 @@
    * people do not come back from. So a close with real work behind it asks
    * first, and offers to keep it.
    */
+  var callShown = false;
   function requestClose() {
     // An ad page always offers a call first (owner, December 22). Close is one tap from there.
-    if (OFFER ? state.done || state.sending : !worthKeeping()) return close();
+    // On the site it does the same the first time, even with nothing filled in
+    // yet; after that an empty form just closes.
+    if (state.done || state.sending || (!OFFER && callShown && !worthKeeping())) return close();
+    callShown = true;
     state.leaving = true;
     renderLeave();
   }
@@ -8450,30 +8440,31 @@
       box.querySelector('.bk-leave-go').focus();
       return;
     }
-    var lines = draftSummary();
+    // Talking to the owner comes first, on a computer as much as a phone
+    // (owner, December 22). The number is written out large, because a call
+    // link does nothing on many computers. Leaving is the small line below.
+    var keep = worthKeeping();
+    var tel = '(513) 279-2915', digits = '+15132792915';
     box.innerHTML =
       '<div class="bk-leave-card" role="dialog" aria-modal="true" aria-labelledby="bkLeaveT">' +
-        '<h3 id="bkLeaveT">Abandon your detail quote?</h3>' +
-        (lines.length
-          ? '<ul class="bk-leave-sum">' +
-              lines.map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') +
-            '</ul>'
-          : '') +
+        '<h3 id="bkLeaveT">Talk to the owner before you go</h3>' +
+        '<p class="bk-leave-say">Not sure about the price, the time or what your car needs? Call or text Elijah. You can book by phone too.</p>' +
+        '<a class="bk-leave-num" href="tel:' + digits + '">' + tel + '</a>' +
         '<div class="bk-leave-acts">' +
-          '<button type="button" class="bk-leave-go" id="bkLeaveStay">' + CHEV_L + 'Back to my quote</button>' +
-          '<div class="bk-leave-pair">' +
-            '<button type="button" id="bkLeaveKeep">' + LEAVE_SAVE + 'Keep it for next time</button>' +
-            '<button type="button" id="bkLeaveAsk">' + LEAVE_ASK + 'I have a question</button>' +
-          '</div>' +
-          '<button type="button" class="bk-leave-drop" id="bkLeaveDrop">Discard this quote</button>' +
+          '<div class="bk-leave-pair"><a class="bk-leave-go" href="tel:' + digits + '">Call</a><a class="bk-leave-text" href="sms:' + digits + '">Text</a></div>' +
+          '<button type="button" id="bkLeaveStay">' + CHEV_L + (keep ? 'Back to my quote' : 'Keep booking') + '</button>' +
         '</div>' +
-        '<p class="bk-leave-note">Keeping it stores your answers in this browser only, for ' +
-          DRAFT_DAYS + ' days.' + (P.isLive('checkoutFollowUp') && state.step > 0 && canFollowUp()
-            ? ' The contact details you gave reach us, so we can follow up once about this booking.'
-            : ' They never reach us until you book.') + '</p>' +
+        '<p class="bk-leave-links">' + (keep ? '<button type="button" class="linklike" id="bkLeaveKeep">Save for later</button>' : '') +
+          '<button type="button" class="linklike" id="bkLeaveAsk">Send a question</button>' +
+          '<button type="button" class="linklike" id="' + (keep ? 'bkLeaveDrop">Discard' : 'bkLeaveClose">Close') + '</button></p>' +
+        (!keep ? '' : '<p class="bk-leave-note">Save for later keeps your answers in this browser for ' + DRAFT_DAYS + ' days.' +
+          (P.isLive('checkoutFollowUp') && state.step > 0 && canFollowUp()
+            ? ' We have the contact details you gave, so we may follow up once about this booking.'
+            : ' We don\u2019t see them until you book.') + '</p>') +
       '</div>';
+    track('leave_call_shown', { step: step().id });
 
-    var first = box.querySelector('#bkLeaveStay');
+    var first = box.querySelector('.bk-leave-go');
     if (first) first.focus();
   }
 
@@ -8724,8 +8715,15 @@
     // joins whatever they already chose on that side; a job on the other side
     // stays as it is, like every general Book Now.
     var ex = extra ? P.findAddon(extra) : null;
-    if (ex && !ex.unavailable && !(general && (state.advice || (v.intent && v.intent !== ex.scope && v.intent !== 'both')))) {
-      if (v.intent !== ex.scope && v.intent !== 'both') { v.intent = ex.scope; v.packageIds = []; v.addons = []; }
+    // Nothing that isn't shown today, however old the link (offered.ts).
+    var shown = function (x) { return Boolean(x && P.isOffered(x)); };
+    if (!shown(ex)) ex = null;
+    if (wanted && !shown(P.findPackage(wanted))) wanted = null;
+    if (id && !shown(P.findPackage(id))) id = null;
+    if (side === 'exterior' && !P.SHOW_EXTERIOR) side = null;
+    if (ex && !(general && (state.advice || (v.intent && v.intent !== ex.scope && v.intent !== 'both')))) {
+      // Glass joins a detail already chosen; otherwise it is the job.
+      if (v.intent !== ex.scope && v.intent !== 'both' && !(ex.scope === 'glass' && v.packageIds.length)) { v.intent = ex.scope; v.packageIds = []; v.addons = []; }
       if (!v.addons.some(function (a) { return a.addonId === ex.id; })) {
         v.addons.push({ addonId: ex.id, tierId: ex.tiers[0].id });
         pruneAddons(v);
@@ -8739,9 +8737,9 @@
     if (general && (v.packageIds.length || v.intent || state.advice)) return firstOpenStep();
     // Only the extras this vehicle can still take.
     var fits = function () {
-      var sides = v.intent === 'both' ? ['interior', 'exterior'] : [v.intent];
+      var sides = extraSides(v);
       v.addons = v.addons.filter(function (a) {
-        return sides.some(function (x) { return P.addonsFor(x).some(function (y) { return y.id === a.addonId; }); });
+        return sides.some(function (x) { return P.offeredAddons(x).some(function (y) { return y.id === a.addonId; }); });
       });
       pruneAddons(v);
       state.advice = false;
@@ -8770,7 +8768,7 @@
     // "Interior" or "Exterior" from the home page's service buttons: that
     // side chosen, the package still theirs to pick.
     if (side && P.BOOK_INTENTS.indexOf(side) > -1) {
-      if (v.intent === side || v.intent === 'both') return firstOpenStep();
+      if (v.intent === side || v.intent === 'both' || (side === 'glass' && v.packageIds.length)) return firstOpenStep();
       v.intent = side;
       v.packageIds = [];
       return fits();

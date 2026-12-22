@@ -8,7 +8,7 @@
  */
 import raw from "../../../config/signin.json" with { type: "json" };
 import { isJob, type GEvent } from "../availability/masterCalendar.js";
-import { ADDONS } from "../catalog/addons.js";
+import { ADDONS, glassOnly } from "../catalog/addons.js";
 import { SEED_CATALOG, VEHICLE_SIZES } from "../catalog/seed.js";
 import type { QuoteVehicle } from "./quoteLink.js";
 
@@ -111,6 +111,7 @@ function vehiclesOf(lines: string[]): { shown: MyVehicle[]; picks: QuoteVehicle[
     if (sides.size > 1) p.i = "both";
     else if (sides.has("interior")) p.i = "interior";
     else if (sides.has("exterior")) p.i = "exterior";
+    else if (glassOnly([], (p.a ?? []).map(([id]) => id))) p.i = "glass";
   }
   return { shown, picks, gone };
 }

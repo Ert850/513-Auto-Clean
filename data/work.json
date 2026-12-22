@@ -1,0 +1,16 @@
+{
+ "_read_me": [
+  "The before and afters on the interior and stains pages (web/scripts/work-wall.mjs).",
+  "Same car and same spot in both photos, 3:4, nothing changed but the crop. Files: images/work-<id>-before-420.webp, -900.webp, and the same for after.",
+  "Check each for plates, faces, papers, belongings, house fronts and door stickers, and strip the photo's location, first. This repo is public: a photo goes in only after Elijah has said yes to it.",
+  "reviewed: true once Elijah has seen it. Until then only preview builds show it.",
+  "group: which filter it's under."
+ ],
+ "groups": {
+  "seats": "Seats",
+  "floors": "Floors and mats",
+  "trunks": "Trunks",
+  "console": "Dash and console"
+ },
+ "pairs": []
+}

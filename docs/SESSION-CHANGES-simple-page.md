@@ -1,5 +1,7 @@
 # Session changes: simple page and simpler home page, December 22 (branch `elijah-simple-page`)
 
+> The `showExterior` switch moved to `config/season.json` and covers the whole site (December 22, evening).
+
 Asked by Elijah (owner) on December 22. A local draft: nothing is live until Elijah has seen it and Emmett has said yes. The parts are separate commits, so each can be taken alone. After taking one alone, run `npm run build`: the `?v=` stamps may differ.
 
 ## 1. The Instagram page, 513autoclean.com/ig

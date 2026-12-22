@@ -42,6 +42,8 @@ export const POPULARITY_SEED: Record<string, number> = {
   "paint-decon": 22,
   "clay-bar": 18,
   "hard-water": 16,
+  "glass-windows": 31,
+  "glass-windshield": 28,
   "seat-removal": 14,
   "ceramic-coating": 12,
   "paint-polish": 10,

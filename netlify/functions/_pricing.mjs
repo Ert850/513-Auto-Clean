@@ -185,9 +185,8 @@ var PACKAGES = [
     name: "Full Exterior",
     category: "exterior",
     tagline: "A deeper clean for the paint, plus the engine bay. We finish with a ceramic wax sealant.",
-    note: "Everything in Basic, then the paint is actually decontaminated: iron and fallout dissolved chemically, a clay towel to shear off what is left, hard water spotting treated, the engine bay cleaned and protected, and a ceramic wax sealant applied so water beads and dirt struggles to stick. It does NOT correct the paint. Swirl marks, scratches and etching stay exactly as they are, and the sealant goes on over the top of them. Removing those means machine polishing, which is Paint Correction and Protection.",
+    note: "Everything in Basic, then the paint is actually decontaminated: iron and fallout dissolved chemically, a clay towel to shear off what is left, hard water spotting treated, the engine bay cleaned and protected, and a ceramic wax sealant applied so water beads and dirt struggles to stick. It does NOT correct the paint. Swirl marks, scratches and etching stay exactly as they are, and the sealant goes on over the top of them.",
     notIncluded: ["Correcting swirl marks, scratches or etching"],
-    tip: "Want those gone? That takes machine polishing, which is Paint Correction and Protection.",
     priceCents: 24500,
     durationMin: 240,
     componentIds: [
@@ -294,7 +293,7 @@ var ADDONS = [
         label: "Pet hair removal",
         priceCents: 5e3,
         durationMin: 60,
-        asterisk: "Quote may change upon inspection. Shorter, coarser fibers weave into fabric and take considerably longer to lift."
+        asterisk: "Starting price"
       }
     ]
   },
@@ -362,7 +361,7 @@ var ADDONS = [
         withPackage: { "full-interior": 21e3, "full-steam-interior": 13e3 },
         totalWith: "full-interior",
         durationMin: 180,
-        asterisk: "A starting price. The final price depends on the vehicle's condition, and we agree it with you before any work starts."
+        asterisk: "Starting price"
       }
     ],
     requiresAnyPackageId: ["full-interior", "full-steam-interior"],
@@ -393,6 +392,38 @@ var ADDONS = [
     note: "The worst of an interior collects under the seats, where a vacuum wand cannot reach past the rails. The battery is disconnected first so the airbag sensors in the seat are safe to unplug, the seats come out on their bolts, and the whole floor is cleaned properly before they go back in and get torqued to spec.",
     tiers: [{ id: "std", label: "Front seats out", priceCents: 1e4, durationMin: 120 }]
   },
+  /* ---------------- glass ---------------- */
+  // Elijah, December 22: "$50 per window (of a door), $250 for 4 windows and a
+  // [back] glass, and front glass starting at $195", taken all year. The same
+  // price on any size of vehicle (glassOnly below). Times are worked out from
+  // one past job: the $250 set held two hours.
+  // work "restoration": the owner's alone, until Elijah says otherwise.
+  {
+    id: "glass-windows",
+    name: "Glass Water Spots: Side and Back Windows",
+    scope: "glass",
+    icon: "glass",
+    description: "Hard water spots treated and polished off the outside of the glass.",
+    note: "Hard water dries and leaves minerals stuck to the glass, which is why washing doesn't shift them. We loosen them with a mild acid made for glass, then polish. If the water has sat long enough to etch the glass itself, some marks can stay, and we tell you before we start.",
+    work: "restoration",
+    tiers: [
+      { id: "one", label: "1 door window", priceCents: 5e3, durationMin: 30 },
+      { id: "two", label: "2 door windows", priceCents: 1e4, durationMin: 60 },
+      { id: "three", label: "3 door windows", priceCents: 15e3, durationMin: 75 },
+      { id: "four", label: "4 door windows", priceCents: 2e4, durationMin: 105 },
+      { id: "four-back", label: "4 door windows and the back glass", priceCents: 25e3, durationMin: 120 }
+    ]
+  },
+  {
+    id: "glass-windshield",
+    name: "Glass Water Spots: Windshield",
+    scope: "glass",
+    icon: "windshield",
+    description: "Hard water spots treated and polished off the front glass.",
+    note: "The windshield is the biggest piece of glass on the car and the one you look through, so it takes the most polishing. The price goes up with how bad the spots are, and we agree it with you before we start.",
+    work: "restoration",
+    tiers: [{ id: "std", label: "Windshield", priceCents: 19500, durationMin: 90, asterisk: "Starting price" }]
+  },
   /* ---------------- exterior ---------------- */
   {
     id: "scratch-reduction",
@@ -418,7 +449,7 @@ var ADDONS = [
         label: "Spot correction",
         priceCents: 15e3,
         durationMin: 120,
-        asterisk: "Starting quote. It covers a handful of marks. More scratches and dings around the paint raise it, and we agree the number with you before any work starts."
+        asterisk: "Starting price"
       }
     ]
   },
@@ -480,7 +511,7 @@ var ADDONS = [
     name: "Hard Water Spot Removal",
     scope: "exterior",
     icon: "spots",
-    description: "For etched sprinkler and well water spotting on paint and glass.",
+    description: "For etched sprinkler and well water spotting on paint. Glass is its own service.",
     note: "Hard water leaves dissolved minerals behind when it dries, and in sun those minerals etch a ring into the clear coat. Caught early a mild acid dissolves them off. Left long enough the etching is physical damage in the paint and needs polishing out, which is a correction job rather than this one.",
     includedIn: {
       packageIds: ["full-exterior", "showroom-exterior"],
@@ -598,6 +629,9 @@ function tierPriceFor(tier, packageIds = []) {
     for (const id of packageIds) if (tier.withPackage[id] !== void 0) return tier.withPackage[id];
   }
   return tier.priceCents;
+}
+function glassOnly(packageIds, addonIds) {
+  return !packageIds.length && addonIds.length > 0 && addonIds.every((id) => findAddon(id)?.scope === "glass");
 }
 function findAddon(id) {
   return ADDONS.find((a) => a.id === id);
@@ -1006,12 +1040,12 @@ var DEFAULT_RULES = {
   // $25
   refundMidWindowBp: 5e3,
   // 50% of deposit
-  cancelMidWindowBp: 5e3,
-  // 24 to 72 hrs: half the booking
-  cancelLateWindowBp: 1e4,
-  // under 24 hrs: the whole booking
-  lateRescheduleFeeBp: 1e3,
-  // 10% per late move, FLAT, never compounding
+  cancelMidWindowBp: 0,
+  // no cancellation fee (owner, December 22)
+  cancelLateWindowBp: 0,
+  // the same
+  lateRescheduleFeeBp: 0,
+  // nor for moving one late
   rescheduleCreditDays: 30,
   shortNoticeChangeBp: 2e3,
   // 20%, same as priority booking
@@ -1927,6 +1961,10 @@ var ADDON_ICONS = {
   bar: '<rect x="7" y="9" width="12" height="6.5" rx="2.5"/><path d="M2.5 9h2.5"/><path d="M1.5 12.2h3.5"/><path d="M2.5 15.5h2.5"/>',
   /** Water spots, struck through. */
   spots: '<path d="M8.2 4.6c1.9 2.3 2.9 4 2.9 5.2a2.9 2.9 0 1 1-5.8 0c0-1.2 1-2.9 2.9-5.2z"/><path d="M16.4 11.4c1.5 1.8 2.2 3.1 2.2 4.1a2.2 2.2 0 1 1-4.4 0c0-1 .7-2.3 2.2-4.1z"/><path d="M3.5 20.5 20.5 3.5"/>',
+  /** A windshield with a wiper across it. */
+  windshield: '<path d="M5.5 6.5h13l2.7 10.2c-5.9 1.7-12.5 1.7-18.4 0z"/><path d="M12 17.8 16.6 10"/><path d="M7.4 9.6 6.6 13"/>',
+  /** A side window with drops on it. */
+  glass: '<path d="M3 17.5V13l5.4-6.5H21v11z"/><path d="M11.2 10c.9 1.1 1.4 1.9 1.4 2.5a1.4 1.4 0 1 1-2.8 0c0-.6.5-1.4 1.4-2.5z"/><path d="M16.8 11.6c.8 1 1.2 1.6 1.2 2.1a1.2 1.2 0 1 1-2.4 0c0-.5.4-1.1 1.2-2.1z"/>',
   /** An engine block with an intake. */
   engine: '<rect x="3.5" y="10" width="12" height="7.5" rx="1.5"/><path d="M15.5 12.2h2.2l2.8 2.6v2.7h-5"/><path d="M6.5 10V7.2h4.5V10"/><path d="M8.5 7.2h4.5"/>',
   /** A shield protecting a bead of water. */
@@ -2254,7 +2292,7 @@ var LEGAL = {
    */
   termsEffective: "2026-12-22",
   // 2026-12-22: section 7 says what we mean by steam clean or sanitize, and what we don't promise.
-  // 2026-12-22: section 5 says charging a cancellation fee is our choice, may wait for the next booking, and is let go if there is none.
+  // 2026-12-22: section 5 has no cancellation or late move fee; we may choose not to serve someone who cancels (also section 12).
   // 2026-12-22: section 3 says when a start costs more, with the $20 Friday to Sunday fee.
   // 2026-12-22: early, late and weekend starts and ad prices (section 3), photos under the terms tick on ad pages (section 10), each text box its own (section 11).
   // 2026-11-25: gift cards last 5 years from purchase (the date is printed on the card), not "never expire".
@@ -2860,33 +2898,6 @@ async function loadWindow(cfg, fromMs, toMs) {
   return { ...resolveWindow(read.events.concat(busy), fromMs, toMs), priority: read.priority };
 }
 
-// lib/pricing/cancellation.ts
-function cancellationLadder(r) {
-  return [
-    {
-      id: "gte72h",
-      when: `${r.refundFullWindowHours} hours or more before`,
-      cancel: "No charge",
-      reschedule: "Free, nothing to pay",
-      bp: 0
-    },
-    {
-      id: "24h_to_72h",
-      when: `${r.refundMidWindowHours} to ${r.refundFullWindowHours} hours before`,
-      cancel: `${r.cancelMidWindowBp / 100}% of the booking, kept`,
-      reschedule: `${r.cancelMidWindowBp / 100}% taken now, all of it credited to the new date`,
-      bp: r.cancelMidWindowBp
-    },
-    {
-      id: "lt24h",
-      when: `Less than ${r.refundMidWindowHours} hours before`,
-      cancel: "The full booking, kept",
-      reschedule: `Paid in full now, credited for ${r.rescheduleCreditDays} days, plus a flat ${r.lateRescheduleFeeBp / 100}% late move fee`,
-      bp: r.cancelLateWindowBp
-    }
-  ];
-}
-
 // ../config/gift-cards.json
 var gift_cards_default = {
   _read_me: [
@@ -2918,6 +2929,34 @@ var gift_cards_default = {
   checkout: { enabled: true, methods: ["card", "link", "amazon_pay"] }
 };
 
+// ../config/season.json
+var season_default = {
+  _read_me: [
+    'THE EXTERIOR SWITCH, for the whole site and the booking form (Elijah, December 22: exterior "should not show until it is warm enough in spring").',
+    `showExterior false: no exterior packages, extras, tabs, prices, inside-and-out offer or buttons on any page or in the booking form, and pages in config/services with "season": "exterior" (exterior detailing, headlights) aren't built at all, previews included.`,
+    "showExterior true: all of it comes back. Nothing switches it by date.",
+    "Between <!-- EXTERIOR:START --> and <!-- EXTERIOR:END --> in a page: left out of the built site while it is false.",
+    "It hides, it doesn't ban: the server still takes an exterior booking (a tab opened earlier), and the weather rules still decide when one can happen.",
+    "Paint correction, scratches and coatings are separate: they show nowhere while the catalog marks them comingSoon or unavailable, whatever this says.",
+    "Glass water spots are not exterior here: we take those all year."
+  ],
+  showExterior: false
+};
+
+// lib/catalog/offered.ts
+if (typeof season_default.showExterior !== "boolean") throw new Error("config/season.json: showExterior must be true or false");
+var SHOW_EXTERIOR = season_default.showExterior;
+function isOffered(item, exterior = SHOW_EXTERIOR) {
+  if ("category" in item) return !item.comingSoon && (exterior || item.category !== "exterior");
+  return isSelectable(item) && (exterior || item.scope !== "exterior");
+}
+function offeredPackages(category, exterior = SHOW_EXTERIOR) {
+  return packagesFor(category).filter((p) => isOffered(p, exterior));
+}
+function offeredAddons(scope, exterior = SHOW_EXTERIOR) {
+  return addonsFor(scope).filter((a) => isOffered(a, exterior));
+}
+
 // lib/catalog/giftCards.ts
 var SIZE_WORDS = {
   small: "car",
@@ -2931,7 +2970,7 @@ function withTax(cents, rateBp) {
   return cents + Math.round(cents * rateBp / 1e4);
 }
 function coverTable(rateBp = maxTaxRateBp()) {
-  return SEED_CATALOG.packages.filter((p) => !p.requiresPriorDetail && !p.comingSoon && p.priceCents > 0).map((p) => ({
+  return SEED_CATALOG.packages.filter((p) => !p.requiresPriorDetail && isOffered(p) && p.priceCents > 0).map((p) => ({
     id: p.id,
     name: p.name,
     cents: Object.fromEntries(VEHICLE_SIZES.map((s) => [s.id, withTax(p.priceCents + s.upchargeCents, rateBp)]))
@@ -3050,18 +3089,16 @@ var CAPABILITIES = [
      * cannot act on, is worse than one that never mentions a card: it is a
      * promise made to a customer that the site cannot keep.
      *
-     * A late cancellation is still charged. The cancellation policy has not
-     * moved and neither has the amount. What changed is the collection: we
-     * bill for it and settle it with the customer, rather than putting it
-     * through a card we are holding. The same fee is carried onto the new
-     * date when somebody reschedules, which is where most of it lands.
+     * There is no cancellation fee either (owner, December 22), so there is
+     * nothing a held card would be for. The wording this switch turns on
+     * still describes that fee: rewrite it before switching this on.
      *
      * Everything moves with this switch: the card field, the authorization
      * checkbox, Stripe named in the privacy policy's processor list, and the
      * sentences in the terms about taking a card.
      */
     live: false,
-    blockedBy: "No way to store a card while Stripe is muted"
+    blockedBy: "No way to store a card while Stripe is muted, and since December 22 there is no late cancellation fee to hold one for: its wording needs rewriting first"
   },
   {
     /*
@@ -3300,7 +3337,7 @@ var GATED_COPY = [
     notYet: "Ask us and we will work out the number for you before you agree to anything."
   },
   /*
-   * The five sentences in the terms that describe taking a card.
+   * The sentences in the terms that describe taking a card.
    *
    * They were hand written, ungated, and true only while a card was actually
    * being taken. Muting payment made every one of them a false statement in a
@@ -3319,7 +3356,7 @@ var GATED_COPY = [
     // No mention of paying in full: that is the payInFull switch's sentence,
     // in section 4, and it is off. This one is only about the card.
     live: 'We ask for a card when you book. <strong>Nothing is charged then.</strong> It is there so that a last-minute cancellation is not free for the person making it. See <a href="#cancellation">cancellation</a>.',
-    notYet: 'Nothing is charged when you book. You pay in full once the detail is finished. See <a href="#cancellation">cancellation</a> for what happens if you cancel late.'
+    notYet: "Nothing is charged when you book. You pay in full once the detail is finished."
   },
   {
     /*
@@ -3339,15 +3376,6 @@ var GATED_COPY = [
     live: `<p>When you book you give us a card and tick a box. That box authorizes <strong>one</strong> thing: if you cancel or move the booking late, we may charge the fee in section 5 to that card. <strong>It is not permission to charge you for the detail itself.</strong> We record the wording you agreed to and the version of these terms alongside your booking.</p>
     <p>The detail itself you pay for however you prefer: on the day by ${IN_PERSON}, or by asking us to put it on the card we already hold.</p>`,
     notYet: "<p>We do not take card details when you book, and nothing is charged before the work is done. We record the version of these terms you agreed to alongside your booking.</p>"
-  },
-  {
-    id: "whyACard",
-    capability: "cardOnFile",
-    live: "It is also why we take card details when you book. We are not charging you up front. We just need a late change to cost the person making it something, rather than costing everyone else the slot.",
-    // Deliberately NOT a shortened copy of the live sentence. The guard in
-    // terms.test.ts checks the page does not still carry the other half, and
-    // it cannot tell them apart if one is a substring of the other.
-    notYet: "Nothing is taken up front. We just need a late change to cost the person making it something, rather than costing everyone else the slot."
   },
   {
     id: "refunds",
@@ -3900,7 +3928,7 @@ function load() {
   return out;
 }
 var BOOK_LINK_PARAMS = load();
-var BOOK_INTENTS = [...new Set(SEED_CATALOG.packages.map((p) => p.category))];
+var BOOK_INTENTS = [...new Set(SEED_CATALOG.packages.map((p) => p.category)), "glass"];
 function arrivalValueOk(kind, id) {
   if (kind === "browse") return id === "1";
   if (kind === "intent") return BOOK_INTENTS.includes(id);
@@ -4222,6 +4250,7 @@ function vehiclesOf(lines) {
     if (sides.size > 1) p.i = "both";
     else if (sides.has("interior")) p.i = "interior";
     else if (sides.has("exterior")) p.i = "exterior";
+    else if (glassOnly([], (p.a ?? []).map(([id]) => id))) p.i = "glass";
   }
   return { shown, picks, gone };
 }
@@ -4474,6 +4503,7 @@ function priceFromWire(wire, opts = {}) {
         durationMin: tier.durationMin
       });
     }
+    const flat = glassOnly(packages.map((p) => p.id), addons.map((a) => a.id));
     let correction;
     if (wv.correction) {
       const tier = findCorrectionTier(wv.correction.tierId);
@@ -4495,8 +4525,8 @@ function priceFromWire(wire, opts = {}) {
     }
     return {
       label: wv.label ?? "Vehicle",
-      sizeUpchargeCents: size?.upchargeCents ?? 0,
-      sizeExtraMin: size?.extraMin ?? 0,
+      sizeUpchargeCents: flat ? 0 : size?.upchargeCents ?? 0,
+      sizeExtraMin: flat ? 0 : size?.extraMin ?? 0,
       sizeLabel: size?.label ?? "",
       packages,
       addons,
@@ -4602,6 +4632,7 @@ export {
   REPO_PHONE,
   SCHEDULING,
   SEED_CATALOG,
+  SHOW_EXTERIOR,
   SIGNIN,
   SIZE_WORDS,
   VEHICLE_SIZES,
@@ -4613,7 +4644,6 @@ export {
   bookingsFor,
   businessPhone,
   canDo,
-  cancellationLadder,
   cancelledPatch,
   checkMasterCalendar,
   checkRange,
@@ -4640,6 +4670,7 @@ export {
   isHeld,
   isJob,
   isLive,
+  isOffered,
   keepClock,
   keyOf,
   legalFingerprint,
@@ -4656,6 +4687,8 @@ export {
   multiDayEvents,
   nextInQueue,
   notAJob,
+  offeredAddons,
+  offeredPackages,
   packagesFor,
   parseArrival,
   parseDetailers,

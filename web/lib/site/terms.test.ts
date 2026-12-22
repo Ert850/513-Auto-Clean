@@ -2,7 +2,6 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { CAPABILITIES, GATED_COPY, IN_PERSON, copyFor, isLive } from "./capabilities.js";
-import { cancellationLadder } from "../pricing/cancellation.js";
 import { DEFAULT_RULES as R } from "../pricing/rules.js";
 
 /**
@@ -24,7 +23,7 @@ describe("the terms page is generated, not hand-maintained", () => {
   it("still carries every marker, so the next build can rewrite it", () => {
     for (const name of [
       "EFFECTIVE", "CONFIRMATION", "TRAVEL_BASIS", "PAYMENT_METHODS",
-      "MESSAGES", "LADDER", "CHANGES", "LATE_MOVE", "CREDIT", "FEE_CHOICE", "HOWTOCHANGE",
+      "MESSAGES", "CANCEL", "CHANGES", "HOWTOCHANGE",
     ]) {
       expect(terms, name).toContain(`<!-- TERMS:${name}:START -->`);
       expect(terms, name).toContain(`<!-- TERMS:${name}:END -->`);
@@ -33,35 +32,11 @@ describe("the terms page is generated, not hand-maintained", () => {
 });
 
 describe("every number matches the pricing rules", () => {
-  it("prints the cancellation ladder exactly as the engine computes it", () => {
-    for (const row of cancellationLadder(R)) {
-      expect(text, row.id).toContain(row.when);
-      expect(text, row.id).toContain(row.cancel);
-      expect(text, row.id).toContain(row.reschedule);
-    }
-  });
-
-  it("quotes the notice windows from the rules", () => {
-    expect(text).toContain(`${R.refundFullWindowHours} hours or more`);
-    expect(text).toContain(`${R.refundMidWindowHours} to ${R.refundFullWindowHours} hours`);
-  });
-
-  it("quotes the late move fee, and says it is flat", () => {
-    const fee = `${R.lateRescheduleFeeBp / 100}%`;
-    expect(text).toContain(`a flat ${fee} late move fee`);
-    expect(text).toContain(`It stays ${fee} every time`);
-    // The compounding misreading must not creep back in.
-    expect(text).not.toMatch(/goes up by another/i);
-  });
-
-  it("says charging is our choice, and a fee can wait for the next booking (Elijah, December 22)", () => {
-    expect(text).toContain("Whether we charge a cancellation fee is up to us, and often we do not. If we do, we may add it to your next booking instead of charging it right away.");
-    expect(text).toContain(`it does not change the reschedule credit or the ${R.lateRescheduleFeeBp / 100}% late move fee above. If you do not book again, we let it go.`);
-    expect(text).not.toContain("We do not have to enforce any of the above");
-  });
-
-  it("quotes the credit window", () => {
-    expect(text).toContain(`${R.rescheduleCreditDays} days`);
+  it("no cancellation fee anywhere, and we may choose not to serve someone who cancels (owner, December 22)", () => {
+    expect([R.cancelMidWindowBp, R.cancelLateWindowBp, R.lateRescheduleFeeBp]).toEqual([0, 0, 0]);
+    expect(text).toContain("There is no fee to cancel or move a booking.");
+    expect(text).toContain("If you cancel your detail, we reserve the right not to serve you again.");
+    expect(text).not.toMatch(/late move fee|cancellation fee|of the booking, kept|cancel late/i);
   });
 
   it("quotes the short notice change rate", () => {

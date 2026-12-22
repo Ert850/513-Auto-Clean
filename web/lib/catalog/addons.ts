@@ -11,7 +11,8 @@
  */
 import { SEED_CATALOG } from "./seed.js";
 
-export type AddonScope = "interior" | "exterior";
+/** "glass" can be booked on its own, with no package, or added to any detail. */
+export type AddonScope = "interior" | "exterior" | "glass";
 
 export interface AddonTier {
   id: string;
@@ -58,12 +59,8 @@ export interface Addon {
    */
   note?: string;
   /**
-   * Listed but not bookable. Used for work Elijah is not ready to take on,
-   * so the capability is visible without the risk of someone buying it.
-   *
-   * An unavailable add-on still shows its price. Withholding the number does
-   * not stop anyone wanting the work, it only stops them knowing whether it
-   * is in their budget when it opens up.
+   * Work Elijah is not ready to take on. Kept here, shown nowhere: "if
+   * unavailable, just hide it" (Elijah, December 22; offered.ts).
    */
   unavailable?: boolean;
   unavailableNote?: string;
@@ -136,7 +133,7 @@ export const ADDONS: Addon[] = [
         label: "Pet hair removal",
         priceCents: 5000,
         durationMin: 60,
-        asterisk: "Quote may change upon inspection. Shorter, coarser fibers weave into fabric and take considerably longer to lift.",
+        asterisk: "Starting price",
       },
     ],
   },
@@ -207,7 +204,7 @@ export const ADDONS: Addon[] = [
         withPackage: { "full-interior": 21000, "full-steam-interior": 13000 },
         totalWith: "full-interior",
         durationMin: 180,
-        asterisk: "A starting price. The final price depends on the vehicle's condition, and we agree it with you before any work starts.",
+        asterisk: "Starting price",
       },
     ],
     requiresAnyPackageId: ["full-interior", "full-steam-interior"],
@@ -242,6 +239,41 @@ export const ADDONS: Addon[] = [
     tiers: [{ id: "std", label: "Front seats out", priceCents: 10000, durationMin: 120 }],
   },
 
+  /* ---------------- glass ---------------- */
+  // Elijah, December 22: "$50 per window (of a door), $250 for 4 windows and a
+  // [back] glass, and front glass starting at $195", taken all year. The same
+  // price on any size of vehicle (glassOnly below). Times are worked out from
+  // one past job: the $250 set held two hours.
+  // work "restoration": the owner's alone, until Elijah says otherwise.
+  {
+    id: "glass-windows",
+    name: "Glass Water Spots: Side and Back Windows",
+    scope: "glass",
+    icon: "glass",
+    description: "Hard water spots treated and polished off the outside of the glass.",
+    note:
+      "Hard water dries and leaves minerals stuck to the glass, which is why washing doesn't shift them. We loosen them with a mild acid made for glass, then polish. If the water has sat long enough to etch the glass itself, some marks can stay, and we tell you before we start.",
+    work: "restoration",
+    tiers: [
+      { id: "one", label: "1 door window", priceCents: 5000, durationMin: 30 },
+      { id: "two", label: "2 door windows", priceCents: 10000, durationMin: 60 },
+      { id: "three", label: "3 door windows", priceCents: 15000, durationMin: 75 },
+      { id: "four", label: "4 door windows", priceCents: 20000, durationMin: 105 },
+      { id: "four-back", label: "4 door windows and the back glass", priceCents: 25000, durationMin: 120 },
+    ],
+  },
+  {
+    id: "glass-windshield",
+    name: "Glass Water Spots: Windshield",
+    scope: "glass",
+    icon: "windshield",
+    description: "Hard water spots treated and polished off the front glass.",
+    note:
+      "The windshield is the biggest piece of glass on the car and the one you look through, so it takes the most polishing. The price goes up with how bad the spots are, and we agree it with you before we start.",
+    work: "restoration",
+    tiers: [{ id: "std", label: "Windshield", priceCents: 19500, durationMin: 90, asterisk: "Starting price" }],
+  },
+
   /* ---------------- exterior ---------------- */
   {
     id: "scratch-reduction",
@@ -269,8 +301,7 @@ export const ADDONS: Addon[] = [
         label: "Spot correction",
         priceCents: 15000,
         durationMin: 120,
-        asterisk:
-          "Starting quote. It covers a handful of marks. More scratches and dings around the paint raise it, and we agree the number with you before any work starts.",
+        asterisk: "Starting price",
       },
     ],
   },
@@ -337,7 +368,7 @@ export const ADDONS: Addon[] = [
     name: "Hard Water Spot Removal",
     scope: "exterior",
     icon: "spots",
-    description: "For etched sprinkler and well water spotting on paint and glass.",
+    description: "For etched sprinkler and well water spotting on paint. Glass is its own service.",
     note:
       "Hard water leaves dissolved minerals behind when it dries, and in sun those minerals etch a ring into the clear coat. Caught early a mild acid dissolves them off. Left long enough the etching is physical damage in the paint and needs polishing out, which is a correction job rather than this one.",
     includedIn: {
@@ -478,6 +509,11 @@ export function tierPriceFor(tier: AddonTier, packageIds: readonly string[] = []
   return tier.priceCents;
 }
 
+/** A vehicle in for glass alone: no package, and the size of the vehicle changes nothing. */
+export function glassOnly(packageIds: readonly string[], addonIds: readonly string[]): boolean {
+  return !packageIds.length && addonIds.length > 0 && addonIds.every((id) => findAddon(id)?.scope === "glass");
+}
+
 export function findAddon(id: string): Addon | undefined {
   return ADDONS.find((a) => a.id === id);
 }
@@ -490,9 +526,8 @@ export function isUnpriced(a: Addon): boolean {
 /**
  * Can a customer actually add this right now?
  *
- * Unpriced and unavailable are different states with the same answer: the
- * add-on is still LISTED either way, because hiding a service hides the fact
- * that we do it. It just cannot be selected.
+ * Unpriced and unavailable are different states with the same answer. Either
+ * one is left off every page and the booking form (offered.ts).
  */
 export function isSelectable(a: Addon): boolean {
   return !a.unavailable && !isUnpriced(a);

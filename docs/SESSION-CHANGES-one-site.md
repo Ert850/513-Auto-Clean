@@ -36,3 +36,25 @@ Everything unmerged, joined: booking (#20), team app (#21, with #18), service pa
 - **PR 20's five review fixes** (`docs/SESSION-CHANGES-dec21-booking.md`, "Fixes from the review of PR 20") are merged in. In the privacy policy, this branch's sentence about the anonymous counts stays and PR 20's paragraph about an unfinished booking is added; the lock is redone.
 - **`/admin` could reload forever** when a different person signed in on the same phone and the sign-in check answered slower than the job list. Cause: the "someone else signed in" answer reloaded the page but left the first person's saved day (`513-team-day`), so each reload opened as the first person again. `js/crew.js` now drops the saved day before reloading.
 - **To test:** sign in to `/admin` as one person, then as another on the same phone without signing out, on a slow connection. It should settle on the second person.
+
+## Elijah's changes (December 22, 2026, evening)
+
+**What customers can see**
+- **Exterior is off everywhere until spring**, not only on the home page. One switch: `config/season.json` `showExterior`. It covers the home page, Services, FAQ, ad pages, gift cards, the service pages, search data and the booking form. It replaces `showExterior` in `config/home-services.json`.
+- **Anything we can't do yet is hidden**, not shown as "Not available" (`web/lib/catalog/offered.ts`). Paint correction, coatings and scratch work stay hidden even when exterior comes back. The catalog keeps them, so old bookings still read right.
+- **Glass water spots** are bookable, alone or with a detail: one to four door windows, four plus the back glass, or the windshield. Prices are in `web/lib/catalog/addons.ts` (`glass-*`). Same price on any size. Owner only for now. Page: `glass-water-spots-cincinnati` (draft).
+- **Headlight page** is written and hidden with the season switch.
+- **Add-on cards** show the name, one line and the price. The rest is under "How it works".
+
+**Booking**
+- **No cancellation fee, and no fee to move a booking.** Terms say we may choose not to serve someone again after they cancel. The line is gone from the checkbox. The rush fee for a change made at the last minute is unchanged.
+- **"How did you hear about us?" is required** on the main form. Ad pages don't ask, since the ad is the answer.
+- **Time step:** a few days, then two times on that day. "More times this day" and "See the full calendar" open the rest (`web/lib/availability/dayTimes.ts`).
+- **Review step** is a short summary: vehicle, date, address, price. Tap a line for the detail.
+- **Closing the form** first offers a call or text to the owner, even with nothing filled in yet (once a visit when empty).
+
+**Photos**
+- Home cards are 16:9 on a computer (they were a thin strip).
+- Interior and stains pages can show "What does yours look like?" (tap the mess, see one like it before and after) and a wall of before and afters: `web/scripts/work-wall.mjs`, `js/work.js`, `data/work.json`. Both stay hidden until photos are approved and added. **The list is empty in this branch on purpose:** the repo is public and Elijah approves each photo first.
+
+**To test:** book glass alone; book an interior with glass; two vehicles; close the form early; Services and FAQ show no exterior work.

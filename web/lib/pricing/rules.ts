@@ -186,9 +186,9 @@ export const DEFAULT_RULES: PricingRules = {
   payAfterMaxCents: 19500, // $195
   cancellationFlatFeeCents: 2500, // $25
   refundMidWindowBp: 5000, // 50% of deposit
-  cancelMidWindowBp: 5000, // 24 to 72 hrs: half the booking
-  cancelLateWindowBp: 10_000, // under 24 hrs: the whole booking
-  lateRescheduleFeeBp: 1000, // 10% per late move, FLAT, never compounding
+  cancelMidWindowBp: 0, // no cancellation fee (owner, December 22)
+  cancelLateWindowBp: 0, // the same
+  lateRescheduleFeeBp: 0, // nor for moving one late
   rescheduleCreditDays: 30,
   shortNoticeChangeBp: 2000, // 20%, same as priority booking
   refundFullWindowHours: 72,

@@ -16,10 +16,11 @@
  * steps or 3 questions, and a published page with fewer than 2 photo pairs.
  */
 import { carouselHero } from "./split-hero.mjs";
+import { workLooks, workWall } from "./work-wall.mjs";
 import { quoteBlock, quoteButton } from "./quote.mjs";
 import fs from "node:fs";
 import path from "node:path";
-import { root, loadServices, loadLocations, pageFile, overlap, contained, typedNumbers, configWords, mainText, normalWords } from "./locations.mjs";
+import { root, isPreviewBuild, loadServices, loadLocations, pageFile, overlap, contained, typedNumbers, configWords, mainText, normalWords } from "./locations.mjs";
 import { arrivalQuery, findPackage, findAddon, componentsOf, SEED_CATALOG, vehicleSize, tierPriceFor } from "../../netlify/functions/_pricing.mjs";
 import { explainsProblems, tabGuides } from "./page-links.mjs";
 
@@ -60,7 +61,7 @@ for (const p of pages) {
   need(p.title.length <= 60, p, `title is ${p.title.length} characters (max 60)`);
   need(p.meta.length <= 155, p, `meta is ${p.meta.length} characters (max 155)`);
   for (const id of p.packages ?? []) need(findPackage(id), p, `no package "${id}"`);
-  for (const id of p.addons ?? []) need(findAddon(id), p, `no add-on "${id}"`);
+  for (const id of [...(p.addons ?? []), ...(p.prices ?? [])]) need(findAddon(id), p, `no add-on "${id}"`);
   const bk = Object.entries(p.book ?? {});
   need(bk.length === 1 && ["package", "addon", "intent"].includes(bk[0][0]) && arrivalQuery(bk[0][0], bk[0][1]), p, 'book must be one of "package", "addon" or "intent", with something that can be booked today');
   if (p.hero?.image) need(/^images\/[A-Za-z0-9._-]+\.webp$/.test(p.hero.image) && fs.existsSync(path.join(root, p.hero.image)) && p.hero.alt, p, "hero.image must be a .webp in images/, with hero.alt");
@@ -114,6 +115,23 @@ ${p.packages.map((id) => {
     </div>
   </div>
 </section>
+` : (p.prices ?? []).length ? `
+<section class="svp-levels">
+  <div class="wrap">
+    <h2>${esc(p.levelsH2 ?? "Prices")}</h2>
+    <div class="svp-levels-grid svp-prices">
+${p.prices.map((id) => {
+  // A service sold by the piece (glass): each option and its price, from the catalog.
+  const a = findAddon(id);
+  return `      <article class="svp-level">
+        <h3>${esc(a.name.split(": ").pop())}</h3>
+        <ul class="svp-rows">${a.tiers.filter((t) => t.priceCents !== null).map((t) => `<li><span>${esc(t.label)}<i>${hrs(t.durationMin)}</i></span><b>${t.asterisk ? "from " : ""}${money(t.priceCents)}</b></li>`).join("")}</ul>
+        <a class="btn btn-ghost btn-block" href="book.html" data-book-addon="${esc(id)}">Book ${esc(a.name.split(": ").pop().toLowerCase())}</a>
+      </article>`;
+}).join("\n")}
+    </div>
+  </div>
+</section>
 ` : "";
 
 
@@ -154,12 +172,13 @@ ${p.packages.map((id) => {
     TRUST: (p.trust ?? ["UC student-owned", "We come to you", "Pay when it's done"]).map((t) => `          <li>${esc(t)}</li>`).join("\n"),
     QUOTE_BTN: quoteButton(), QUOTE: quoteBlock(p.name, { known: true }),
     HERO: hero, LEVELS: levels,
+    LOOKS: workLooks(p, ctaAttrs, isPreviewBuild()), WALL: workWall(p, isPreviewBuild()),
     HOW_H2: esc(p.howH2 ?? "How it works"),
     STEPS: p.steps.map((s) => `        <li>${esc(s)}</li>`).join("\n"),
     HONEST: p.honest ? `      <p class="svp-honest"><b>Straight answer:</b> ${esc(p.honest)}</p>` : "",
     ADDONS_H2: esc(p.addonsH2 ?? "Add to it"),
     ADDONS: (p.addons ?? []).map(addonLine).join("\n"),
-    SIZES: `Prices are for a small car. ${esc(sizes)}. You see your exact total, with travel and tax, before you book.`,
+    SIZES: p.prices ? "The same price on any size of vehicle. You see your exact total, with travel and tax, before you book." : `Prices are for a small car. ${esc(sizes)}. You see your exact total, with travel and tax, before you book.`,
     FAQ_H2: esc(p.faqH2 ?? "Common questions"),
     FAQ: p.faq.map((q) => `    <details class="loc-q"><summary>${esc(q.q)}</summary><p>${esc(q.a)}</p></details>`).join("\n"),
     WHERE: `    <p class="svp-where">We come to you anywhere in our <a href="service-area.html">service area</a>${cities.length ? `, including ${cities.map((c) => `<a href="${pageFile(c)}">${esc(c.name)}</a>`).join(", ")}` : ""}.</p>`,

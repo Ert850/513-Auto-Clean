@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 // @ts-expect-error plain ESM build script
-import { loadLocations, loadServices, pageFile, localWords, overlap, contained, typedNumbers, configWords, mainText, publishedPages, generatedPages, distPages, isPreviewBuild, unreviewedPairs, reviewFromArea, jobInTown } from "../../scripts/locations.mjs";
+import { loadLocations, loadServices, pageFile, localWords, overlap, contained, typedNumbers, configWords, mainText, publishedPages, generatedPages, distPages, isPreviewBuild, unreviewedPairs, reviewFromArea, jobInTown, outOfSeason } from "../../scripts/locations.mjs";
 // @ts-expect-error plain ESM build script
 import { CHROME_PAGES } from "../../scripts/chrome.mjs";
 
@@ -80,7 +80,9 @@ describe("SEO build checks (docs/SEO-COMPLIANCE.md, November 15)", () => {
     expect(city).not.toMatch(/<|CHROME/);
   });
   it("R1: drafts never reach the live site (production builds publish only published pages)", () => {
-    const drafts = [...locs, ...loadServices()].filter((p: any) => p.status === "draft").map(pageFile);
+    const drafts = [...locs, ...loadServices()].filter((p: any) => p.status === "draft" && !outOfSeason(p)).map(pageFile);
+    // Out of season (exterior, headlights): built nowhere, previews included (owner, December 22).
+    for (const s of loadServices().filter(outOfSeason).map(pageFile)) for (const env of [{ CONTEXT: "production" }, { CONTEXT: "deploy-preview" }]) expect(distPages(env), s).not.toContain(s);
     for (const d of drafts) {
       expect(publishedPages(), d).not.toContain(d);
       expect(generatedPages(), d).toContain(d);

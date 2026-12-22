@@ -19,10 +19,12 @@ import { cincinnatiDay, coverage, coverTable, dollarsToCents, GIFT_CARDS as GIFT
 
 /** Only what the page needs: not the file's notes (pre-merge pass). */
 const GIFT_CARDS = { mode: GIFT_ALL.mode, sale: GIFT_ALL.sale, scheduleDays: GIFT_ALL.scheduleDays };
+import { isOffered, offeredAddons, offeredPackages, SHOW_EXTERIOR } from "./catalog/offered.js";
 import {
   ADDONS,
   addonBlockedReason,
   addonsFor,
+  glassOnly,
   findAddon,
   tierPriceFor,
   isSelectable,
@@ -52,7 +54,7 @@ import {
   localMinutesOfDay,
 } from "./availability/slots.js";
 import { addWeeks, buildWeek, daySuggestions, dayOpenShare, lastRowForSlots, stretchStarts, timelineRange, TIME_RECOMMENDATION_RULES, weekStartOf, weekFromToday } from "./availability/week.js";
-import { DAY_PARTS, nextOpening, partOf, pickerDays } from "./availability/dayParts.js";
+import { moreTimes, nextOpening, pickerDays } from "./availability/dayTimes.js";
 import { coldPause, parseGridpoint, WEATHER_RULES, weatherVerdict } from "./availability/weather.js";
 import { assignStarts, canDo, parseDetailers, waivesFeeAt } from "./availability/crew.js";
 import { componentsOf } from "./catalog/types.js";
@@ -123,6 +125,11 @@ const api = {
   VEHICLE_SIZES,
   vehicleSize,
   packagesFor,
+  offeredPackages,
+  offeredAddons,
+  isOffered,
+  SHOW_EXTERIOR,
+  glassOnly,
   findPackage,
   findOffer,
   AD_TERMS_COVER,
@@ -210,9 +217,8 @@ const api = {
   slotNeedsPriority,
   isWeekendStart,
   surchargeCharge,
-  DAY_PARTS,
   nextOpening,
-  partOf,
+  moreTimes,
   pickerDays,
   rushWindow,
   BOOK_LINK_PARAMS,

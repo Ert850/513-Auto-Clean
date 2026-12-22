@@ -1,6 +1,6 @@
-/** The time step's day and part-of-day picker (owner, December 22), and who the server gives the job to. */
+/** The time step's day and two-times picker (owner, December 22), and who the server gives the job to. */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DAY_PARTS, nextOpening, partOf, pickerDays } from "./dayParts.js";
+import { moreTimes, nextOpening, pickerDays, topTimes } from "./dayTimes.js";
 import { assignStarts } from "./crew.js";
 import { computeSlots } from "./slots.js";
 import { checkScheduling } from "./scheduling.js";
@@ -27,28 +27,35 @@ const kris = { id: "kris", starts: [...starts(MON, 8, 21), ...starts(TUE, 18, 21
 const elijah = { id: "owner", starts: [MON, TUE, 13, 14, FRI, SAT, 17].flatMap((d) => starts(d, 6, 21)) };
 const clock = (ms: number) => { const h = (ms - localDayStart(ms, "America/New_York")) / H; return h < 10 || h >= 18 ? 20 : 0; };
 
-describe("the three parts of the day", () => {
-  it("cover the whole day once, evening from the late fee hour", () => {
-    expect(DAY_PARTS.map((p) => [p.fromMin, p.toMin])).toEqual([[0, 720], [720, 1080], [1080, 1440]]);
-    expect(DAY_PARTS[2]!.fromMin).toBe(DEFAULT_RULES.surcharge.lateFromMinutes);
-    expect(DAY_PARTS.map((p) => p.hours)).toEqual(["Before 12pm", "12 to 6pm", "6pm or later"]);
-    expect([11.5, 12, 17.5, 18].map((h) => partOf(day(MON) + h * H))).toEqual(["morning", "afternoon", "afternoon", "evening"]);
+describe("the two times a day shows", () => {
+  const at = (d: number, ...h: number[]) => h.map((x) => day(d) + x * H);
+  it("the calendar's BEST time first, then one that keeps the day packed", () => {
+    expect(topTimes(starts(MON, 8, 21), clock, { best: at(MON, 10) })).toEqual(at(MON, 10, 16));
+  });
+  it("6pm on an evening the calendar opens at the standard price carries no fee, and leads (owner, December 22)", () => {
+    const open = (ms: number) => ((ms - day(TUE)) / H < 19.5 ? 0 : 20);
+    expect(topTimes(starts(TUE, 18, 21), open, { best: at(TUE, 18) })).toEqual(at(TUE, 18, 19));
+  });
+  it("a time with a fee shows only when nothing at the standard price is left", () => {
+    expect(topTimes(starts(TUE, 8, 21), clock, { best: at(TUE, 10, 16, 18) })).toEqual(at(TUE, 10, 16));
+    expect(topTimes(at(TUE, 13, 18), clock)).toEqual(at(TUE, 13, 18));
+    expect(topTimes(at(TUE, 18, 20), clock)).toEqual(at(TUE, 18, 20));
+  });
+  it("one when that is all there is, and never two half an hour apart", () => {
+    expect(topTimes(at(TUE, 18, 18.5), clock)).toEqual(at(TUE, 18));
+    expect(topTimes([], clock)).toEqual([]);
+  });
+  it("the rest of the day: one start an hour, without the two already showing", () => {
+    expect(moreTimes(starts(TUE, 18, 21), at(TUE, 18, 19))).toEqual(at(TUE, 18.5, 19.5, 20, 21));
   });
 });
 
 describe("Kris first", () => {
-  it("shows only Kris's days, with the parts Kris can't do grayed, though Elijah is free", () => {
+  it("shows only Kris's days, though Elijah is free", () => {
     const { who, days } = pickerDays({ members: [kris, elijah], extra: clock });
     expect(who).toBe("kris");
     expect(days.map((d) => d.dayStart)).toEqual([day(MON), day(TUE)]);
-    expect(days[1]!.parts).toEqual({ morning: null, afternoon: null, evening: day(TUE) + 18 * H });
-  });
-
-  it("a part is its earliest start without an early or late fee, else its earliest", () => {
-    const mon = pickerDays({ members: [kris, elijah], extra: clock }).days[0]!;
-    expect(mon.parts).toEqual({ morning: day(MON) + 10 * H, afternoon: day(MON) + 12 * H, evening: day(MON) + 18 * H });
-    const early = pickerDays({ members: [{ id: "kris", starts: starts(MON, 8, 9) }], extra: clock }).days[0]!;
-    expect(early.parts.morning).toBe(day(MON) + 8 * H);
+    expect(days[1]!.times.every((ms) => kris.starts.includes(ms))).toBe(true);
   });
 
   it("both free at one time: the job is Kris's", () => {
@@ -76,16 +83,16 @@ describe("Kris first", () => {
 
 describe("the next opening after a taken one", () => {
   const without = (gone: number[]) => pickerDays({ members: [{ id: "kris", starts: kris.starts.filter((s) => !gone.includes(s)) }, elijah], extra: clock }).days;
-  it("is the same part of the same day, then the next one along, then the first", () => {
+  it("is the closest time that day, then the next one along, then the first", () => {
     expect(nextOpening(without([day(TUE) + 18 * H]), day(TUE) + 18 * H)).toBe(day(TUE) + 18.5 * H);
-    expect(nextOpening(without(starts(MON, 18, 21)), day(MON) + 18 * H)).toBe(day(TUE) + 18 * H);
+    expect(nextOpening(without(starts(MON, 8, 21)), day(MON) + 18 * H)).toBe(day(TUE) + 18 * H);
     expect(nextOpening(without(starts(TUE, 18, 21)), day(TUE) + 18 * H)).toBe(day(MON) + 10 * H);
     expect(nextOpening([], day(TUE))).toBeNull();
   });
 });
 
 describe("daylight saving", () => {
-  it.each([["starts", "2027-03-14T05:00:00Z", 4], ["ends", "2027-11-07T04:00:00Z", 5]])("the day it %s, noon and 6pm are still noon and 6pm in Cincinnati", (_n, midnight, utc) => {
+  it.each([["starts", "2027-03-14T05:00:00Z", 4], ["ends", "2027-11-07T04:00:00Z", 5]])("the day it %s, 10am and 1pm are still 10am and 1pm in Cincinnati", (_n, midnight, utc) => {
     const d0 = Date.parse(midnight as string);
     const at = (h: number) => Date.parse((midnight as string).slice(0, 11) + String(h + (utc as number)).padStart(2, "0") + ":00:00Z");
     const slots = computeSlots({
@@ -95,7 +102,7 @@ describe("daylight saving", () => {
     const { days } = pickerDays({ members: [{ id: "kris", starts: slots }], extra: () => 0 });
     expect(days).toHaveLength(1);
     expect(days[0]!.dayStart).toBe(d0);
-    expect(days[0]!.parts).toEqual({ morning: at(8), afternoon: at(12), evening: at(18) });
+    expect(days[0]!.times).toEqual([at(10), at(13)]);
   });
 });
 
