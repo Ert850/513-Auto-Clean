@@ -333,6 +333,7 @@ Read this before changing anything. Every rule below came from a real bug or an 
 - **One discount per vehicle, the bigger one** (Elijah, December 21): the first vehicle takes a code, each one after it takes the extra-vehicle rate or the code, never both (`quote.ts`). A new discount joins that comparison, it doesn't stack.
 - **A button that turns into Confirm under the same finger ignores the first 0.8 s** (`CONFIRM_HOLD_MS`, December 21): a double tap on Continue must not book.
 - **Every booking write is idempotent by its booking key** (`findBookingEvent` before `createBookingEvent`), and every booking gets a fresh key (`open()` clears `_key`). A retry must never make a second event or a second set of emails.
+- **Package names on a calendar event are read by longest match, never split on " + "** (December 22, `myBookings.ts`): "Full Interior + Steam" is one package, and splitting read it as Full Interior.
 
 ## Print (November 11)
 - **Printed QR codes can never change.** `/golf` (golf course booklet) and `/prestige` (Prestige Living) are in print from 2027 for about a year. Keep both addresses served forever, by the 302 in `netlify.toml` or a page of that name. Never a 301: a browser keeps a 301, so a later change never reaches someone who scanned once. `printed-qr.test.ts` guards this and the files' checksums. A new printed code is a new address, made with `marketing/qr/make_qr.py`; never edit a printed one.

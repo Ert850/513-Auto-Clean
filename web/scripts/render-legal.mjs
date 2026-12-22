@@ -30,6 +30,7 @@ import {
   DRAFT_KEEP_DAYS,
   GIFT_CARDS,
   LEGAL,
+  SIGNIN,
   cancellationLadder,
   copyFor,
   isLive,
@@ -149,6 +150,11 @@ function collectList() {
       "If you buy a gift card: your email address (Stripe asks for it on its payment page), and the name and email of the person it is for, your name, your message and the day to send it, if you give them",
     );
   }
+  if (isLive("customerSignIn")) {
+    items.push(
+      "If you ask for a sign-in link: the email address you type. If it has booked with us, we keep it with the link and with your sign-in until they end",
+    );
+  }
   if (isLive("cardOnFile")) {
     items.push(
       "Your card details, which go straight to Stripe over an encrypted connection. We never see or store the card number. Stripe gives us a token that lets us charge the card only as the terms describe, and a record of the authorization you gave when you booked.",
@@ -234,6 +240,13 @@ function cookiesParas() {
       : "That information stays on your device, never reaches us until you actually book, and you can throw it away from the same screen that offered to keep it. Say no, or say nothing, and there is nothing to throw away."),
     "If you are part way through booking and choose to ask us a question instead, what you had entered is carried to the question form in your browser for that one step, then deleted.",
   ];
+  if (isLive("customerSignIn")) {
+    parts.push(
+      `After you book, you can tick a box to have your browser remember your name, phone number, email and address for next time. They stay on your device for ${SIGNIN.rememberDays} days after your last booking and fill in the booking form when you open it. You can clear them with "Forget my details" in the booking form.`,
+      `If you sign in to see your bookings, we set one cookie that keeps you signed in for ${SIGNIN.sessionDays} days or until you sign out. It is used for nothing else.`,
+      "If you choose to book the same detail again, what you had booked and your email are carried to the booking form in your browser for that one step, then deleted.",
+    );
+  }
   const setters = [];
   if (isLive("cardOnFile")) setters.push("Stripe's payment form");
   if (isLive("digitalWallets")) setters.push("PayPal's buttons");

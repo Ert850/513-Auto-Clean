@@ -46,7 +46,7 @@ export async function startBlobs() {
     lambdaEvent: (host = "513autoclean.com") => ({
       blobs: lambda, headers: { host, "x-nf-site-id": SITE, "x-nf-deploy-id": "test-deploy", "x-nf-client-connection-ip": "203.0.113.1" },
     }),
-    async callFunction(name: string, o: { method?: string; host?: string; path?: string; body?: unknown; ip?: string; deploy?: string } = {}) {
+    async callFunction(name: string, o: { method?: string; host?: string; path?: string; body?: unknown; ip?: string; deploy?: string; headers?: Record<string, string>; waitUntil?: (p: Promise<unknown>) => void } = {}) {
       const mod = await import(`../../netlify/functions/${name}.mjs`);
       const method = o.method ?? "POST";
       const host = o.host ?? "513autoclean.com";
@@ -59,14 +59,14 @@ export async function startBlobs() {
           httpMethod: method, body, blobs: lambda, queryStringParameters: Object.fromEntries(at.searchParams),
           headers: { host, "x-nf-site-id": SITE, "x-nf-deploy-id": "test-deploy", "x-nf-client-connection-ip": o.ip ?? "203.0.113.1" },
         });
-        return { status: r.statusCode as number, body: r.body as string };
+        return { status: r.statusCode as number, body: r.body as string, headers: new Headers(r.headers) };
       }
       process.env[ENV] = full;
       const r: Response = await mod.default(
-        new Request(at, { method, headers: { host }, ...(method === "GET" ? {} : { body }) }),
-        { ip: o.ip ?? "203.0.113.1", deploy: { context: deploy, id: "test-deploy", published: deploy === "production" } },
+        new Request(at, { method, headers: { host, ...o.headers }, ...(method === "GET" ? {} : { body }) }),
+        { ip: o.ip ?? "203.0.113.1", deploy: { context: deploy, id: "test-deploy", published: deploy === "production" }, ...(o.waitUntil ? { waitUntil: o.waitUntil } : {}) },
       );
-      return { status: r.status, body: await r.text() };
+      return { status: r.status, body: await r.text(), headers: r.headers };
     },
     async stop() {
       delete process.env[ENV];

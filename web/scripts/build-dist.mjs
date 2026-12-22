@@ -24,6 +24,7 @@ import { llmsTxt } from "./llms-txt.mjs";
 import { SEED_CATALOG, businessPhone } from "../../netlify/functions/_pricing.mjs";
 import { routeDist } from "./book-links.mjs";
 import { distPages, isPreviewBuild, unreviewedPairs } from "./locations.mjs";
+import { signinPages } from "./signin.mjs";
 import { GIFT_TOOL_PAGES, giftPages, loadGiftCards } from "./gift-cards.mjs";
 import { offerDistPages } from "./offers.mjs";
 
@@ -69,6 +70,8 @@ const FILES = [
   "admin-sw.js",
   // Ad offer pages: only the ones switched on, plus the rest on previews.
   ...offerDistPages(),
+  // Customer sign-in, while config/signin.json has it on.
+  ...signinPages(),
 ];
 const DIRS = ["js", "data"];
 

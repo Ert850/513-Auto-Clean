@@ -58,6 +58,7 @@ import { assignStarts, canDo, parseDetailers, waivesFeeAt } from "./availability
 import { componentsOf } from "./catalog/types.js";
 import { mileageFeeCents } from "./pricing/mileage.js";
 import { LEGAL } from "./site/legal.js";
+import { SIGNIN } from "./booking/myBookings.js";
 import { DRAFT_KEEP_DAYS, IN_PERSON, isLive } from "./site/capabilities.js";
 import { DEFAULT_RULES } from "./pricing/rules.js";
 import {
@@ -219,6 +220,7 @@ const api = {
   arrivalQuery,
   parseArrival,
   LEGAL,
+  SIGNIN,
   IN_PERSON,
   isLive,
   componentsOf,

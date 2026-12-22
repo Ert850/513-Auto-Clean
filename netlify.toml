@@ -247,6 +247,12 @@
   to = "/.netlify/functions/cart-capture"
   status = 200
 
+# Customer sign-in (docs/CUSTOMER-SIGNIN.md). Answers 404 while config/signin.json is off.
+[[redirects]]
+  from = "/api/my-bookings"
+  to = "/.netlify/functions/my-bookings"
+  status = 200
+
 [[redirects]]
   from = "/api/email-optout"
   to = "/.netlify/functions/email-optout"

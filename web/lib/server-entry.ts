@@ -292,3 +292,4 @@ export { zipGeo } from "./travel/zipGeo.js";
 export { cincinnatiDay, CHECKOUT_METHODS, coverTable, coverage, dollarsToCents, expiresOn, giftCardProblems, giftOffer, GIFT_CARDS, maxTaxRateBp, saleEndedNext, saleOn, salePriceCents, SIZE_WORDS } from "./catalog/giftCards.js";
 export { VEHICLE_SIZES } from "./catalog/seed.js";
 export { AD_TERMS_COVER, OFFERS } from "./catalog/offers.js";
+export { SIGNIN, bookingsFor, cleanEmail } from "./booking/myBookings.js";

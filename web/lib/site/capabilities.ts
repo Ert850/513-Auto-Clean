@@ -17,6 +17,7 @@
  */
 import { DEFAULT_RULES } from "../pricing/rules.js";
 import { GIFT_CARDS } from "../catalog/giftCards.js";
+import signin from "../../../config/signin.json" with { type: "json" };
 
 /** How long a booking the visitor chose to keep stays in their browser. The form and the privacy policy both read this. */
 export const DRAFT_KEEP_DAYS = 14;
@@ -225,6 +226,14 @@ export const CAPABILITIES: Capability[] = [
     live: GIFT_CARDS.checkout.enabled,
     blockedBy: "config/gift-cards.json checkout.enabled false",
   },
+  {
+    id: "customerSignIn",
+    what: "Signing in by an emailed link to see your bookings, and remembering details on a device",
+    // Follows config/signin.json, so the page, the tick box and the privacy
+    // policy switch together (docs/CUSTOMER-SIGNIN.md).
+    live: signin.enabled,
+    blockedBy: "config/signin.json enabled false, and SIGNIN_SECRET in Netlify",
+  },
 ];
 
 /**
@@ -272,7 +281,7 @@ export const PROCESSORS: Processor[] = [
   // texting consent (send-confirmation.mjs eventDescription), so the opt-in
   // sentence in section 4 stays true.
   { name: "Our customer management provider", does: "can see our booked jobs and job records, to help us run bookings, and may not use them for anything else." },
-  { name: "Resend", does: "sends our booking confirmation emails, and the emails we receive about bookings and unfinished checkouts.", capability: "automatedEmail" },
+  { name: "Resend", does: "sends our booking confirmation emails, and the emails we receive about bookings and unfinished checkouts." + (signin.enabled ? " It also sends sign-in links." : ""), capability: "automatedEmail" },
   // Named separately from the hosting row on purpose. "Netlify hosts the
   // website" does not tell a reader that a script is running in their
   // browser and reporting back, and that is the part worth knowing.

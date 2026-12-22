@@ -1,0 +1,17 @@
+{
+  "_read_me": [
+    "Customer sign-in and 'Remember my details on this device' (docs/CUSTOMER-SIGNIN.md).",
+    "enabled: false means no page, no links, no tick box, and the functions answer 404. true also needs SIGNIN_SECRET in Netlify (32 or more characters) and a new privacy policy date (docs/CUSTOMER-SIGNIN.md, Turning it on).",
+    "linkMinutes: how long an emailed link works. sessionDays: how long someone stays signed in. pastMonths: how far back past bookings show. rememberDays: how long a device keeps someone's details after their last booking.",
+    "perEmailPerDay, perIpPerDay, perDay: sign-in links asked for per address, per connection, and on the whole site.",
+    "A mistake in this file fails the build."
+  ],
+  "enabled": false,
+  "linkMinutes": 15,
+  "sessionDays": 30,
+  "pastMonths": 24,
+  "rememberDays": 180,
+  "perEmailPerDay": 5,
+  "perIpPerDay": 15,
+  "perDay": 200
+}
