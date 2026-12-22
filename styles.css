@@ -319,7 +319,9 @@ section { padding-block: clamp(40px, 5vw, 72px); position: relative; }
 }
 .hero-sub { font-size: clamp(.98rem, 1.8vw, 1.1rem); color: rgba(255,255,255,.9); max-width: 560px; margin-bottom: 1.1rem; text-shadow: 0 1px 16px rgba(0,0,0,.4); }
 .hero-cta { display: flex; flex-wrap: wrap; gap: .65rem; margin-bottom: 1.1rem; }
-/* Phones show all three hero links: Contact Us beside View Services (Emmett, November 28; hidden November 14 to 28). */
+/* Elijah's second line under the hero, closer to the first (November 14). */
+.hero-sub2 { margin-top: -.5rem; }
+/* Phones show all three hero buttons again: Contact Us beside View Services (Emmett, November 28; hidden November 14 to 28). */
 
 /* The four service buttons under the hero (config/home-services.json). */
 .svc-pick { background: var(--paper); padding: clamp(28px, 5vh, 48px) 0 clamp(20px, 3vh, 32px); }
@@ -365,19 +367,17 @@ section { padding-block: clamp(40px, 5vw, 72px); position: relative; }
 
 /* One primary button in the hero (owner, round 4): Book Now stays solid red,
    View Services and Contact Us are outlined on the photo, with a light tint so
-   they read over its bright patches. On a phone those two are plain links on
-   one row under a full-width Book Now, so there is one button (Elijah,
-   December 22: simpler, less overwhelming). */
+   they read over its bright patches. On a phone those two share a row under a
+   full-width Book Now (three stacked buttons took 212px of the screen). */
 .hero-cta .btn-ghost.on-dark { background: rgba(8,8,10,.25); backdrop-filter: blur(6px); }
 @media (max-width: 559.98px) {
   .hero-cta { display: grid; grid-template-columns: 1fr 1fr; }
   .hero-cta .btn-primary { grid-column: 1 / -1; }
   .hero-cta .btn { justify-content: center; padding-inline: .8rem; }
-  .hero-cta .btn-primary { font-size: 1.2rem; padding-block: 1.3rem; }
-  .hero-cta .btn-ghost.on-dark { background: none; box-shadow: none; backdrop-filter: none; padding: .7rem .2rem; font-size: 1rem; text-decoration: underline; text-underline-offset: .25em; text-shadow: 0 1px 12px rgba(0,0,0,.7); }
-  .hero-cta .btn-ghost svg { display: none; }
-  .hero { min-height: 0; padding-block: 40px 28px; }
 }
+/* Under 360 the two outlined buttons need 303 px in a 280 px row and ran off
+   the screen (final validation, November 11), so they stack there. */
+@media (max-width: 359.98px) { .hero-cta { grid-template-columns: minmax(0, 1fr); } }
 
 /* trust marquee */
 .trustbar { background: var(--ink-2); color: var(--text-inv-soft); border-top: 1px solid var(--line-dark); border-bottom: 1px solid var(--line-dark); }

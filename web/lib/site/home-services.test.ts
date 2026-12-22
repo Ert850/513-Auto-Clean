@@ -56,7 +56,9 @@ describe("showExterior, the home page's exterior switch (Elijah, December 22)", 
   it("off: no exterior package, button, tab, offer or Register interest on the home page", () => {
     // The hero photo's file name is the only "exterior" left in the visible page.
     const text = body(off["index.html"]!).replace(/images\/hero-exterior[^" ]*/g, "").replace(/<!--[\s\S]*?-->/g, "");
-    expect(text).not.toMatch(/exterior|register interest|paint correction|ceramic|inside and out/i);
+    expect(text).not.toMatch(/exterior|register interest|paint correction|ceramic/i);
+    expect(text.match(/student-owned team you can trust/g)).toHaveLength(1);
+    expect(text).toContain("We detail your car inside and out, at your home or work.");
     expect(off["index.html"]).toMatch(/id="baGrid" data-skip="headlight"/);
     expect(text).toContain("See all add-ons");
     expect(text).toContain("Book Full Interior");

@@ -92,3 +92,7 @@ Everything is phones only unless it says otherwise. No heading, price, term, fee
 **With `elijah-time-picker`:** `services.html` conflicts once its work is committed or the stamps differ.
 
 **Test on the preview, on a phone:** Services: open Exterior under the add-ons. Contact: pick Email, the email box appears; send a test question with and without the optional boxes. Service area: check a ZIP, drop a pin. Gift cards: tap each of the four. Meet the Team: page through the reviews.
+
+## The home page's first screen, back as it was (December 22, latest)
+
+Elijah on the first-screen card: "Keep it as it was". Both lines under the headline, the three buttons and their spacing are what they were at be8d432, on phones and laptops, with the exterior switch on or off. This replaces what sections 2 and 3 and the round-two table say about that screen. Two things stay: the social icons are off the phone top bar (part of the footer change), and the team line is not repeated by the photos.

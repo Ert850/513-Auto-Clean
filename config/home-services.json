@@ -5,12 +5,12 @@
     "linkTo: \"book\" opens the booking form with that service (and config/booking-page.json bookLinks decides whether that is /book or in place); \"page\" links each button to its page instead (the service pages, once they exist).",
     "Each button: label; image (one photo) or split (two photos, before then after, shown left and right); alt (what the photo shows, for screen readers and search); book (what the form starts with: intent \"interior\" or \"exterior\", or package or interest, a package id); page (where \"page\" mode links).",
     "showExterior: true or false, the switch for everything exterior on the HOME PAGE (Elijah, December 22: too cold for exteriors, probably back in March). false hides the exterior and paint correction buttons, the Interior/Exterior tabs, the exterior packages with Register interest, the interior + exterior offer and the headlight photos. true brings all of it back as it was. It changes nothing on other pages, in the booking form, or in the data search engines read. Nothing switches it by date.",
-    "heroLine: the one line under the headline (Elijah's pick, December 22).",
+    "heroLine: the second line under the headline. The first, the student team line, is in index.html. Elijah kept both on December 22, with showExterior on or off.",
     "Photos come from Elijah's Drive folder \"03 Website\", resized into images/. Check every photo for plates, faces, house numbers and personal items first.",
     "A mistake in this file fails the build."
   ],
   "showExterior": false,
-  "heroLine": "We're a small UC student-owned team you can trust.",
+  "heroLine": "We detail your car inside and out, at your home or work.",
   "title": "What does your car need?",
   "linkTo": "book",
   "buttons": [
