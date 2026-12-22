@@ -52,3 +52,43 @@ Asked by Elijah (owner) on December 22. A local draft: nothing is live until Eli
 - At 320 px, "Medium" no longer runs over its card's edge.
 
 **Test on the preview:** `/book` on a phone: pick a size, the form opens. Tick the texts box first: the form's box is ticked too.
+
+# Round two, December 22: the rest of the site, in the spirit of /ig
+
+Elijah approved `/ig`, the simpler home page and the booking page's first step, and asked for the same on the other pages: "Right now, it's probably still a little too complicated." One commit per part, so any can be left out. Those commits hold no `?v=` stamps: the last commit of the round has them, and leaving a part out needs `npm run build` after.
+
+Everything is phones only unless it says otherwise. No heading, price, term, fee, review, consent box or area link was removed from the site.
+
+| Part | What changed | Page length at 390 px |
+|---|---|---|
+| Home, first screen (all sizes) | The one line is now "We're a small UC student-owned team you can trust." The "We detail your car" line is gone, with the switch on or off, and the team line left the photos section. `heroLine` in `config/home-services.json` is one line | 6,064 to 5,352 for the home page |
+| Home, above the packages (all sizes) | "Detailing packages and prices", and "Starting prices. Larger or heavily soiled vehicles may cost more." The old heading is still the title on `services.html` | |
+| Home, booking section | Call, Text and Email are three small buttons in one row | |
+| Every page, footer and top bar | Link lists side by side; social icons only in the footer | 324 shorter |
+| Services | One line above the packages (all sizes; the rest of the old text moved under them, same words). Add-on prices sit beside the names. Exterior add-ons fold; the page still has them all | 6,487 to 3,853 |
+| Service area | Shorter map, no right-click tips on touch screens, "Get an exact quote" is the one main button. "Just ask" links to Contact (all sizes) | 2,957 to about 2,400 |
+| Gift cards | The four cards two by two | 4,145 to about 3,200 |
+| Meet the Team | Shorter photo, one main button, three reviews at a time (all still there, in pages) | 4,783 to about 3,600 |
+| Contact | The optional boxes (condition, email, vehicle, city) wait behind "Add your car, city or email (optional)". They open by themselves when one is filled in or Email is picked. The form's HTML is unchanged | 3,021 to about 2,400 |
+
+**No change:** FAQ (already short, and its answers are being edited on `elijah-dec21-booking`), Terms and Privacy, the ad pages, the draft area and service pages.
+
+**For Emmett:**
+- The home page's packages heading no longer says "daily drivers, family vehicles & work trucks". The words are still on `services.html`.
+- On phones the exterior add-ons are folded and the optional boxes on Contact are hidden until asked for. All of it stays in the HTML.
+
+**Wanted in the parts other branches own (not touched):**
+- Booking form (`elijah-time-picker`): on `/book`, tapping a size opens the form, which asks for name and email and then the size again: keep the first tap. The eight-step bar runs off a phone screen: "Step 2 of 8" would fit. The Vehicle, Service and Package rows could be one line. The service step has five choices; "Browse through all options" could go under "Help me decide".
+- Meet the Team (`elijah-dec21-booking`): the three check marks repeat the paragraphs above them. Keep one or the other.
+- Packages (`elijah-dec21-booking`): the home cards could fold after three lines, as on Services.
+- Insurance line: the four promises on the home page are a two-column grid, so a fifth fits under them.
+
+**Merging with `elijah-dec21-booking` (7574d93):** a trial merge conflicts in the page stamps (take either side, then rebuild) and in these:
+- `web/scripts/render-site.mjs`: that branch deleted the opening hours block (`HOURS_STAMPS`); keep it deleted. This branch deleted the `svc-pick-more` line under the service buttons; keep that deleted too.
+- `index.html`: the same `svc-pick-more` line.
+- This branch adds no opening hours. The ones still on its pages are the old shared setting and go with that branch.
+- The steam package's extra line and tag need no layout change: the cards grow with their lists, and the tag sits where Most Popular does.
+
+**With `elijah-time-picker`:** `services.html` conflicts once its work is committed or the stamps differ.
+
+**Test on the preview, on a phone:** Services: open Exterior under the add-ons. Contact: pick Email, the email box appears; send a test question with and without the optional boxes. Service area: check a ZIP, drop a pin. Gift cards: tap each of the four. Meet the Team: page through the reviews.
