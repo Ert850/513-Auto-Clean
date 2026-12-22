@@ -10,19 +10,33 @@ Three draft booking pages for paid ads. Each sells one service. All three are **
 
 ## What the customer does
 
-Book now, then contact, address, time, review, Confirm. It is the site's own booking form (`js/funnel.js`) opened at its checkout, with the service set by the page (`<html data-offer>`). No service, package, extras, size, promo code, second vehicle, recording, texts or marketing questions. One terms tick, on the review.
+Book now, then contact, address, time, review, Confirm. It is the site's own booking form (`js/funnel.js`) opened at its checkout, with the service set by the page (`<html data-offer>`). No service, package, extras, size, garage, promo code or second vehicle questions. One required terms tick, on the review, with optional choices behind it.
 
 ## Owner decision, December 21
 
 - One price for every size of vehicle, so the page doesn't ask the size.
 - The calendar always holds the time the **largest** size needs (`extraMin`, from the catalog), so a big vehicle can't run into the next job. The calendar entry says the size was not asked.
-- Sales tax, travel past the free minutes, and the early, late and rush fees are still added. The page lists them under the button, from the pricing rules, and the review shows the full total before Confirm.
+- Sales tax, travel past the free minutes, and the early and late fees are still added. The page lists them under the button, from the pricing rules, and the review shows the full total before Confirm.
 
 ## Fixes after the first review, December 21
 
 - Photos are now pairs Elijah approved, right under the Book now card: back-seat-toys, audi-seat, infiniti-floor (a Basic Interior job, like the package that page sells). Captions are the gallery's without the package name ("Back seat", "Back floor"), so none names a service the page doesn't sell. The gallery itself is unchanged.
 - After a short-notice request the form says "Request sent" and "not confirmed until we reply" everywhere, and the receipt says "Service", not "Vehicle". Offer pages only.
-- "Tax and travel are added. You see the full total before you confirm." leads the added costs, with travel and the early, late and rush percentages listed under it.
+- "Tax and travel are added. You see the full total before you confirm." leads the added costs, with travel and the early and late percentage listed under it.
+
+## Owner answers, December 22
+
+- **No rush fee on an offer.** `rushWindow()` answers 0 days for one, and the server only says "offer" for one that is on. Early and late starts still add their fee. Every other booking pays the rush fee as before.
+- **Full Interior's checklist** is in his plainer words, on that page only (`words` in `config/ad-offers.json`). "Shampoo scrub upholstery" stays on the steam page.
+- **Consent.** One required tick for the terms and privacy policy. Under it, "Choose what you're OK with" holds three separate, optional, unticked boxes: texts about this booking (`sms`), marketing texts and offers (`marketing`), photos and video (`media`). A box left alone is recorded as a no.
+- **Contact saved early.** When the contact section is finished, the page posts it to `/api/cart-capture` (`reason: "contact"`). Elijah gets a "Booking started" email. The customer gets nothing then; their own follow-up email still waits until they leave. The form says we may follow up.
+- **Two layouts to choose from.** B, the steps, is what every ad page shows. A, one page with no Continue, opens only on a local preview with `?layout=one` (`ONE` in `js/funnel.js`). When one is picked, delete the other and the switch.
+
+Before switching an offer on, the legal pages need wording they don't have (not changed here):
+
+- Privacy: contact details are sent to us when that section is finished, not only when someone leaves, and we may follow up by phone as well as with the one email.
+- Terms, section 11: the text program describes quote and appointment texts only, not marketing texts.
+- Terms, section 3: the early and late start fee, and an ad offer's one price for any size.
 
 ## How the price is kept
 

@@ -78,10 +78,12 @@ function ownerEmail(c) {
   const phoneLine = c.phone
     ? `<a href="tel:+1${c.phone}">(${c.phone.slice(0, 3)}) ${c.phone.slice(3, 6)}-${c.phone.slice(6)}</a>`
     : "none given";
+  // An ad page sends this the moment the contact section is done: they may still be booking.
+  const started = c.left === "contact";
   return {
-    subject: `Unfinished booking: ${c.name}`,
+    subject: `${started ? "Booking started" : "Unfinished booking"}: ${c.name}`,
     html:
-      `<p><strong>${esc(c.name)}</strong> started a booking and left without finishing.</p>` +
+      `<p><strong>${esc(c.name)}</strong> ${started ? "is booking now. If they finish, the booking email follows." : "started a booking and left without finishing."}</p>` +
       `<p>Phone: ${phoneLine}<br>Email: ${c.email ? esc(c.email) : "none given"}</p>` +
       (c.picked ? `<p><strong>What they had picked</strong></p><pre style="font:inherit;white-space:pre-wrap">${esc(c.picked)}</pre>` : "") +
       (c.heard ? `<p>Heard about us: ${esc(c.heard)}</p>` : "") +

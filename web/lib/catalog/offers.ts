@@ -27,11 +27,13 @@ export interface Offer {
   lead: string;
   /** The package's checklist lines the page shows. */
   includes: string[];
+  /** Plainer words for those lines, on this page only (owner, December 22). Shown instead of them. */
+  words?: string[];
   /** A pair's slug in data/gallery.json (checked by web/scripts/offers.mjs). */
   photo: string;
 }
 
-const FIELDS = ["id", "page", "name", "package", "priceDollars", "active", "lead", "includes", "photo"];
+const FIELDS = ["id", "page", "name", "package", "priceDollars", "active", "lead", "includes", "words", "photo"];
 
 export function checkOffers(input: unknown): Offer[] {
   const bad = (where: string, what: string): never => {
@@ -67,6 +69,10 @@ export function checkOffers(input: unknown): Offer[] {
     const includes = o["includes"];
     if (!Array.isArray(includes) || !includes.length) return bad(where, "includes must list at least one checklist line");
     for (const c of includes) if (!pkg.componentIds.includes(c as string)) bad(where, `"${String(c)}" is not part of ${pkg.name}`);
+    const words = o["words"];
+    if (words !== undefined && !(Array.isArray(words) && words.length && words.every((t) => typeof t === "string" && t.trim()))) {
+      bad(where, "words must be a list of lines");
+    }
     return {
       id, page,
       name: text("name"),
@@ -76,6 +82,7 @@ export function checkOffers(input: unknown): Offer[] {
       active: o["active"] as boolean,
       lead: text("lead"),
       includes: includes as string[],
+      ...(words ? { words: words as string[] } : {}),
       photo: text("photo"),
     };
   });

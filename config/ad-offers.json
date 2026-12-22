@@ -2,9 +2,9 @@
   "_read_me": [
     "One-offer booking pages for paid ads: one page, one service, one price. web/scripts/render-offers.mjs builds each page from web/templates/offer.html; the form, the price and the server all read this file.",
     "active: false means OFF. The page isn't published on the live site (previews still show it) and the server refuses the offer. Set it to true and deploy to start; back to false to stop.",
-    "Each offer: id (never change it once an ad runs), page (the address: lp-full-interior is 513autoclean.com/lp-full-interior; it must start with lp-), name (what the ad calls it), package (the service it books, an id from the price list), priceDollars (the offer price; leave it out to charge the package's normal price), lead (one line under the heading), includes (which of the package's own checklist lines to show), photo (a before and after pair already in the gallery).",
+    "Each offer: id (never change it once an ad runs), page (the address: lp-full-interior is 513autoclean.com/lp-full-interior; it must start with lp-), name (what the ad calls it), package (the service it books, an id from the price list), priceDollars (the offer price; leave it out to charge the package's normal price), lead (one line under the heading), includes (which of the package's own checklist lines to show), words (optional: plainer lines to show instead of those, on this page only), photo (a before and after pair already in the gallery).",
     "The usual price is never typed here: it is the package's own price in the price list. An offer must cost less than that, or the build stops.",
-    "The price is the same for every size of vehicle (owner, December 21), so the page doesn't ask the size and the calendar holds the time a large one needs. Travel, tax and early, late or rush times are added the same way as on any booking. Promo codes, extras and second vehicles don't combine with an offer."
+    "The price is the same for every size of vehicle (owner, December 21), so the page doesn't ask the size and the calendar holds the time a large one needs. Travel, tax and early or late times are added the same way as on any booking. There is no rush fee on an offer (owner, December 22). Promo codes, extras and second vehicles don't combine with an offer."
   ],
   "offers": [
     {
@@ -15,7 +15,8 @@
       "priceDollars": 199,
       "active": false,
       "lead": "A full interior detail at your home or work.",
-      "includes": ["int-vac-deep", "int-shampoo", "int-mats-dress", "int-leather", "int-glass", "int-jams"],
+      "includes": ["int-vac-deep", "int-shampoo", "int-mats-dress", "int-glass", "int-jams", "int-crevice"],
+      "words": ["Thorough vacuum", "Scrub upholstery", "Treat and reduce minor stains", "Wash mats", "Clean glass", "Clean door jambs", "Brush detail crevices"],
       "photo": "back-seat-toys"
     },
     {

@@ -1422,9 +1422,10 @@ describe("what the form reports when someone leaves (December 21)", () => {
 });
 
 describe("an ad page's one offer (config/ad-offers.json)", () => {
-  const load = (reply, id = "full-interior") => {
+  const load = (reply, id = "full-interior", at = null) => {
     const sent = [];
     const env = loadFunnel("", null, (window, document) => {
+      if (at) Object.assign(window.location, at);
       document.documentElement.getAttribute = (n) => (n === "data-offer" ? id : null);
       // Confirm races the server against a long timer, which must not win here.
       window.setTimeout = (fn, ms) => { if (ms !== 15000) fn(); return 0; };
@@ -1451,6 +1452,7 @@ describe("an ad page's one offer (config/ad-offers.json)", () => {
     env.window.ACFunnel.open();
     const contact = env.lookup("bkBody").innerHTML;
     expect(contact).toContain("bkPhone");
+    expect(contact).toContain("may follow up about your booking");
     expect(contact).not.toMatch(/bkSms|bkMarketing|data-size|bkStartName|data-intent|data-pkg|data-addon/);
   });
 
@@ -1459,6 +1461,10 @@ describe("an ad page's one offer (config/ad-offers.json)", () => {
     const html = toReview(env);
     expect(html).toContain("Offer price");
     expect(html).toContain("bkTerms");
+    expect(html).not.toContain("Rush fee");
+    // Texts, marketing and photos: each its own box, none ticked.
+    expect(html.match(/data-consentbox="(sms|marketing|media)" data-optional/g)).toHaveLength(3);
+    expect(html).not.toMatch(/data-consentbox="[a-z]+" checked/);
     expect(html).not.toMatch(/bkPromo|bkAddVeh|data-revrow|data-media|bkHeard|bkCovered/);
   });
 
@@ -1476,6 +1482,12 @@ describe("an ad page's one offer (config/ad-offers.json)", () => {
     } finally { Date.now = real; }
     const req = sent.find((r) => r.url.includes("send-confirmation"));
     expect(req.body.cart.offer).toBe("full-interior");
+    // The terms tick alone is a yes to nothing else.
+    expect(req.body.consent).toMatchObject({ sms: false, marketing: false, media: false });
+    // Saved once, when the contact section was finished, with no email to them.
+    const saved = sent.filter((r) => r.url.includes("cart-capture"));
+    expect(saved).toHaveLength(1);
+    expect(saved[0].body).toMatchObject({ reason: "contact", noEmail: true, contact: { name: "Ada" } });
     expect(JSON.stringify(req.body.cart)).not.toMatch(/cents|price/i);
     // Refused: said so, and nothing went out by the back-up email either.
     expect(env.lookup("bkMsg").innerHTML).toContain("nothing was booked");
@@ -1499,6 +1511,30 @@ describe("an ad page's one offer (config/ad-offers.json)", () => {
     expect(done).toContain("It is not confirmed until we reply. Your total is");
     expect(done).toContain("<dt>Service</dt><dd>Full Interior</dd>");
     expect(done).not.toContain("<dt>Vehicle</dt>");
+  });
+
+  it("sends marketing as a yes only when that box is ticked", async () => {
+    const { env, sent } = load({ status: 400, body: { error: "offer_unavailable" } });
+    toReview(env);
+    const real = Date.now;
+    Date.now = () => real() + 5000;
+    try {
+      change(env, { dataset: { consentbox: "marketing" }, checked: true });
+      change(env, { dataset: { consentbox: "terms" }, checked: true });
+      click(env, { id: "bkNext" });
+      await new Promise((ok) => setTimeout(ok, 20));
+    } finally { Date.now = real; }
+    expect(sent.find((r) => r.url.includes("send-confirmation")).body.consent).toMatchObject({ sms: false, marketing: true, media: false });
+  });
+
+  it("the one-page layout is a local preview only", () => {
+    const nav = (hostname) => {
+      const { env } = load(null, "full-interior", { hostname, search: "?layout=one" });
+      env.window.ACFunnel.open();
+      return env.lookup("bkNav").innerHTML;
+    };
+    expect(nav("513autoclean.com")).toContain("data-cksec");
+    expect(nav("localhost")).not.toContain("data-cksec");
   });
 
   it("is nowhere on the normal form", () => {

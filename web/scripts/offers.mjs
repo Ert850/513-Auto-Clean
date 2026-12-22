@@ -38,12 +38,10 @@ const hour = (min) => `${min / 60 > 12 ? min / 60 - 12 : min / 60}${min >= 720 ?
 
 /** What travel and the timing fees add, from the pricing rules. The page's own line above says tax. */
 export function extras(r = DEFAULT_RULES) {
-  const s = r.surcharge, days = r.window.minLeadDays;
-  const soon = days < 1 ? "" : days === 1 ? "today" : days === 2 ? "today or tomorrow" : `the next ${days} days`;
+  const s = r.surcharge;
   return [
     `Travel: free for the first ${r.mileage.freeMinutes} minutes of drive time, then by the drive`,
     `Starts before ${hour(s.earlyBeforeMinutes)} or from ${hour(s.lateFromMinutes)}: ${s.timeOfDayBp / 100}%`,
-    ...(soon ? [`Booking for ${soon}: ${s.priorityBp / 100}%`] : []),
   ];
 }
 
@@ -58,7 +56,7 @@ export function offerHtml(offer) {
     lead: esc(offer.lead),
     price: dollars(offer.priceCents),
     usual: offer.priceCents < pkg.priceCents ? ` <span class="lo-usual">Usually <s>${dollars(pkg.priceCents)}</s></span>` : "",
-    included: list(componentsOf(pkg, SEED_CATALOG).filter((c) => offer.includes.includes(c.id)).map((c) => c.name)),
+    included: list(offer.words ?? componentsOf(pkg, SEED_CATALOG).filter((c) => offer.includes.includes(c.id)).map((c) => c.name)),
     notincluded: list(pkg.notIncluded ?? []),
     extras: list(extras()),
     before: photo(pair, "before"),

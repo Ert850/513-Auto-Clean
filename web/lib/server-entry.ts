@@ -159,19 +159,18 @@ export function priceFromWire(wire: WireCart, opts: PriceOptions = {}): PricedCa
   });
 
   const nowMs = opts.nowMs ?? Date.now();
-  // How many days carry the rush fee depends on the booking and where the
-  // visit came from (config/rush-fee.json), judged exactly as the browser does.
-  const rushWin = rushWindow(
-    { source: wire.source ?? null, packageIds: wire.vehicles.flatMap((v) => v.packageIds ?? []) },
-    nowMs,
-  );
-  const priority = wire.slot ? slotNeedsPriority(wire.slot, nowMs, rushWin) : false;
-  const payInFull = opts.payInFull ?? false;
-
   // validateWire has already refused an offer that is off. Checked again here
   // because this is the function that names the price.
   const offer = wire.offer ? liveOffer(wire.offer) : undefined;
   if (wire.offer && !offer) rejected.push(`offer not available ${wire.offer}`);
+  // How many days carry the rush fee depends on the booking and where the
+  // visit came from (config/rush-fee.json), judged exactly as the browser does.
+  const rushWin = rushWindow(
+    { source: wire.source ?? null, packageIds: wire.vehicles.flatMap((v) => v.packageIds ?? []), offer: Boolean(offer) },
+    nowMs,
+  );
+  const priority = wire.slot ? slotNeedsPriority(wire.slot, nowMs, rushWin) : false;
+  const payInFull = opts.payInFull ?? false;
 
   const cart: CartInput = {
     vehicles,

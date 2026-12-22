@@ -1862,3 +1862,14 @@ button.bk-tl-s {
 @media (max-width: 359.98px) {
   #bookFunnel .bk-wk-item { flex-wrap: wrap; row-gap: .1rem; }
 }
+
+/* Ad pages (config/ad-offers.json): the optional yeses under the terms tick. */
+.bk-oks { margin: .5rem 0 .2rem; }
+.bk-oks summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: .35rem; font-size: .9rem; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.bk-oks summary i { font-style: normal; font-weight: 400; color: var(--text-soft); }
+.bk-oks .bk-check { margin: 0 0 .5rem; }
+/* And a shorter form: less space between boxes, and city, state and ZIP on one row. */
+html[data-offer] #bookFunnel .bk-field { margin-bottom: .35rem; }
+html[data-offer] #bookFunnel :is(.bk-row2, .bk-row3) { gap: .35rem .6rem; }
+html[data-offer] #bookFunnel .bk-row3 { grid-template-columns: minmax(0, 1.5fr) minmax(0, .9fr) minmax(0, 1fr); }
+html[data-offer] #bookFunnel .bk-terms-line { margin-top: .5rem; }

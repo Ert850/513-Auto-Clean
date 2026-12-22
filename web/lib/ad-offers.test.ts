@@ -69,6 +69,20 @@ describe("the server's price for each offer", () => {
     expect(far.lines.some((l) => l.label === "Travel" && l.amountCents > 0)).toBe(true);
   });
 
+  it("has no rush fee, but keeps early and late; other bookings still pay it", () => {
+    allOn();
+    // March 2 is tomorrow: 10am and 7am Cincinnati.
+    const ten = Date.parse("2027-03-02T15:00:00Z"), seven = Date.parse("2027-03-02T12:00:00Z");
+    const fees = (b: any) => (run(b) as any).lines.filter((l: any) => /fee|early|late|rush/i.test(l.label)).map((l: any) => l.amountCents);
+    expect(fees(body("full-interior", "full-interior", { slot: ten, priority: true }))).toEqual([]);
+    expect(fees(body("full-interior", "full-interior", { slot: seven }))).toEqual([3980]);
+    expect(fees(body(undefined, "full-interior", { slot: ten }))).toEqual([4700]);
+    // Off, or passed straight to the price function: no waiver either.
+    allOff();
+    const p = priceFromWire({ vehicles: [{ sizeId: "small", packageIds: ["full-interior"] }], zip: "45220", slot: ten, offer: "full-interior" }, { nowMs: NOW });
+    expect(p.lines.some((l) => /rush/i.test(l.label))).toBe(true);
+  });
+
   it("ignores any price in the request", () => {
     allOn();
     const b = body("full-interior", "full-interior", { priceCents: 100, totalCents: 100, offerPriceCents: 100 }, { priceCents: 100 });
@@ -137,6 +151,21 @@ it("the unfinished-booking email goes back to the offer while it is on, else to 
   expect(made().packageName).toBe("Basic Interior");
 });
 
+it("a finished contact section emails Elijah only, and says they are still booking", async () => {
+  const mails: any[] = [];
+  vi.stubGlobal("fetch", async (_u: unknown, init: any) => { mails.push(JSON.parse(init.body)); return { ok: true, text: async () => "" }; });
+  vi.stubEnv("RESEND_API_KEY", "test");
+  vi.stubEnv("OWNER_EMAIL", "owner@example.com");
+  const { capture } = (await import(`../../netlify/functions/${"cart-capture"}.mjs`)) as any;
+  const send = (reason: string, ip: string) => capture({ httpMethod: "POST", headers: { "x-nf-client-connection-ip": ip },
+    body: JSON.stringify({ contact: { name: "Ada", phone: "5135551212", email: "ada@example.com" }, summary: "Full Interior", reason, noEmail: true }) });
+  await send("contact", "203.0.113.21");
+  await send("closed", "203.0.113.22");
+  vi.unstubAllEnvs();
+  expect(mails.map((m) => m.subject)).toEqual(["Booking started: Ada", "Unfinished booking: Ada"]);
+  expect(mails.every((m) => m.to.length === 1 && m.to[0] === "owner@example.com")).toBe(true);
+});
+
 describe("config/ad-offers.json", () => {
   const one = (more: object) => () => checkOffers({ offers: [{ ...raw.offers[0], ...more }] });
   it("refuses a mistake at build time", () => {
@@ -161,7 +190,8 @@ describe("the pages", () => {
     expect(html).not.toContain('rel="canonical"');
     expect(html).not.toContain("data-bk-sizestep");
     // What can go on top is said before the form opens.
-    for (const w of ["Tax and travel are added. You see the full total before you confirm.", "Travel:", "Starts before 10am or from 6pm: 20%", "Booking for today or tomorrow: 20%"]) expect(html).toContain(w);
+    for (const w of ["Tax and travel are added. You see the full total before you confirm.", "Travel:", "Starts before 10am or from 6pm: 20%"]) expect(html).toContain(w);
+    expect(html).not.toMatch(/\brush|today or tomorrow/i);
     const links = [...html.matchAll(/<a\b[^>]*href="([^"]*)"/g)].map((m) => m[1]);
     expect(new Set(links)).toEqual(new Set(["#booking", "tel:+15132792915", "privacy.html", "terms.html"]));
     const usual = findPackage(o.packageId)!.priceCents;
@@ -174,6 +204,14 @@ describe("the pages", () => {
     const words = html.replace(/<!--[\s\S]*?-->/g, "").replace(/<[^>]*>/g, " ");
     expect(words).not.toMatch(/\u2014|&mdash;|ozone|\bremov|100%|\bbest\b|#1|licensed|insured|hurry|only \d+ left/i);
     expect(read("web/templates/offer.html")).not.toMatch(/\$\d/);
+  });
+
+  it("Full Interior uses Elijah's plainer words; shampoo stays with steam", () => {
+    const by = (id: string) => pages.find((p) => p.o.id === id)!.html;
+    expect(by("full-interior")).toContain("<li>Treat and reduce minor stains</li>");
+    expect(by("full-interior")).not.toMatch(/shampoo/i);
+    expect(by("full-interior")).toContain("Every set-in stain gone completely: some only fade");
+    expect(by("full-interior-steam")).toContain("Shampoo scrub upholstery");
   });
 
   it("are in no sitemap and linked from no page", () => {

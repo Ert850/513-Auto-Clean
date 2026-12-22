@@ -42,6 +42,8 @@ export interface RushBooking {
   /** The arrival source, "golf" from "golf / print / qr". */
   source?: string | null;
   packageIds?: string[];
+  /** Booked from a one-offer ad page. The server says so only for an offer that is on. */
+  offer?: boolean;
 }
 
 const KINDS: BookingSide[] = ["interior", "exterior", "both"];
@@ -179,6 +181,8 @@ export function rushWindow(
   s: RushSettings = RUSH_SETTINGS,
   timeZone = "America/New_York",
 ): BookingWindowRules {
+  // No rush fee on ad offers (owner, December 22). Early and late still count.
+  if (b.offer) return { minLeadDays: 0 };
   const rule = rushRuleFor(b, nowMs, s, timeZone);
   return { minLeadDays: rule ? rule.rushDays : s.defaultRushDays };
 }

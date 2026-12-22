@@ -747,9 +747,9 @@ var ad_offers_default = {
   _read_me: [
     "One-offer booking pages for paid ads: one page, one service, one price. web/scripts/render-offers.mjs builds each page from web/templates/offer.html; the form, the price and the server all read this file.",
     "active: false means OFF. The page isn't published on the live site (previews still show it) and the server refuses the offer. Set it to true and deploy to start; back to false to stop.",
-    "Each offer: id (never change it once an ad runs), page (the address: lp-full-interior is 513autoclean.com/lp-full-interior; it must start with lp-), name (what the ad calls it), package (the service it books, an id from the price list), priceDollars (the offer price; leave it out to charge the package's normal price), lead (one line under the heading), includes (which of the package's own checklist lines to show), photo (a before and after pair already in the gallery).",
+    "Each offer: id (never change it once an ad runs), page (the address: lp-full-interior is 513autoclean.com/lp-full-interior; it must start with lp-), name (what the ad calls it), package (the service it books, an id from the price list), priceDollars (the offer price; leave it out to charge the package's normal price), lead (one line under the heading), includes (which of the package's own checklist lines to show), words (optional: plainer lines to show instead of those, on this page only), photo (a before and after pair already in the gallery).",
     "The usual price is never typed here: it is the package's own price in the price list. An offer must cost less than that, or the build stops.",
-    "The price is the same for every size of vehicle (owner, December 21), so the page doesn't ask the size and the calendar holds the time a large one needs. Travel, tax and early, late or rush times are added the same way as on any booking. Promo codes, extras and second vehicles don't combine with an offer."
+    "The price is the same for every size of vehicle (owner, December 21), so the page doesn't ask the size and the calendar holds the time a large one needs. Travel, tax and early or late times are added the same way as on any booking. There is no rush fee on an offer (owner, December 22). Promo codes, extras and second vehicles don't combine with an offer."
   ],
   offers: [
     {
@@ -760,7 +760,8 @@ var ad_offers_default = {
       priceDollars: 199,
       active: false,
       lead: "A full interior detail at your home or work.",
-      includes: ["int-vac-deep", "int-shampoo", "int-mats-dress", "int-leather", "int-glass", "int-jams"],
+      includes: ["int-vac-deep", "int-shampoo", "int-mats-dress", "int-glass", "int-jams", "int-crevice"],
+      words: ["Thorough vacuum", "Scrub upholstery", "Treat and reduce minor stains", "Wash mats", "Clean glass", "Clean door jambs", "Brush detail crevices"],
       photo: "back-seat-toys"
     },
     {
@@ -788,7 +789,7 @@ var ad_offers_default = {
 };
 
 // lib/catalog/offers.ts
-var FIELDS = ["id", "page", "name", "package", "priceDollars", "active", "lead", "includes", "photo"];
+var FIELDS = ["id", "page", "name", "package", "priceDollars", "active", "lead", "includes", "words", "photo"];
 function checkOffers(input) {
   const bad = (where, what) => {
     throw new Error(`config/ad-offers.json: ${where}: ${what}`);
@@ -822,6 +823,10 @@ function checkOffers(input) {
     const includes = o["includes"];
     if (!Array.isArray(includes) || !includes.length) return bad(where, "includes must list at least one checklist line");
     for (const c2 of includes) if (!pkg.componentIds.includes(c2)) bad(where, `"${String(c2)}" is not part of ${pkg.name}`);
+    const words = o["words"];
+    if (words !== void 0 && !(Array.isArray(words) && words.length && words.every((t) => typeof t === "string" && t.trim()))) {
+      bad(where, "words must be a list of lines");
+    }
     return {
       id,
       page,
@@ -832,6 +837,7 @@ function checkOffers(input) {
       active: o["active"],
       lead: text("lead"),
       includes,
+      ...words ? { words } : {},
       photo: text("photo")
     };
   });
@@ -1176,6 +1182,7 @@ function rushRuleFor(b, nowMs, s = RUSH_SETTINGS, timeZone = "America/New_York")
   ) ?? null;
 }
 function rushWindow(b, nowMs, s = RUSH_SETTINGS, timeZone = "America/New_York") {
+  if (b.offer) return { minLeadDays: 0 };
   const rule = rushRuleFor(b, nowMs, s, timeZone);
   return { minLeadDays: rule ? rule.rushDays : s.defaultRushDays };
 }
@@ -4124,14 +4131,14 @@ function priceFromWire(wire, opts = {}) {
     };
   });
   const nowMs = opts.nowMs ?? Date.now();
+  const offer = wire.offer ? liveOffer(wire.offer) : void 0;
+  if (wire.offer && !offer) rejected.push(`offer not available ${wire.offer}`);
   const rushWin = rushWindow(
-    { source: wire.source ?? null, packageIds: wire.vehicles.flatMap((v) => v.packageIds ?? []) },
+    { source: wire.source ?? null, packageIds: wire.vehicles.flatMap((v) => v.packageIds ?? []), offer: Boolean(offer) },
     nowMs
   );
   const priority = wire.slot ? slotNeedsPriority(wire.slot, nowMs, rushWin) : false;
   const payInFull = opts.payInFull ?? false;
-  const offer = wire.offer ? liveOffer(wire.offer) : void 0;
-  if (wire.offer && !offer) rejected.push(`offer not available ${wire.offer}`);
   const cart = {
     vehicles,
     // A measured drive wins. The ZIP band estimate is the fallback for a
