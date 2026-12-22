@@ -92,8 +92,6 @@ function ownerEmail(c) {
 
 export async function capture(event) {
   if (event?.httpMethod !== "POST") return json(405, { error: "POST only" });
-  if (limited(event, "cart-capture", 4)) return json(429, { error: "slow_down" });
-
   let payload;
   try {
     payload = JSON.parse(event.body || "{}");
@@ -101,12 +99,18 @@ export async function capture(event) {
     return json(400, { error: "bad_json" });
   }
 
+  // Coming back and leaving again send no email, so they have their own, higher
+  // limit: sharing one lost a hold, or the capture itself, after a few quick
+  // opens and closes.
+  const again = payload?.reopened === true || payload?.again === true;
+  if (again ? limited(event, "cart-capture-again", 30) : limited(event, "cart-capture", 4)) return json(429, { error: "slow_down" });
+
   const failed = (err) => { console.error("[followup] queue failed", String(err?.message || err).slice(0, 120)); return "failed"; };
   const queue = () => openStore(FOLLOWUP_STORE, { live: event.live });
 
   // Back in the form, or left again with the same picks: only the customer's
   // email is held or started over. Elijah already has this one.
-  if (payload?.reopened === true || payload?.again === true) {
+  if (again) {
     const followup = await (async () => holdFollowup(queue(), validEmail(payload?.contact?.email), { again: payload.again === true }))().catch(failed);
     return json(200, { captured: false, reason: "seen", followup });
   }
