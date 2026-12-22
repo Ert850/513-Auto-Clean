@@ -1,0 +1,3398 @@
+{
+  "_readme": "The team app's how-to guides. Edit here, then run: cd web && npm run build:guides. Rules: docs/DETAILER-GUIDES.md. This repo is public: no phone numbers, addresses, prices, pay, codes or customers.",
+  "sources": {
+    "job-2026-06-09": {
+      "kind": "owner",
+      "what": "Owner's written job instructions, June 9, 2026 (private calendar)"
+    },
+    "job-2026-06-23": {
+      "kind": "owner",
+      "what": "Owner's written job instructions, June 23, 2026 (private calendar)"
+    },
+    "job-2026-06-25": {
+      "kind": "owner",
+      "what": "Owner's written job instructions, June 25, 2026 (private calendar)"
+    },
+    "job-2026-06-30": {
+      "kind": "owner",
+      "what": "Owner's written job instructions, June 30, 2026 (private calendar)"
+    },
+    "job-2026-07-14": {
+      "kind": "owner",
+      "what": "Owner's standard ops and how-to checklists, July 14, 2026 (private calendar)"
+    },
+    "job-2026-07-16": {
+      "kind": "owner",
+      "what": "Owner's written job instructions, July 16, 2026 (private calendar)"
+    },
+    "job-2026-07-20": {
+      "kind": "owner",
+      "what": "Owner's written job instructions, July 20, 2026 (private calendar)"
+    },
+    "job-2026-07-21": {
+      "kind": "owner",
+      "what": "Owner's written job instructions, July 21, 2026 (private calendar)"
+    },
+    "job-2026-08-27": {
+      "kind": "owner",
+      "what": "Owner's written job instructions, August 27, 2026 (private calendar)"
+    },
+    "job-2026-09-08": {
+      "kind": "owner",
+      "what": "Owner's written job instructions, September 8, 2026 (private calendar)"
+    },
+    "job-2026-11-23": {
+      "kind": "owner",
+      "what": "Owner's written job instructions, November 23, 2026 (private calendar)"
+    },
+    "answers-2026-12": {
+      "kind": "owner",
+      "what": "Owner's answers, December 21 and 22, 2026 (private decision log)"
+    },
+    "app": {
+      "kind": "app",
+      "what": "What the team app does: docs/DETAILER-APP.md, js/crew.js, netlify/functions/crew.mjs"
+    },
+    "portal": {
+      "kind": "app",
+      "what": "Signing in and the team list: docs/ADMIN-PORTAL.md"
+    },
+    "catalog": {
+      "kind": "catalog",
+      "what": "What each package and extra is: web/lib/catalog/seed.ts and addons.ts, checked with the owner"
+    },
+    "terms": {
+      "kind": "policy",
+      "what": "terms.html, the version customers agree to"
+    },
+    "faq": {
+      "kind": "policy",
+      "what": "faq.html"
+    },
+    "context": {
+      "kind": "owner",
+      "what": "docs/BUSINESS-CONTEXT.md, from the owner's own texts and calls"
+    },
+    "calendars": {
+      "kind": "policy",
+      "what": "docs/DETAILERS-GUIDE.md and docs/ADD-A-DETAILER.md"
+    },
+    "gift": {
+      "kind": "policy",
+      "what": "docs/GIFT-CARD-ADMIN-GUIDE.md"
+    },
+    "bowdens": {
+      "kind": "maker",
+      "what": "Bowden's Own, the maker of Wheely Clean, read December 22, 2026",
+      "url": "https://www.bowdensown.com.au/guides/easy-cleaning-heavy-brake-dusted-wheels"
+    },
+    "3d": {
+      "kind": "maker",
+      "what": "3D, the maker of 3D Bug Remover, read December 22, 2026",
+      "url": "https://www.3dproducts.com/blogs/how-to-articles-tips-and-best-practices/how-to-remove-bugs-from-car-keep-them-off-1"
+    },
+    "epa-ozone": {
+      "kind": "official",
+      "what": "US EPA on ozone generators, read December 22, 2026",
+      "url": "https://www.epa.gov/indoor-air-quality-iaq/ozone-generators-are-sold-air-cleaners"
+    },
+    "epa-co": {
+      "kind": "official",
+      "what": "US EPA on carbon monoxide, read December 22, 2026",
+      "url": "https://www.epa.gov/indoor-air-quality-iaq/carbon-monoxides-impact-indoor-air-quality"
+    },
+    "plain": {
+      "kind": "plain",
+      "what": "Everyday good practice written for this library. Not from the owner yet: they should read these."
+    },
+    "gap": {
+      "kind": "gap",
+      "what": "Not known yet. The owner has been asked."
+    }
+  },
+  "groups": [
+    {
+      "id": "every",
+      "name": "Every job"
+    },
+    {
+      "id": "packages",
+      "name": "Packages"
+    },
+    {
+      "id": "extras",
+      "name": "Extras"
+    },
+    {
+      "id": "happens",
+      "name": "When something comes up"
+    },
+    {
+      "id": "new",
+      "name": "New here"
+    },
+    {
+      "id": "owner",
+      "name": "For the owner"
+    }
+  ],
+  "jobWords": {
+    "pet-hair": [
+      "pet hair",
+      "dog hair"
+    ],
+    "stain": [
+      "stain"
+    ],
+    "steam": [
+      "steam treatment",
+      "full vehicle steam"
+    ],
+    "ozone": [
+      "ozone"
+    ],
+    "headlight": [
+      "headlight"
+    ],
+    "seat-removal": [
+      "seat removal"
+    ],
+    "showroom-restoration": [
+      "showroom ready"
+    ],
+    "tire-rim-shine": [
+      "tire and rim"
+    ],
+    "paint-decon": [
+      "paint decon"
+    ],
+    "clay-bar": [
+      "clay"
+    ],
+    "hard-water": [
+      "hard water"
+    ],
+    "engine-bay": [
+      "engine bay"
+    ],
+    "ceramic-sealant": [
+      "ceramic wax"
+    ]
+  },
+  "parts": {
+    "start-in": {
+      "title": "Set up",
+      "steps": [
+        {
+          "text": "Take your **Before** photos before you touch anything.",
+          "src": "job-2026-07-14"
+        },
+        {
+          "text": "Take out their belongings. Keep them together, off the ground, and in the order they go back.",
+          "src": "job-2026-07-14"
+        },
+        {
+          "text": "Pull the mats and set them aside.",
+          "src": "job-2026-07-14"
+        }
+      ]
+    },
+    "blowout": {
+      "title": "Blow out and vacuum",
+      "steps": [
+        {
+          "text": "Blow out the crevices first: seams, seat rails, vents, cup holders. Work from the top down.",
+          "src": "job-2026-09-08",
+          "covers": [
+            "int-blowout"
+          ],
+          "shot": "Blowing out a seat rail, close up"
+        },
+        {
+          "text": "Vacuum the seats, the carpet and the trunk.",
+          "src": "job-2026-07-14",
+          "covers": [
+            "int-blowout",
+            "int-vac-deep"
+          ],
+          "shot": "Vacuum lines going into a carpet"
+        },
+        {
+          "text": "The owner's time guide for the vacuum is 45 minutes to an hour. It's the biggest part of the job, so don't rush it.",
+          "src": "job-2026-06-09",
+          "note": true
+        }
+      ]
+    },
+    "surfaces": {
+      "title": "Surfaces, trim and glass",
+      "steps": [
+        {
+          "text": "Wipe the panels, dash, console and doors with **interior detailer**. Only use **APC** where it needs more.",
+          "src": "job-2026-06-25",
+          "covers": [
+            "int-surfaces"
+          ]
+        },
+        {
+          "text": "Get the metal on the doors and the lip around the trunk. APC works well there.",
+          "src": "job-2026-06-25",
+          "covers": [
+            "int-grime"
+          ]
+        },
+        {
+          "text": "Keep APC off the screens and vents. Don't spray screens, vents or the headliner directly.",
+          "src": "job-2026-07-14",
+          "warn": true
+        }
+      ]
+    },
+    "check": {
+      "title": "Before you call it done",
+      "steps": [
+        {
+          "text": "Do one last vacuum over anything that fell while you worked.",
+          "src": "job-2026-07-14"
+        },
+        {
+          "text": "Go over the car a second time with a light, and take your time. The second pass matters.",
+          "src": "job-2026-06-25"
+        },
+        {
+          "text": "Take your **After** photos from the same spots. Then do the finishing walk-around with the customer.",
+          "src": "job-2026-07-14"
+        }
+      ]
+    }
+  },
+  "guides": [
+    {
+      "id": "before-you-leave",
+      "group": "every",
+      "title": "Before you leave",
+      "icon": "ok",
+      "summary": "Kit check, today's jobs and your phone.",
+      "checked": "2026-12-22",
+      "checklist": true,
+      "phase": "before",
+      "sections": [
+        {
+          "title": "Today's jobs",
+          "steps": [
+            {
+              "text": "Open **Today** and read each job: the time, the car, the package and the extras.",
+              "src": "app"
+            },
+            {
+              "text": "Read **When you arrive** and the note from last time. That's where gates, keys and parking are.",
+              "src": "app"
+            },
+            {
+              "text": "Open the guide for anything on the job you haven't done lately. It stays on your phone after that.",
+              "src": "plain"
+            }
+          ]
+        },
+        {
+          "title": "The kit, for any inside job",
+          "steps": [
+            {
+              "text": "Vacuum and the air blower for the blowout",
+              "src": "job-2026-09-08"
+            },
+            {
+              "text": "Interior detailer, APC and glass cleaner, topped up",
+              "src": "job-2026-06-25"
+            },
+            {
+              "text": "Leather cleaner and conditioner, with the leather brush",
+              "src": "job-2026-06-25"
+            },
+            {
+              "text": "Upholstery shampoo and the drill brush",
+              "src": "answers-2026-12"
+            },
+            {
+              "text": "Clean cloths for the whole day, and a bag for the dirty ones",
+              "src": "plain"
+            },
+            {
+              "text": "Phone charged, and the camera lens wiped",
+              "src": "plain"
+            },
+            {
+              "text": "How many cloths and how much of each bottle to carry isn't written down yet. Ask the owner what full looks like.",
+              "src": "gap",
+              "gap": true
+            }
+          ]
+        },
+        {
+          "title": "Only if today's jobs need it",
+          "steps": [
+            {
+              "text": "Steam: the steamer and **distilled water**",
+              "src": "job-2026-07-14"
+            },
+            {
+              "text": "Stains, or Full Interior + Steam: the extractor and stain remover",
+              "src": "answers-2026-12"
+            },
+            {
+              "text": "Pet hair: the rubber tools and the horsehair brush",
+              "src": "catalog"
+            },
+            {
+              "text": "Ozone: the ozone machine and an extension cord",
+              "src": "answers-2026-12"
+            },
+            {
+              "text": "Headlights: the sanding grits, polish and ceramic coating",
+              "src": "catalog"
+            }
+          ]
+        },
+        {
+          "title": "Water and power",
+          "steps": [
+            {
+              "text": "Bring what you need to work without the customer's water or power. If they said they have a tap or outlet, that's a bonus.",
+              "src": "faq"
+            },
+            {
+              "text": "Charge every battery the night before.",
+              "src": "plain"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "arriving",
+      "group": "every",
+      "title": "Arriving and the walk-around",
+      "icon": "person",
+      "summary": "From your ETA to the first photo.",
+      "checked": "2026-12-22",
+      "checklist": true,
+      "phase": "before",
+      "see": [
+        "existing-damage",
+        "photos-filming"
+      ],
+      "sections": [
+        {
+          "title": "On the way",
+          "steps": [
+            {
+              "text": "Send your ETA when you head over. Tap **Text** on the job.",
+              "src": "job-2026-07-14"
+            },
+            {
+              "text": "The owner used to start a group text with the business number and the customer. Ask if that's still how to do it.",
+              "src": "gap",
+              "gap": true
+            }
+          ]
+        },
+        {
+          "title": "When you get there",
+          "steps": [
+            {
+              "text": "Tap **Clock in** when you get to the first job of the day.",
+              "src": "app"
+            },
+            {
+              "text": "Park near the car.",
+              "src": "job-2026-11-23"
+            },
+            {
+              "text": "Text **I am here**, then knock.",
+              "src": "job-2026-07-14"
+            },
+            {
+              "text": "Get the keys and ask about power, if they have it.",
+              "src": "job-2026-07-14"
+            }
+          ]
+        },
+        {
+          "title": "Walk around it together",
+          "steps": [
+            {
+              "text": "Ask which areas need extra attention.",
+              "src": "job-2026-07-14"
+            },
+            {
+              "text": "Say what they booked and check it matches what they expect, before you start.",
+              "src": "job-2026-07-20"
+            },
+            {
+              "text": "Tell them honestly how far you expect to get, especially on stains and smells. Don't promise that anything comes out completely.",
+              "src": "terms"
+            },
+            {
+              "text": "Ask if there's a wrap, paint film or a repainted panel on the car. It changes how it gets cleaned.",
+              "src": "terms"
+            },
+            {
+              "text": "Ask them to take out anything valuable, fragile or important.",
+              "src": "terms"
+            },
+            {
+              "text": "Look for damage together: outside, seats, trim, screens. Take a photo of anything you find.",
+              "src": "plain"
+            }
+          ]
+        },
+        {
+          "title": "Start",
+          "steps": [
+            {
+              "text": "Take your **Before** photos.",
+              "src": "job-2026-07-14"
+            },
+            {
+              "text": "Tap **Start**. Only one job can be open at a time.",
+              "src": "app"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "existing-damage",
+      "group": "every",
+      "title": "Damage that's already there",
+      "icon": "warn",
+      "summary": "Photo first, then tell them, then start.",
+      "checked": "2026-12-22",
+      "phase": "before",
+      "see": [
+        "something-breaks"
+      ],
+      "sections": [
+        {
+          "title": "Look before you touch",
+          "steps": [
+            {
+              "text": "Check seats, belts, trim, screens, buttons, glass and the outside of the doors.",
+              "src": "plain"
+            },
+            {
+              "text": "Look for cracked trim, peeling clear coat, tears, burns, a loose part or a failed seal. These can get worse during normal cleaning.",
+              "src": "terms"
+            }
+          ]
+        },
+        {
+          "title": "Take the photo",
+          "steps": [
+            {
+              "text": "In the app: **Help**, **Report damage**, then **Take a damage photo**. It goes on this job.",
+              "src": "app",
+              "act": [
+                "report",
+                "damage",
+                "Report damage"
+              ]
+            },
+            {
+              "text": "Take one close up and one from further back, so it's clear where on the car it is.",
+              "src": "plain"
+            },
+            {
+              "text": "Write what it is and that it was there before you started. The owner sees it right away. Damage photos are never copied to the shared photo folder.",
+              "src": "app"
+            }
+          ]
+        },
+        {
+          "title": "Tell the customer",
+          "steps": [
+            {
+              "text": "Show them before you start. Something like: “I noticed this before starting, so I took a photo to have it on record.”",
+              "src": "plain"
+            },
+            {
+              "text": "If you're not sure it's safe to clean near it, leave that spot and call the owner.",
+              "src": "plain"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "photos-filming",
+      "group": "every",
+      "title": "Photos and filming",
+      "icon": "camera",
+      "summary": "Which shots, and what needs a yes first.",
+      "checked": "2026-12-22",
+      "sections": [
+        {
+          "title": "Before and after",
+          "pair": "civic-back-floor",
+          "steps": [
+            {
+              "text": "Wipe the camera first.",
+              "src": "job-2026-06-25"
+            },
+            {
+              "text": "Take **Before** photos before you touch anything: each seat, the floors, the trunk and any stain.",
+              "src": "app"
+            },
+            {
+              "text": "Take **After** photos from the same spot, in the same light. A strong pair is the same picture twice.",
+              "src": "app"
+            },
+            {
+              "text": "For an inside and outside job, get: the front from the driver side, the back from the driver side, the trunk, the back right seat, the front left corner of the car, and the dirtiest wheel.",
+              "src": "job-2026-06-25"
+            },
+            {
+              "text": "No signal? They stay on your phone and send later. Don't sign out until they have.",
+              "src": "app",
+              "note": true
+            }
+          ]
+        },
+        {
+          "title": "What needs permission",
+          "steps": [
+            {
+              "text": "Customers are asked about photos and filming when they book. We only post with their permission.",
+              "src": "terms"
+            },
+            {
+              "text": "The job doesn't show that choice in the app yet. Until it does, ask the owner before you film for posts.",
+              "src": "gap",
+              "gap": true
+            },
+            {
+              "text": "If they say no, or change their mind on the day, stop. Work photos for the job itself are separate, so tell the owner.",
+              "src": "plain"
+            }
+          ]
+        },
+        {
+          "title": "Never in the shot",
+          "steps": [
+            {
+              "text": "No children, license plates, house numbers or anything private. We blur them before posting, but it's better not to film them.",
+              "src": "terms"
+            },
+            {
+              "text": "No mail, papers, screens or medicine that shows a name.",
+              "src": "plain"
+            },
+            {
+              "text": "Don't post a customer's car yourself. Send it to the owner.",
+              "src": "plain"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "finishing",
+      "group": "every",
+      "title": "The finishing walk-around",
+      "icon": "star",
+      "summary": "Your own check, then theirs, then payment.",
+      "checked": "2026-12-22",
+      "checklist": true,
+      "phase": "after",
+      "see": [
+        "payment-tips",
+        "reviews"
+      ],
+      "sections": [
+        {
+          "title": "Your own check first",
+          "steps": [
+            {
+              "text": "Double-check every area, including the ones they asked about.",
+              "src": "job-2026-07-14"
+            },
+            {
+              "text": "Use a light. Go over it a second time.",
+              "src": "job-2026-06-25"
+            },
+            {
+              "text": "Check it's dry and look again for missed spots. They show up after drying.",
+              "src": "job-2026-07-16"
+            },
+            {
+              "text": "Put the mats and their belongings back where they were. Put the seats and mirrors back too, if you moved them.",
+              "src": "plain"
+            },
+            {
+              "text": "Count your tools and cloths. Look under the seats and in the trunk.",
+              "src": "plain"
+            }
+          ]
+        },
+        {
+          "title": "With the customer",
+          "steps": [
+            {
+              "text": "Tap **Finish up** and take the After photos.",
+              "src": "app"
+            },
+            {
+              "text": "Walk them around it. Start with the spots they asked about.",
+              "src": "job-2026-07-14"
+            },
+            {
+              "text": "Point out anything that improved but didn't fully come out, before they find it.",
+              "src": "terms"
+            },
+            {
+              "text": "If something isn't right, fix it now. After you leave, they have 30 days to tell us and we come back.",
+              "src": "terms"
+            }
+          ]
+        },
+        {
+          "title": "Close it out",
+          "steps": [
+            {
+              "text": "Take the payment, then show the review code.",
+              "src": "app"
+            },
+            {
+              "text": "Give back the keys. Then tap **This customer is complete**.",
+              "src": "app"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "payment-tips",
+      "group": "every",
+      "title": "Payment and tips",
+      "icon": "cash",
+      "summary": "Collecting, tips and fixing a mistake.",
+      "checked": "2026-12-22",
+      "phase": "after",
+      "sections": [
+        {
+          "title": "Take the payment",
+          "steps": [
+            {
+              "text": "Tap **Finish up**, then **Collect**.",
+              "src": "app"
+            },
+            {
+              "text": "Did they tip? Tap an amount, or tap the big number and type everything they gave you. Anything over the job price counts as the tip.",
+              "src": "app"
+            },
+            {
+              "text": "Pick how they're paying. For Venmo, turn your phone around and let them scan.",
+              "src": "app"
+            },
+            {
+              "text": "Ask them to show you it went through before you tap **They paid**.",
+              "src": "job-2026-07-14"
+            },
+            {
+              "text": "**Card on their phone:** they scan the code and pay. This screen turns green by itself.",
+              "src": "app"
+            }
+          ]
+        },
+        {
+          "title": "Tap to pay",
+          "steps": [
+            {
+              "text": "This uses the free **Stripe Dashboard** app, with the login the owner gives you. It needs an iPhone XS or newer, or Android 13 or newer.",
+              "src": "app"
+            },
+            {
+              "text": "Pick **Tap to pay** here and copy the amount.",
+              "src": "app"
+            },
+            {
+              "text": "In the Stripe app tap **+**, enter the amount, then **Tap to Pay**. They hold their card or phone near the top of yours.",
+              "src": "app"
+            },
+            {
+              "text": "When Stripe says it's paid, come back and tap **It went through**.",
+              "src": "app"
+            }
+          ]
+        },
+        {
+          "title": "Tips",
+          "steps": [
+            {
+              "text": "Don't ask for a tip. If they offer, say thank you.",
+              "src": "plain"
+            },
+            {
+              "text": "A tip always goes in the app, cash too, so it shows up in your week. Tips under **My week** are yours.",
+              "src": "app"
+            }
+          ]
+        },
+        {
+          "title": "If something's off",
+          "steps": [
+            {
+              "text": "Wrong amount or wrong button? Open the payment on the job and tap **Undo this payment**.",
+              "src": "app"
+            },
+            {
+              "text": "Not paying today? Tap **They're not paying today** and say why. The owner is told, and you can still finish.",
+              "src": "app"
+            },
+            {
+              "text": "A gift card code goes under **Other ways to pay**. Take the tip separately.",
+              "src": "app"
+            },
+            {
+              "text": "Never write down or photograph a card number.",
+              "src": "plain",
+              "warn": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "reviews",
+      "group": "every",
+      "title": "Asking for a review",
+      "icon": "star",
+      "summary": "The same ask, to everyone.",
+      "checked": "2026-12-22",
+      "phase": "after",
+      "sections": [
+        {
+          "title": "The ask",
+          "steps": [
+            {
+              "text": "After the walk-around, open **Google review** in **Finish up** and show the code.",
+              "src": "app"
+            },
+            {
+              "text": "Say: “Would you mind leaving an honest Google review? It really helps a student business.”",
+              "src": "answers-2026-12"
+            },
+            {
+              "text": "Then leave it. Once is enough.",
+              "src": "plain"
+            }
+          ]
+        },
+        {
+          "title": "Keep it fair",
+          "steps": [
+            {
+              "text": "Ask every customer the same way, happy or not.",
+              "src": "app"
+            },
+            {
+              "text": "Don't ask how many stars, and don't offer anything for it. Google allows neither.",
+              "src": "app"
+            },
+            {
+              "text": "Don't write it for them or hold their phone.",
+              "src": "plain"
+            },
+            {
+              "text": "Someone who already left one, or told us no, doesn't get asked again.",
+              "src": "answers-2026-12"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "end-of-day",
+      "group": "every",
+      "title": "End of day",
+      "icon": "out",
+      "summary": "Clean, restock and clock out.",
+      "checked": "2026-12-22",
+      "checklist": true,
+      "sections": [
+        {
+          "title": "Before you clock out",
+          "steps": [
+            {
+              "text": "Every job today should say complete. If one couldn't be finished, mark it with **Can't finish this job**.",
+              "src": "app"
+            },
+            {
+              "text": "Check that nothing is still waiting to send.",
+              "src": "app"
+            },
+            {
+              "text": "Add your drives between jobs under **My week**.",
+              "src": "app"
+            },
+            {
+              "text": "Tap **Clock out**.",
+              "src": "app"
+            }
+          ]
+        },
+        {
+          "title": "Clean the kit",
+          "steps": [
+            {
+              "text": "Empty the vacuum and the extractor tank.",
+              "src": "plain"
+            },
+            {
+              "text": "Did you use the black nylon wheel brush? Scrub it on the bottom of the red scrubber, spray it with APC, then rinse it with the hose.",
+              "src": "job-2026-06-25"
+            },
+            {
+              "text": "Sort the cloths: glass, inside, and the dirtiest ones on their own.",
+              "src": "plain"
+            },
+            {
+              "text": "Wipe the bottles and check the caps are shut.",
+              "src": "plain"
+            }
+          ]
+        },
+        {
+          "title": "Get ready for tomorrow",
+          "steps": [
+            {
+              "text": "Put every battery on to charge.",
+              "src": "plain"
+            },
+            {
+              "text": "Refill what's low. Tell the owner what's nearly out while you still remember.",
+              "src": "plain",
+              "act": [
+                "report",
+                "other",
+                "Tell the owner"
+              ]
+            },
+            {
+              "text": "Look at tomorrow under **Coming up**.",
+              "src": "app"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "basic-interior",
+      "group": "packages",
+      "title": "Basic Interior",
+      "icon": "ok",
+      "summary": "A solid clean that gets the everyday grime out. Maintenance is the same work.",
+      "checked": "2026-12-22",
+      "for": {
+        "packages": [
+          "basic-interior",
+          "maintenance-interior"
+        ]
+      },
+      "checklist": true,
+      "see": [
+        "more-work"
+      ],
+      "pair": "infiniti-floor",
+      "sections": [
+        {
+          "part": "start-in"
+        },
+        {
+          "part": "blowout"
+        },
+        {
+          "title": "Mats",
+          "steps": [
+            {
+              "text": "Clean and rinse the mats. The time guide is 15 minutes or less.",
+              "src": "job-2026-11-23",
+              "covers": [
+                "int-mats-clean"
+              ]
+            },
+            {
+              "text": "Let them dry before they go back in.",
+              "src": "plain"
+            }
+          ]
+        },
+        {
+          "part": "surfaces"
+        },
+        {
+          "title": "Grime and glass",
+          "steps": [
+            {
+              "text": "Brush the grime you can see around the car, then wipe it away.",
+              "src": "job-2026-11-23",
+              "covers": [
+                "int-grime"
+              ]
+            },
+            {
+              "text": "Clean the inside glass if it's dirty. The time guide is 10 minutes or less.",
+              "src": "job-2026-11-23"
+            }
+          ]
+        },
+        {
+          "title": "Where Basic stops",
+          "steps": [
+            {
+              "text": "No shampoo or extraction, no set-in stains, no leather conditioning, and not every seam.",
+              "src": "catalog",
+              "note": true
+            },
+            {
+              "text": "If the car needs more, say so kindly before you start. Pet hair removal and stain treatment can be added, or they can move up to a Full.",
+              "src": "catalog",
+              "note": true
+            },
+            {
+              "text": "Never start extra work without a yes to the price first.",
+              "src": "terms",
+              "warn": true
+            }
+          ]
+        },
+        {
+          "part": "check"
+        }
+      ]
+    },
+    {
+      "id": "full-interior",
+      "group": "packages",
+      "title": "Full Interior",
+      "icon": "star",
+      "summary": "The deep one, top to bottom.",
+      "checked": "2026-12-22",
+      "for": {
+        "packages": [
+          "full-interior"
+        ]
+      },
+      "checklist": true,
+      "see": [
+        "stain-treatment",
+        "products"
+      ],
+      "pair": "back-seat-toys",
+      "sections": [
+        {
+          "part": "start-in"
+        },
+        {
+          "part": "blowout"
+        },
+        {
+          "title": "Deep vacuum",
+          "steps": [
+            {
+              "text": "Go back over the carpet for what's worked its way in: grit, fibers and hair.",
+              "src": "catalog",
+              "covers": [
+                "int-engrained"
+              ]
+            },
+            {
+              "text": "Pet hair is its own extra. If there's a lot and it isn't booked, call the owner before you start on it.",
+              "src": "job-2026-07-14",
+              "note": true
+            }
+          ]
+        },
+        {
+          "title": "Seats, carpet and stains",
+          "steps": [
+            {
+              "text": "Scrub the upholstery.",
+              "src": "catalog",
+              "covers": [
+                "int-shampoo"
+              ],
+              "shot": "Drill brush and foam on a fabric seat"
+            },
+            {
+              "text": "Treat the minor stains while you scrub. The aim is to reduce them.",
+              "src": "catalog",
+              "covers": [
+                "int-minor-stains"
+              ]
+            },
+            {
+              "text": "Don't overwork a permanent stain. If it stopped changing, stop.",
+              "src": "job-2026-07-14",
+              "note": true
+            },
+            {
+              "text": "If they want a better result than the time allows, talk to them. Steam or another round may help, but some stains stay because of their age or the material.",
+              "src": "job-2026-06-30",
+              "note": true
+            },
+            {
+              "text": "Don't clean or wet the headliner. Moisture weakens the glue and it can sag.",
+              "src": "job-2026-07-21",
+              "warn": true
+            }
+          ]
+        },
+        {
+          "title": "Leather",
+          "steps": [
+            {
+              "text": "Spray the leather cleaner and conditioner, brush it with the leather brush, and wipe. If there's nothing to scrub, just spray and wipe.",
+              "src": "job-2026-06-25",
+              "covers": [
+                "int-leather"
+              ],
+              "shot": "Leather brush on a seat bolster"
+            },
+            {
+              "text": "Do this before the final wipe-down. Overspray leaves a residue, so keep it off everything else.",
+              "src": "job-2026-06-25"
+            },
+            {
+              "text": "No leather in the car? Skip this.",
+              "src": "plain",
+              "note": true
+            }
+          ]
+        },
+        {
+          "part": "surfaces"
+        },
+        {
+          "title": "Crevices, jambs and glass",
+          "steps": [
+            {
+              "text": "Brush out every crevice: seams, buttons, vents, cup holders, seat rails.",
+              "src": "catalog",
+              "covers": [
+                "int-crevice"
+              ],
+              "shot": "Detail brush around buttons"
+            },
+            {
+              "text": "Clean the door jambs.",
+              "src": "catalog",
+              "covers": [
+                "int-jams"
+              ]
+            },
+            {
+              "text": "Clean the inside glass. Do it near the end, so nothing lands on it.",
+              "src": "catalog",
+              "covers": [
+                "int-glass"
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Mats",
+          "steps": [
+            {
+              "text": "Wash the mats and dress them.",
+              "src": "catalog",
+              "covers": [
+                "int-mats-dress"
+              ]
+            },
+            {
+              "text": "Let them dry before they go back in.",
+              "src": "plain"
+            }
+          ]
+        },
+        {
+          "title": "Where Full stops",
+          "steps": [
+            {
+              "text": "It doesn't promise every set-in stain, steam the whole car or take the seats out.",
+              "src": "catalog",
+              "note": true
+            },
+            {
+              "text": "Deep stains need the stain treatment. Lingering smells need ozone. Both are extras.",
+              "src": "catalog",
+              "note": true
+            }
+          ]
+        },
+        {
+          "part": "check"
+        }
+      ]
+    },
+    {
+      "id": "full-interior-steam",
+      "group": "packages",
+      "title": "Full Interior + Steam",
+      "icon": "cloud",
+      "summary": "Full Interior, then the whole cabin steamed.",
+      "checked": "2026-12-22",
+      "for": {
+        "packages": [
+          "full-steam-interior"
+        ]
+      },
+      "checklist": true,
+      "see": [
+        "stain-treatment",
+        "products"
+      ],
+      "pair": "camry-trunk",
+      "sections": [
+        {
+          "part": "start-in"
+        },
+        {
+          "part": "blowout"
+        },
+        {
+          "title": "Deep vacuum",
+          "steps": [
+            {
+              "text": "Go back over the carpet for what's worked its way in: grit, fibers and hair.",
+              "src": "catalog",
+              "covers": [
+                "int-engrained"
+              ]
+            },
+            {
+              "text": "Pet hair is its own extra. If there's a lot and it isn't booked, call the owner before you start on it.",
+              "src": "job-2026-07-14",
+              "note": true
+            }
+          ]
+        },
+        {
+          "title": "Seats, carpet and stains",
+          "steps": [
+            {
+              "text": "Scrub the upholstery.",
+              "src": "catalog",
+              "covers": [
+                "int-shampoo"
+              ],
+              "shot": "Drill brush and foam on a fabric seat"
+            },
+            {
+              "text": "Treat the minor stains while you scrub. The aim is to reduce them.",
+              "src": "catalog",
+              "covers": [
+                "int-minor-stains"
+              ]
+            },
+            {
+              "text": "Don't overwork a permanent stain. If it stopped changing, stop.",
+              "src": "job-2026-07-14",
+              "note": true
+            },
+            {
+              "text": "If they want a better result than the time allows, talk to them. Steam or another round may help, but some stains stay because of their age or the material.",
+              "src": "job-2026-06-30",
+              "note": true
+            },
+            {
+              "text": "Don't clean or wet the headliner. Moisture weakens the glue and it can sag.",
+              "src": "job-2026-07-21",
+              "warn": true
+            }
+          ]
+        },
+        {
+          "title": "Steam",
+          "steps": [
+            {
+              "text": "**Distilled water only** in the steamer.",
+              "src": "job-2026-07-14",
+              "warn": true
+            },
+            {
+              "text": "The steam is about 330°F at the machine. That's hot enough to burn.",
+              "src": "answers-2026-12",
+              "warn": true
+            },
+            {
+              "text": "Go over the seats, carpet and the trim that's safe to steam. Steam softens the grime so it wipes off.",
+              "src": "catalog",
+              "covers": [
+                "int-steam-full"
+              ],
+              "shot": "Steam lifting a mark out of a seat"
+            },
+            {
+              "text": "Wipe down after you steam, while the grime is loose.",
+              "src": "job-2026-06-23"
+            },
+            {
+              "text": "Don't aim it straight at screens, vents or the headliner.",
+              "src": "job-2026-07-14",
+              "warn": true
+            },
+            {
+              "text": "Which materials to skip isn't written down yet. If you're not sure a surface is safe, don't steam it. Ask.",
+              "src": "gap",
+              "gap": true
+            }
+          ]
+        },
+        {
+          "title": "Light stain extraction",
+          "steps": [
+            {
+              "text": "Extract the light stains near the surface. This is part of the package.",
+              "src": "catalog",
+              "covers": [
+                "int-light-extract"
+              ],
+              "shot": "Extractor pulling a clean stripe"
+            },
+            {
+              "text": "Extract well, then dry the fabric as much as you can.",
+              "src": "job-2026-08-27"
+            },
+            {
+              "text": "Stains that soaked into the padding are the **Deep stain treatment** extra. Tell them before you start, not after.",
+              "src": "catalog",
+              "note": true
+            }
+          ]
+        },
+        {
+          "title": "Leather",
+          "steps": [
+            {
+              "text": "Spray the leather cleaner and conditioner, brush it with the leather brush, and wipe. If there's nothing to scrub, just spray and wipe.",
+              "src": "job-2026-06-25",
+              "covers": [
+                "int-leather"
+              ],
+              "shot": "Leather brush on a seat bolster"
+            },
+            {
+              "text": "Do this before the final wipe-down. Overspray leaves a residue, so keep it off everything else.",
+              "src": "job-2026-06-25"
+            },
+            {
+              "text": "No leather in the car? Skip this.",
+              "src": "plain",
+              "note": true
+            }
+          ]
+        },
+        {
+          "part": "surfaces"
+        },
+        {
+          "title": "Crevices, jambs and glass",
+          "steps": [
+            {
+              "text": "Brush out every crevice: seams, buttons, vents, cup holders, seat rails.",
+              "src": "catalog",
+              "covers": [
+                "int-crevice"
+              ],
+              "shot": "Detail brush around buttons"
+            },
+            {
+              "text": "Clean the door jambs.",
+              "src": "catalog",
+              "covers": [
+                "int-jams"
+              ]
+            },
+            {
+              "text": "Clean the inside glass. Do it near the end, so nothing lands on it.",
+              "src": "catalog",
+              "covers": [
+                "int-glass"
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Mats",
+          "steps": [
+            {
+              "text": "Wash the mats and dress them.",
+              "src": "catalog",
+              "covers": [
+                "int-mats-dress"
+              ]
+            },
+            {
+              "text": "Let them dry before they go back in.",
+              "src": "plain"
+            }
+          ]
+        },
+        {
+          "part": "check"
+        }
+      ]
+    },
+    {
+      "id": "express-exterior",
+      "group": "packages",
+      "title": "Express Exterior",
+      "icon": "cloud",
+      "summary": "A quick rinse, hand wash and dry.",
+      "checked": "2026-12-22",
+      "for": {
+        "packages": [
+          "express-exterior"
+        ]
+      },
+      "checklist": true,
+      "sections": [
+        {
+          "title": "Before you start outside",
+          "steps": [
+            {
+              "text": "Outside work is mostly off for the winter. If one shows up on your day, call the owner first.",
+              "src": "answers-2026-12",
+              "note": true
+            },
+            {
+              "text": "Rain, freezing weather or high wind ruins an outside result. Call the owner about moving it.",
+              "src": "terms",
+              "note": true
+            },
+            {
+              "text": "In summer, do the outside last, when it's cooler. Spray the car with water often.",
+              "src": "job-2026-06-25",
+              "note": true
+            }
+          ]
+        },
+        {
+          "title": "Wash and dry",
+          "steps": [
+            {
+              "text": "Rinse the car and scrub the hubcaps.",
+              "src": "catalog",
+              "covers": [
+                "ext-rinse-hubcaps"
+              ]
+            },
+            {
+              "text": "Hand wash it gently.",
+              "src": "catalog",
+              "covers": [
+                "ext-handwash-gentle"
+              ]
+            },
+            {
+              "text": "Go slowly with the mitt. Work panel by panel in a grid, the same way you do windows.",
+              "src": "job-2026-06-25"
+            },
+            {
+              "text": "Pay extra attention to cracks and crevices, with the hose and by hand.",
+              "src": "job-2026-06-25"
+            },
+            {
+              "text": "Towel dry every surface.",
+              "src": "catalog",
+              "covers": [
+                "ext-towel-dry"
+              ]
+            },
+            {
+              "text": "Clean the windows and mirrors with glass cleaner.",
+              "src": "job-2026-06-25",
+              "covers": [
+                "ext-windows"
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Where Express stops",
+          "steps": [
+            {
+              "text": "No tire dressing, no engine bay and nothing that protects the paint. It can still feel rough after a wash.",
+              "src": "catalog",
+              "note": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "basic-exterior",
+      "group": "packages",
+      "title": "Basic Exterior",
+      "icon": "cloud",
+      "summary": "A thorough hand wash, with the wheels and tires done.",
+      "checked": "2026-12-22",
+      "for": {
+        "packages": [
+          "basic-exterior"
+        ]
+      },
+      "checklist": true,
+      "sections": [
+        {
+          "title": "Before you start outside",
+          "steps": [
+            {
+              "text": "Outside work is mostly off for the winter. If one shows up on your day, call the owner first.",
+              "src": "answers-2026-12",
+              "note": true
+            },
+            {
+              "text": "Rain, freezing weather or high wind ruins an outside result. Call the owner about moving it.",
+              "src": "terms",
+              "note": true
+            },
+            {
+              "text": "In summer, do the outside last, when it's cooler. Spray the car with water often.",
+              "src": "job-2026-06-25",
+              "note": true
+            }
+          ]
+        },
+        {
+          "title": "Wheels and tires",
+          "steps": [
+            {
+              "text": "Scrub the wheels with **Wheely Clean**, from a spray bottle.",
+              "src": "job-2026-06-25",
+              "covers": [
+                "ext-wheels"
+              ]
+            },
+            {
+              "text": "Never use degreaser on the wheels.",
+              "src": "job-2026-06-25",
+              "warn": true
+            },
+            {
+              "text": "The maker says: in the shade, wheels cool to the touch, one wheel at a time. Leave it about 30 seconds to a minute, don't let it dry, and rinse it well.",
+              "src": "bowdens",
+              "link": true
+            },
+            {
+              "text": "The maker says not to use it on carbon ceramic brakes. If you're not sure what the car has, ask.",
+              "src": "bowdens",
+              "warn": true
+            },
+            {
+              "text": "Scrub the tires and the wheel wells.",
+              "src": "catalog"
+            },
+            {
+              "text": "Dress the tires at the end.",
+              "src": "catalog",
+              "covers": [
+                "ext-tire-dress"
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Pre-wash, bugs and wash",
+          "steps": [
+            {
+              "text": "Pre-wash to lift the loose grit before anything touches the paint.",
+              "src": "catalog",
+              "covers": [
+                "ext-prewash"
+              ]
+            },
+            {
+              "text": "Treat the bugs and tar.",
+              "src": "catalog",
+              "covers": [
+                "ext-bug"
+              ]
+            },
+            {
+              "text": "Start with the orange 3D bug remover. If it isn't working, try the green bottle, then APC.",
+              "src": "job-2026-06-25"
+            },
+            {
+              "text": "3D says to let it sit 30 to 45 seconds, then wipe gently with a clean, soft, dry microfiber.",
+              "src": "3d",
+              "link": true
+            },
+            {
+              "text": "Hand wash it.",
+              "src": "catalog",
+              "covers": [
+                "ext-handwash"
+              ]
+            },
+            {
+              "text": "Go slowly with the mitt. Work panel by panel in a grid, the same way you do windows.",
+              "src": "job-2026-06-25"
+            },
+            {
+              "text": "Pay extra attention to cracks and crevices, with the hose and by hand.",
+              "src": "job-2026-06-25"
+            },
+            {
+              "text": "Blow dry, then towel dry.",
+              "src": "catalog",
+              "covers": [
+                "ext-blow-towel"
+              ]
+            },
+            {
+              "text": "Clean the windows and mirrors with glass cleaner.",
+              "src": "job-2026-06-25"
+            }
+          ]
+        },
+        {
+          "title": "Where Basic stops",
+          "steps": [
+            {
+              "text": "No decontamination or clay, no water spots, no engine bay and no sealant. That's Full Exterior.",
+              "src": "catalog",
+              "note": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "full-exterior",
+      "group": "packages",
+      "title": "Full Exterior",
+      "icon": "star",
+      "summary": "Basic Exterior, then the paint, the engine bay and a sealant.",
+      "checked": "2026-12-22",
+      "for": {
+        "packages": [
+          "full-exterior"
+        ]
+      },
+      "checklist": true,
+      "sections": [
+        {
+          "title": "Before you start outside",
+          "steps": [
+            {
+              "text": "Outside work is mostly off for the winter. If one shows up on your day, call the owner first.",
+              "src": "answers-2026-12",
+              "note": true
+            },
+            {
+              "text": "Rain, freezing weather or high wind ruins an outside result. Call the owner about moving it.",
+              "src": "terms",
+              "note": true
+            },
+            {
+              "text": "In summer, do the outside last, when it's cooler. Spray the car with water often.",
+              "src": "job-2026-06-25",
+              "note": true
+            }
+          ]
+        },
+        {
+          "title": "Wheels and tires",
+          "steps": [
+            {
+              "text": "Scrub the wheels with **Wheely Clean**, from a spray bottle.",
+              "src": "job-2026-06-25",
+              "covers": [
+                "ext-wheels"
+              ]
+            },
+            {
+              "text": "Never use degreaser on the wheels.",
+              "src": "job-2026-06-25",
+              "warn": true
+            },
+            {
+              "text": "The maker says: in the shade, wheels cool to the touch, one wheel at a time. Leave it about 30 seconds to a minute, don't let it dry, and rinse it well.",
+              "src": "bowdens",
+              "link": true
+            },
+            {
+              "text": "The maker says not to use it on carbon ceramic brakes. If you're not sure what the car has, ask.",
+              "src": "bowdens",
+              "warn": true
+            },
+            {
+              "text": "Scrub the tires and the wheel wells.",
+              "src": "catalog"
+            },
+            {
+              "text": "Dress the tires at the end.",
+              "src": "catalog",
+              "covers": [
+                "ext-tire-dress"
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Pre-wash, bugs and wash",
+          "steps": [
+            {
+              "text": "Pre-wash to lift the loose grit before anything touches the paint.",
+              "src": "catalog",
+              "covers": [
+                "ext-prewash"
+              ]
+            },
+            {
+              "text": "Treat the bugs and tar.",
+              "src": "catalog",
+              "covers": [
+                "ext-bug"
+              ]
+            },
+            {
+              "text": "Start with the orange 3D bug remover. If it isn't working, try the green bottle, then APC.",
+              "src": "job-2026-06-25"
+            },
+            {
+              "text": "3D says to let it sit 30 to 45 seconds, then wipe gently with a clean, soft, dry microfiber.",
+              "src": "3d",
+              "link": true
+            },
+            {
+              "text": "Hand wash it.",
+              "src": "catalog",
+              "covers": [
+                "ext-handwash"
+              ]
+            },
+            {
+              "text": "Go slowly with the mitt. Work panel by panel in a grid, the same way you do windows.",
+              "src": "job-2026-06-25"
+            },
+            {
+              "text": "Pay extra attention to cracks and crevices, with the hose and by hand.",
+              "src": "job-2026-06-25"
+            },
+            {
+              "text": "Blow dry, then towel dry.",
+              "src": "catalog",
+              "covers": [
+                "ext-blow-towel"
+              ]
+            },
+            {
+              "text": "Clean the windows and mirrors with glass cleaner.",
+              "src": "job-2026-06-25"
+            }
+          ]
+        },
+        {
+          "title": "Decontaminate the paint",
+          "steps": [
+            {
+              "text": "After the wash, use the iron remover on the paint.",
+              "src": "catalog",
+              "covers": [
+                "ext-paint-decon"
+              ]
+            },
+            {
+              "text": "Then clay, on a wet panel the whole time. Never clay before the iron remover: it drags the metal across the paint.",
+              "src": "catalog",
+              "covers": [
+                "ext-clay-towel"
+              ]
+            },
+            {
+              "text": "Treat the hard water spots. If a ring stays, it's etched into the paint, and that's polishing, not this job.",
+              "src": "catalog",
+              "covers": [
+                "ext-water-spot"
+              ]
+            },
+            {
+              "text": "The iron remover and water spot product, and how long each sits, aren't written down yet. Read the label and ask before your first one.",
+              "src": "gap",
+              "gap": true
+            }
+          ]
+        },
+        {
+          "title": "Engine bay",
+          "steps": [
+            {
+              "text": "Cover the sensitive electronics first.",
+              "src": "catalog"
+            },
+            {
+              "text": "Put on the degreaser, let it sit, and work it in by hand.",
+              "src": "catalog"
+            },
+            {
+              "text": "No pressure washer in the engine bay. That's how water gets into the connectors.",
+              "src": "catalog",
+              "warn": true
+            },
+            {
+              "text": "Blow everything dry, then dress the plastics and hoses.",
+              "src": "catalog",
+              "covers": [
+                "ext-engine-bay"
+              ]
+            },
+            {
+              "text": "Which degreaser, how long it sits and how cool the engine should be aren't written down yet. Ask before your first one.",
+              "src": "gap",
+              "gap": true
+            }
+          ]
+        },
+        {
+          "title": "Sealant",
+          "steps": [
+            {
+              "text": "Apply the ceramic wax sealant.",
+              "src": "catalog",
+              "covers": [
+                "ext-ceramic"
+              ]
+            },
+            {
+              "text": "Call it a **ceramic wax sealant**, never a ceramic coating. It lasts months, not years.",
+              "src": "catalog"
+            }
+          ]
+        },
+        {
+          "title": "Where Full stops",
+          "steps": [
+            {
+              "text": "It doesn't fix swirls, scratches or etching. We don't offer polishing yet.",
+              "src": "catalog",
+              "note": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "steam",
+      "group": "extras",
+      "title": "Steam treatment",
+      "icon": "cloud",
+      "summary": "Every safe surface, with heat instead of chemicals.",
+      "checked": "2026-12-22",
+      "for": {
+        "addons": [
+          "steam"
+        ]
+      },
+      "see": [
+        "stain-treatment"
+      ],
+      "sections": [
+        {
+          "title": "When in the job",
+          "steps": [
+            {
+              "text": "Vacuum first, then shampoo and scrub what needs it, then steam.",
+              "src": "job-2026-08-27"
+            },
+            {
+              "text": "The final wipe-down and the glass come after.",
+              "src": "job-2026-06-23"
+            }
+          ]
+        },
+        {
+          "title": "Steam",
+          "steps": [
+            {
+              "text": "**Distilled water only** in the steamer.",
+              "src": "job-2026-07-14",
+              "warn": true
+            },
+            {
+              "text": "The steam is about 330°F at the machine. That's hot enough to burn.",
+              "src": "answers-2026-12",
+              "warn": true
+            },
+            {
+              "text": "Go over the seats, carpet and the trim that's safe to steam. Steam softens the grime so it wipes off.",
+              "src": "catalog",
+              "shot": "Steam lifting a mark out of a seat"
+            },
+            {
+              "text": "Wipe down after you steam, while the grime is loose.",
+              "src": "job-2026-06-23"
+            },
+            {
+              "text": "Don't aim it straight at screens, vents or the headliner.",
+              "src": "job-2026-07-14",
+              "warn": true
+            },
+            {
+              "text": "Which materials to skip isn't written down yet. If you're not sure a surface is safe, don't steam it. Ask.",
+              "src": "gap",
+              "gap": true
+            }
+          ]
+        },
+        {
+          "title": "What to say about it",
+          "steps": [
+            {
+              "text": "It gets grime out of seams and seat rails a cloth can't reach, and most surfaces dry quickly.",
+              "src": "catalog",
+              "note": true
+            },
+            {
+              "text": "Don't promise that it kills every germ or makes the car medically clean.",
+              "src": "terms",
+              "note": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "stain-treatment",
+      "group": "extras",
+      "title": "Stain treatment",
+      "icon": "note",
+      "summary": "Surface and deep. Two different jobs.",
+      "checked": "2026-12-22",
+      "for": {
+        "addons": [
+          "stain"
+        ]
+      },
+      "pair": "camry-trunk",
+      "sections": [
+        {
+          "title": "Before you start",
+          "steps": [
+            {
+              "text": "Take a Before photo of each stain.",
+              "src": "app"
+            },
+            {
+              "text": "Tell them what you expect. Stains often fade instead of vanishing. It depends on what it is, the fabric and how long it's been there.",
+              "src": "terms"
+            },
+            {
+              "text": "Ask what it is, if they know.",
+              "src": "plain"
+            }
+          ]
+        },
+        {
+          "title": "Surface stain treatment",
+          "steps": [
+            {
+              "text": "Treat it, scrub it, wipe it. This works on what's sitting on the fibers.",
+              "src": "catalog"
+            },
+            {
+              "text": "Don't soak it. Work it lightly, and repeat if it's still changing.",
+              "src": "job-2026-07-16"
+            }
+          ]
+        },
+        {
+          "title": "Deep stain treatment",
+          "steps": [
+            {
+              "text": "Treat and scrub it, then use steam and the extractor. Heat and water bring the stain up, and the extractor takes it away.",
+              "src": "catalog",
+              "shot": "Extractor on a deep stain, start to finish"
+            },
+            {
+              "text": "Distilled water only in the steamer.",
+              "src": "job-2026-07-14",
+              "warn": true
+            },
+            {
+              "text": "Extract well, then dry it as much as you can.",
+              "src": "job-2026-08-27"
+            },
+            {
+              "text": "Look again once it's dry for spots you missed.",
+              "src": "job-2026-07-16"
+            }
+          ]
+        },
+        {
+          "title": "Know when to stop",
+          "steps": [
+            {
+              "text": "Don't overwork a permanent stain.",
+              "src": "job-2026-07-14"
+            },
+            {
+              "text": "If more work might help but there isn't time, say so and let them decide.",
+              "src": "job-2026-06-30"
+            },
+            {
+              "text": "Which stain remover goes on which stain, how it's mixed and how long it sits aren't written down yet. Read the label and ask.",
+              "src": "gap",
+              "gap": true
+            }
+          ]
+        },
+        {
+          "title": "Mold, vomit and other messes",
+          "steps": [
+            {
+              "text": "We can turn down or stop a job that isn't safe. Stop, step back and call the owner before you clean it.",
+              "src": "terms"
+            },
+            {
+              "text": "What to wear for these isn't written down yet. Don't start one until the owner has told you.",
+              "src": "gap",
+              "gap": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pet-hair",
+      "group": "extras",
+      "title": "Pet hair",
+      "icon": "note",
+      "summary": "Lift it first, then vacuum, then do it again.",
+      "checked": "2026-12-22",
+      "for": {
+        "addons": [
+          "pet-hair"
+        ]
+      },
+      "see": [
+        "more-work"
+      ],
+      "sections": [
+        {
+          "title": "The work",
+          "steps": [
+            {
+              "text": "Lift the hair with the rubber tools and the horsehair brush. They drag it back out of the weave.",
+              "src": "catalog",
+              "shot": "Rubber tool pulling up a line of hair"
+            },
+            {
+              "text": "Vacuum it up.",
+              "src": "catalog"
+            },
+            {
+              "text": "Go over it again. The second pass is where most of it comes out.",
+              "src": "catalog"
+            },
+            {
+              "text": "Check seams, under the seats and the trunk.",
+              "src": "catalog"
+            }
+          ]
+        },
+        {
+          "title": "If there's more than expected",
+          "steps": [
+            {
+              "text": "Short, coarse hair weaves in and takes much longer. The price can change after you've seen it.",
+              "src": "catalog"
+            },
+            {
+              "text": "Say it before you start and get a yes to the new number. If they'd rather not, do what fits in the time they booked.",
+              "src": "terms",
+              "warn": true
+            },
+            {
+              "text": "Get the number from the owner first.",
+              "src": "plain"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "headlights",
+      "group": "extras",
+      "title": "Headlights",
+      "icon": "star",
+      "summary": "Sand, polish, then coat.",
+      "checked": "2026-12-22",
+      "for": {
+        "addons": [
+          "headlight"
+        ]
+      },
+      "sections": [
+        {
+          "title": "The work",
+          "pair": "headlight",
+          "steps": [
+            {
+              "text": "Sand off the yellowed layer. Then use finer and finer grits to bring the clear back.",
+              "src": "catalog",
+              "shot": "Headlight half done, one side clear"
+            },
+            {
+              "text": "Polish it clear.",
+              "src": "catalog"
+            },
+            {
+              "text": "Finish with the ceramic coating. Without it, they cloud again within months.",
+              "src": "catalog"
+            },
+            {
+              "text": "The grits, the polish and how long the coating needs before rain aren't written down yet. Do your first set with the owner.",
+              "src": "gap",
+              "gap": true
+            }
+          ]
+        },
+        {
+          "title": "Check first",
+          "steps": [
+            {
+              "text": "Look for cracks or water inside the light. Take a photo and show the customer before you start.",
+              "src": "plain"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ozone",
+      "group": "extras",
+      "title": "Ozone and airing out",
+      "icon": "cloud",
+      "summary": "Always the last step. Nobody in the car.",
+      "checked": "2026-12-22",
+      "for": {
+        "addons": [
+          "ozone"
+        ]
+      },
+      "checklist": true,
+      "sections": [
+        {
+          "title": "Is it the right job?",
+          "steps": [
+            {
+              "text": "Ozone comes after the source is cleaned. It can't fix what's still soaked into the fabric.",
+              "src": "catalog",
+              "note": true
+            },
+            {
+              "text": "It works less well while the inside is wet, so dry the car first.",
+              "src": "job-2026-07-14",
+              "note": true
+            },
+            {
+              "text": "Too much of it can damage plastics. Only run it when it's booked or the owner says so.",
+              "src": "job-2026-07-14",
+              "warn": true
+            }
+          ]
+        },
+        {
+          "title": "Run it",
+          "steps": [
+            {
+              "text": "Do everything else first. Ozone is always the last step.",
+              "src": "answers-2026-12"
+            },
+            {
+              "text": "Set the machine inside with the extension cord out through a closed door. Shut the car up.",
+              "src": "answers-2026-12"
+            },
+            {
+              "text": "Nobody is in the car while it runs. No people, no pets. The EPA says no one should be exposed to it.",
+              "src": "epa-ozone",
+              "warn": true,
+              "link": true
+            },
+            {
+              "text": "The owner's last written times: 30 minutes for a moderate smell, 60 for a heavy one. It depends on the car, so check with the owner.",
+              "src": "job-2026-07-14",
+              "note": true
+            },
+            {
+              "text": "If the smell is in the vents too, the owner runs the car so the air goes through them. Call the owner before you do this. Don't do it on your own.",
+              "src": "answers-2026-12"
+            },
+            {
+              "text": "Never run a car in a garage. The exhaust can kill you, and you can't see or smell it.",
+              "src": "epa-co",
+              "warn": true,
+              "link": true
+            }
+          ]
+        },
+        {
+          "title": "Air it out",
+          "steps": [
+            {
+              "text": "Air the car out every time before anyone gets back in.",
+              "src": "answers-2026-12"
+            },
+            {
+              "text": "How long to air it out isn't written down yet. Ask the owner.",
+              "src": "gap",
+              "gap": true
+            },
+            {
+              "text": "How much it helps depends on the smell and how long it's been there. Don't promise it's gone.",
+              "src": "catalog",
+              "note": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "seat-removal",
+      "group": "extras",
+      "title": "Taking the seats out",
+      "icon": "warn",
+      "summary": "Only after the owner has shown you.",
+      "checked": "2026-12-22",
+      "for": {
+        "addons": [
+          "seat-removal"
+        ]
+      },
+      "sections": [
+        {
+          "title": "Before anything",
+          "steps": [
+            {
+              "text": "The battery is disconnected first. The seats have airbag sensors, and that's what makes them safe to unplug.",
+              "src": "catalog",
+              "warn": true
+            },
+            {
+              "text": "How long to wait after the battery is off, and the bolt settings for each car, aren't written down. Don't do this one alone.",
+              "src": "gap",
+              "gap": true
+            }
+          ]
+        },
+        {
+          "title": "The work",
+          "steps": [
+            {
+              "text": "Unplug the seat and take it out on its bolts.",
+              "src": "catalog"
+            },
+            {
+              "text": "Clean the whole floor.",
+              "src": "catalog"
+            },
+            {
+              "text": "Put the seat back and tighten the bolts to the car's own spec.",
+              "src": "catalog"
+            },
+            {
+              "text": "Before the customer drives, check with the owner that no warning light is on.",
+              "src": "plain"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "restoration",
+      "group": "extras",
+      "title": "Showroom Ready Restoration",
+      "icon": "star",
+      "summary": "The owner does this one.",
+      "checked": "2026-12-22",
+      "for": {
+        "addons": [
+          "showroom-restoration"
+        ]
+      },
+      "sections": [
+        {
+          "title": "What it is",
+          "steps": [
+            {
+              "text": "A Full Interior taken further: the cabin steamed, stubborn fibers lifted out one at a time, a water resistant treatment on the mats, and a ceramic coating on the trim and inside metal.",
+              "src": "catalog",
+              "note": true
+            },
+            {
+              "text": "It doesn't fix damage: tears, burns, cracked trim or worn material.",
+              "src": "catalog",
+              "note": true
+            },
+            {
+              "text": "Only the owner is scheduled for it. If it lands on your day, call the owner.",
+              "src": "catalog",
+              "note": true
+            },
+            {
+              "text": "The final price is agreed with the customer before any work starts.",
+              "src": "catalog",
+              "note": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "outside-extras",
+      "group": "extras",
+      "title": "Outside extras",
+      "icon": "cloud",
+      "summary": "Wheels, decontamination, clay, water spots, engine bay and sealant.",
+      "checked": "2026-12-22",
+      "for": {
+        "addons": [
+          "tire-rim-shine",
+          "paint-decon",
+          "clay-bar",
+          "hard-water",
+          "engine-bay",
+          "ceramic-sealant"
+        ]
+      },
+      "sections": [
+        {
+          "title": "Before you start outside",
+          "steps": [
+            {
+              "text": "Outside work is mostly off for the winter. If one shows up on your day, call the owner first.",
+              "src": "answers-2026-12",
+              "note": true
+            },
+            {
+              "text": "Rain, freezing weather or high wind ruins an outside result. Call the owner about moving it.",
+              "src": "terms",
+              "note": true
+            },
+            {
+              "text": "In summer, do the outside last, when it's cooler. Spray the car with water often.",
+              "src": "job-2026-06-25",
+              "note": true
+            }
+          ]
+        },
+        {
+          "title": "Tire and rim shine",
+          "steps": [
+            {
+              "text": "Scrub the wheels with **Wheely Clean**, from a spray bottle.",
+              "src": "job-2026-06-25"
+            },
+            {
+              "text": "Never use degreaser on the wheels.",
+              "src": "job-2026-06-25",
+              "warn": true
+            },
+            {
+              "text": "The maker says: in the shade, wheels cool to the touch, one wheel at a time. Leave it about 30 seconds to a minute, don't let it dry, and rinse it well.",
+              "src": "bowdens",
+              "link": true
+            },
+            {
+              "text": "The maker says not to use it on carbon ceramic brakes. If you're not sure what the car has, ask.",
+              "src": "bowdens",
+              "warn": true
+            },
+            {
+              "text": "Scrub the tires and the wheel wells.",
+              "src": "catalog"
+            },
+            {
+              "text": "Dress the tires at the end.",
+              "src": "catalog"
+            }
+          ]
+        },
+        {
+          "title": "Decontamination, clay and water spots",
+          "steps": [
+            {
+              "text": "After the wash, use the iron remover on the paint.",
+              "src": "catalog"
+            },
+            {
+              "text": "Then clay, on a wet panel the whole time. Never clay before the iron remover: it drags the metal across the paint.",
+              "src": "catalog"
+            },
+            {
+              "text": "Treat the hard water spots. If a ring stays, it's etched into the paint, and that's polishing, not this job.",
+              "src": "catalog"
+            },
+            {
+              "text": "The iron remover and water spot product, and how long each sits, aren't written down yet. Read the label and ask before your first one.",
+              "src": "gap",
+              "gap": true
+            }
+          ]
+        },
+        {
+          "title": "Engine bay",
+          "steps": [
+            {
+              "text": "Cover the sensitive electronics first.",
+              "src": "catalog"
+            },
+            {
+              "text": "Put on the degreaser, let it sit, and work it in by hand.",
+              "src": "catalog"
+            },
+            {
+              "text": "No pressure washer in the engine bay. That's how water gets into the connectors.",
+              "src": "catalog",
+              "warn": true
+            },
+            {
+              "text": "Blow everything dry, then dress the plastics and hoses.",
+              "src": "catalog"
+            },
+            {
+              "text": "Which degreaser, how long it sits and how cool the engine should be aren't written down yet. Ask before your first one.",
+              "src": "gap",
+              "gap": true
+            }
+          ]
+        },
+        {
+          "title": "Ceramic wax sealant",
+          "steps": [
+            {
+              "text": "Apply the ceramic wax sealant.",
+              "src": "catalog"
+            },
+            {
+              "text": "Call it a **ceramic wax sealant**, never a ceramic coating. It lasts months, not years.",
+              "src": "catalog"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "products",
+      "group": "every",
+      "title": "Products, and where not to use them",
+      "icon": "book",
+      "summary": "What each bottle is for.",
+      "checked": "2026-12-22",
+      "sections": [
+        {
+          "title": "Inside",
+          "steps": [
+            {
+              "text": "**Interior detailer:** your everyday wipe for everything inside except leather.",
+              "src": "job-2026-06-25"
+            },
+            {
+              "text": "**APC** (all purpose cleaner): grime, door metal and the trunk lip, when interior detailer isn't enough.",
+              "src": "job-2026-06-25"
+            },
+            {
+              "text": "APC never goes on screens or vents.",
+              "src": "job-2026-07-14",
+              "warn": true
+            },
+            {
+              "text": "**Leather cleaner and conditioner:** leather only. Overspray leaves a residue on everything else.",
+              "src": "job-2026-06-25"
+            },
+            {
+              "text": "**Upholstery shampoo, stain remover and the extractor:** seats and carpet.",
+              "src": "answers-2026-12"
+            },
+            {
+              "text": "**Steamer:** distilled water only.",
+              "src": "job-2026-07-14"
+            }
+          ]
+        },
+        {
+          "title": "Outside",
+          "steps": [
+            {
+              "text": "**Wheely Clean:** wheels.",
+              "src": "job-2026-06-25"
+            },
+            {
+              "text": "Never degreaser on wheels.",
+              "src": "job-2026-06-25",
+              "warn": true
+            },
+            {
+              "text": "Wheely Clean: cool wheels, in the shade, and don't let it dry. That's from the maker.",
+              "src": "bowdens",
+              "link": true
+            },
+            {
+              "text": "**Orange 3D bug remover** first, then the green bottle, then APC.",
+              "src": "job-2026-06-25"
+            },
+            {
+              "text": "**Meguiar's wash and wax:** the hand wash.",
+              "src": "job-2026-06-25"
+            },
+            {
+              "text": "**Glass cleaner:** windows and mirrors.",
+              "src": "job-2026-06-25"
+            }
+          ]
+        },
+        {
+          "title": "Always",
+          "steps": [
+            {
+              "text": "Never clean or wet the headliner. Moisture can loosen the glue and make it sag.",
+              "src": "job-2026-07-21",
+              "warn": true
+            },
+            {
+              "text": "A wrap, paint film or repainted panel changes what's safe. Ask before you put anything on it.",
+              "src": "terms",
+              "warn": true
+            },
+            {
+              "text": "First time with a bottle, or it has no name on it? Ask the owner before you use it.",
+              "src": "plain"
+            },
+            {
+              "text": "The exact name of each product and how it's mixed aren't written down yet. Until they are, use what the owner mixed for you.",
+              "src": "gap",
+              "gap": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "clock-breaks",
+      "group": "happens",
+      "title": "Your clock, breaks and hours",
+      "icon": "today",
+      "summary": "Clocking in and out, and fixing a time.",
+      "checked": "2026-12-22",
+      "sections": [
+        {
+          "title": "The day",
+          "steps": [
+            {
+              "text": "Tap **Clock in** when you get to the first job. Tap **Start** when you begin a car.",
+              "src": "app"
+            },
+            {
+              "text": "Going to lunch? Tap the pause button. Tap **Back to work** after. You can take a break any time.",
+              "src": "app"
+            },
+            {
+              "text": "You can't finish a job or clock out while you're on a break. End it first.",
+              "src": "app"
+            },
+            {
+              "text": "After the last job, tap **Clock out**. It works once every job today is complete, or marked as one you couldn't finish.",
+              "src": "app"
+            }
+          ]
+        },
+        {
+          "title": "If a time is wrong",
+          "steps": [
+            {
+              "text": "Send the real time. Your clock can't be edited by hand, so the owner fixes it and the old time stays on record.",
+              "src": "app",
+              "act": [
+                "report",
+                "time",
+                "Fix a time"
+              ]
+            },
+            {
+              "text": "Forgot to clock out last night? The app asks you when you open it. Put in when you really stopped.",
+              "src": "app"
+            },
+            {
+              "text": "No signal is fine. Your phone keeps the time you tapped and sends it later.",
+              "src": "app"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "miles",
+      "group": "happens",
+      "title": "Travel miles",
+      "icon": "road",
+      "summary": "Which drives count, and how to log one.",
+      "checked": "2026-12-22",
+      "sections": [
+        {
+          "title": "What counts",
+          "steps": [
+            {
+              "text": "Drives for work count: job to job, or a supply run.",
+              "src": "app",
+              "note": true
+            },
+            {
+              "text": "Home to your first job and back home doesn't count.",
+              "src": "app",
+              "note": true
+            }
+          ]
+        },
+        {
+          "title": "Log it",
+          "steps": [
+            {
+              "text": "Open **My week**, then **Add a drive**. Put in where from, where to, what for and the miles.",
+              "src": "app"
+            },
+            {
+              "text": "Do it the same day. It takes a minute, and it's hard to remember on Friday.",
+              "src": "plain"
+            },
+            {
+              "text": "Get the miles from your map app or your odometer. Don't guess.",
+              "src": "plain"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "weather-power",
+      "group": "happens",
+      "title": "Rain, heat, no water or power",
+      "icon": "cloud",
+      "summary": "When the driveway isn't ideal.",
+      "checked": "2026-12-22",
+      "sections": [
+        {
+          "title": "Rain, cold and wind",
+          "steps": [
+            {
+              "text": "Rain only affects outside work. An inside job can go ahead if you can keep the car dry.",
+              "src": "context"
+            },
+            {
+              "text": "Ask about a garage or a carport. Keep the doors shut as much as you can.",
+              "src": "plain"
+            },
+            {
+              "text": "For outside work, rain, freezing weather or high wind means moving it. If we have to cancel, they pay nothing.",
+              "src": "terms"
+            },
+            {
+              "text": "Call the owner before you tell the customer it's off.",
+              "src": "plain"
+            },
+            {
+              "text": "Storm on the way? Stop, get inside, then call the owner.",
+              "src": "plain"
+            }
+          ]
+        },
+        {
+          "title": "Heat",
+          "steps": [
+            {
+              "text": "Bring water and take your breaks in the shade. Don't feel well? Stop and call the owner.",
+              "src": "plain"
+            },
+            {
+              "text": "Do outside work last, when it's cooler, and spray the car often.",
+              "src": "job-2026-06-25"
+            }
+          ]
+        },
+        {
+          "title": "No water or power",
+          "steps": [
+            {
+              "text": "We don't need theirs. Use what's in the kit.",
+              "src": "faq"
+            },
+            {
+              "text": "If the kit runs out partway, finish what you can and call the owner before you promise a time to come back.",
+              "src": "plain"
+            }
+          ]
+        },
+        {
+          "title": "No good place to park",
+          "steps": [
+            {
+              "text": "An apartment, a busy street or no driveway can still work. Ask about a nearby lot.",
+              "src": "context"
+            },
+            {
+              "text": "If it isn't safe to open the doors on the traffic side, move the car first.",
+              "src": "plain"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "running-late",
+      "group": "happens",
+      "title": "Running late",
+      "icon": "today",
+      "summary": "Say it early, with a real time.",
+      "checked": "2026-12-22",
+      "sections": [
+        {
+          "title": "As soon as you know",
+          "steps": [
+            {
+              "text": "Tell the customer before the arrival time passes, not after.",
+              "src": "plain"
+            },
+            {
+              "text": "Give a real time. “I'm running behind and will be there at 3:15. Does that still work?”",
+              "src": "plain"
+            },
+            {
+              "text": "Pull over to text or call. Never while driving.",
+              "src": "plain"
+            },
+            {
+              "text": "Tell the owner too, so they can help with the next job.",
+              "src": "plain",
+              "act": [
+                "report",
+                "other",
+                "Tell the owner"
+              ]
+            }
+          ]
+        },
+        {
+          "title": "The arrival window",
+          "steps": [
+            {
+              "text": "Customers are told a one-hour window, like between 6 and 7. Inside that hour, you're on time.",
+              "src": "calendars"
+            },
+            {
+              "text": "Still running over? Call the next customer before you finish this car.",
+              "src": "plain"
+            },
+            {
+              "text": "How late is too late, and who offers to move the job, isn't decided yet. Ask the owner each time.",
+              "src": "gap",
+              "gap": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "something-breaks",
+      "group": "happens",
+      "title": "Something breaks",
+      "icon": "warn",
+      "summary": "Stop, photo, tell the owner, tell the customer.",
+      "checked": "2026-12-22",
+      "see": [
+        "existing-damage"
+      ],
+      "sections": [
+        {
+          "title": "Right away",
+          "steps": [
+            {
+              "text": "Stop what you're doing. Don't try to fix it.",
+              "src": "plain"
+            },
+            {
+              "text": "Take a damage photo and send a report.",
+              "src": "app",
+              "act": [
+                "report",
+                "damage",
+                "Report damage"
+              ]
+            },
+            {
+              "text": "Call the owner now, before you talk about cost.",
+              "src": "plain"
+            }
+          ]
+        },
+        {
+          "title": "With the customer",
+          "steps": [
+            {
+              "text": "Tell them before you leave. We're insured, and we put right what we damage.",
+              "src": "terms"
+            },
+            {
+              "text": "Say what happened, plainly. Don't guess at a price or promise a repair. The owner does that part.",
+              "src": "plain"
+            },
+            {
+              "text": "If it was there before, show them your Before photo.",
+              "src": "plain"
+            }
+          ]
+        },
+        {
+          "title": "If it's our gear",
+          "steps": [
+            {
+              "text": "Unplug it and set it aside. Don't use it again until the owner has looked at it.",
+              "src": "plain"
+            },
+            {
+              "text": "Can't finish without it? Tap **Can't finish this job** at the bottom of the job. You can still clock out.",
+              "src": "app"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "someone-hurt",
+      "group": "happens",
+      "title": "Someone is hurt",
+      "icon": "warn",
+      "summary": "People first. The car can wait.",
+      "checked": "2026-12-22",
+      "sections": [
+        {
+          "title": "First",
+          "steps": [
+            {
+              "text": "If it's serious, call 911 first.",
+              "src": "app",
+              "warn": true
+            },
+            {
+              "text": "Then call the owner.",
+              "src": "app"
+            },
+            {
+              "text": "Stop work and turn off the machines. Stay with the person.",
+              "src": "plain"
+            }
+          ]
+        },
+        {
+          "title": "If it was a product",
+          "steps": [
+            {
+              "text": "First aid for each product isn't written down here yet. Read the label on the bottle, keep the bottle with you, and call 911 if it's serious.",
+              "src": "gap",
+              "gap": true
+            }
+          ]
+        },
+        {
+          "title": "After",
+          "steps": [
+            {
+              "text": "Send an injury report the same day, even for something small.",
+              "src": "app",
+              "act": [
+                "report",
+                "injury",
+                "Report an injury"
+              ]
+            },
+            {
+              "text": "Can't keep working? Tap **Can't finish this job**, then clock out. Your hours stay as they are.",
+              "src": "app"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "upset-customer",
+      "group": "happens",
+      "title": "A customer is upset",
+      "icon": "text",
+      "summary": "Listen, fix what you can, call the owner.",
+      "checked": "2026-12-22",
+      "sections": [
+        {
+          "title": "In the moment",
+          "steps": [
+            {
+              "text": "Let them finish. Don't argue.",
+              "src": "plain"
+            },
+            {
+              "text": "Own it and offer something specific: “You're right, I missed that. I'll do it now.”",
+              "src": "plain"
+            },
+            {
+              "text": "If you can fix it in a few minutes, fix it.",
+              "src": "plain"
+            }
+          ]
+        },
+        {
+          "title": "If that doesn't do it",
+          "steps": [
+            {
+              "text": "They have 30 days to tell us, and we come back and make it right for free. Tell them that.",
+              "src": "terms"
+            },
+            {
+              "text": "That covers the work they booked. It doesn't add work they didn't book.",
+              "src": "terms"
+            },
+            {
+              "text": "Call the owner while you're still there. Refunds and discounts are the owner's call, not yours.",
+              "src": "plain"
+            },
+            {
+              "text": "Take photos of what they're unhappy with.",
+              "src": "plain"
+            }
+          ]
+        },
+        {
+          "title": "If you don't feel safe",
+          "steps": [
+            {
+              "text": "We can stop a job for abusive behavior or unsafe conditions. Leave, then call the owner.",
+              "src": "terms",
+              "warn": true
+            },
+            {
+              "text": "Close it with **Can't finish this job**, so you can clock out.",
+              "src": "app"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "more-work",
+      "group": "happens",
+      "title": "They want more work",
+      "icon": "add",
+      "summary": "A price first, then a yes, then the work.",
+      "checked": "2026-12-22",
+      "sections": [
+        {
+          "title": "The rule",
+          "steps": [
+            {
+              "text": "The price they booked doesn't change because the car is dirtier than expected. You do what fits in the time.",
+              "src": "terms"
+            },
+            {
+              "text": "Going further is their choice. Tell them what you found, what it would take and what it costs.",
+              "src": "terms"
+            },
+            {
+              "text": "No extra work before they've agreed to the number.",
+              "src": "terms",
+              "warn": true
+            }
+          ]
+        },
+        {
+          "title": "How to do it",
+          "steps": [
+            {
+              "text": "Check your next job. Is there really time?",
+              "src": "app"
+            },
+            {
+              "text": "Call the owner for the number before you say one.",
+              "src": "plain"
+            },
+            {
+              "text": "Whether you can quote the website's prices for extras yourself isn't decided yet. Until it is, call.",
+              "src": "gap",
+              "gap": true
+            },
+            {
+              "text": "If they say no, nothing changes. Or they can book it for another day.",
+              "src": "terms"
+            }
+          ]
+        },
+        {
+          "title": "In the app",
+          "steps": [
+            {
+              "text": "The app counts anything over the booked price as a tip. If you agreed on more work, tell the owner the new price so it gets fixed.",
+              "src": "app",
+              "act": [
+                "report",
+                "other",
+                "Tell the owner"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cant-finish",
+      "group": "happens",
+      "title": "No one home, or you can't finish",
+      "icon": "x",
+      "summary": "Try to reach them, then close it with a reason.",
+      "checked": "2026-12-22",
+      "sections": [
+        {
+          "title": "No one answers",
+          "steps": [
+            {
+              "text": "Call, text and wait a while.",
+              "src": "terms"
+            },
+            {
+              "text": "How long to wait isn't decided yet. Call the owner before you leave.",
+              "src": "gap",
+              "gap": true
+            },
+            {
+              "text": "Take a photo that shows you were there. Leave out the house number.",
+              "src": "plain"
+            }
+          ]
+        },
+        {
+          "title": "Close it",
+          "steps": [
+            {
+              "text": "Open the job. Tap **Start** if you haven't, then **Can't finish this job** at the bottom.",
+              "src": "app"
+            },
+            {
+              "text": "Pick a reason: customer cancelled, nobody home, ran out of time or weather. The owner is told.",
+              "src": "app"
+            },
+            {
+              "text": "That closes it, so you can go to the next job or clock out.",
+              "src": "app"
+            }
+          ]
+        },
+        {
+          "title": "Don't",
+          "steps": [
+            {
+              "text": "Don't tell them about a fee. The owner decides that.",
+              "src": "plain"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "first-week",
+      "group": "new",
+      "title": "Your first week",
+      "icon": "person",
+      "summary": "Set up, watch, then do it with someone.",
+      "checked": "2026-12-22",
+      "checklist": true,
+      "keeps": "always",
+      "see": [
+        "before-you-leave",
+        "arriving",
+        "finishing",
+        "products",
+        "basic-interior",
+        "full-interior",
+        "something-breaks",
+        "someone-hurt"
+      ],
+      "sections": [
+        {
+          "title": "Before your first day",
+          "steps": [
+            {
+              "text": "Open the invite email and sign in with the Gmail it was sent to.",
+              "src": "portal"
+            },
+            {
+              "text": "Set up the 6-digit code in an authenticator app.",
+              "src": "portal"
+            },
+            {
+              "text": "Put the app on your home screen, under **Help**.",
+              "src": "app"
+            },
+            {
+              "text": "Check you can see your jobs under **Coming up**. If it says no calendar yet, tell the owner.",
+              "src": "app"
+            },
+            {
+              "text": "Get the kit from the owner and go through it together, bottle by bottle.",
+              "src": "plain"
+            }
+          ]
+        },
+        {
+          "title": "Read these first",
+          "steps": [
+            {
+              "text": "**Before you leave**, **Arriving** and **The finishing walk-around**",
+              "src": "plain"
+            },
+            {
+              "text": "**Products, and where not to use them**",
+              "src": "plain"
+            },
+            {
+              "text": "**Basic Interior**, then **Full Interior**",
+              "src": "plain"
+            },
+            {
+              "text": "**Something breaks** and **Someone is hurt**",
+              "src": "plain"
+            }
+          ]
+        },
+        {
+          "title": "First jobs",
+          "steps": [
+            {
+              "text": "Do your first jobs with the owner there. Ask for one thing to do better after each.",
+              "src": "plain"
+            },
+            {
+              "text": "Take one payment and show one review code with someone watching.",
+              "src": "plain"
+            },
+            {
+              "text": "Don't run a machine or do headlights alone until you've done it with the owner.",
+              "src": "plain"
+            },
+            {
+              "text": "At the end of each day, check your hours under **My week**. If one is wrong, say so.",
+              "src": "app"
+            }
+          ]
+        },
+        {
+          "title": "End of the week",
+          "steps": [
+            {
+              "text": "Look at your before and after pairs together.",
+              "src": "plain"
+            },
+            {
+              "text": "Write down what wasn't clear in these guides and send it, so it gets fixed for the next person.",
+              "src": "plain",
+              "act": [
+                "report",
+                "other",
+                "Tell the owner"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "add-a-detailer",
+      "group": "owner",
+      "title": "Add a detailer",
+      "icon": "person",
+      "summary": "Calendars, Netlify, then the invite.",
+      "checked": "2026-12-22",
+      "who": "owner",
+      "checklist": true,
+      "keeps": "always",
+      "sections": [
+        {
+          "title": "Two calendars",
+          "steps": [
+            {
+              "text": "In Google Calendar make **513 Name Availability** and **513 Name Bookings**.",
+              "src": "calendars"
+            },
+            {
+              "text": "Share Availability publicly with all event details. It only holds open hours.",
+              "src": "calendars"
+            },
+            {
+              "text": "Share Bookings publicly as **free/busy only**. It holds customers' names and addresses.",
+              "src": "calendars"
+            },
+            {
+              "text": "If the site writes with a service account, give that account **Make changes to events** on Bookings. Share Bookings with the detailer too.",
+              "src": "calendars"
+            },
+            {
+              "text": "On Availability, add their **OPEN** hours and **BEST** start times, and a **Priority** line in the description.",
+              "src": "calendars"
+            }
+          ]
+        },
+        {
+          "title": "Netlify",
+          "steps": [
+            {
+              "text": "Copy both calendar IDs into a new entry in **DETAILERS**, above your own line. Mind the commas.",
+              "src": "calendars"
+            },
+            {
+              "text": "Set **does** to the work they take, like interior.",
+              "src": "calendars"
+            },
+            {
+              "text": "Save, then **Trigger deploy**.",
+              "src": "calendars"
+            }
+          ]
+        },
+        {
+          "title": "The app",
+          "steps": [
+            {
+              "text": "**Settings**, **Add someone**: name, Gmail, role Detailer and their bookings calendar. Then send the invite.",
+              "src": "app"
+            },
+            {
+              "text": "Wait for the row to stop saying they haven't signed in yet.",
+              "src": "portal"
+            },
+            {
+              "text": "Check that Settings doesn't say **Pick their calendar**.",
+              "src": "app"
+            }
+          ]
+        },
+        {
+          "title": "Check it",
+          "steps": [
+            {
+              "text": "On the website, start a booking and see that their times show up.",
+              "src": "calendars"
+            },
+            {
+              "text": "Go through **Your first week** with them.",
+              "src": "plain"
+            },
+            {
+              "text": "Full steps, with what to do if they don't show up, are in DETAILERS-GUIDE, sections G and I.",
+              "src": "calendars",
+              "note": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "refunds",
+      "group": "owner",
+      "title": "Give a refund",
+      "icon": "cash",
+      "summary": "Where each kind of payment is undone.",
+      "checked": "2026-12-22",
+      "who": "owner",
+      "sections": [
+        {
+          "title": "First",
+          "steps": [
+            {
+              "text": "The promise is to come back and fix it for free if they tell us within 30 days. Offer that before a refund.",
+              "src": "terms"
+            },
+            {
+              "text": "Open the job and see how they paid.",
+              "src": "app"
+            }
+          ]
+        },
+        {
+          "title": "Then",
+          "steps": [
+            {
+              "text": "**Card or tap to pay:** refund it in Stripe. The app can't refund.",
+              "src": "app"
+            },
+            {
+              "text": "**Cash, Venmo or anything else:** send it back the way they paid.",
+              "src": "plain"
+            },
+            {
+              "text": "**A gift card they bought:** the Terms say unused, and within 30 days of buying it. Refund it in Stripe. A full refund cancels the card by itself.",
+              "src": "gift"
+            },
+            {
+              "text": "**Undo this payment** in the app is for a mistake in recording. It doesn't send money back.",
+              "src": "app"
+            }
+          ]
+        },
+        {
+          "title": "After",
+          "steps": [
+            {
+              "text": "Write the refund down where you keep the books, with the date and the reason.",
+              "src": "plain"
+            },
+            {
+              "text": "Tell the detailer what happened, and what to do differently.",
+              "src": "plain"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "reschedule",
+      "group": "owner",
+      "title": "Move or cancel a job",
+      "icon": "days",
+      "summary": "The calendar event is the booking.",
+      "checked": "2026-12-22",
+      "who": "owner",
+      "sections": [
+        {
+          "title": "Agree it with them",
+          "steps": [
+            {
+              "text": "The notice table is in the Terms, section 5. Whether to charge is up to you, and moving always beats cancelling.",
+              "src": "terms"
+            },
+            {
+              "text": "Agree on the new day and arrival window before you touch the calendar.",
+              "src": "plain"
+            }
+          ]
+        },
+        {
+          "title": "Move it",
+          "steps": [
+            {
+              "text": "Drag the event to the new time on the same **Bookings** calendar. The app reads it from there.",
+              "src": "app"
+            },
+            {
+              "text": "Changing who does it? Move the event to that person's Bookings calendar.",
+              "src": "plain"
+            },
+            {
+              "text": "Don't edit the title, the address, the **TOTAL** line or the blocks in the notes. The accounting sheet reads them.",
+              "src": "calendars"
+            },
+            {
+              "text": "Two days in a row? Each day is its own event. Move both.",
+              "src": "app"
+            }
+          ]
+        },
+        {
+          "title": "Tell people",
+          "steps": [
+            {
+              "text": "Text the customer the new time. Moving the event doesn't tell them.",
+              "src": "plain"
+            },
+            {
+              "text": "Tell the detailer, if it was today or tomorrow.",
+              "src": "plain"
+            }
+          ]
+        },
+        {
+          "title": "Cancel it",
+          "steps": [
+            {
+              "text": "Delete the event. That frees the time on the website.",
+              "src": "calendars"
+            },
+            {
+              "text": "Already on today's list? Open it and tap **Close without finishing**, so nobody is stuck at clock-out.",
+              "src": "app"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "close-the-week",
+      "group": "owner",
+      "title": "Close out the week",
+      "icon": "week",
+      "summary": "Sunday to Saturday: clear, check, save.",
+      "checked": "2026-12-22",
+      "who": "owner",
+      "checklist": true,
+      "sections": [
+        {
+          "title": "Clear the list",
+          "steps": [
+            {
+              "text": "Open **Business** and clear everything under **Needs you**: reports, time fixes and unpaid jobs.",
+              "src": "app"
+            },
+            {
+              "text": "Anyone who never clocked out? Tap the row and set the real time. The old one is kept.",
+              "src": "app"
+            }
+          ]
+        },
+        {
+          "title": "Check the week",
+          "steps": [
+            {
+              "text": "Open **Week** and look at each shift. **Sent late** and **Jobs not checked** need a look.",
+              "src": "app"
+            },
+            {
+              "text": "Compare **How they paid** with Stripe and Venmo. Payments marked by hand are only as right as the tap.",
+              "src": "app"
+            },
+            {
+              "text": "Count the cash against the cash line.",
+              "src": "app"
+            },
+            {
+              "text": "Read the drives. Is there a from, a to and a reason on each one?",
+              "src": "app"
+            }
+          ]
+        },
+        {
+          "title": "Save it",
+          "steps": [
+            {
+              "text": "Download **Hours**, **Payments** and **Miles** under Spreadsheets.",
+              "src": "app"
+            },
+            {
+              "text": "Put them with the week's records.",
+              "src": "plain"
+            },
+            {
+              "text": "Read any new questions from the team. If two people ask the same thing, it belongs in a guide.",
+              "src": "plain"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -52,7 +52,7 @@ const EVENTS = {
   [cal("Alex")]: [
     ev("pastpat1", at(-74, 10), 3, { ...pat, total: "210", work: [["2019 Honda CR-V  [Mid-size]", ["Full Interior"]]] }),
     ev("alexone", at(0, 10), 3.5, { ...pat, total: "235", arrival: ["Outdoor tap: Yes", "Power outlet: Yes, in the garage", "Gate code: call when you get here"], work: [["2019 Honda CR-V  [Mid-size]", ["Full Interior", "+ Pet hair, Heavy", "+ Stain removal, back seat"]]] }),
-    ev("alextwo", at(0, 15), 4, { name: "Maximiliana Featherstone-Hollingsworth", phone: "(513) 555-0102", where: "4427 North Long Example Boulevard, Apartment 12B, Cincinnati, OH 45208", total: "478", work: [["2022 Toyota Sienna  [Van]", ["Full Detail", "+ Third row"]], ["2017 Ford Focus  [Small]", ["Full Interior"]]] }),
+    ev("alextwo", at(0, 15), 4, { name: "Maximiliana Featherstone-Hollingsworth", phone: "(513) 555-0102", where: "4427 North Long Example Boulevard, Apartment 12B, Cincinnati, OH 45208", total: "478", work: [["2022 Toyota Sienna  [Van]", ["Full Interior + Steam", "+ Ozone Odor Reset"]], ["2017 Ford Focus  [Small]", ["Basic Interior"]]] }),
     ev("alexthree", at(1, 9), 3, { name: "Lee Sample", phone: "(513) 555-0103", where: "9 Placeholder Ct, Cincinnati, OH 45230", total: "199", paid: true, work: [["2021 Tesla Model 3  [Small]", ["Full Interior"]]] }),
     ev("alexfour", at(3, 18), 3, { name: "Drew Testerly", phone: "(513) 555-0104", where: "77 Mockup Ave, Cincinnati, OH 45212", total: null, work: [["2015 Ram 1500  [Large]", ["Full Interior"]]] }),
   ],

@@ -75,6 +75,7 @@ window.Team = (function () {
     out: '<path d="M14 4h-8v16h8M10 12h11M17.500 8.500 21 12l-3.500 3.500"/>', add: '<path d="M12 5v14M5 12h14"/>', gift: '<rect x="4" y="11" width="16" height="9.500" rx="1.500"/><path d="M3 7.500h18V11H3zM12 7.500v13M12 7.500C9 7.500 7.500 6.500 7.500 5S10.500 2.500 12 7.500c1.500-5 4.500-4 4.500-2.500S15 7.500 12 7.500z"/>',
     book: '<path d="M12 6.500C10 5 7 4.500 3.500 5v13.500c3.500-.5 6.500 0 8.500 1.500 2-1.500 5-2 8.500-1.500V5C17 4.500 14 5 12 6.500zM12 6.500V20"/>',
     road: '<path d="M6 20 9 4M18 20 15 4M12 5v2M12 11v2M12 17v2"/>', person: '<circle cx="12" cy="8" r="4"/><path d="M4.500 20.500c.8-4 3.800-6 7.500-6s6.700 2 7.500 6"/>',
+    find: '<circle cx="11" cy="11" r="6.500"/><path d="m16 16 4.500 4.500"/>',
     link: '<path d="M10 14a4 4 0 0 0 5.700 0l3-3A4 4 0 0 0 13 5.300l-1 1M14 10a4 4 0 0 0-5.700 0l-3 3a4 4 0 0 0 5.700 5.700l1-1"/>'
   };
   const icon = (n, s) => '<svg viewBox="0 0 24 24" width="' + (s || 24) + '" height="' + (s || 24) + '" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + PATHS[n] + '</svg>';
@@ -112,7 +113,7 @@ window.Team = (function () {
     me = day = over = D = O = team = weekData = asking = null; past = {}; pics = {};
     loaded = {}; stale = false;
     clearInterval(timer); if (sheets.length) history.go(-sheets.length); closeAll();
-    for (const x of ['app', 'foot']) { $(x).innerHTML = ''; $(x)._was = null; }
+    gid = gq = ''; for (const x of ['app', 'foot', 'side']) { $(x).innerHTML = ''; $(x)._was = null; }
   }
   function lost() { if (!me) return; const h = host; forget(); h.signedOut(); }
 
@@ -285,13 +286,24 @@ window.Team = (function () {
     if (act && act[0]) { const b = [...node.querySelectorAll('[data-do="' + act[0] + '"]')].find((x) => x.dataset.v === act[1]); if (b) b.focus({ preventScroll: true }); }
     return true;
   }
+  const tabBtn = (k, cls) => '<button type="button"' + (cls ? ' class="' + cls + '"' : '') + ' data-do="tab" data-v="' + k + '"' + (k === tab && !(cls && gid && k === 'guides') ? ' aria-current="page"' : '') + '>' + icon(TABS()[k].icon) + TABS()[k].name + (TABS()[k].count && TABS()[k].count() ? '<b>' + TABS()[k].count() + '</b>' : '') + '</button>';
+  /** The address says where we are: #today, or #guides/full-interior. */
+  function place() {
+    const [h, sub] = location.hash.slice(1).split('/');
+    if (Object.hasOwn(TABS(), h)) tab = h;
+    gid = tab === 'guides' && h === 'guides' && sub && guide(sub) ? sub : '';
+  }
   function draw() {
     if (!me) return;
     D = withTaps(day); O = withTaps(over);
-    if (location.hash.slice(1) in TABS() && location.hash.slice(1) !== tab) tab = location.hash.slice(1);
+    const had = gid;
+    place();
     const t = TABS()[tab];
     paint($('app'), notices() + t.draw());
-    paint($('foot'), dock() + '<nav class="tabs" aria-label="Sections">' + Object.keys(TABS()).map((k) => '<button data-do="tab" data-v="' + k + '"' + (k === tab ? ' aria-current="page"' : '') + '>' + icon(TABS()[k].icon) + TABS()[k].name + (TABS()[k].count && TABS()[k].count() ? '<b>' + TABS()[k].count() + '</b>' : '') + '</button>').join('') + '</nav>');
+    if (had && !gid && tab === 'guides') scrollTo(0, homeY);
+    if (wide.matches) paint($('side'), drawSide());
+    const low = dock() + (wide.matches ? '' : '<nav class="tabs" aria-label="Sections">' + Object.keys(TABS()).map((k) => tabBtn(k)).join('') + '</nav>');
+    paint($('foot'), low); $('foot').hidden = !low;
     document.documentElement.style.setProperty('--foot', $('foot').offsetHeight + 'px');
     sheets.forEach(drawSheet);
     stayOn(!!document.querySelector('#sheets .on .qr'));
@@ -432,11 +444,11 @@ window.Team = (function () {
     if (open) {
       askPast(open.ref);
       h += (open.gone ? '<div class="note">' + icon('warn') + '<span>This job was taken off the calendar. If it’s cancelled, tap “Can’t finish this job” below.</span></div>' : '') +
-        '<div class="job">' + hero(open, true) + '</div><h2 class="sec">The work</h2>' + cars(open) + '<h2 class="sec">Photos and payment</h2>' + photoCard(open) + '<div style="height:12px"></div>' + moneyCard(open, true) + '<div style="height:12px"></div>' + extras(open) +
+        '<div class="job">' + hero(open, true) + '</div><h2 class="sec">The work</h2>' + cars(open) + jobGuides(open, true) + '<h2 class="sec">Photos and payment</h2>' + photoCard(open) + '<div style="height:12px"></div>' + moneyCard(open, true) + '<div style="height:12px"></div>' + extras(open) +
         link('Can’t finish this job', 'cant', open.ref, 'plain');
     } else if (next) {
       askPast(next.ref);
-      h += '<div class="job">' + hero(next) + '</div><div style="height:12px"></div>' + cars(next) + '<div style="height:12px"></div>' + (next.money.due !== null || next.money.total !== null ? moneyCard(next, false) : '') + ((past[next.ref] || []).length ? '<div style="height:12px"></div>' + extras(next) : '');
+      h += '<div class="job">' + hero(next) + '</div><div style="height:12px"></div>' + cars(next) + '<div style="height:12px"></div>' + (next.money.due !== null || next.money.total !== null ? moneyCard(next, false) : '') + jobGuides(next, false) + ((past[next.ref] || []).length ? '<div style="height:12px"></div>' + extras(next) : '');
     } else if (D.finished.length && !s) h += dayDone();
     else if (all.length) h += empty('ok', 'All jobs done', s ? 'Clock out when you’re finished for the day.' : 'Nothing left today.');
     else h += empty('days', 'No jobs today', D.jobs.length ? 'Next up: ' + esc(D.jobs[0].name) + ', ' + dayName(D.jobs[0].day) + ' at ' + clockTime(D.jobs[0].startMs) + '.' : 'Nothing booked for the next week.');
@@ -513,19 +525,141 @@ window.Team = (function () {
   const TAPS = { clock_in: 'Clock in', clock_out: 'Clock out', break_start: 'Start a break', break_end: 'End a break', job_start: 'Start the job', job_complete: 'Complete the job', job_cant: 'Can’t finish', pay_void: 'Undo a payment', set_total: 'Set the price', photo_add: 'A photo', note: 'A note', miles_add: 'A drive', report: 'A message to the owner' };
   const cap = (s) => s[0].toUpperCase() + s.slice(1);
 
-  // ---- help ------------------------------------------------------------------
-  const GUIDES = [
-    ['Your day', 'today', ['Tap <b>Clock in</b> when you get to the first job.', 'Tap <b>Start</b> when you begin a car. Only one job can be open at a time.', 'Going to lunch? Tap the pause button. Tap <b>Back to work</b> after.', 'When the car is done, tap <b>Finish up</b>: photos, payment and the review code are all there. Then <b>This customer is complete</b>.', 'After the last job, tap <b>Clock out</b>. It only works once every job today is complete, or marked as one you couldn’t finish.']],
-    ['Getting paid', 'cash', ['Tap <b>Finish up</b>, then <b>Collect</b>.', 'Did they tip? Tap an amount, or tap the big number and type the full amount they gave you. Anything over the job price counts as the tip.', 'Pick how they’re paying. For Venmo, turn your phone around and let them scan. Wait until they show you it went through.', 'Card on their phone: they scan the code and pay. This screen turns green by itself.', 'Tapped the wrong thing? Open the payment on the job and tap <b>Undo this payment</b>.']],
-    ['Tap to pay', 'tap', ['This uses the free <b>Stripe Dashboard</b> app, with the login the owner gives you. It needs an iPhone XS or newer, or Android 13 or newer.', 'In this app, pick <b>Tap to pay</b> and copy the amount.', 'In the Stripe app, tap <b>+</b>, enter the amount, then choose <b>Tap to Pay</b>.', 'They hold their card or phone near the top of yours.', 'Once Stripe says it’s paid, come back here and tap <b>It went through</b>.']],
-    ['Photos', 'camera', ['Take <b>Before</b> photos before you touch anything: each seat, the floors, the trunk and any stain.', 'Take <b>After</b> photos from the same spot, in the same light.', 'See a scratch, a tear or a broken part? Take a <b>damage</b> photo before you start, from <b>Help</b>, <b>Report damage</b>.', 'No signal? They’re kept on your phone and sent later. Don’t sign out until they’re sent.']],
-    ['Reviews', 'star', ['Ask every customer, the same way, after the walk-around.', 'Show the code from <b>Finish up</b>. They scan it and write what they like.', 'Don’t ask if they’ll leave 5 stars, and don’t offer anything for it. Google doesn’t allow either.']],
-    ['When something goes wrong', 'warn', ['Someone is hurt? Call 911 first if it’s serious. Then call the owner, then send an injury report here.', 'Can’t finish or the customer cancels? Tap <b>Can’t finish this job</b> at the bottom of the job and say why. You can clock out after.', 'Forgot to clock in or out? Send a time correction with the real time. The owner fixes it.']]
-  ];
-  function drawHelp() {
-    return head('513 Auto Clean', 'Help') + '<div class="list">' + REPORTS.map((r) => '<button type="button" class="row" data-do="report" data-v="' + r[0] + '">' + icon(r[2], 22) + '<div><b>' + r[1] + '</b></div>' + chev + '</button>').join('') + '</div>' + guides() + account();
+  // ---- guides ----------------------------------------------------------------
+  // js/guides.js, built from config/detailer-guides.json (docs/DETAILER-GUIDES.md). It loads with the page, so guides open with no signal.
+  const G = window.TeamGuides || { groups: [], guides: [], packs: {}, adds: [] };
+  const wide = matchMedia('(min-width: 48rem)');
+  let gid = '', gq = '', homeY = 0;
+  const guide = (id) => G.guides.find((g) => g.id === id && (!g.who || owner()));
+  const mine = () => G.guides.filter((g) => !g.who || owner());
+  const names = Object.keys(G.packs).sort((a, b) => b.length - a.length); // "full interior + steam" before "full interior"
+  /** The guides for each vehicle on a job, from its own lines: the package, then its extras. */
+  const guidesFor = (j) => j.vehicles.map((v, i) => {
+    const ids = [];
+    for (const line of v.work) {
+      let l = line.toLowerCase();
+      if (l[0] === '+') { const a = G.adds.find((x) => l.includes(x[0])); if (a) ids.push(a[1]); continue; }
+      for (const n of names) if (l.includes(n)) { ids.push(G.packs[n]); l = l.replace(n, ''); }
+    }
+    return { i, car: car(v), ids: [...new Set(ids)] };
+  });
+
+  // Ticks stay on this phone: by job when there is one, else by day (or for good, for "Your first week").
+  const TICKS = '513-team-ticks';
+  let ticks = {};
+  try { ticks = JSON.parse(localStorage.getItem(TICKS)) || {}; } catch (e) { /* private mode */ }
+  const tickKey = (g, c) => [me.email, g.id, c && c.ref ? c.ref + '#' + (c.v || 0) : ''].join('|');
+  function ticked(g, c) { const t = ticks[tickKey(g, c)]; return t && (g.keeps || (c && c.ref) || isoDay(t.at) === today()) ? t.on : []; }
+  function saveTicks(g, c, on) {
+    if (on.length) ticks[tickKey(g, c)] = { at: now(), on }; else delete ticks[tickKey(g, c)];
+    for (const k of Object.keys(ticks)) if (now() - ticks[k].at > 60 * DAY) delete ticks[k];
+    try { localStorage.setItem(TICKS, JSON.stringify(ticks)); } catch (e) { /* full or private */ }
   }
-  const guides = () => '<h2 class="sec">How to</h2><div class="list">' + GUIDES.map((g, i) => '<button type="button" class="row" data-do="guide" data-v="' + i + '">' + icon(g[1], 22) + '<div><b>' + g[0] + '</b></div>' + chev + '</button>').join('') + '</div>';
+  const boxes = (g) => g.parts.flatMap((p) => p.s.filter((x) => !x.w && !x.q && !x.n));
+  const progress = (g, c) => { const on = ticked(g, c), all = boxes(g); return { on, n: all.filter((x) => on.includes(x.i)).length, all: all.length, next: (all.find((x) => !on.includes(x.i)) || {}).i }; };
+  /** Opened from the library while a job it's for is going: that job's own ticks. */
+  function placeOf(g) {
+    const j = openJob(); if (!j) return null;
+    if (g.phase) return g.id === 'before-you-leave' ? null : { ref: j.ref, v: 0 };
+    const hit = guidesFor(j).find((v) => v.ids.includes(g.id));
+    return hit ? { ref: j.ref, v: hit.i } : null;
+  }
+  const at = (g, c) => esc([g.id, (c && c.ref) || '', (c && c.v) || 0].join('~'));
+  const fromAt = (v) => { const [id, ref, i] = v.split('~'); return [guide(id), ref ? { ref, v: Number(i) } : null]; };
+
+  function guideRow(g, c, sub) {
+    const p = g.list ? progress(g, c) : null;
+    return '<button type="button" class="row" data-do="guide" data-v="' + at(g, c) + '">' + icon(g.icon, 22) + '<div><b>' + g.title + '</b><span>' + (sub || (p && p.n ? (p.n === p.all ? 'All done' : p.n + ' of ' + p.all + ' done') : g.sum)) + '</span></div>' + chev + '</button>';
+  }
+  /** On a job: how to do this package, its extras, and the step before or after. */
+  function jobGuides(j, started) {
+    const per = guidesFor(j), many = per.length > 1, side = guide(started ? 'finishing' : 'arriving');
+    const rows = per.flatMap((v) => v.ids.map(guide).filter(Boolean).map((g) => { const c = { ref: j.ref, v: v.i }, p = g.list && progress(g, c); return guideRow(g, c, many && !(p && p.n) ? esc(v.car || 'Vehicle ' + (v.i + 1)) : p && p.n ? '' : g.sum); }));
+    if (side) rows[started ? 'push' : 'unshift'](guideRow(side, { ref: j.ref, v: 0 }));
+    return rows.length ? '<h2 class="sec">How to do it</h2><div class="list">' + rows.join('') + '</div>' : '';
+  }
+
+  const bare = (h) => h.replace(/<[^>]*>/g, '');
+  function search(q) {
+    const ws = q.toLowerCase().split(/\s+/).filter(Boolean), has = (t) => ws.every((w) => t.toLowerCase().includes(w));
+    return mine().map((g) => {
+      const top = bare(g.title + ' ' + g.sum), line = g.parts.flatMap((p) => p.s.map((x) => bare(x.x))).find(has);
+      const rest = g.parts.map((p) => p.t + ' ' + p.s.map((x) => bare(x.x)).join(' ')).join(' ');
+      return { g, line, n: has(g.title) ? 3 : has(top) ? 2 : line ? 1 : has(top + ' ' + rest) ? .5 : 0 };
+    }).filter((x) => x.n).sort((a, b) => b.n - a.n);
+  }
+  const box = (id) => '<label class="find"><span class="vh">Search the guides</span>' + icon('find', 20) + '<input id="' + id + '" type="search" data-find="1" enterkeyhint="search" autocomplete="off" placeholder="Search the guides" value="' + esc(gq) + '"></label>';
+  const nothing = () => '<p class="hint" role="status">No guide says that yet.' + (owner() ? '' : ' Ask the owner, and it can become one.') + '</p>';
+  function homeList() {
+    if (gq.trim()) { const r = search(gq); return r.length ? '<div class="list">' + r.map((x) => guideRow(x.g, placeOf(x.g), x.n < 3 && x.line ? x.line : x.g.sum)).join('') + '</div>' : nothing(); }
+    const j = D && (openJob() || nextJob()), on = openJob();
+    const going = mine().filter((g) => { const p = g.list && progress(g, null); return p && p.n && p.n < p.all; });
+    return (j ? '<h2 class="sec">For ' + esc(first(j.name)) + '’s job</h2>' + jobGuides(j, !!on).replace(/^<h2.*?<\/h2>/, '') : '') +
+      (going.length ? '<h2 class="sec">Carry on</h2><div class="list">' + going.map((g) => guideRow(g, null)).join('') + '</div>' : '') +
+      G.groups.map(([k, n]) => { const l = mine().filter((g) => g.group === k); return l.length ? '<h2 class="sec">' + n + '</h2><div class="list">' + l.map((g) => guideRow(g, placeOf(g))).join('') + '</div>' : ''; }).join('');
+  }
+  function drawGuides() {
+    const g = gid && guide(gid);
+    if (g) return '<div class="top gtop"><button type="button" class="round" data-do="guide_home" aria-label="All guides">' + icon('back') + '</button><div><p>' + (G.groups.find((x) => x[0] === g.group) || [])[1] + '</p><h1>' + g.title + '</h1></div></div>' + guideBody(g, placeOf(g));
+    return head('513 Auto Clean', 'Guides') + '<div class="narrow">' + box('q-main') + '</div><div data-hits="main">' + homeList() + '</div>';
+  }
+  /** The side bar: the app's sections, then every guide. Computers and tablets only. */
+  function sideList() {
+    const row = (g) => '<button type="button" class="s-row" data-do="guide" data-v="' + at(g) + '"' + (tab === 'guides' && gid === g.id ? ' aria-current="page"' : '') + '>' + g.title + '</button>';
+    if (gq.trim()) { const r = search(gq); return r.length ? r.map((x) => row(x.g)).join('') : nothing(); }
+    return G.groups.map(([k, n]) => { const l = mine().filter((g) => g.group === k); return l.length ? '<h2>' + n + '</h2>' + l.map(row).join('') : ''; }).join('');
+  }
+  const drawSide = () => '<nav aria-label="Sections">' + Object.keys(TABS()).map((k) => tabBtn(k, 's-tab')).join('') + '</nav><nav aria-label="Guides">' + box('q-side') + '<div data-hits="side">' + sideList() + '</div></nav>';
+
+  const pairPic = (slug) => '<div class="pair">' + ['before', 'after'].map((x) => '<figure><img src="images/ba-' + slug + '-' + x + '-420.webp" alt="" width="420" height="315" loading="lazy"><figcaption>' + cap(x) + '</figcaption></figure>').join('') + '</div>';
+  const bar = (p) => '<div class="card prog" data-prog><p><b>' + (p.n === p.all ? 'All done' : p.n ? p.n + ' of ' + p.all + ' done' : plural(p.all, 'step')) + '</b>' + (p.n ? '<button type="button" class="link" data-do="tick_clear">Start over</button>' : '') + '</p><div class="meter"><i style="transform:scaleX(' + (p.n / p.all) + ')"></i></div></div>';
+  const count = (part, on) => { const l = part.s.filter((x) => !x.w && !x.q && !x.n); return l.length ? l.filter((x) => on.includes(x.i)).length + ' of ' + l.length : ''; };
+  function guideBody(g, c) {
+    const p = g.list ? progress(g, c) : null, j = c && job(c.ref);
+    const extra = (x) => (x.pic ? '<img class="shot" src="images/' + x.pic[0] + '" alt="' + x.pic[1] + '" loading="lazy">' : '') + (x.vid ? '<a class="link" href="' + esc(x.vid[0]) + '" target="_blank" rel="noopener">' + icon('play', 18) + x.vid[1] + '</a>' : '') + (x.url ? '<a class="link" href="' + esc(x.url[0]) + '" target="_blank" rel="noopener">' + x.url[1] + '</a>' : '') + (x.do ? '<button type="button" class="btn mini" data-do="guide_report" data-v="' + x.do[1] + '">' + esc(x.do[2]) + '</button>' : '');
+    let n = 0;
+    const step = (x) => {
+      const e = extra(x);
+      if (x.w || x.q) return '<li class="' + (x.w ? 'w' : 'q') + '">' + icon(x.w ? 'warn' : 'help', 21) + '<div><span class="vh">' + (x.w ? 'Careful: ' : 'Not known yet: ') + '</span>' + x.x + e + '</div></li>';
+      if (x.n && p) return '<li class="i"><i></i><div>' + x.x + e + '</div></li>';
+      if (p) return '<li class="t"><button type="button" role="checkbox" aria-checked="' + p.on.includes(x.i) + '" data-do="tick" data-v="' + x.i + '"' + (p.n && p.next === x.i ? ' class="next"' : '') + '><span class="check">' + icon('ok') + '</span><span>' + x.x + '</span></button>' + e + '</li>';
+      return '<li class="n"><i>' + (++n) + '</i><div>' + x.x + e + '</div></li>';
+    };
+    return '<div class="guide" data-g="' + at(g, c) + '"><p class="lead">' + g.sum + '</p>' + (j ? '<p class="for">' + icon('today', 18) + 'For ' + esc(first(j.name)) + '’s ' + esc((j.vehicles[c.v] && car(j.vehicles[c.v])) || 'job') + '</p>' : '') + (p ? bar(p) : '') + (g.pair ? pairPic(g.pair) : '') +
+      g.parts.map((s, i) => { n = 0; return '<h2 class="sec">' + s.t + (p ? '<small class="num" data-n="' + i + '">' + count(s, p.on) + '</small>' : '') + '</h2>' + (s.pair ? pairPic(s.pair) : '') + '<ul class="card steps">' + s.s.map(step).join('') + '</ul>'; }).join('') +
+      (g.has ? '<h2 class="sec">What they booked</h2><div class="card"><ul class="lines">' + g.has.map((x) => '<li>' + x + '</li>').join('') + '</ul></div>' : '') +
+      (g.see ? '<h2 class="sec">Also helpful</h2><div class="list">' + g.see.map(guide).filter(Boolean).map((x) => guideRow(x, c)).join('') + '</div>' : '') +
+      (owner() ? '' : '<div class="gask">' + btn('Ask the owner about this', 'guide_ask', { v: g.id, icon: 'text' }) + '</div>') +
+      '<p class="hint" style="text-align:center">Last checked ' + shortDate(noon(g.checked)) + ', ' + g.checked.slice(0, 4) + '</p></div>';
+  }
+  /** Back where they were: the first step not ticked yet. */
+  function resume(root) { const n = root.querySelector('.guide .next'); if (n) n.scrollIntoView({ block: 'center' }); }
+  /** A tick changes only what it has to, so the page doesn't jump and pictures don't blink. */
+  function afterTick(root, g, c) {
+    const p = progress(g, c);
+    root.querySelectorAll('[role=checkbox]').forEach((b) => { b.setAttribute('aria-checked', p.on.includes(b.dataset.v)); b.classList.toggle('next', !!p.n && p.next === b.dataset.v); });
+    root.querySelectorAll('[data-n]').forEach((x) => { x.textContent = count(g.parts[x.dataset.n], p.on); });
+    const b = root.querySelector('[data-prog]'), t = document.createElement('div');
+    t.innerHTML = bar(p); b.querySelector('p').innerHTML = t.querySelector('p').innerHTML; b.querySelector('i').style.transform = 'scaleX(' + p.n / p.all + ')';
+    keepDrawn();
+  }
+  /** What's on screen is already right: the next draw has nothing to swap. */
+  function keepDrawn() {
+    if (tab === 'guides') $('app')._was = notices() + drawGuides();
+    if (wide.matches) $('side')._was = drawSide();
+    const s = topSheet(); if (s && s.kind === 'guide') s.node.children[1]._was = SHEETS.guide.draw(s).body;
+  }
+  function find(e) {
+    gq = e.target.value;
+    document.querySelectorAll('[data-hits]').forEach((x) => { x.innerHTML = x.dataset.hits === 'side' ? sideList() : homeList(); });
+    document.querySelectorAll('[data-find]').forEach((x) => { if (x !== e.target) x.value = gq; });
+    keepDrawn(); // never the box being typed in: a phone keyboard loses its place
+  }
+
+  // ---- help ------------------------------------------------------------------
+  function drawHelp() {
+    return head('513 Auto Clean', 'Help') + '<div class="list">' + REPORTS.map((r) => '<button type="button" class="row" data-do="report" data-v="' + r[0] + '">' + icon(r[2], 22) + '<div><b>' + r[1] + '</b></div>' + chev + '</button>').join('') + '</div><h2 class="sec">How to</h2><div class="list">' + ['something-breaks', 'someone-hurt', 'cant-finish'].map(guide).filter(Boolean).map((g) => guideRow(g)).join('') + '<button type="button" class="row" data-do="tab" data-v="guides">' + icon('book', 22) + '<div><b>All guides</b></div>' + chev + '</button></div>' + account();
+  }
   const account = () => '<h2 class="sec">You</h2><div class="list"><div class="row"><span class="dot">' + initials(me.name || me.email) + '</span><div><b>' + esc(me.name || me.email) + '</b><span>' + esc(me.email) + '</span></div></div>' +
     (install ? '<button type="button" class="row" data-do="install">' + icon('add', 22) + '<div><b>Put this on your home screen</b></div>' + chev + '</button>' : '') +
     '<button type="button" class="row" data-do="sign_out">' + icon('out', 22) + '<div><b>Sign out</b></div></button></div>';
@@ -558,16 +692,16 @@ window.Team = (function () {
     return head('513 Auto Clean', 'Settings') + '<h2 class="sec" style="margin-top:0">Team</h2>' + (team ? '<div class="list">' + team.people.map((p) => '<button type="button" class="row" data-do="person" data-v="' + esc(p.email) + '"><span class="dot">' + initials(p.name || p.email) + '</span><div><b>' + esc(p.name || p.email) + '</b><span>' + (p.role === 'owner' ? 'Owner' : 'Detailer') + (p.status === 'active' ? '' : ', hasn’t signed in yet') + '</span>' + (p.role === 'detailer' && !p.detailerId ? '<span class="tag warn">Pick their calendar</span>' : '') + '</div>' + chev + '</button>').join('') + '<button type="button" class="row" data-do="add_person">' + icon('add', 22) + '<div><b>Add someone</b></div></button></div>' : '<div class="sk" style="height:120px"></div>') +
       '<h2 class="sec">Website</h2><div class="list"><button type="button" class="row" data-do="tests"><div><b>Website tests</b><span>What people tap more, and what won</span></div>' + chev + '</button></div>' +
       '<h2 class="sec">Getting paid</h2><div class="list"><button type="button" class="row" data-do="settings"><div><b>Venmo</b>' + set(s.venmo && '@' + s.venmo) + '</div>' + chev + '</button><button type="button" class="row" data-do="settings"><div><b>Zelle, Cash App, PayPal</b>' + set([s.zelle && 'Zelle', s.cashapp && 'Cash App', s.paypal && 'PayPal'].filter(Boolean).join(', ')) + '</div>' + chev + '</button><button type="button" class="row" data-do="settings"><div><b>Google review link</b>' + set(s.reviewUrl && 'Set') + '</div>' + chev + '</button><a class="row" href="gift-admin.html">' + icon('gift', 22) + '<div><b>Gift cards</b><span>Look one up, resend or cancel it</span></div>' + chev + '</a></div>' +
-      (k ? '<h2 class="sec">Connections</h2><div class="list"><div class="row"><div><b>Stripe cards</b><span>' + (k.card ? 'Connected' : 'Not connected') + '</span></div></div><div class="row"><div><b>GoHighLevel</b><span>' + state(k.ghl) + '</span></div></div><div class="row"><div><b>Google Drive photos</b><span>' + state(k.photos) + '</span></div></div></div>' : '') + guides() + account();
+      (k ? '<h2 class="sec">Connections</h2><div class="list"><div class="row"><div><b>Stripe cards</b><span>' + (k.card ? 'Connected' : 'Not connected') + '</span></div></div><div class="row"><div><b>GoHighLevel</b><span>' + state(k.ghl) + '</span></div></div><div class="row"><div><b>Google Drive photos</b><span>' + state(k.photos) + '</span></div></div></div>' : '') + account();
   }
 
   const DETAILER = {
     today: { name: 'Today', icon: 'today', draw: drawToday }, soon: { name: 'Coming up', icon: 'days', draw: drawSoon },
-    week: { name: 'My week', icon: 'week', draw: drawWeek }, help: { name: 'Help', icon: 'help', draw: drawHelp }
+    week: { name: 'My week', icon: 'week', draw: drawWeek }, guides: { name: 'Guides', icon: 'book', draw: drawGuides }, help: { name: 'Help', icon: 'help', draw: drawHelp }
   };
   const OWNER = {
     business: { name: 'Business', icon: 'all', draw: drawOver, count: () => (O ? O.reports.length : 0) }, today: { name: 'My day', icon: 'today', draw: drawToday },
-    week: { name: 'Week', icon: 'week', draw: drawWeek }, settings: { name: 'Settings', icon: 'gear', draw: drawSettings }
+    week: { name: 'Week', icon: 'week', draw: drawWeek }, guides: { name: 'Guides', icon: 'book', draw: drawGuides }, settings: { name: 'Settings', icon: 'gear', draw: drawSettings }
   };
   const TABS = () => (owner() ? OWNER : DETAILER);
 
@@ -679,7 +813,7 @@ window.Team = (function () {
       askPast(j.ref);
       const can = canWork(j) && j.status !== 'closed' || owner();
       const start = D && !D.jobs.some((x) => x.ref === j.ref) ? false : j.status !== 'closed' && j.day <= today() && D && D.shift && !openJob() && !resting();
-      return { title: dayName(j.day) + ', ' + clockTime(j.startMs), body: '<div class="job">' + hero(j) + '</div>' + (dueTag(j) || j.who ? '<p style="margin:10px 4px 0">' + (j.who ? '<span class="tag">' + esc(j.who) + '</span>' : '') + dueTag(j) + '</p>' : '') + '<div style="height:12px"></div>' + cars(j) + '<div style="height:12px"></div>' + moneyCard(j, can) + '<div style="height:12px"></div>' + photoCard(j) + '<div style="height:12px"></div>' + extras(j) +
+      return { title: dayName(j.day) + ', ' + clockTime(j.startMs), body: '<div class="job">' + hero(j) + '</div>' + (dueTag(j) || j.who ? '<p style="margin:10px 4px 0">' + (j.who ? '<span class="tag">' + esc(j.who) + '</span>' : '') + dueTag(j) + '</p>' : '') + '<div style="height:12px"></div>' + cars(j) + (j.status === 'closed' ? '' : jobGuides(j, !!(openJob() && openJob().ref === j.ref))) + '<div style="height:12px"></div>' + moneyCard(j, can) + '<div style="height:12px"></div>' + photoCard(j) + '<div style="height:12px"></div>' + extras(j) +
         (owner() && j.status !== 'closed' ? link('Close without finishing', 'owner_close', j.ref, 'plain') : ''),
         act: owner() && j.status !== 'closed' ? (j.money.due !== 0 ? btn(j.money.due === null ? 'Set the price' : 'Collect ' + usd(j.money.due), 'pay', { v: j.ref, cls: 'go' }) + (start ? link('Start this job', 'job_start', j.ref) : '') : start ? btn('Start this job', 'job_start', { v: j.ref, cls: 'go' }) : btn('Mark complete', 'owner_done', { v: j.ref, cls: 'go' })) : start && j !== nextJob() ? btn('Start this job', 'job_start', { v: j.ref, cls: 'go' }) : '' };
     } },
@@ -725,9 +859,9 @@ window.Team = (function () {
       const open = openJob() || (D && D.jobs.find((j) => j.ref === s.ref));
       const t = REPORTS.find((r) => r[0] === s.type);
       const ask = { damage: 'What’s damaged, and was it there before you started?', injury: 'Who’s hurt, and what happened?', time: 'Which day, and what were the real times?', other: 'What should the owner know?' }[s.type];
-      return { title: t[1], body: (s.type === 'injury' ? '<div class="note bad">' + icon('warn') + '<span>If it’s serious, call 911 first.</span></div>' : '') + (s.type === 'damage' && open ? '<div class="shoot" style="grid-template-columns:1fr">' + btn('Take a damage photo', 'shoot', { v: open.ref + '|damage', icon: 'camera' }) + '</div>' : '') + field(ask, 'words', s, { area: true, max: 1500 }) + '<p class="hint">' + (open && s.type !== 'time' ? 'Goes to the owner with ' + esc(first(open.name)) + '’s job attached.' : 'Goes straight to the owner.') + '</p>', act: btn('Send to the owner', 'report_send', { cls: 'go', off: !String(s.words || '').trim() }) };
+      return { title: s.about ? 'Ask the owner' : t[1], body: (s.about ? '<p class="hint" style="margin-top:4px">About ' + s.about + '</p>' : '') + (s.type === 'injury' ? '<div class="note bad">' + icon('warn') + '<span>If it’s serious, call 911 first.</span></div>' : '') + (s.type === 'damage' && open ? '<div class="shoot" style="grid-template-columns:1fr">' + btn('Take a damage photo', 'shoot', { v: open.ref + '|damage', icon: 'camera' }) + '</div>' : '') + field(s.about ? 'What’s your question?' : ask, 'words', s, { area: true, max: 1400 }) + '<p class="hint">' + (open && s.type !== 'time' ? 'Goes to the owner with ' + esc(first(open.name)) + '’s job attached.' : 'Goes straight to the owner.') + '</p>', act: btn('Send to the owner', 'report_send', { cls: 'go', off: !String(s.words || '').trim() }) };
     } },
-    guide: { draw(s) { const g = GUIDES[s.i]; return { title: g[0], body: '<div class="card"><ol class="how">' + g[2].map((x) => '<li>' + x + '</li>').join('') + '</ol></div>' }; } },
+    guide: { tall: true, draw(s) { const g = guide(s.id); return g ? { title: g.title, body: guideBody(g, s.c) } : null; } },
     clock: { draw() {
       const s = D && D.shift; if (!s) return { title: 'Your clock', body: '' };
       const m = minutes(s);
@@ -869,7 +1003,7 @@ window.Team = (function () {
   const pair = (v) => { const i = v.lastIndexOf('|'); return [v.slice(0, i), v.slice(i + 1)]; };
   const ask = (o) => openSheet('why', o);
   const ACTIONS = {
-    tab(v) { if (v === tab) { scrollTo({ top: 0, behavior: 'smooth' }); return; } tab = v; history.replaceState(history.state, '', '#' + v); scrollTo(0, 0); draw(); if (v === 'week') loadWeek(today()); if (v === 'settings') loadTeam(); },
+    tab(v) { if (v === tab && !gid) { scrollTo({ top: 0, behavior: 'smooth' }); return; } tab = v; history.replaceState(history.state, '', '#' + v); scrollTo(0, 0); draw(); if (v === 'week') loadWeek(today()); if (v === 'settings') loadTeam(); },
     retry() { stale = false; refresh(); send(); },
     close() { close(1); },
     step_back() { const s = topSheet(); clearTimeout(s.poll); s.way = ''; s.card = null; s.moved = true; drawSheet(s); },
@@ -923,8 +1057,20 @@ window.Team = (function () {
     note_save() { const s = topSheet(); close(1, () => { tap({ action: 'note', ref: s.ref, note: String(s.note || '').trim() }); toast('Note saved'); }); },
     past(v) { openSheet('past', { ref: v }); },
     report(v) { const o = () => openSheet('report', { type: v, ref: openJob() && openJob().ref }); if (sheets.length) close(sheets.length, o); else o(); },
-    report_send() { const s = topSheet(); close(1, () => { tap({ action: 'report', type: s.type, words: s.words.trim(), ref: s.type === 'time' ? undefined : s.ref || undefined }); toast('Sent to the owner'); }); },
-    guide(v) { openSheet('guide', { i: Number(v) }); },
+    report_send() { const s = topSheet(); close(1, () => { tap({ action: 'report', type: s.type, words: (s.about ? 'Question about ' + s.about.replace(/&amp;/g, '&') + ': ' : '') + s.words.trim(), ref: s.type === 'time' ? undefined : s.ref || undefined }); toast(netDown ? 'Saved. It sends when you’re back.' : 'Sent to the owner'); }); },
+    guide(v) {
+      const [g, c] = fromAt(v); if (!g) return;
+      if (sheets.length || (c && tab !== 'guides')) { resume(openSheet('guide', { id: g.id, c }).node); return; }
+      if (!gid) homeY = scrollY;
+      if (location.hash.slice(1).split('/')[0] !== tab) history.replaceState(history.state, '', '#' + tab);
+      history.pushState({ guide: 1 }, '', '#guides/' + g.id);
+      draw(); scrollTo(0, 0); resume($('app'));
+    },
+    guide_home() { if (history.state && history.state.guide) history.back(); else { history.replaceState(null, '', '#guides'); draw(); scrollTo(0, 0); } },
+    tick(v, el) { const root = el.closest('.guide'), [g, c] = fromAt(root.dataset.g), on = ticked(g, c); saveTicks(g, c, on.includes(v) ? on.filter((x) => x !== v) : on.concat(v)); buzz(); afterTick(root, g, c); },
+    tick_clear(v, el) { const root = el.closest('.guide'), [g, c] = fromAt(root.dataset.g); saveTicks(g, c, []); afterTick(root, g, c); },
+    guide_ask(v) { openSheet('report', { type: 'other', about: guide(v).title, ref: openJob() && openJob().ref }); },
+    guide_report(v) { openSheet('report', { type: v, ref: openJob() && openJob().ref }); },
     miles() { const s = {}; s.day = today(); openSheet('miles', s); },
     miles_save() { const s = topSheet(); close(1, () => { tap({ action: 'miles_add', from: s.from, to: s.to, purpose: s.purpose, miles: s.miles, day: s.day }); toast('Drive saved'); setTimeout(() => loadWeek(), 900); }); },
     week(v) { const base = (weekData && weekData.start) || today(); weekData = null; loadWeek(addDays(base, Number(v))); draw(); },
@@ -988,15 +1134,16 @@ window.Team = (function () {
     if (e.target.closest('.big')) fit(e.target);
     s.node.children[1]._was = b ? b.body : '';
   };
-  document.addEventListener('input', typed);
+  document.addEventListener('input', (e) => { if (e.target.dataset && e.target.dataset.find) find(e); else typed(e); });
   document.addEventListener('focusin', (e) => { if (e.target.id === 'f-total') setTimeout(() => e.target.select(), 0); });
   document.addEventListener('keydown', (e) => {
     if (!me) return;
     if (e.key === 'Escape' && sheets.length) close(1);
-    if (e.key === 'Enter' && e.target.matches('.sheet input')) { e.preventDefault(); e.target.blur(); }
+    if (e.key === 'Enter' && e.target.matches('.sheet input, [data-find]')) { e.preventDefault(); e.target.blur(); }
   });
   addEventListener('online', () => { if (me) { refresh(); send(); } });
   addEventListener('hashchange', () => { if (me) draw(); });
+  wide.addEventListener('change', () => { if (me) draw(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && me) refresh(); });
   // Lift the sheet above the phone's keyboard, so its button stays in reach.
   if (window.visualViewport) {
@@ -1021,8 +1168,8 @@ window.Team = (function () {
     const old = recall();
     if (old && old.me.email === me.email) { day = old.day; stale = false; } else { day = null; try { localStorage.removeItem(CACHE); } catch (e) { /* private mode */ } }
     over = team = weekData = null; weekAt = '';
-    const want = location.hash.slice(1);
-    tab = want in TABS() ? want : Object.keys(TABS())[0];
+    tab = Object.keys(TABS())[0];
+    place();
     idb.all().then((all) => { const have = new Set(queue.map((q) => q.key)); stuck = all.filter((q) => q.no); queue = all.filter((q) => !q.no && !have.has(q.key)).concat(queue).sort((a, b) => (a.key < b.key ? -1 : 1)); draw(); send(); });
     draw(); refresh();
     if (tab === 'week') loadWeek(today());

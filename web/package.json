@@ -8,6 +8,7 @@
     "build:services": "node scripts/render-services.mjs",
     "build:giftcards": "node scripts/render-giftcards.mjs",
     "build:offers": "node scripts/render-offers.mjs",
+    "build:guides": "node scripts/render-guides.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
