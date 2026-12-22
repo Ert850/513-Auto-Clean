@@ -25,6 +25,7 @@ import { SEED_CATALOG, businessPhone } from "../../netlify/functions/_pricing.mj
 import { routeDist } from "./book-links.mjs";
 import { distPages, isPreviewBuild, unreviewedPairs } from "./locations.mjs";
 import { GIFT_TOOL_PAGES, giftPages, loadGiftCards } from "./gift-cards.mjs";
+import { offerDistPages } from "./offers.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const dist = path.join(root, "dist");
@@ -66,6 +67,8 @@ const FILES = [
   "team.css",
   "team.webmanifest",
   "admin-sw.js",
+  // Ad offer pages: only the ones switched on, plus the rest on previews.
+  ...offerDistPages(),
 ];
 const DIRS = ["js", "data"];
 

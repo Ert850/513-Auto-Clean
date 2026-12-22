@@ -24,6 +24,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  AD_TERMS_COVER,
   CAPABILITIES,
   DEFAULT_RULES,
   DRAFT_KEEP_DAYS,
@@ -100,15 +101,28 @@ function credit() {
   return `<p>Credit from a reschedule is good for <strong>${days} days</strong> from the appointment you moved, and comes straight off the price of the new booking. If the new detail costs more, you pay the difference. If it costs less, we hold the rest for you for the remainder of the ${days} days.</p>`;
 }
 
-/** The fees that move the price (terms, section 3), from the pricing rules. */
+/** The fees that move the price (terms, section 3), from the pricing rules, and what an ad price covers. */
 function priceFees() {
   const s = R.surcharge;
   const clock = (min) => `${(min / 60) % 12 || 12}${min < 720 ? "am" : "pm"}`;
   const weekend = s.weekendCents
     ? ` A start from Friday to Sunday adds $${s.weekendCents / 100}. The two never add up: you pay whichever is larger. Paint correction only starts on weekends, so it never pays the weekend fee.`
     : "";
-  return `<p><strong>Early${s.weekendCents ? ", late and weekend" : " and late"} starts.</strong> A start before ${clock(s.earlyBeforeMinutes)} or from ${clock(s.lateFromMinutes)} usually adds ${pct(s.timeOfDayBp)} to the price of the detail.${weekend} Any fee is shown beside the time before you pick it, and in the total before you confirm.</p>`;
+  return `<p><strong>Early${s.weekendCents ? ", late and weekend" : " and late"} starts.</strong> A start before ${clock(s.earlyBeforeMinutes)} or from ${clock(s.lateFromMinutes)} usually adds ${pct(s.timeOfDayBp)} to the price of the detail.${weekend} Any fee is shown beside the time before you pick it, and in the total before you confirm.</p>
+    <p><strong>Ad prices.</strong> The price on one of our ad pages is for that service on one standard size vehicle. A vehicle with a third row costs more, and we show how much as soon as you tell us it has one. Tax, travel and any early, ${s.weekendCents ? "late or weekend" : "or late"} fee are added, and you see the total before you confirm. There is no rush fee on an ad price, and it can't be combined with a promo code.</p>`;
 }
+
+/**
+ * Photos (terms, section 10). Follows termsCoverPhotos in config/ad-offers.json,
+ * so the terms and the ad pages' photo box always say the same thing. Booking
+ * texts are never covered: they are their own box, unticked, on every page
+ * (owner, December 22).
+ */
+const media = AD_TERMS_COVER
+  ? "On our main booking form we ask whether we may photograph and film the detail, and nothing is pre-ticked. On our ad booking pages, agreeing to these terms includes that permission. It is shown already on, and you can turn it off before you book, or tell us any time after. Saying no does not affect your price or your booking in any way."
+  : "We ask separately, at the time of booking, whether we may photograph and film the detail, and we honor the answer. The question is not pre-ticked and answering no does not affect your price or your booking in any way.";
+const textBoxes =
+  "Booking texts and marketing texts each have their own box, on every booking page. Both start unticked, and agreeing to these terms does not turn either one on. You never need them to book.";
 
 /* ======================================================================
    PRIVACY
@@ -121,13 +135,13 @@ function collectList() {
     "Your vehicle, its size, and anything you tell us about its condition",
     "The address where the work will be done",
     "The services you picked, the time you picked, and any notes",
-    "Your answers to the three questions we ask when you book: whether you accept the terms, whether we may text you, and whether we may film the detail",
+    "Your answers to what we ask when you book: whether you accept the terms, whether we may text you about your booking, whether you want marketing texts, whether we may film the detail, and on our ad pages whether the vehicle has a third row",
     "Where you heard about us, if you choose to tell us",
     "Anything you tell us right after booking, if you choose to: whether there is an outdoor tap or outlet, where to park, the vehicle, and notes for the detailer",
   ];
   if (isLive("checkoutFollowUp")) {
     items.push(
-      "If you start a booking and leave without finishing: the name and email you typed at the start, any phone number you typed at checkout, the city and ZIP, the services and time you had picked, and how you found us",
+      "If you start a booking and leave without finishing: the name, email and phone number you typed, the city and ZIP, the services and time you had picked, and how you found us. We are sent this when you leave, not before",
     );
   }
   if (isLive("giftCardSales")) {
@@ -185,7 +199,7 @@ function useList() {
       : "Settle up when the work is done",
   );
   if (isLive("checkoutFollowUp")) {
-    items.push("Follow up once about a booking you started and did not finish: one email from us a few minutes after you leave, with a link to finish it and a link to stop these emails");
+    items.push("Follow up about a booking you started and did not finish: one email from us a few minutes after you leave, with a link to finish it and a link to stop these emails. We may also call you about it");
   }
   items.push("Follow up after service to make sure you are happy with the work");
   items.push("Keep the business and tax records the law requires");
@@ -300,6 +314,10 @@ const inline = { inline: true };
   s("REFUNDS", copyFor("refunds"), inline);
   s("GIFTCARDS", giftCardTerms());
   s("MESSAGES", copyFor("messages"), inline);
+  s("PRICE_FEES", priceFees());
+  s("MEDIA", media, inline);
+  s("MEDIA_YES", AD_TERMS_COVER ? "yes, or leave it on," : "yes,", inline);
+  s("TEXT_BOXES", textBoxes, inline);
   s("LADDER", ladderTable());
   s("CHANGES", changeRules());
   s("LATE_MOVE", lateMove(), inline);
@@ -318,6 +336,7 @@ const inline = { inline: true };
   s("COLLECT", collectList());
   s("AUTO", automaticPara());
   s("USE", useList());
+  s("TEXT_BOXES", textBoxes.replace("these terms", "our terms"), inline);
   s("SHARE", shareList());
   s("COOKIES", cookiesParas());
   s("RETAIN", retainPara());

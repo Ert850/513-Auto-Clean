@@ -78,6 +78,12 @@ export interface CartInput {
    */
   promoCode?: string | null;
   /**
+   * A one-offer ad page's price for the first vehicle's package
+   * (config/ad-offers.json). Only the caller's own lookup may set it, never a
+   * request. It stands alone: no promo code on top, and no size upcharge.
+   */
+  offer?: { name: string; packageId: string; priceCents: number; extraMin: number } | null;
+  /**
    * Separate trips. Normally 1, because every vehicle is done in one visit.
    * Two vehicles booked at different times means driving out twice, so travel
    * is charged twice.
@@ -93,6 +99,7 @@ export type LineKind =
   | "canopy"
   | "size_upcharge"
   | "combo_discount"
+  | "offer_discount"
   | "promo_discount"
   | "pay_in_full_discount"
   | "additional_vehicle_discount"
@@ -204,10 +211,17 @@ export function quote(
     const vLines: QuoteLine[] = [];
 
     for (const pkg of vehicle.packages) {
+      const offer = vi === 0 && cart.offer?.packageId === pkg.id ? cart.offer : null;
       vLines.push({
-        kind: "package", label: pkg.name, vehicleIndex: vi,
-        amountCents: pkg.priceCents, durationMin: pkg.durationMin,
+        kind: "package", label: offer?.name ?? pkg.name, vehicleIndex: vi,
+        amountCents: pkg.priceCents, durationMin: pkg.durationMin + (offer?.extraMin ?? 0),
       });
+      if (offer && offer.priceCents < pkg.priceCents) {
+        vLines.push({
+          kind: "offer_discount", label: "Offer price",
+          vehicleIndex: vi, amountCents: offer.priceCents - pkg.priceCents, durationMin: 0,
+        });
+      }
     }
 
     for (const a of vehicle.addons) {
@@ -247,10 +261,11 @@ export function quote(
       // looks like a third package; "Size, medium vehicle" does not.
       vLines.push({
         kind: "size_upcharge",
-        label: "Size, " + (vehicle.sizeLabel ?? "vehicle").toLowerCase() + " vehicle",
+        // An ad page asks only about a third row, and its offer already holds the time.
+        label: cart.offer ? "Third row" : "Size, " + (vehicle.sizeLabel ?? "vehicle").toLowerCase() + " vehicle",
         vehicleIndex: vi,
         amountCents: vehicle.sizeUpchargeCents,
-        durationMin: vehicle.sizeExtraMin ?? 0,
+        durationMin: cart.offer ? 0 : vehicle.sizeExtraMin ?? 0,
       });
     }
 
@@ -283,7 +298,7 @@ export function quote(
   const vehicleList = cart.vehicles.map((_, vi) => listOf(vi));
   const percentOf = (cents: number, bp: number) => Math.max(0, Math.round((cents * bp) / 10_000));
 
-  const promoLookup: PromoResult = cart.promoCode
+  const promoLookup: PromoResult = cart.promoCode && !cart.offer
     ? findPromo(cart.promoCode, { serviceCents: serviceListCents })
     : { promo: null, rejected: null };
 
