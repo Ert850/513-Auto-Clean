@@ -776,6 +776,17 @@ main > .areas:first-child .section-head { margin-bottom: 18px; }
 
 .areas .area-note { margin-top: 1.6rem; text-align: center; color: var(--text-soft); font-size: .95rem; }
 .areas .area-note b { color: var(--red-deep); }
+/* Phones (Elijah, December 22): a shorter map, one main button, and no
+   right-click tips on a screen with no right click. */
+@media (max-width: 699.98px) {
+  .at-canvas { height: 260px; }
+  .at-zoomhint { display: none; }
+  .at-pinhint { text-align: center; margin: 0; }
+  .at-extra { display: flex; flex-direction: column; }
+  .at-extra .btn[href] { order: -1; margin-bottom: .9rem; background: var(--red); border-color: var(--red); box-shadow: none; color: #fff; }
+  .at-extra .at-pin { padding: .4rem 0; background: none; border: 0; box-shadow: none; text-decoration: underline; text-underline-offset: .25em; }
+  .areas .area-note { margin-top: .8rem; }
+}
 
 /* ============================================================
    FAQ

@@ -264,6 +264,8 @@
   var pinBtn = document.getElementById('pinDrop');
   var pinHint = document.getElementById('pinHint');
   var zoomHint = document.getElementById('mapZoomHint');
+  // No right click on a phone, so no tip about it (Elijah, December 22).
+  var touch = Boolean(window.matchMedia && window.matchMedia('(hover: none), (max-width: 699.98px)').matches);
 
   function initLeaflet() {
     var host = document.getElementById('areaMap');
@@ -386,7 +388,7 @@
         map.panTo(c);
       });
     }
-    if (pinHint) pinHint.textContent = 'Or right click anywhere on the map to drop the pin there.';
+    if (pinHint) pinHint.textContent = touch ? '' : 'Or right click anywhere on the map to drop the pin there.';
 
     return true;
   }
@@ -440,7 +442,7 @@
       if (pin) pin.setPopupContent(pinPopup(d, pinLabel(d)));
     });
     if (opts && opts.open && pin) pin.openPopup();
-    if (pinHint) pinHint.textContent = 'Drag the pin to move it. Right click the map to send it elsewhere.';
+    if (pinHint) pinHint.textContent = touch ? 'Drag the pin to move it.' : 'Drag the pin to move it. Right click the map to send it elsewhere.';
   }
 
   function placePin(lat, lon, opts) {
@@ -467,7 +469,7 @@
     if (pin && map) map.removeLayer(pin);
     pin = null;
     if (pinBtn) pinBtn.textContent = 'Drop a pin on the map';
-    if (pinHint) pinHint.textContent = map ? 'Or right click anywhere on the map to drop the pin there.' : '';
+    if (pinHint) pinHint.textContent = map && !touch ? 'Or right click anywhere on the map to drop the pin there.' : '';
   }
 
   /* ---------------- schematic fallback ----------------
