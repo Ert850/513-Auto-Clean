@@ -14,6 +14,8 @@ The phone app detailers and owners use to run the day: jobs, clock, photos, gett
 - **Coming up** (7 days), **My week** (hours, tips, drives) and **Help** (report damage or an injury, fix a time, short how-tos).
 - They see their own jobs, and earlier visits by the same customer. Nobody else's.
 
+**A booking over days in a row** is one calendar event a day and one bill. Each day is started and finished on its own; the customer, price, photos and payments are shared, the money is due on the last day, and GoHighLevel hears "Completed" then.
+
 ## What an owner sees
 
 **Business** (needs you, money today, who's working where, every job), **My day** (their own jobs, the same screens as a detailer), **Week** (hours, payments, corrections with the old times kept, spreadsheets) and **Settings** (team, payment names, review link, gift cards, what's connected).
@@ -29,6 +31,10 @@ One number: what the customer gave. Up to the job's price is the job, the rest i
 | Tap to pay | Taken in Stripe's own app, then marked here by hand. A website can't use a phone's card reader. |
 | Venmo, Cash App, PayPal | A code that opens their app with the owner's name. Marked by hand. |
 | Cash, Zelle, Apple Cash, check, other | Marked by hand. |
+
+- **A card code closed too early still counts.** `_cards.mjs` asks Stripe whenever the job is read, and `crew-sync` every 10 minutes. Once the job is paid another way, a code still open is closed so nobody pays twice.
+- **One change to a gift card at a time.** The app and the gift card page both go through `_giftlock.mjs`, which remembers each amount taken by its request, so a try sent again is never taken twice.
+- **Tips** show under whoever worked the job, in the week the money came in.
 
 Refunds happen in Stripe. A payment marked by hand can be undone; the record of it stays.
 
@@ -71,7 +77,7 @@ Payment names (Venmo and so on) and the review link are typed in the app: Settin
 ## Files
 
 - `admin.html`, `team.css`, `js/admin.js` (sign-in), `js/crew.js` (the app), `admin-sw.js`, `team.webmanifest`
-- `netlify/functions/crew.mjs` (one endpoint, an `action` per request), `_crew.mjs` (jobs, money and time, no network), `_store.mjs` (storage with compare-and-set), `_sync.mjs`, `_photostore.mjs`, `crew-sync.mjs`
+- `netlify/functions/crew.mjs` (one endpoint, an `action` per request), `_crew.mjs` (jobs, money and time, no network), `_store.mjs` (storage with compare-and-set), `_cards.mjs` and `_giftlock.mjs` (Stripe), `_sync.mjs`, `_photostore.mjs`, `crew-sync.mjs`
 - Tests: `web/lib/crew.test.ts`
 
 ## Not tested yet
