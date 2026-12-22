@@ -99,7 +99,8 @@ window.Team = (function () {
   function lost() { if (!me) return; me = null; closeAll(); clearInterval(timer); host.signedOut(); }
 
   // ---- taps kept until they're sent ------------------------------------------
-  let queue = [], netDown = false, retry = 0;
+  const RUN = String(Date.now());
+  let lastTap = 0, queue = [], netDown = false, retry = 0;
   const busy = { taps: false, photos: false };
   const isPhoto = (q) => q.body.action === 'photo_add';
   const idb = (() => {
@@ -119,6 +120,7 @@ window.Team = (function () {
     queue.push(q);
     idb.put(q);
     buzz();
+    lastTap = Date.now();
     draw();
     send();
     return q.body.id;
@@ -247,6 +249,7 @@ window.Team = (function () {
     paint($('foot'), dock() + '<nav class="tabs" aria-label="Sections">' + Object.keys(TABS()).map((k) => '<button data-do="tab" data-v="' + k + '"' + (k === tab ? ' aria-current="page"' : '') + '>' + icon(TABS()[k].icon) + TABS()[k].name + (TABS()[k].count && TABS()[k].count() ? '<b>' + TABS()[k].count() + '</b>' : '') + '</button>').join('') + '</nav>');
     document.documentElement.style.setProperty('--foot', $('foot').offsetHeight + 'px');
     sheets.forEach(drawSheet);
+    stayOn(!!document.querySelector('#sheets .on .qr'));
     tick();
     fetchPics();
   }
@@ -520,11 +523,11 @@ window.Team = (function () {
   // ---- sheets ----------------------------------------------------------------
   // Each open sheet is one step in the browser's history, so the phone's back button closes it.
   const sheets = [];
-  let after = null;
+  let after = null, closing = false;
   const topSheet = () => sheets[sheets.length - 1];
   function openSheet(kind, o) {
     const s = Object.assign({ kind }, o), from = document.activeElement;
-    s.from = from && from !== document.body ? from : null;
+    s.opener = from && from !== document.body ? from : null;
     s.shade = document.createElement('div'); s.shade.className = 'shade'; s.shade.dataset.do = 'close';
     s.node = document.createElement('div');
     s.node.className = 'sheet' + (SHEETS[kind].tall ? ' tall' : '');
@@ -532,7 +535,7 @@ window.Team = (function () {
     s.node.innerHTML = '<header></header><div class="in"></div><div class="act"></div>';
     $('sheets').append(s.shade, s.node);
     sheets.push(s);
-    history.pushState({ sheet: sheets.length }, '');
+    history.pushState({ sheet: sheets.length, run: RUN }, '');
     $('team').inert = true;
     sheets.slice(0, -1).forEach((x) => { x.node.inert = true; x.node.classList.add('under'); });
     drawSheet(s);
@@ -562,13 +565,17 @@ window.Team = (function () {
     setTimeout(() => { s.shade.remove(); s.node.remove(); }, 460);
     if (topSheet()) { topSheet().node.inert = false; topSheet().node.classList.remove('under'); }
     else { $('team').inert = false; document.body.style.overflow = ''; }
-    if (s.from && s.from.isConnected) s.from.focus({ preventScroll: true });
+    if (s.opener && s.opener.isConnected) s.opener.focus({ preventScroll: true });
   }
   /** Closes the top n sheets, then does the next thing. */
-  function close(n, then) { if (!sheets.length) { if (then) then(); return; } after = then || null; history.go(-Math.min(n || 1, sheets.length)); }
+  function close(n, then) {
+    if (closing) return;
+    if (!sheets.length) { if (then) then(); return; } after = then || null; closing = true; setTimeout(() => { closing = false; }, 900); history.go(-Math.min(n || 1, sheets.length));
+  }
   function closeAll() { while (sheets.length) drop(); }
   addEventListener('popstate', (e) => {
-    const want = (e.state && e.state.sheet) || 0;
+    closing = false;
+    const want = (e.state && e.state.run === RUN && e.state.sheet) || 0; // a step from before a reload has no sheet
     while (sheets.length > want) drop();
     const f = after; after = null;
     if (f) f(); else draw();
@@ -645,7 +652,7 @@ window.Team = (function () {
       const amount = '<div class="big"><label>$<input id="f-total" class="num" data-in="total" inputmode="decimal" autocomplete="off" aria-label="Amount they paid" value="' + esc(s.total) + '" placeholder="0">' + icon('note', 20) + '</label><p id="split">' + explain(x) + '</p></div>';
       if (!s.way) {
         const tips = due ? [0, 1000, 2000, 4000] : [1000, 2000, 3000, 5000];
-        return { title: due ? 'Collect from ' + esc(first(j.name)) : 'Tip from ' + esc(first(j.name)), body: amount + '<div class="chips" role="group" aria-label="Tip">' + tips.map((t) => '<button type="button" class="num" data-do="tip" data-v="' + t + '" aria-pressed="' + (!!x && x.total === due + t) + '">' + (t ? '+' + usd(t) : 'No tip') + '</button>').join('') + '</div><div class="ways">' + WAYS.map((w) => '<button type="button" data-do="way" data-v="' + w[0] + '">' + icon(w[2]) + w[1] + '</button>').join('') + '</div>' + (s.more ? '<div class="ways" style="margin-top:10px">' + MORE.map((w) => '<button type="button" class="sm" style="min-height:58px" data-do="way" data-v="' + w[0] + '">' + w[1] + '</button>').join('') + '</div>' : link('Other ways to pay', 'more_ways', '', 'plain')) };
+        return { title: due ? 'Collect from ' + esc(first(j.name)) : 'Tip from ' + esc(first(j.name)), body: amount + '<div class="chips" role="group" aria-label="Tip">' + tips.map((t) => '<button type="button" class="num" data-do="tip" data-v="' + t + '" aria-pressed="' + (!!x && x.total === due + t) + '">' + (t ? (due ? '+' : '') + usd(t) : 'No tip') + '</button>').join('') + '</div><div class="ways">' + WAYS.map((w) => '<button type="button" data-do="way" data-v="' + w[0] + '">' + icon(w[2]) + w[1] + '</button>').join('') + '</div>' + (s.more ? '<div class="ways" style="margin-top:10px">' + MORE.filter((w) => due || w[0] !== 'gift').map((w) => '<button type="button" class="sm" style="min-height:58px" data-do="way" data-v="' + w[0] + '">' + w[1] + '</button>').join('') + '</div>' : link('Other ways to pay', 'more_ways', '', 'plain')) };
       }
       return payWay(s, j, x);
     }, closed(s) { clearTimeout(s.poll); }, drawn(s) { const i = s.node.querySelector('.big input'); if (i) fit(i); } },
@@ -835,7 +842,7 @@ window.Team = (function () {
       const id = pair(v)[1], j = job(pair(v)[0]), p = j.photos.find((x) => x.id === id); if (!pics[id]) return;
       const n = document.createElement('div'); n.className = 'view'; n.setAttribute('role', 'dialog'); n.setAttribute('aria-label', 'Photo');
       n.innerHTML = '<button type="button" class="round" aria-label="Close">' + icon('x') + '</button><img src="' + pics[id] + '" alt=""><p>' + cap(p.kind) + ', ' + clockTime(p.at) + '</p>';
-      const s = { kind: 'viewer', node: n, shade: document.createElement('div'), from: document.activeElement };
+      const s = { kind: 'viewer', node: n, shade: document.createElement('div'), opener: document.activeElement };
       sheets.push(s); history.pushState({ sheet: sheets.length }, ''); document.body.append(n); n.firstChild.focus(); n.onclick = () => close(1);
     },
     note(v) { openSheet('note', { ref: v, note: job(v).note }); },
@@ -883,7 +890,8 @@ window.Team = (function () {
   };
   document.addEventListener('click', (e) => {
     const el = e.target.closest('[data-do]');
-    if (el && me && ACTIONS[el.dataset.do]) ACTIONS[el.dataset.do](el.dataset.v || '', el);
+    // A second tap that lands on whatever just took the first button's place isn't meant.
+    if (el && me && ACTIONS[el.dataset.do] && Date.now() - lastTap > 420) ACTIONS[el.dataset.do](el.dataset.v || '', el);
   });
   const typed = (e) => {
     const n = e.target.dataset && e.target.dataset.in, s = topSheet();
@@ -908,6 +916,15 @@ window.Team = (function () {
   addEventListener('online', () => { if (me) { refresh(); send(); } });
   addEventListener('hashchange', () => { if (me) draw(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && me) refresh(); });
+  // Lift the sheet above the phone's keyboard, so its button stays in reach.
+  if (window.visualViewport) {
+    const lift = () => { const v = visualViewport, k = v.scale > 1.05 ? 0 : Math.max(0, innerHeight - v.height - v.offsetTop); document.documentElement.style.setProperty('--kb', (k > 80 ? k : 0) + 'px'); };
+    visualViewport.addEventListener('resize', lift); visualViewport.addEventListener('scroll', lift);
+  }
+  // The screen stays on while a customer is scanning it.
+  let awake = null;
+  function stayOn(on) { if (!navigator.wakeLock || on === !!awake) return; if (on) { awake = navigator.wakeLock.request('screen').catch(() => (awake = null)); } else { Promise.resolve(awake).then((l) => { if (l) l.release(); }); awake = null; } }
+
   let install = null;
   addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); install = e; if (me) draw(); });
 
@@ -915,6 +932,8 @@ window.Team = (function () {
   let timer = 0;
   function start(who, h) {
     me = who; host = h;
+    // Reloaded with a sheet open: that step in the history is an ordinary one now.
+    if (history.state && history.state.sheet) history.replaceState(null, '');
     SHEETS.viewer = SHEETS.viewer || { draw: () => null };
     if (!camera.isConnected) document.body.append(camera);
     const old = recall();
@@ -929,7 +948,7 @@ window.Team = (function () {
     clearInterval(timer);
     let n = 0;
     timer = setInterval(() => { tick(); if (++n % 12 === 0 && !document.hidden) refresh(); }, 5000);
-    if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('/admin-sw.js', { scope: '/admin' }).catch(() => {});
+    if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('/admin-sw.js', { scope: '/admin' }).catch(() => {});
   }
   return { start, saved: () => { const x = recall(); return x && x.me; } };
 })();

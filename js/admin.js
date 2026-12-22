@@ -119,12 +119,14 @@
     });
   }
 
+  // Open straight away on what this phone saved last time, then check the sign-in behind it.
+  // With no signal it just stays open; signed out, the saved day is closed again.
+  const saved = window.Team.saved();
+  if (saved) open(saved);
   api({ action: 'me' }).then((j) => {
-    if (j.me) return open(j.me);
-    // No signal, but this phone was signed in and has today saved.
-    const saved = j.error === 'network' && window.Team.saved();
-    if (saved) return open(saved);
-    startSignin();
+    if (j.me) { if (!saved || saved.email !== j.me.email || saved.role !== j.me.role) open(j.me); return; }
+    if (saved && (j.error === 'network' || j._status >= 500)) return;
+    startSignin(saved ? 'You were signed out. Sign in again. Nothing you saved is lost.' : '');
     if (j.error === 'unconfigured' || j.error === 'network') failed(j);
   });
 })();
