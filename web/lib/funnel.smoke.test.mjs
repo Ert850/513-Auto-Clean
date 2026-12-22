@@ -147,8 +147,6 @@ function loadFunnel(hash = "", config = null, page = {}) {
   // is exactly the state the live site is in today. Pass a config to render
   // the screen a customer will see once Stripe is wired in.
   if (config) window.AC_CONFIG = config;
-  // For what the form reads as the page loads.
-  if (page.before) page.before(window);
   const run = (rel) => {
     const code = fs.readFileSync(path.join(ROOT, rel), "utf8");
     new Function(
