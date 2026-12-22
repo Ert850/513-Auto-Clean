@@ -377,8 +377,6 @@ section { padding-block: clamp(40px, 5vw, 72px); position: relative; }
   .hero-cta .btn-ghost.on-dark { background: none; box-shadow: none; backdrop-filter: none; padding: .7rem .2rem; font-size: 1rem; text-decoration: underline; text-underline-offset: .25em; text-shadow: 0 1px 12px rgba(0,0,0,.7); }
   .hero-cta .btn-ghost svg { display: none; }
   .hero { min-height: 0; padding-block: 40px 28px; }
-  /* The home page's top bar keeps the phone and gift cards; the social links are in the footer. */
-  .topbar:has(~ .hero) .tb-socials { display: none; }
 }
 
 /* trust marquee */
@@ -898,6 +896,17 @@ main > .areas:first-child .section-head { margin-bottom: 18px; }
 .mobile-bar a svg { width: 19px; height: 19px; }
 .mobile-bar .mb-call { background: var(--ink); color: #fff; }
 .mobile-bar .mb-quote { background: linear-gradient(135deg, var(--red), var(--red-deep)); color: #ffffff; }
+/* Phones: the two link lists side by side, about 400 px less footer (Elijah,
+   December 22). Every link stays. */
+@media (max-width: 559.98px) {
+  .topbar .tb-socials { display: none; } /* the same links are in the footer */
+  .footer { padding-top: 36px; }
+  .footer-grid { grid-template-columns: 1fr 1fr; gap: 1.8rem 1.2rem; margin-bottom: 1.8rem; }
+  .footer-grid > :first-child, .footer-grid > :last-child { grid-column: 1 / -1; }
+  .footer .f-about { max-width: none; margin-top: .8rem; }
+  .footer h2 { margin-bottom: .8rem; }
+}
+
 /* Room under the footer for the fixed bar (58 px), wherever the bar can show:
    at the bottom of a page it covered the Privacy, Terms and Cancellation links. */
 .footer { padding-bottom: calc(2rem + 58px); }
