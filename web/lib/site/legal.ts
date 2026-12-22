@@ -29,7 +29,8 @@ export const LEGAL = {
    * terms describe taking a card again, and the privacy policy names two
    * more processors.
    */
-  termsEffective: "2026-11-25",
+  termsEffective: "2026-12-22",
+  // 2026-12-22: section 3 says when a start costs more, with the $20 Friday to Sunday fee.
   // 2026-11-25: gift cards last 5 years from purchase (the date is printed on the card), not "never expire".
   // 2026-11-23: section 4 has the gift card rules while gift cards are sold online (giftCardSales).
   // 2026-11-14: section 11 describes the text program for the toll-free number verification.

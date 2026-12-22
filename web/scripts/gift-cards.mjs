@@ -188,7 +188,7 @@ export function giftCalc(v, rows = coverTable()) {
         <div class="gc-out">${coverList(start, VEHICLE_SIZES[0].id, rows, v.custom)}</div>
         <p class="sr-only" id="gcSay" aria-live="polite"></p>
         ${buyButton(start, v, { primary: true, custom: true })}
-        <p class="gc-small">Prices include sales tax at the highest local rate. A travel fee beyond the first ${DEFAULT_RULES.mileage.freeMinutes} minutes&rsquo; drive is added when you book, and the card can pay it too.${saleLines(v, ` Every card is ${v.sale.percentOff}% off through ${longDay(v.sale.ends)}.`, "")}</p>
+        <p class="gc-small">Prices include sales tax at the highest local rate. A travel fee beyond the first ${DEFAULT_RULES.mileage.freeMinutes} minutes&rsquo; drive, or a fee for an early, late, weekend or rush start, is added when you book, and the card can pay it too.${saleLines(v, ` Every card is ${v.sale.percentOff}% off through ${longDay(v.sale.ends)}.`, "")}</p>
       </aside>`;
 }
 

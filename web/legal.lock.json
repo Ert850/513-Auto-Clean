@@ -1,8 +1,8 @@
 {
   "_comment": "Fingerprints of the legal pages. If terms.html or privacy.html change and the matching date in lib/site/legal.ts does not, legal.test.ts fails. Bump the date, then run `npm run lock:legal`.",
   "terms": {
-    "version": "2026-11-25",
-    "fingerprint": "61a5937372ddd8a1"
+    "version": "2026-12-22",
+    "fingerprint": "7cd06f97f9e3af4b"
   },
   "privacy": {
     "version": "2026-12-22",

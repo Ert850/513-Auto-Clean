@@ -758,7 +758,7 @@ var scheduling_default = {
     "correctionWeekdays: the days paint correction may start, 0 Sunday to 6 Saturday.",
     "bookAheadDays: how far ahead the form offers times. acceptAheadDays: how far ahead the server accepts one; keep it a little above bookAheadDays.",
     'weekendDays: Friday to Sunday, 0 Sunday to 6 Saturday. On days only Elijah works these wait behind "See more times", and they are the days weekendFeeDollars applies to.',
-    "weekendFeeDollars: extra dollars for a start on one of weekendDays. 0 is off (December 22, waiting on the owner; $20 was the idea). It never stacks with the early or late fee: the customer pays the larger of the two. The rush fee is separate and still adds. Paint correction, which only starts on weekends, never pays it. Before turning it on, say it in the terms' booking fees.",
+    "weekendFeeDollars: extra dollars for a start on one of weekendDays. 0 is off. On at $20 since December 22 (owner). It never stacks with the early or late fee: the customer pays the larger of the two. The rush fee is separate and still adds. Paint correction, which only starts on weekends, never pays it. The terms, the FAQ and the form's wording all read this number.",
     "Moved here from code on November 14, 2026 (calendar fix 5), with no change in behaviour."
   ],
   minNoticeMinutes: 60,
@@ -767,7 +767,7 @@ var scheduling_default = {
   driveFallbackMinutes: 30,
   correctionWeekdays: [0, 6],
   weekendDays: [5, 6, 0],
-  weekendFeeDollars: 0,
+  weekendFeeDollars: 20,
   bookAheadDays: 365,
   acceptAheadDays: 400
 };
@@ -2078,7 +2078,8 @@ var LEGAL = {
    * terms describe taking a card again, and the privacy policy names two
    * more processors.
    */
-  termsEffective: "2026-11-25",
+  termsEffective: "2026-12-22",
+  // 2026-12-22: section 3 says when a start costs more, with the $20 Friday to Sunday fee.
   // 2026-11-25: gift cards last 5 years from purchase (the date is printed on the card), not "never expire".
   // 2026-11-23: section 4 has the gift card rules while gift cards are sold online (giftCardSales).
   // 2026-11-14: section 11 describes the text program for the toll-free number verification.
