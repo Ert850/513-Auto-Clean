@@ -19,6 +19,7 @@ import {
   ADDONS,
   addonIcon,
   addonsFor,
+  REPO_PHONE,
   CORRECTION_RULES,
   COATING_COVERAGE,
   COATING_EXPLAINER,
@@ -43,7 +44,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 // The catalog is split across pages now: packages on the home page, add-ons
 // on services.html, the FAQ (and its price sentence) on faq.html, and the
 // reviews block that carries the rating on about.html.
-const PAGES = ["index.html", "services.html", "faq.html", "about.html", "lp-golf.html", "lp-prestige.html", "booking.html"];
+const PAGES = ["index.html", "services.html", "faq.html", "about.html", "lp-golf.html", "lp-prestige.html", "lp-instagram.html", "booking.html"];
 const read = (f) => fs.readFileSync(path.join(root, f), "utf8");
 
 const money = (c) => {
@@ -416,6 +417,14 @@ pages["faq.html"] = splice("faq.html", pages["faq.html"], "FAQPRICE_JSON", JSON.
       return `<b>${code}</b> takes ${off(c)}`;
     });
   }
+}
+
+// The Instagram page's "Text us a question": the number from config/business.json
+// (build-dist swaps it at publish like every other copy, phone-stamp.mjs).
+{
+  const f = "lp-instagram.html", sms = /href="sms:[^"]*"/g;
+  if ((pages[f].match(sms) ?? []).length !== 1) throw new Error(`render-site: ${f} needs exactly one sms: link`);
+  pages[f] = pages[f].replace(sms, `href="sms:${REPO_PHONE.e164}"`);
 }
 
 for (const f of PAGES) fs.writeFileSync(path.join(root, f), pages[f]);

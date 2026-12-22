@@ -42,6 +42,8 @@ const FILES = [
   // Print landing pages (QR codes), not linked from the site and not in the sitemap.
   "lp-golf.html",
   "lp-prestige.html",
+  // The Instagram bio link, /ig (December 22). Not in the sitemap.
+  "lp-instagram.html",
   // The Google Business Profile's booking link, /book (A2P plan T7). Not in the sitemap.
   "booking.html",
   "styles.css",

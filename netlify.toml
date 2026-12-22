@@ -140,6 +140,14 @@
   to = "/lp-prestige.html?utm_source=prestige&utm_medium=print&utm_campaign=qr"
   status = 302
 
+# The Instagram bio link (Elijah, December 22): a short address to a simple
+# page with three choices, labelled the same way so a booking says it came from
+# Instagram. 302, so where it leads can still change.
+[[redirects]]
+  from = "/ig"
+  to = "/lp-instagram.html?utm_source=instagram&utm_medium=social&utm_campaign=bio"
+  status = 302
+
 # The old booking page is a section of the home page now.
 [[redirects]]
   from = "/book.html"
