@@ -236,8 +236,8 @@ describe("quote engine", () => {
       R,
     );
     expect(q.lines.filter((l) => l.kind === "size_upcharge")).toHaveLength(1);
-    // 125 + (125 + 25), then 10% off the lot.
-    expect(q.serviceSubtotalCents).toBe(Math.round(27500 * 0.9));
+    // 125, then (125 + 25) with 20% off it.
+    expect(q.serviceSubtotalCents).toBe(12500 + 12000);
   });
 
   it("applies the combo discount per vehicle", () => {
@@ -245,9 +245,9 @@ describe("quote engine", () => {
     const one = quote(cart({ vehicles: [both] }), R);
     expect(one.serviceSubtotalCents).toBe(21500 + 21000 - 2500); // $400
 
-    // Second vehicle earns the combo again, then 10% comes off the lot.
+    // Second vehicle earns the combo again, then 20% comes off its $400.
     const two = quote(cart({ vehicles: [both, { ...both, label: "B" }] }), R);
-    expect(two.serviceSubtotalCents).toBe(Math.round(80000 * 0.9));
+    expect(two.serviceSubtotalCents).toBe(40000 + 32000);
   });
 
   it("does not give the combo across different vehicles", () => {
@@ -260,8 +260,8 @@ describe("quote engine", () => {
       }),
       R,
     );
-    // No combo (different vehicles), but the whole booking still gets 10% off.
-    expect(q.serviceSubtotalCents).toBe(Math.round(42500 * 0.9));
+    // No combo (different vehicles), but the second one still gets its 20%.
+    expect(q.serviceSubtotalCents).toBe(21500 + 16800);
   });
 
   it("prices add-ons from their chosen severity tier", () => {
@@ -325,22 +325,28 @@ describe("quote engine", () => {
     expect(three.travelCents).toBe(6500);
   });
 
-  it("takes 10% off the WHOLE booking once there are two vehicles", () => {
+  it("takes 20% off each vehicle after the first, from its own price (owner, December 21)", () => {
     const v = { label: "x", packages: [FULL_INT], addons: [] }; // $215 each
-
-    // One vehicle: no discount at all.
     expect(quote(cart({ vehicles: [v] }), R).serviceSubtotalCents).toBe(21500);
 
-    // Two: the first vehicle's price comes down as well, which is the point.
     const two = quote(cart({ vehicles: [v, v] }), R);
-    expect(two.serviceSubtotalCents).toBe(Math.round(43000 * 0.9));
+    expect(two.serviceSubtotalCents).toBe(21500 + 17200);
     expect(two.multiVehicleDiscountCents).toBe(4300);
     // The struck-through figure must be a like-for-like total, so the saving
     // between them equals the discount exactly.
     expect(two.grossBeforeMultiCents - two.totalCents).toBe(4300);
 
     const three = quote(cart({ vehicles: [v, v, v] }), R);
-    expect(three.serviceSubtotalCents).toBe(Math.round(64500 * 0.9));
+    expect(three.serviceSubtotalCents).toBe(21500 + 2 * 17200);
+  });
+
+  it("the discount is the added vehicle's, extras included, and the first keeps its price", () => {
+    const big = { label: "big", packages: [FULL_INT], addons: [] }; // $215
+    const small = { label: "small", packages: [EXPRESS_EXT], addons: [] }; // $65
+    expect(quote(cart({ vehicles: [big, small] }), R).totalCents).toBe(21500 + 5200);
+    const q = quote(cart({ vehicles: [small, big] }), R);
+    expect(q.totalCents).toBe(6500 + 17200);
+    expect(q.lines.filter((l) => l.kind === "additional_vehicle_discount").map((l) => [l.label, l.amountCents])).toEqual([["Vehicle 2, 20% off", -4300]]);
   });
 
   it("keeps the struck-through total comparable once tax and travel apply", () => {
@@ -353,28 +359,16 @@ describe("quote engine", () => {
     expect(q.grossBeforeMultiCents - q.totalCents).toBe(q.multiVehicleDiscountCents + taxOnDiscount);
   });
 
-  it("makes adding a second vehicle cheaper than it looks", () => {
-    const big = { label: "big", packages: [FULL_INT], addons: [] }; // $215
-    const small = { label: "small", packages: [EXPRESS_EXT], addons: [] }; // $65
-    const alone = quote(cart({ vehicles: [big] }), R);
-    const both = quote(cart({ vehicles: [big, small] }), R);
-
-    // The $65 car adds less than $65, because the $215 one drops 10% too.
-    expect(both.totalCents - alone.totalCents).toBeLessThan(6500);
-    expect(both.multiVehicleDiscountCents).toBe(Math.round(28000 * 0.1));
-    // One discount line covering the booking, not one per vehicle.
-    expect(both.lines.filter((l) => l.kind === "additional_vehicle_discount")).toHaveLength(1);
-  });
-
   it("charges travel once per visit, so split times cost twice", () => {
     const v = { label: "x", packages: [FULL_INT], addons: [] };
     const together = quote(cart({ vehicles: [v, v], oneWayMinutes: 60 }), R);
     const apart = quote(cart({ vehicles: [v, v], oneWayMinutes: 60, visits: 2 }), R);
     expect(together.travelCents).toBe(6500);
     expect(apart.travelCents).toBe(13000);
-    expect(apart.totalCents - together.totalCents).toBe(6500);
-    // The service discount is unaffected by how many trips it takes.
-    expect(apart.multiVehicleDiscountCents).toBe(together.multiVehicleDiscountCents);
+    // 20% is for one visit; a visit of its own takes 10%.
+    expect(together.multiVehicleDiscountCents).toBe(4300);
+    expect(apart.multiVehicleDiscountCents).toBe(2150);
+    expect(apart.totalCents - together.totalCents).toBe(6500 + 2150);
   });
 
   it("applies the surcharge to service only, never to travel", () => {

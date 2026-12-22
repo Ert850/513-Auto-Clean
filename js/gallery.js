@@ -548,7 +548,9 @@
   fetch('data/gallery.json', { cache: 'no-cache' })
     .then(function (r) { return r.json(); })
     .then(function (data) {
-      var pairs = (data && data.pairs) || [];
+      // Left out on this page: exterior work while it's off (config/home-services.json).
+      var skip = (grid.getAttribute('data-skip') || '').split(' ');
+      var pairs = ((data && data.pairs) || []).filter(function (p) { return skip.indexOf(p.slug) < 0; });
       if (!pairs.length) { root.remove(); return; }
       grid.innerHTML = pairs.map(card).join('');
       // script.js binds the drag behaviour on load, so re-run it for the

@@ -47,9 +47,15 @@
       locationNote: '',
       priority: false,
       slot: null,
-      // The time step: our recommended times first; showAll is the whole
-      // week calendar behind "See additional times". weekStart is the Sunday
-      // on screen, weekDay the day open on a phone.
+      // The time step: a day, then a part of it (paintPicker). `day` is the
+      // open day's Cincinnati midnight; `part` is true while the time came
+      // from a part of the day rather than a clock time; `lost` is a time
+      // someone else booked first, until the next opening replaces it.
+      // showAll is the whole week calendar behind "See more times".
+      // weekStart is the Sunday on screen, weekDay the day open on a phone.
+      day: 0,
+      part: false,
+      lost: null,
       showAll: false,
       weekStart: 0,
       weekDay: -1,
@@ -103,15 +109,6 @@
       // them. It skips the three steps that only make sense once you know
       // what you want.
       advice: false,
-      /*
-       * Which way they are choosing a time: 'slots' is the calendar, 'ask'
-       * is telling us the days that could work and letting us come back.
-       *
-       * A mode, not a hidden panel, because the two are different answers to
-       * the same question and only one of them can be true. Picking a day in
-       * 'ask' clears any slot, which is what makes the answer unambiguous.
-       */
-      timeMode: 'slots',
       // Set when the payment form could not load, whatever the reason. The
       // card section removes itself and stops being a requirement.
       cardUnavailable: false,
@@ -124,6 +121,10 @@
       whenNote: '',
       // Review rows opened by the customer (revRow).
       revOpen: {},
+      // True while what they picked earlier in this visit is folded into one
+      // line with Change (restore); extrasSeen once Extras has been shown.
+      recall: false,
+      extrasSeen: false,
       sending: false,
       done: false,
       browse: false,
@@ -146,17 +147,18 @@
      common path never needs the Continue button. */
 
   var STEPS = [
-    { id: 'size',     tab: 'Vehicle',  title: 'How big is your vehicle?',  auto: true,  render: rSize,    valid: vSize,    sum: sSize },
+    // Name and email come first (owner, December 21), above the sizes on the
+    // same screen, so an unfinished booking can be followed up from the start.
+    { id: 'size',     tab: 'Vehicle',  title: 'Let\u2019s get started',      auto: true,  render: rStart,   valid: vStart,   sum: sSize },
     { id: 'intent',   tab: 'Service',  title: 'What does it need?',        auto: true,  render: rIntent,  valid: vIntent,  sum: sIntent },
     { id: 'package',  tab: 'Package',  title: 'Choose your package',       auto: true,  render: rPackage, valid: vPackage, sum: sPackage, skip: advising },
     { id: 'addons',   tab: 'Extras',   title: 'Anything extra?',           auto: false, render: rAddons,  valid: vAddons,  sum: sAddons,  skip: advising },
-    // No Vehicles step: adding a second vehicle is one line on Extras.
+    // No Vehicles step: adding a second vehicle is one line at the end of the review.
     // WHERE BEFORE TIME (owner, November 10): the times offered depend on the
     // drive there and the weather at that address, so the address comes first.
     // The fee is measured again for the time picked, because traffic matters.
     { id: 'location', tab: 'Where',    title: 'Where are we detailing?',   auto: false, render: rLoc,     valid: vLoc },
-    // Not auto as a step: the calendar view needs Continue. Our recommended
-    // times (and the chips in the summary) do move on when tapped.
+    // Not auto as a step: Continue follows the arrival window and the price.
     { id: 'time',     tab: 'Time',     title: 'Pick your time',            auto: false, render: rTime,    valid: vTime },
     { id: 'contact',  tab: 'Accept',   title: 'Your details, and what you agree to', auto: false, render: rDetails, valid: vContact },
     { id: 'pay',      tab: 'Checkout', title: 'Checkout',                  auto: false, render: rPay,     valid: vPay,
@@ -295,12 +297,7 @@
       // Derived from the slot, never from the checkbox. The checkbox only
       // reveals nearer dates; whether a date is inside the lead window is a
       // fact about the calendar, and the server works it out the same way.
-      return {
-        startMinutesLocal: P.localMinutesOfDay(state.slot),
-        priorityBooking: P.slotNeedsPriority(state.slot, Date.now(), rushWin()),
-        timeOfDayWaived: timeFeeWaived(state.slot, state.detailer),
-        blockFeeBp: blockFee(state.slot, state.detailer)
-      };
+      return feeCtx(state.slot, state.detailer);
     }
     if (state.priority) {
       // No slot yet but they have asked to see the rush days: show the
@@ -308,6 +305,17 @@
       return { startMinutesLocal: P.minutesOfDay(12), priorityBooking: true };
     }
     return null;
+  }
+
+  /** What a start's fees are judged on, for whoever would take it. */
+  function feeCtx(ms, detailerId) {
+    return {
+      startMinutesLocal: P.localMinutesOfDay(ms),
+      priorityBooking: needsPriority(ms),
+      timeOfDayWaived: timeFeeWaived(ms, detailerId),
+      blockFeeBp: blockFee(ms, detailerId),
+      weekend: P.isWeekendStart(ms, hasCorrection())
+    };
   }
 
   function q() { return P.quote(cart(), RULES); }
@@ -392,7 +400,7 @@
         // package check and the server refused it at Confirm (validation pass, November 16).
         unavailable: p.comingSoon ? (p.comingSoonNote || 'Not bookable yet.') : '',
         priceCents: p.priceCents, pricePlus: Boolean(p.pricePlus),
-        durationMin: p.durationMin, tagline: p.tagline, featured: p.featured,
+        durationMin: p.durationMin, tagline: p.tagline, featured: p.featured, tag: p.tag,
         note: p.note || '',
         detail: p.supersetOf
           ? 'Everything in ' + (P.findPackage(p.supersetOf) || {}).name + ', plus ' +
@@ -533,9 +541,16 @@
     var backBtn = el('bkBack'), closeBtn = el('bkClose');
     if (head && backBtn.parentNode !== head) head.insertBefore(backBtn, head.firstChild);
     if (head && closeBtn.parentNode !== head) head.appendChild(closeBtn);
+    // On a phone the count stands in for tabs that do not fit (owner, December 22).
+    var before = STEPS.filter(function (st, i) { return !skipped(i) && !inCheckout(i); }).length;
+    var openTab = CK_TABS.map(function (t) { return t.secs.indexOf(openId) > -1; }).indexOf(true);
+    var at = !onCheckout() ? STEPS.filter(function (st, i) { return i < state.step && !skipped(i); }).length + 1
+      : openTab > -1 ? before + openTab + 1 : 0;
+    var count = at ? 'Step ' + at + ' of ' + (before + CK_TABS.length) : '';
     el('bkNav').innerHTML =
+      (count && !onCheckout() ? '<p class="bk-navstep"><b>' + count + '</b> ' + esc(step().tab) + '</p>' : '') +
       '<div class="bk-navgrp"><span class="bk-navgrp-l">Your detail</span><div class="bk-navgrp-t">' + build + '</div></div>' +
-      '<div class="bk-navgrp bk-navgrp-ck"><span class="bk-navgrp-l">Checkout</span><div class="bk-navgrp-t">' + ck + '</div></div>';
+      '<div class="bk-navgrp bk-navgrp-ck"><span class="bk-navgrp-l">Checkout' + (count ? '<span class="bk-navstep">, ' + count.toLowerCase() + '</span>' : '') + '</span><div class="bk-navgrp-t">' + ck + '</div></div>';
     root.querySelector('.bk-modal').classList.toggle('ck', onCheckout());
     root.querySelector('.bk-modal').classList.remove('is-done');
     if (onCheckout()) {
@@ -604,16 +619,18 @@
   }
 
   function rBuild(grew) {
-    var html = '';
+    var folded = state.recall && state.active === 0;
+    var html = folded ? picksRow() : '';
     for (var i = 0; i < state.step; i++) {
-      if (inCheckout(i) || skipped(i)) continue;
+      if (folded || inCheckout(i) || skipped(i)) continue;
       var st = STEPS[i];
-      html += '<button type="button" class="bk-donerow" data-step="' + i + '">' +
-        '<span>' + esc(st.tab) + '</span>' + doneIcon(st.id) + '<b>' + esc(st.sum ? st.sum() : '') + '</b><em>Change</em></button>';
+      // Two packages need the room of the picture on a phone.
+      html += '<button type="button" class="bk-donerow' + (st.id === 'package' && veh().packageIds.length > 1 ? ' two' : '') + '" data-step="' + i + '">' +
+        '<span>' + esc(st.tab) + '</span>' + doneIcon(st.id) + '<b>' + esc((st.sum && st.sum()) || 'Not picked yet') + '</b><em>Change</em></button>';
     }
     var s = step();
     return html + '<section class="bk-sec' + (grew ? ' bk-sec-in' : '') + '" data-sec="' + s.id + '">' +
-      '<h3 class="bk-sec-h">' + esc(s.title) + '</h3>' + s.render() + '</section>';
+      '<h3 class="bk-sec-h">' + esc(s.id === 'size' && state.active > 0 ? 'How big is this vehicle?' : s.title) + '</h3>' + s.render() + '</section>';
   }
 
   /*
@@ -915,6 +932,8 @@
     var key = state.slot + ':' + dur;
     if (state.slotDur === dur || slotCheckFor === key) return;
     slotCheckFor = key;
+    // Not checked for this length yet: Confirm asks again if this hasn't answered.
+    state.checkedSlot = null;
     verifySlot().then(function (free) {
       if (slotCheckFor !== key) return;
       slotCheckFor = null;
@@ -987,9 +1006,14 @@
     cue.style.transform = stuck ? 'translateY(-' + pin.offsetHeight + 'px)' : '';
   }
 
+  /** When the review last opened: Confirm waits this long after it (bkNext in onClick). */
+  var reviewAt = 0, wasReview = false, CONFIRM_HOLD_MS = 800;
+  function onReview() { return onCheckout() && ckOpenId() === 'review'; }
+
   function render() {
     if (state.done) return;
     clearPromoRate();
+    if (onCheckout()) state.adding = false;
     // A checkout step is always drawn as the checkout page (a resumed draft
     // or an old quote link can land on Where or Time).
     if (onCheckout() && state.step !== LAST) state.step = LAST;
@@ -1022,7 +1046,8 @@
       sub.innerHTML = state.vehicles.map(function (v, i) {
         return i === state.active ? '' : esc(vehicleLine(v, i));
       }).filter(Boolean).join(' · ') +
-        (state.active > 0 ? ' · <button type="button" class="bk-vehback" data-vehback>Back to vehicle ' + state.active + '</button>' : '');
+        (state.active > 0 ? ' · <button type="button" class="bk-vehback" data-vehback>' +
+          (state.adding ? 'Don\u2019t add this vehicle' : 'Back to vehicle ' + state.active) + '</button>' : '');
       sub.hidden = false;
     } else if (sub) { sub.textContent = s.sub || ''; sub.hidden = !s.sub; }
     renderNav();
@@ -1043,13 +1068,18 @@
     var back = el('bkBack');
     back.hidden = state.step === 0 && !(multi && state.active > 0);
 
+    if (onReview() && !wasReview) reviewAt = Date.now();
+    wasReview = onReview();
+
     var next = el('bkNext');
-    next.hidden = s.auto || (onCheckout() && ckNextIdle());
+    // A size already picked (this visit, or before the name was in) needs
+    // no second tap on it: Continue is there.
+    next.hidden = (s.auto && !(s.id === 'size' && veh().size)) || (onCheckout() && ckNextIdle());
     next.querySelector('span').textContent =
       onCheckout() && ckOpenId() !== 'review' ? 'Continue'
         : s.id === 'pay'
         ? (isInquiry() ? 'Send request' : state.payInFull ? 'Pay and confirm' : 'Confirm booking')
-        : s.id === 'addons' ? 'Continue to checkout'
+        : s.id === 'addons' ? (state.adding ? 'Continue to review' : 'Continue to checkout')
         : 'Continue';
 
     if (state.resumed) {
@@ -1064,6 +1094,7 @@
       el('bkBody').insertBefore(note, el('bkBody').firstChild);
     }
 
+    rememberPicks();
     renderTotal();
     updatePick();
     syncPressed();
@@ -1101,7 +1132,9 @@
     clearPromoRate();
     var quote = q();
     var box = el('bkTotal');
-    if (!quote.lines.length) { box.hidden = true; return; }
+    // An extra chosen before any package (a stains or headlights page): its price
+    // alone would read as the whole job's, so no total until there's a package.
+    if (!quote.lines.length || !state.vehicles.some(function (v) { return v.packageIds.length; })) { box.hidden = true; return; }
     box.hidden = false;
     box.querySelector('.bk-total-amt').textContent = $(quote.totalCents);
     var dur = quote.serviceDurationMin;
@@ -1572,7 +1605,7 @@
   }
 
   /** On/off buttons say which they are, not just by colour (checkout review, November 10). */
-  var PRESSABLE = '.bk-acc-b,.bk-pref-day,.bk-pref-part,.bk-flex-day';
+  var PRESSABLE = '.bk-acc-b';
   function syncPressed() {
     var body = el('bkBody');
     if (!body || !body.querySelectorAll) return;
@@ -1605,7 +1638,7 @@
 
   function go(n) {
     var target = Math.max(0, Math.min(STEPS.length - 1, n));
-    if (inCheckout(target)) { target = LAST; ckPrefill(); }
+    if (inCheckout(target)) { target = LAST; state.extrasSeen = true; ckPrefill(); }
     state.step = target;
     render();
     track('booking_step', { step: STEPS[target].id });
@@ -1704,8 +1737,7 @@
       if (onCheckout()) {
         // In the Time section itself: at the foot of the form, under the
         // week grid, nobody saw it (checkout review, November 10).
-        dropSlot('Someone booked that time while you were deciding. These are the times still open.');
-        return render();
+        return slotTaken();
       }
       state.slot = null;
       state.checkedSlot = null;
@@ -1738,9 +1770,32 @@
     // picked a package from View Services and only needed the size question,
     // and past anything that does not apply to the path they are on.
     var i = state.step + 1;
-    while (i < STEPS.length - 1 && (skipped(i) || (!STEPS[i].valid() && STEPS[i].auto))) i++;
-    if (inCheckout(i)) i = LAST;
+    while (i < STEPS.length - 1 && (skipped(i) || (!STEPS[i].valid() && STEPS[i].auto) ||
+      (state.recall && state.extrasSeen && STEPS[i].id === 'addons'))) i++;
+    if (inCheckout(i)) {
+      i = LAST;
+      // A second vehicle remembered half chosen: finish it first.
+      var open2 = unfinishedVehicle();
+      if (open2 > -1) { state.active = open2; state.recall = false; i = firstOpenStep(); }
+    }
     go(i);
+  }
+
+  /** The first vehicle still missing a size, service or package, or -1. */
+  function unfinishedVehicle() {
+    var was = state.active, hit = -1;
+    for (var i = 0; i < state.vehicles.length && hit < 0; i++) {
+      state.active = i;
+      if (vSize() || vIntent() || vPackage()) hit = i;
+    }
+    state.active = was;
+    return hit;
+  }
+  /** The first question on the build page still to answer. */
+  function firstOpenStep() {
+    if (state.active > 0 ? vSize() : vStart()) return 0;
+    if (vIntent()) return 1;
+    return vPackage() ? 2 : indexOfStep('addons');
   }
 
   /** A step that does not apply at all, rather than one already answered. */
@@ -1842,6 +1897,32 @@
       }).join('') + '</div>';
   }
   function vSize() { return veh().size ? null : needs('Pick a vehicle size to continue.', '[data-size]'); }
+
+  /**
+   * The first screen inside the form: name and email, then the sizes
+   * (owner, December 21). The /book page's own size cards stay sizes only
+   * (paintSizeSteps), and a size picked there lands here until the two are
+   * filled in.
+   */
+  function rStart() {
+    // Another vehicle on this booking: they have told us who they are.
+    if (state.active > 0) return rSize();
+    var c = state.contact;
+    return '<div class="bk-row2 bk-start">' +
+      '<div class="bk-field"><label for="bkStartName">Your name</label>' +
+      '<input type="text" id="bkStartName" name="name" data-c="name" value="' + esc(c.name) + '" autocomplete="name" maxlength="80" data-focus /></div>' +
+      '<div class="bk-field"><label for="bkStartEmail">Email</label>' +
+      '<input type="email" id="bkStartEmail" name="email" data-c="email" value="' + esc(c.email) + '" inputmode="email" autocomplete="email" maxlength="120" /></div>' +
+      '</div>' +
+      // A size picked earlier in this visit is on the line above, not asked again.
+      (state.recall && state.vehicles[0].size ? '' : '<h3 class="bk-grp">How big is your vehicle?</h3>' + rSize());
+  }
+  function vStart() {
+    var then = veh().size ? '.' : ', then pick your size.';
+    if (!state.contact.name.trim()) return needs('Add your name' + then, '#bkStartName');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(state.contact.email.trim())) return needs('Add your email' + then, '#bkStartEmail');
+    return vSize();
+  }
 
   /* ================= step 2: intent ================= */
 
@@ -2045,7 +2126,7 @@
             '<b>' + esc(i.name) + '</b>' +
             '<i class="bk-cat">' + (i.category === 'interior' ? 'Interior' : 'Exterior') +
               (i.kind === 'addon' ? ' add-on' : '') + '</i>' +
-            (i.featured ? '<i class="bk-flag">Most popular</i>' : '') +
+            (i.featured || i.tag ? '<i class="bk-flag">' + (i.featured ? 'Most popular' : esc(i.tag)) + '</i>' : '') +
             '<span class="bk-pkg-tag">' + esc(i.tagline) + '</span>' +
             (i.detail ? '<span class="bk-pkg-feat">' + esc(i.detail) + '</span>' : '') +
           '</span>' +
@@ -2147,7 +2228,7 @@
           '<button type="button" class="bk-pkg" data-pkg="' + p.id + '" data-cat="' + cat + '">' +
             '<span class="bk-pkg-l">' +
               '<b>' + esc(p.name) + levelMeter(p) + '</b>' +
-              (p.featured ? '<i class="bk-flag">Most popular</i>' : '') +
+              (p.featured || p.tag ? '<i class="bk-flag">' + (p.featured ? 'Most popular' : esc(p.tag)) + '</i>' : '') +
               '<span class="bk-pkg-tag">' + esc(p.tagline) + '</span>' +
             '</span>' +
             '<span class="bk-pkg-r"><b>' + pkgPrice(p) + '</b><i>' + dur + '</i></span>' +
@@ -2367,12 +2448,10 @@
     var recIds = recs.map(function (a) { return a.id; });
     var pkg = v.packageIds.map(function (id) { return (P.findPackage(id) || {}).name; }).filter(Boolean).join(' and ');
 
-    // The second vehicle first, as one slim line: worth seeing before anyone
-    // scrolls, and quiet enough not to compete with the extras or Continue.
     // No examples here: a fixed list named pet hair on exterior jobs, and
     // wheels on packages that already include them (owner, November 12).
     // The line under "View additional options" names real ones.
-    var html = '<p class="bk-sub">Optional. Extras are for specific needs. Skip this if your car does not need them.</p>' + moreVehicles();
+    var html = '<p class="bk-sub">Optional. Extras are for specific needs. Skip this if your car does not need them.</p>' + '';
 
     // Hidden until asked for (owner, November 10: do not flood the page).
     // Open by itself once something is added, so a choice is never hidden.
@@ -2409,17 +2488,15 @@
   }
 
   /**
-   * A second vehicle, as one slim line at the top of Extras (it used to be a
-   * whole screen, then a line at the very bottom). Shows the real saving, and
-   * lists the vehicles once there is more than one.
+   * Another vehicle on this booking, at the end of the review (owner,
+   * December 21: "just before the customer confirms, so it is one cart").
+   * One plain line and a button; the vehicles, each with Remove, once there
+   * is more than one. The saving is in the price table above.
    */
   function moreVehicles() {
-    var pct = RULES.additionalVehicleDiscountBp / 100;
-    var now = q();
+    var pct = pctOf(state.separateTimes ? RULES.additionalVehicleSeparateVisitBp : RULES.additionalVehicleDiscountBp);
     if (state.vehicles.length > 1) {
       return '<div class="bk-morevehs many">' +
-        '<p class="bk-morevehs-l"><b>' + pct + '% off everything, saving ' + $(now.grossBeforeMultiCents - now.totalCents) +
-        '.</b> The discount came off your first vehicle too.</p>' +
         '<div class="bk-vehs">' + state.vehicles.map(function (v, i) {
           var names = v.packageIds.map(function (id) { return (P.findPackage(id) || {}).name; }).filter(Boolean);
           var size = v.size ? P.vehicleSize(v.size) : null;
@@ -2429,17 +2506,10 @@
             '<button type="button" class="bk-clear" data-delveh="' + i + '">Remove</button>' +
             '</div>';
         }).join('') + '</div>' +
-        '<button type="button" class="bk-addveh" id="bkAddVeh">Add another vehicle</button></div>';
+        '<button type="button" class="bk-addveh" id="bkAddVeh">Add another vehicle, ' + pct + ' off</button></div>';
     }
-    var withTwo = P.quote(
-      Object.assign({}, cart(), { vehicles: cart().vehicles.concat(cart().vehicles) }),
-      RULES
-    );
     return '<div class="bk-morevehs">' +
-      // Emmett's words, November 15 ("Take 10% off both, $50.67 on one like
-      // this" read as a saving on one vehicle; the figure is the saving on both).
-      '<p class="bk-morevehs-l"><b>Another vehicle at this address?</b> Take ' + pct + '%, which would currently save ' +
-      $(withTwo.grossBeforeMultiCents - withTwo.totalCents) + '. We only drive out once.</p>' +
+      '<p class="bk-morevehs-l"><b>Have another vehicle?</b> Add it to this visit and take ' + pct + ' off its price.</p>' +
       '<button type="button" class="bk-addveh" id="bkAddVeh">Add a vehicle</button></div>';
   }
   function vAddons() { return null; }
@@ -2450,8 +2520,7 @@
     return 'Vehicle ' + (i + 1) + ': ' + ([size && size.label].concat(names).filter(Boolean).join(', ') || 'nothing chosen yet');
   }
   /**
-   * Back from the vehicle being built to the one before it, on Extras, where
-   * "Add a vehicle" was. A vehicle that is not finished (no size, service or
+   * Back from the vehicle being built to the one before it, on Extras. A vehicle that is not finished (no size, service or
    * package, a half-chosen "both", or Help me decide) is dropped on the way:
    * only the active vehicle is checked before checkout, so keeping it would
    * book it unfinished (validation, November 16). Help me decide is a setting
@@ -2460,6 +2529,13 @@
    */
   function backToVehicle() {
     var i = state.active;
+    // "Don't add this vehicle", from the review: gone, and back to the review.
+    if (state.adding) {
+      state.vehicles.splice(i, 1);
+      state.active = 0;
+      state.browse = false;
+      return go(LAST);
+    }
     if (state.advice || vSize() || vIntent() || vPackage()) {
       state.vehicles.splice(i, 1);
       state.advice = false;
@@ -2660,6 +2736,11 @@
     if (!root) return;
     var box = root.querySelector('.bk-travel-slot');
     if (box) box.outerHTML = travelLine();
+    // Measured with the review already open: the table must say what the bar says.
+    if (onReview() && !state.advice) {
+      var table = root.querySelector('.bk-review');
+      if (table) table.innerHTML = lineTable(q());
+    }
     revealTravel();
   }
 
@@ -2779,8 +2860,6 @@
   /* ================= step 7: time ================= */
 
   function rTime() {
-    if (state.timeMode === 'ask') return rTimeAsk();
-
     /*
      * THE SAME PICKER, WHATEVER THEY KNOW ABOUT THE PACKAGE.
      *
@@ -2805,20 +2884,14 @@
         'finish earlier and you pay less. If it needs more, we will say so before the day.</p>'
       : '';
 
-    // The way out comes before any list. For most people it is the link
-    // beside "See additional times"; somebody who already said they are not
-    // sure what to book gets the fuller offer up front.
-    if (state.advice) html += timeSwitch();
-
     if (state.vehicles.length > 1) {
+      var againCents = P.mileageFeeCents(state.address.zip ? P.estimateOneWayMinutes(state.address.zip) || 0 : 0, RULES.mileage);
       html += '<label class="bk-check bk-split' + (state.separateTimes ? ' on' : '') + '">' +
         '<input type="checkbox" id="bkSplit"' + (state.separateTimes ? ' checked' : '') + ' />' +
         '<span><b>My vehicles need separate times</b>' +
-        '<i>Only if they cannot be done in one visit. It means driving out twice, so travel is charged ' +
-        'twice and you would pay ' + $(P.mileageFeeCents(
-          state.address.zip ? P.estimateOneWayMinutes(state.address.zip) || 0 : 0, RULES.mileage
-        )) + ' extra. Same day back to back is usually easier for everyone, and keeps the ' +
-        (RULES.additionalVehicleDiscountBp / 100) + '% either way.</i></span></label>';
+        '<i>Only if one visit won\u2019t work. We\u2019d drive out twice, so travel is ' +
+        (againCents ? $(againCents) + ' more' : 'charged twice') + ', and the next vehicle is ' +
+        pctOf(RULES.additionalVehicleSeparateVisitBp) + ' off instead of ' + pctOf(RULES.additionalVehicleDiscountBp) + '.</i></span></label>';
     }
 
     // No "I need it soon" box: the rush days are marked on the
@@ -2851,18 +2924,12 @@
     return html;
   }
 
-  /**
-   * The "tell us when suits" view of this step.
-   *
-   * The same picker the funnel has always fallen back to when the calendar
-   * has nothing, reached deliberately now instead of only by accident.
-   */
   /** What the offered times depend on; a change means a fresh calendar read. */
   var lastSlotsKey = '';
   var repaintAfterRender = false;
   function slotsKey() {
     var a = state.address;
-    return [holdMinutes(), a.line1, a.city, a.zip, state.covered, jobNeeds().join(','), state.separateTimes, state.advice, state.timeMode,
+    return [holdMinutes(), a.line1, a.city, a.zip, state.covered, jobNeeds().join(','), state.separateTimes, state.advice,
       JSON.stringify(travelBy)].join('|');
   }
 
@@ -2877,10 +2944,6 @@
       lastCalc = null;
       loadSlots();
     }, 900);
-  }
-
-  function rTimeAsk() {
-    return timeSwitch() + preferPicker();
   }
 
   /* ================= shareable quotes ================= */
@@ -3360,7 +3423,7 @@
       from = paintFrom = Math.max(soonest, lead);
       to = paintTo = Math.min(from + (corr ? 70 : 42) * DAY, lastBookableMs());
     } else {
-      // Our recommended times look across the next two weeks; the calendar
+      // The day picker looks across the next two weeks; the calendar
       // shows one week at a time.
       if (!state.showAll || !state.weekStart) {
         state.weekStart = weekOf(state.showAll && state.slot && state.slot > now ? state.slot : Math.max(soonest, lead));
@@ -3424,6 +3487,15 @@
    */
   var lastPaint = null;
 
+  /** The picker redrawn in place, with the keyboard left on what was tapped. */
+  function repaintPicker(focusOn) {
+    repaintSlots();
+    if (onCheckout()) { el('bkNext').hidden = ckNextIdle(); fitCkCont(false); }
+    var again = root.querySelector(focusOn);
+    if (again && again.focus) again.focus({ preventScroll: true });
+    updateCue();
+  }
+
   function repaintSlots() {
     var box = root.querySelector('#bkSlots');
     if (!box || !lastPaint) return loadSlots();
@@ -3443,9 +3515,8 @@
       if (window.console) console.error('[513] slot painting failed', err);
       // NOT "we could not load times". A customer does not care whose
       // fault it is, and a booking form that announces its own failure is a
-      // booking form people close. Ask the question we would have asked
-      // anyway, in the same words we use everywhere else.
-      box.innerHTML = inquiryPanel('Tell us when suits and we will confirm a time.');
+      // booking form people close.
+      box.innerHTML = callLine('We will find you a time.');
     }
   }
 
@@ -3495,7 +3566,7 @@
 
     if (!found.length) {
       box.innerHTML = head +
-        inquiryPanel('We do not have ' + plan.totalDays + ' clear days in a row in that range.');
+        callLine('We do not have ' + plan.totalDays + ' clear days in a row in that range.');
       return;
     }
 
@@ -3514,6 +3585,7 @@
           return 'Day ' + (i + 1) + ': ' +
             tzTime(d.startMs) + ' to ' + tzTime(d.endMs);
         }).join(' &middot; ') + '</span>' +
+        (feeText(opt.startMs) ? '<span class="bk-px fee">' + esc(priceWords(opt.startMs)) + '</span>' : '') +
         '</button>';
     });
 
@@ -3537,95 +3609,20 @@
    * unknown on that path is the PRICE, and that is what advising() says.
    *
    * So this now means exactly what its name says: no time has been agreed.
+   *
+   * No screen asks for one since December 22 (owner: one plain way on when no
+   * time works, call or text). The server still takes them from a page opened
+   * before that, so what happens after this stays.
    */
   function isInquiry() {
     return !state.slot && (state.prefer.parts.length > 0 || state.prefer.days.length > 0);
   }
 
-  /**
-   * The time-of-day choices on the inquiry path.
-   *
-   * THE SAME FOUR BANDS the slot picker offers, read from one definition, so
-   * asking for "early morning" here means the hours it means everywhere else.
-   * These used to be three hand-written options (8am to 12pm, 12pm to 4pm,
-   * 4pm to 8pm) that matched neither the bands nor the surcharge boundaries,
-   * so somebody could ask for an "afternoon" that started at noon and be
-   * offered a midday slot, or ask for an "evening" and be surprised by a
-   * premium they were never shown.
-   */
   var DAY_PARTS = P.TIME_BANDS;
 
-  /* One copy of each, because the click handler repaints this line in place
-     and the two versions must not drift apart. */
-  var PREF_OK = 'Good. Carry on and we will confirm a time with you.';
-  var PREF_ASK = 'Pick at least one day or time of day and we will come back with a time.';
-
-  /**
-   * What to do when we cannot offer a single time.
-   *
-   * The worst possible answer here is a dead end. Someone has picked a
-   * package, given an address and reached the last step: sending them away to
-   * a contact form loses most of them. So they tell us roughly when suits and
-   * carry on through the same flow, and we come back with a time.
-   *
-   * They CANNOT pay in full on this path. We would be holding money against a
-   * time nobody has agreed to, and the first thing that happens when the
-   * times do not work is a refund.
-   */
-  function inquiryPanel(why) {
-    return '<div class="bk-noslots">' +
-        '<b>' + esc(why) + '</b>' +
-        '<span>Tell us roughly when suits and we will come back with a time, ' +
-        'usually within a few hours. Nothing is charged until you have agreed to it.</span>' +
-      '</div>' + preferPicker();
-  }
-
-  /**
-   * Which days and which part of the day, on its own.
-   *
-   * Split out of inquiryPanel because the slot list needs it too. The list
-   * used to end with "if none of it works, tell us when suits below" and
-   * then nothing below, which is a dead end dressed up as an instruction.
-   */
-  function preferPicker() {
-    var days = '';
-    for (var i = 1; i <= 10; i++) {
-      var d = dayStartIn(i);
-      var key = cinciKey(d);
-      var on = state.prefer.days.indexOf(key) > -1;
-      days += '<button type="button" class="bk-pref-day' + (on ? ' on' : '') +
-        '" data-prefday="' + key + '">' +
-        '<b>' + tzDay(d, { weekday: 'short' }) + '</b>' +
-        '<span>' + tzDay(d, { month: 'short', day: 'numeric' }) + '</span>' +
-        '</button>';
-    }
-
-    var parts = DAY_PARTS.map(function (w) {
-      var on = state.prefer.parts.indexOf(w.id) > -1;
-      return '<button type="button" class="bk-pref-part' + (on ? ' on' : '') +
-        (w.premium ? ' premium' : '') +
-        '" data-prefpart="' + esc(w.id) + '">' +
-        '<b>' + esc(w.label) + '</b><span>' + esc(w.range) + '</span>' +
-        // The surcharge is named on the band they are asking for, not sprung
-        // on them when we come back with a time.
-        // "Usually": the fee comes from each detailer's hours (fee standard B),
-        // and some evening starts are standard price (final validation,
-        // November 11: Kris's 6 to 7:30pm interior starts).
-        (w.premium ? '<em>usually +' + RULES.surcharge.timeOfDayBp / 100 + '% ' + (w.fromMin < 12 * 60 ? 'early start fee' : 'late start fee') + '</em>' : '') +
-        '</button>';
-    }).join('');
-
-    return '<div class="bk-pref">' +
-        '<h4>Which days could work?</h4>' +
-        '<div class="bk-pref-days">' + days + '</div>' +
-        '<h4>What time could we start?</h4>' +
-        '<div class="bk-pref-parts">' + parts + '</div>' +
-        (isInquiry()
-          ? '<p class="bk-pref-ok">' + PREF_OK + '</p>'
-          : '<p class="bk-pref-hint">' + PREF_ASK + '</p>') +
-      '</div>' +
-      '<p class="bk-pref-call">Rather just talk to us? Text or call ' +
-        '<a href="sms:+15132792915">(513) 279-2915</a>.</p>';
+  /** The one way on when no time works (owner, December 22). */
+  function callLine(lead) {
+    return '<p class="bk-dp-call">' + lead + ' <a href="tel:+15132792915">Call</a> or <a href="sms:+15132792915">text</a> us at (513) 279-2915.</p>';
   }
 
   function paintSlotsInner(box, team, from, to, dur, errMsg, forecast) {
@@ -3722,7 +3719,7 @@
       busy: able.reduce(function (all, m) { return all.concat(m.win.busy || []); }, []),
       preferred: able.length > 1 ? new Set(free[0].starts) : null,
       // Each detailer's free starts and BEST times, in priority order, for
-      // "Our recommended times" (recommendBestDays).
+      // the day picker (P.pickerDays) and the week's stars.
       members: able.map(function (m, i) {
         return { id: m.d.id, starts: free[i].starts, best: m.win.best && m.win.best.length ? m.win.best : null, busy: m.win.busy || [], fees: m.win.fees || null };
       }),
@@ -3746,21 +3743,16 @@
         // times at all, only the request form (cleanup review, November 11).
         state.slot = null;
         state.checkedSlot = null;
-        state.whenNote = 'The time in your quote has been booked since. Pick another below.';
-        var whenSec = root && root.querySelector('[data-sec="when"]');
-        if (whenSec && !whenSec.querySelector('.bk-secnote')) {
-          var h3 = whenSec.querySelector('.bk-sec-h');
-          if (h3) h3.insertAdjacentHTML('afterend', '<p class="bk-err bk-secnote" role="alert">' + esc(state.whenNote) + '</p>');
-        }
+        sayWhen('The time in your quote has been booked since. Pick another below.');
       }
     }
 
     if (errMsg && window.console) console.warn('[513] calendar:', errMsg);
     if (state.showAll) paintWeek(box, lastCalc, dur);
-    else paintRecs(box, lastCalc, dur);
+    else paintPicker(box, lastCalc, dur);
   }
 
-  /* ---- the time step: our recommended times, then the whole week ---- */
+  /* ---- the time step: a day and a part of it, then the whole week ---- */
 
   var CHEV_L = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>';
   var CHEV_R = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>';
@@ -3832,10 +3824,7 @@
 
   /** Both surcharges for a start, as basis points, judged on the start itself. */
   function surchargeBp(ms) {
-    return P.computeSurcharge(
-      { startMinutesLocal: P.localMinutesOfDay(ms), priorityBooking: needsPriority(ms), timeOfDayWaived: timeFeeWaived(ms), blockFeeBp: blockFee(ms) },
-      RULES.surcharge
-    ).appliedBp;
+    return P.computeSurcharge(feeCtx(ms), RULES.surcharge).appliedBp;
   }
 
   /** An early or late fee applies to this start, for whoever would take it. */
@@ -3852,12 +3841,33 @@
     return c ? P.computeSurcharge(c, RULES.surcharge).timeOfDayBp : null;
   }
 
+  /** Help me decide has no price yet for the weekend fee to be worked out on, so it is named on its own. */
+  function adviceWeekend(ms) {
+    return state.advice && Boolean(RULES.surcharge.weekendCents) && feeCtx(ms).weekend && !timeFeeApplies(ms);
+  }
+
   /** "+$36", or "+20%" on the Help me decide path, where nothing is priced yet. */
   function feeText(ms) {
-    var bp = surchargeBp(ms);
-    if (!bp) return '';
-    var d = deltaFor(ms);
+    var bp = surchargeBp(ms), d = feeOn(ms).cents;
+    if (adviceWeekend(ms)) return '+' + (bp ? bp / 100 + '% and ' : '') + $(RULES.surcharge.weekendCents);
+    if (!bp && !d) return '';
     return '+' + (d > 0 ? $(d) : bp / 100 + '%');
+  }
+
+  /**
+   * What a whole day costs on top, for its button: nothing while any of its
+   * starts is at standard price, else the least of them ("from" when others
+   * that day cost more).
+   */
+  function dayFee(starts) {
+    var least = null, more = false;
+    for (var i = 0; i < starts.length; i++) {
+      if (!feeText(starts[i])) return '';
+      var fee = { text: feeText(starts[i]), by: feeOn(starts[i]).cents || surchargeBp(starts[i]) };
+      if (least && fee.by !== least.by) more = true;
+      if (!least || fee.by < least.by) least = fee;
+    }
+    return least ? (more ? 'from ' : '') + least.text : '';
   }
 
   /** "rush fee", "early start fee", "rush and late start fee". */
@@ -3866,25 +3876,26 @@
     if (needsPriority(ms)) parts.push('rush');
     // Named by noon, the same rule as the receipt line (quote.ts
     // surchargeLabel), so the picker and the receipt always agree.
-    if (timeFeeApplies(ms)) parts.push(localMin(ms) < 12 * 60 ? 'early start' : 'late start');
+    if (feeOn(ms).weekend || adviceWeekend(ms)) parts.push('weekend');
+    else if (timeFeeApplies(ms)) parts.push(localMin(ms) < 12 * 60 ? 'early start' : 'late start');
     return parts.join(' and ') + ' fee';
   }
 
   /**
    * One place that sets the chosen time, and who will do it.
    *
-   * `via` says how it was picked (recommended, calendar, summary chip). It
+   * `via` says how it was picked (part, next, calendar, summary chip). It
    * goes to analytics with the fee and the notice, so the recommendation
    * rules can be tuned on what people actually choose (does nothing until
    * analytics is switched on and accepted).
    */
-  function selectSlot(ms, via, extra) {
+  function selectSlot(ms, via) {
     if (state.slot !== ms) state.checkedSlot = null;
     state.slot = ms;
     state.slotDur = holdMinutes();
     state.whenNote = '';
-    // A real time replaces a flexible-day request.
-    if (state.prefer.flex) state.prefer = { parts: [], days: [] };
+    state.day = P.localDayStart(ms, TZ);
+    state.part = via === 'part' || via === 'next';
     state.detailer = (lastCalc && lastCalc.who && lastCalc.who.get(ms)) || 'owner';
     // The rush fee follows the time, so there is no box to tick for it.
     if (!hasCorrection()) state.priority = needsPriority(ms);
@@ -3903,8 +3914,6 @@
         start_hour: Math.floor(localMin(ms) / 60),
         start_min: localMin(ms) % 60,
         detailer: state.detailer,
-        rank: extra && extra.rank || 0,
-        reason: extra && extra.reason || '',
         rules: P.TIME_RECOMMENDATION_RULES.version
       });
     }
@@ -3945,10 +3954,10 @@
   }
 
   /**
-   * One line under "Our recommended times" when the weather removed days
+   * One line above the days when the weather removed some
    * (owner, November 11: with only two cold-weather exterior days, both in
    * the rush window, "In 3 days" and "Weekend" could not appear, and the
-   * reason sat at the foot of the page). The full note stays below.
+   * reason sat at the foot of the page). The full note is on the week.
    */
   function weatherLine(calc) {
     var keys = Object.keys(calc.weatherReasons || {});
@@ -3980,20 +3989,7 @@
       : '';
   }
 
-  /**
-   * Why each day is offered, in the customer's words (reasons in week.ts).
-   * The first day past the rush window says how far away it is, not what it
-   * costs (owner, November 10: "3 days away", not a price).
-   */
-  function pickWhy(pk) {
-    if (pk.reason === 'soonest') return 'Soonest';
-    if (pk.reason === 'weekend') return 'Weekend';
-    if (pk.reason === 'afterRushWeekend') return 'This weekend';
-    if (pk.reason === 'afterRush') return pk.daysAway === 1 ? 'Tomorrow' : 'In ' + pk.daysAway + ' days';
-    return 'Also open';
-  }
-
-  /** "2026-11-13" for the Cincinnati day of a time, in the key format preferPicker uses. */
+  /** "2026-11-13" for the Cincinnati day of a time, as year-month-day. */
   function cinciKey(ms) {
     var p = tzDay(ms, { year: 'numeric', month: 'numeric', day: 'numeric' }).split('/');
     return p[2] + '-' + Number(p[0]) + '-' + Number(p[1]);
@@ -4020,7 +4016,7 @@
       if (!m.best) {
         // No BEST events: their day suggestions, as recommendBestDays uses
         // for them. Dropping them made the steer and the stars disagree with
-        // the recommended times (engine check, November 10).
+        // the picks of the day (engine check, November 10).
         var byDay = {};
         m.starts.forEach(function (ms) { (byDay[cinciKey(ms)] = byDay[cinciKey(ms)] || []).push(ms); });
         Object.keys(byDay).forEach(function (k) {
@@ -4031,7 +4027,18 @@
       var free = new Set(m.starts);
       m.best.forEach(function (ms) { if (free.has(ms)) add(ms); });
     });
-    return out.sort(function (a, b) { return a - b; });
+    return out.filter(forLead(calc)).sort(function (a, b) { return a - b; });
+  }
+
+  /**
+   * On a day the first detailer has an opening, only theirs are suggested
+   * (owner, December 22: the first choice is Kris).
+   */
+  function forLead(calc) {
+    var lead = calc && calc.members && calc.members[0];
+    var starts = lead ? lead.starts : [], days = {};
+    starts.forEach(function (ms) { days[cinciKey(ms)] = true; });
+    return function (ms) { return !days[cinciKey(ms)] || starts.indexOf(ms) > -1; };
   }
 
   /** The day's starred starts, exactly as the recommendations choose them. */
@@ -4044,265 +4051,101 @@
     return P.daySuggestions({
       starts: startsOnDay(ms), busy: lastCalc ? lastCalc.busy : [], travelGapMin: lastCalc ? lastCalc.buffer : 30,
       isPremium: timeFeeApplies, timeZone: TZ
-    });
+    }).filter(forLead(lastCalc));
+  }
+
+  /** A line under "Pick your time", put there now or replacing the one that is. */
+  function sayWhen(text) {
+    state.whenNote = text;
+    var sec = root && root.querySelector('[data-sec="when"]');
+    if (!sec) return;
+    var note = sec.querySelector('.bk-secnote');
+    if (note) { note.textContent = text; return; }
+    var h3 = sec.querySelector('.bk-sec-h');
+    if (h3) h3.insertAdjacentHTML('afterend', '<p class="bk-err bk-secnote" role="alert">' + esc(text) + '</p>');
   }
 
   /**
-   * OUR RECOMMENDED TIMES (owner, November 10, option C): a few one-tap
-   * picks, each on its own day and labelled with why it is offered, so a
-   * jump from a rush Tuesday to Friday explains itself ("Soonest", then
-   * "First at the standard price"). The day is the headline. "More times on
-   * Friday" opens that day's other starts, and "Flexible on the time?" sends
-   * a request for a day, the way "Tell us when does" always has.
-   *
-   * The rules live in TIME_RECOMMENDATION_RULES (week.ts): which reasons, how
-   * many, at most one with a fee, a version for analytics, and a score hook.
-   * Picks past `shown` appear only when the screen has room for them.
+   * Someone else booked the chosen time first: the calendar is read again,
+   * and takeNext() puts the next opening in its place (owner, December 22:
+   * offer the next one rather than fail). They still confirm it themselves.
    */
-  function paintRecs(box, calc, dur) {
-    var R = P.TIME_RECOMMENDATION_RULES;
-    var picks = P.recommendBestDays({
-      members: calc.members || [], travelGapMin: calc.buffer, timeZone: TZ, nowMs: Date.now(),
-      isRush: needsPriority, isPremium: timeFeeApplies
-    });
+  function slotTaken() {
+    var lost = state.slot;
+    dropSlot('Someone just booked that time. Finding the next opening.');
+    state.lost = lost;
+    // A fresh calendar read, so the taken time is not offered again.
+    lastSlotsKey = '';
+    render();
+  }
+  function takeNext(ms) {
+    state.lost = null;
+    if (ms) selectSlot(ms, 'next');
+    sayWhen(ms ? 'Someone just booked that time, so we picked the next opening for you. Check it still works.'
+      : 'Someone just booked that time. Pick another one below.');
+  }
 
-    var html = unconfiguredNote(calc) + '<div class="bk-recs">' +
-      '<h4 class="bk-recs-h">Our recommended times</h4>';
-    if (!picks.length) {
-      html += '<p class="bk-wk-none">Nothing open in the next two weeks for this detail. ' +
-        'See additional times for later dates, or tell us when suits.</p>';
+  /**
+   * A DAY, THEN MORNING, AFTERNOON OR EVENING (owner, December 22). No clock
+   * times: a part stands for one real start, the earliest in it without an
+   * early or late fee, or the earliest with one when they all have it. Whose
+   * days show, and which parts are gray, is P.pickerDays (dayParts.ts): the
+   * first-priority detailer's only. Everything else is behind "See more
+   * times", kept small on purpose so the first choice is the easy one.
+   */
+  function paintPicker(box, calc, dur) {
+    var days = P.pickerDays({ members: calc.members, extra: surchargeBp }).days;
+    if (state.lost) takeNext(P.nextOpening(days, state.lost));
+    // A time kept from a draft or a quote link opens its own day.
+    if (!state.day && state.slot) state.day = P.localDayStart(state.slot, TZ);
+    var open = days.filter(function (d) { return d.dayStart === state.day; })[0];
+
+    var html = unconfiguredNote(calc) + weatherLine(calc);
+    if (!days.length) {
+      html += '<p class="bk-wk-none">Nothing open in the next two weeks for this detail.</p>';
     } else {
-      // "Pick a time" is said once, by the section's own intro (improvement B).
-      html += '<p class="bk-recs-sub">' +
-        (windowMin() ? 'We arrive within its first ' + spanWords(windowMin()) : 'We arrive at that time') +
-        (dur ? ', and the detail takes about ' + esc(fmtDur(dur)) : '') + '.</p>' + weatherLine(calc);
+      html += '<h4 class="bk-dp-q">Pick a day</h4><div class="bk-dp-days">' + days.map(function (d) {
+        var fee = dayFee(P.DAY_PARTS.map(function (part) { return d.parts[part.id]; }).filter(Boolean));
+        return '<button type="button" class="bk-dp-b' + (d === open ? ' on' : '') + '" data-pday="' + d.dayStart + '" aria-pressed="' + (d === open) +
+          '" aria-label="' + esc(tzDay(d.dayStart, { weekday: 'long', month: 'long', day: 'numeric' }) + (fee ? ', ' + fee : '')) + '">' +
+          '<b>' + esc(tzDay(d.dayStart, { weekday: 'short' })) + '</b><span>' + esc(tzDay(d.dayStart, { month: 'short', day: 'numeric' })) + '</span>' +
+          (fee ? '<em>' + esc(fee) + '</em>' : '') + '</button>';
+      }).join('') + '</div>';
     }
-    picks.forEach(function (pk, i) {
-      var ms = pk.ms;
-      var fee = feeText(ms);
-      var attrs = ' data-rank="' + (i + 1) + '" data-reason="' + pk.reason + '"';
-      // Quiet (owner, November 10: the rush fee up front read as marketing):
-      // a fee is one plain line, and the standard price says nothing.
-      var tags = (fee ? '<span class="bk-pick-note fee">' + esc(fee + ' ' + feeWhy(ms)) + '</span>' : '') +
-        (shortNotice(ms) ? '<span class="bk-pick-note">Short notice: confirmed once a detailer accepts</span>' : '') +
-        (coatingMoves(ms, dur) ? '<span class="bk-pick-note">The coating moves to a warmer day</span>' : '');
-      html += '<div class="bk-pickday' + (i >= R.shown ? ' extra' : '') + '" data-pickday="' + pk.dayStart + '">' +
-        '<div class="bk-pick-card' + (state.slot && sameMinute(state.slot, ms) ? ' on' : '') + '">' +
-          '<button type="button" class="bk-pick-go" data-slot="' + ms + '" data-go="1" data-via="recommended"' + attrs + '>' +
-            '<span class="bk-pick-why">' + esc(pickWhy(pk)) + '</span>' +
-            '<span class="bk-pick-line"><b>' + esc(tzDay(ms, { weekday: 'long', month: 'short', day: 'numeric' })) + '</b>' +
-            '<span>' + esc(spanLabel(ms, dur)) + '</span></span>' +
-            '<span class="bk-rec-go">' + CHEV_R + '</span>' +
-          '</button>' +
-          '<div class="bk-pick-foot">' + tags +
-            '<button type="button" class="bk-pick-more" data-more="' + ms + '" data-moretimes="' + pk.more.join(',') + '"' + attrs + ' aria-expanded="false">' +
-              'More times on ' + esc(tzDay(ms, { weekday: 'long' })) + '</button>' +
-          '</div>' +
-        '</div>' +
-        '<div class="bk-recday-opts"><div class="bk-recday-in bk-more-in"></div></div>' +
-      '</div>';
-    });
-    html += flexCard(calc) + weatherNote(calc) +
-      // Pinned to the bottom of the window (owner, November 10): the ways on
-      // are always on screen, and the picks above it end cut off when there
-      // is more, so the "More below" cue still has something to point at.
-      '<div class="bk-recs-foot bk-pinbar">' +
-        '<button type="button" class="bk-recs-all" id="bkShowAll">See additional times</button>' +
-        '<button type="button" class="bk-askwhen-link" id="bkAskMode2"><span class="bk-long">None of these work? Tell us when does</span><span class="bk-short">Tell us when suits</span></button>' +
-      '</div></div>';
-    box.innerHTML = html;
-    fitPicks(box);
+    if (open) {
+      html += '<h4 class="bk-dp-q">What part of the day?</h4><div class="bk-dp-parts">' + P.DAY_PARTS.map(function (part) {
+        var ms = open.parts[part.id];
+        if (!ms) return '<button type="button" class="bk-dp-b" disabled><b>' + part.label + '</b><span>Not open</span></button>';
+        var on = Boolean(state.slot) && P.localDayStart(state.slot, TZ) === open.dayStart && P.partOf(state.slot) === part.id;
+        var fee = feeText(ms);
+        return '<button type="button" class="bk-dp-b' + (on ? ' on' : '') + '" data-slot="' + ms + '" data-via="part" aria-pressed="' + on + '">' +
+          '<b>' + part.label + '</b><span>' + part.hours + '</span>' +
+          (fee ? '<em>' + esc(fee + ' ' + feeWhy(ms)) + '</em>' : '') + '</button>';
+      }).join('') + '</div>';
+    }
+    if (state.slot) html += pickedCard(state.slot, dur);
+    box.innerHTML = html + '<p class="bk-dp-more"><button type="button" class="linklike" id="bkShowAll">See more times</button></p>' +
+      (days.length ? '' : callLine('Need it sooner?'));
+    // The next opening may have just been picked (takeNext): Continue is ready.
+    if (onCheckout()) { el('bkNext').hidden = ckNextIdle(); ckGoState(false); }
     updateCue();
     renderNav();
     renderTotal();
     updatePick();
-    trackRecsShown(box);
   }
 
-  /**
-   * More picks when the screen has room (owner, November 10): an extra pick
-   * stays while the card itself ends inside the first screen. "Everything
-   * fits" never happened (the flexible card and the links fill the rest), so
-   * those may now start below the fold, cut off, which is the cue to scroll.
-   * The pinned bar and a peek of the next card come off the room first.
-   */
-  function fitPicks(box) {
-    var sc = el('bkScroll');
-    if (!sc) return;
-    // On the checkout the times sit mid-page, so "room on the first screen"
-    // does not apply: the usual three.
-    if (onCheckout()) {
-      box.querySelectorAll('.bk-pickday.extra').forEach(function (d) { d.hidden = true; });
-      return;
-    }
-    var top = sc.getBoundingClientRect().top;
-    var pin = box.querySelector('.bk-pinbar');
-    // The pinned bar covers the foot of the window, and the next card should
-    // still show its top above it (PEEK), so the screen ends cut off.
-    var PEEK = 44;
-    var limit = sc.clientHeight - (pin ? pin.offsetHeight : 0) - PEEK;
-    var full = false;
-    box.querySelectorAll('.bk-pickday.extra').forEach(function (d) {
-      if (!full && d.getBoundingClientRect().bottom - top > limit) full = true;
-      d.hidden = full;
-    });
-  }
-
-  /**
-   * What was offered, once per distinct set, so the rules can be judged on
-   * which picks get booked (time_pick carries the same rank and reason).
-   * Compact: "soonest:20:0:13" is reason, fee %, days ahead, start hour.
-   */
-  var lastRecsShown = '';
-  function trackRecsShown(box) {
-    var shown = [].slice.call(box.querySelectorAll('.bk-pickday:not([hidden]) .bk-pick-go')).map(function (b) {
-      var ms = Number(b.dataset.slot);
-      return b.dataset.reason + ':' + surchargeBp(ms) / 100 + ':' + Math.round((ms - Date.now()) / DAY) + ':' + Math.floor(localMin(ms) / 60);
-    }).join('|');
-    if (!shown || shown === lastRecsShown) return;
-    lastRecsShown = shown;
-    track('time_recs_shown', {
-      rules: P.TIME_RECOMMENDATION_RULES.version,
-      count: shown.split('|').length,
-      picks: shown,
-      flexible: Boolean(box.querySelector('[data-flexwrap]'))
-    });
-  }
-
-  /** Open one panel under a pick (or the flexible card), closing the others. */
-  function togglePanel(wrap, btn) {
-    var open = !wrap.classList.contains('open');
-    root.querySelectorAll('.bk-pickday.open').forEach(function (d) {
-      d.classList.remove('open');
-      var b = d.querySelector('[aria-expanded]');
-      if (b) b.setAttribute('aria-expanded', 'false');
-      d.querySelectorAll('.bk-recday-in button, .bk-recday-in select').forEach(function (x) { x.tabIndex = -1; });
-    });
-    if (!open) return false;
-    wrap.classList.add('open');
-    btn.setAttribute('aria-expanded', 'true');
-    var opts = wrap.querySelectorAll('.bk-recday-in button, .bk-recday-in select');
-    opts.forEach(function (x) { x.tabIndex = 0; });
-    // Focus lands on a suggested time, not on whatever is first (often an
-    // early start with a fee), so the ring does not look like a choice.
-    var first = wrap.querySelector('.bk-recday-in .sug') || wrap.querySelector('.bk-recday-in button') || opts[0];
-    if (first) setTimeout(function () { first.focus({ preventScroll: true }); }, 0);
-    return true;
-  }
-
-  /** "More times on Friday": that day's starts, one per hour, one tap each. */
-  function openMoreTimes(btn) {
-    var wrap = btn.closest('.bk-pickday');
-    var inner = wrap.querySelector('.bk-more-in');
-    if (!inner.innerHTML) {
-      var dur = holdMinutes();
-      var lead = Number(btn.dataset.more);
-      var best = String(btn.dataset.moretimes || '').split(',').map(Number).filter(Boolean);
-      var chip = function (ms) {
-        var fee = feeText(ms);
-        return '<button type="button" class="bk-more-t" data-slot="' + ms +
-          '" data-go="1" data-via="recommended_more" data-rank="' + btn.dataset.rank + '" data-reason="' + btn.dataset.reason + '" tabindex="-1">' +
-          '<b>' + esc(spanLabel(ms, dur)) + '</b>' +
-          (fee ? '<span><em class="fee">' + esc(fee + ' ' + feeWhy(ms)) + '</em></span>' : '') + '</button>';
-      };
-      // Only the other best times that day (owner, November 10: never every
-      // half hour), then any other start through one quiet dropdown.
-      var others = startsOnDay(lead).filter(function (ms) {
-        return !sameMinute(ms, lead) && !best.some(function (b2) { return sameMinute(ms, b2); });
-      });
-      // Early and late fee starts fold into one item each (improvement C,
-      // Emmett's wording, November 12): a Saturday listed 26 starts.
-      // Early is a fee start before the day's first standard start, late one
-      // after its last; a fee start in between (a midday fee block) stays in
-      // the list with its fee. A day with no standard start splits at noon.
-      var std = startsOnDay(lead).filter(function (ms) { return !timeFeeApplies(ms); });
-      var firstStd = std.length ? Math.min.apply(null, std) : null, lastStd = std.length ? Math.max.apply(null, std) : null;
-      var group = function (ms) {
-        if (!timeFeeApplies(ms)) return 'std';
-        if (firstStd === null) return localMin(ms) < 12 * 60 ? 'early' : 'late';
-        return ms < firstStd ? 'early' : ms > lastStd ? 'late' : 'std';
-      };
-      var ids = function (g) { return others.filter(function (ms) { return group(ms) === g; }).join(','); };
-      inner.innerHTML = best.map(chip).join('') +
-        (others.length
-          ? '<label class="bk-more-other"><span>Need a different start?</span>' +
-            '<select data-otherstart data-rank="' + btn.dataset.rank + '" data-reason="' + btn.dataset.reason + '"' +
-            ' data-std="' + ids('std') + '" data-early="' + ids('early') + '" data-late="' + ids('late') + '" tabindex="-1">' +
-            otherStartOptions(ids('std'), ids('early'), ids('late'), '') + '</select></label>'
-          : '');
-    }
-    if (togglePanel(wrap, btn)) {
-      track('time_more_open', { rank: Number(btn.dataset.rank), reason: btn.dataset.reason, rules: P.TIME_RECOMMENDATION_RULES.version });
-    }
-  }
-
-  /**
-   * The options of "Need a different start?". Standard view: "Earlier times
-   * (+$X fee) ›", the standard starts, "Later times (+$X fee) ›". Choosing
-   * one of those refills the list with that group alone, headed by a way
-   * back. $X is the group's own fee from feeText(), never written in; when
-   * the starts in a group differ, the smallest is said with "from".
-   */
-  function otherStartOptions(std, early, late, mode) {
-    var dur = holdMinutes();
-    var list = function (csv) { return csv ? csv.split(',').map(Number) : []; };
-    var opt = function (ms) {
-      var fee = feeText(ms);
-      return '<option value="' + ms + '">' + esc(spanLabel(ms, dur) + (fee ? ' (' + fee + ')' : '')) + '</option>';
-    };
-    var folder = function (csv, name, value) {
-      var ms = list(csv);
-      if (!ms.length) return '';
-      // By the percentage: on Help me decide every dollar amount is 0.
-      var bps = ms.map(surchargeBp);
-      var low = ms[bps.indexOf(Math.min.apply(null, bps))];
-      var same = bps.every(function (b) { return b === bps[0]; });
-      return '<option value="' + value + '">' + esc(name + ' (' + (same ? '' : 'from ') + feeText(low) + ' fee)') + '  \u203a</option>';
-    };
-    if (mode === 'early' || mode === 'late') {
-      return '<option value="">' + (mode === 'early' ? 'Choose an earlier time' : 'Choose a later time') + '</option>' +
-        '<option value="std">\u2039  Back to standard times</option>' +
-        list(mode === 'early' ? early : late).map(opt).join('');
-    }
-    return '<option value="">Choose a time</option>' + folder(early, 'Earlier times', 'early') +
-      list(std).map(opt).join('') + folder(late, 'Later times', 'late');
-  }
-
-  /**
-   * "Flexible on the time?" (owner, November 10, no discount): pick a day and
-   * we text the start time by the evening before. It is the same request as
-   * "Tell us when does" (state.prefer, isInquiry), for that one day at any
-   * time, so it is priced, sent and confirmed the way requests always are.
-   * Only days with a standard-price start, so nothing on it carries a fee.
-   */
-  function flexCard(calc) {
-    var seen = {};
-    var days = [];
-    calc.slots.slice().sort(function (x, y) { return x - y; }).forEach(function (ms) {
-      var k = cinciKey(ms);
-      if (seen[k] || surchargeBp(ms) > 0) return;
-      seen[k] = true;
-      days.push(ms);
-    });
-    days = days.slice(0, 7);
-    if (!days.length) return '';
-    // The day already chosen shows as chosen, with the panel open, when Time
-    // is opened again (checkout review, November 10).
-    var chosen = state.prefer.flex && state.prefer.days[0];
-    var isOpen = Boolean(chosen) && days.some(function (ms) { return cinciKey(ms) === chosen; });
-    return '<div class="bk-pickday bk-flex' + (isOpen ? ' open' : '') + '" data-flexwrap>' +
-      '<div class="bk-flex-card">' +
-        '<div class="bk-flex-t"><b>Flexible on the time?</b>' +
-        '<span>Pick a day and we text you the start time by the evening before. Nothing is charged until you agree to it.</span></div>' +
-        '<button type="button" class="bk-flex-b" id="bkFlexOpen" aria-expanded="' + isOpen + '">Choose a day</button>' +
-      '</div>' +
-      '<div class="bk-recday-opts"><div class="bk-recday-in bk-flex-in">' +
-        days.map(function (ms) {
-          var on = isOpen && cinciKey(ms) === chosen;
-          return '<button type="button" class="bk-flex-day' + (on ? ' on' : '') + '" data-flexday="' + ms + '" tabindex="' + (isOpen ? 0 : -1) + '">' +
-            '<b>' + esc(tzDay(ms, { weekday: 'short' })) + '</b><span>' + esc(tzDay(ms, { month: 'short', day: 'numeric' })) + '</span></button>';
-        }).join('') +
-      '</div></div></div>';
+  /** The picked start in full: the day, when we arrive, and the whole price with any fee in it. */
+  function pickedCard(ms, dur) {
+    var quote = q(), fee = feeText(ms);
+    return '<div class="bk-dp-sum" role="status">' +
+      '<b>' + esc(tzDay(ms, { weekday: 'long', month: 'long', day: 'numeric' })) + '</b>' +
+      '<span>' + esc((windowMin() ? 'We arrive between ' + arrivalWindow(ms).replace(' to ', ' and ') : 'We arrive at ' + arrivalWindow(ms)) +
+        (dur ? '. About ' + fmtDur(dur) + ' of detailing.' : '.')) + '</span>' +
+      '<span>' + (state.advice ? 'Priced once we agree on a package with you.'
+        : '<strong>' + $(quote.totalCents) + '</strong> in total' + (quote.travelIsEstimate ? ', before travel' : '') +
+          (fee ? ', with the ' + esc(fee.slice(1) + ' ' + feeWhy(ms)) + ' in it' : '') + '.') + '</span>' +
+      (shortNotice(ms) ? '<span>This is short notice, so it is a request until a detailer accepts it.</span>' : '') +
+      coatingNote(ms, dur) + '</div>';
   }
 
   /** The time step's index, for "Change" in the bottom bar. */
@@ -4325,7 +4168,8 @@
    * a suggestion, or when the time they picked is already one.
    */
   function steerFor(ms) {
-    if (state.steerUsed || !ms) return null;
+    // A part of the day was the whole question: no clock time to improve on.
+    if (state.steerUsed || state.part || !ms) return null;
     if (timeFeeApplies(ms)) return null;
     var sug = suggestionsOnDay(ms);
     if (!sug.length || sug.some(function (s) { return sameMinute(s, ms); })) return null;
@@ -4348,7 +4192,9 @@
   function updatePick() {
     var ms = state.slot;
     var ti = timeStepIndex();
-    if (state.done || !ms || isInquiry() || state.timeMode === 'ask' || state.step < ti) return setPick('');
+    if (state.done || !ms || isInquiry() || state.step < ti) return setPick('');
+    // The day picker says it in full, just above the bar.
+    if (!state.showAll && onCheckout() && ckOpenId() === 'when') return setPick('');
     // On the checkout the folded Time row already shows the time with its
     // Change, so the bottom bar only carries a suggestion, if there is one
     // (checkout review, November 10: the time was on screen four times).
@@ -4381,6 +4227,14 @@
   }
 
 
+  /** The next opening after a taken clock time: later that day, else earlier that day, else whatever comes next. */
+  function nextOnWeek(slots, lost) {
+    var day = P.localDayStart(lost, TZ);
+    var same = slots.filter(function (ms) { return P.localDayStart(ms, TZ) === day; });
+    return same.filter(function (ms) { return ms > lost; })[0] || same[same.length - 1] ||
+      slots.filter(function (ms) { return ms > lost; })[0] || slots[0] || null;
+  }
+
   function paintWeek(box, calc, dur) {
     var now = Date.now();
     var ws = state.weekStart;
@@ -4397,6 +4251,8 @@
       // The fee from the calendar of whoever takes it, not the clock.
       isPremium: timeFeeApplies
     });
+
+    if (state.lost) takeNext(nextOnWeek(calc.slots, state.lost));
 
     // Landing on an empty week shows the next one with something in it,
     // until the customer starts moving weeks themselves.
@@ -4416,7 +4272,7 @@
     paintedNarrow = narrow;
 
     var html = '<div class="bk-wk' + (narrow ? ' narrow' : '') + '">' + unconfiguredNote(calc) +
-      '<button type="button" class="bk-wk-more bk-wk-recs" id="bkShowRecs">' + CHEV_L + 'Back to recommended times</button>';
+      '<button type="button" class="bk-wk-more bk-wk-recs" id="bkShowRecs">' + CHEV_L + 'Back to the short list</button>';
 
     // The time zone under the dates it applies to (was a paragraph under the
     // grid, November 10).
@@ -4436,8 +4292,8 @@
       '<span><i class="bk-wk-key sug">' + STAR + '</i>Suggested</span>' +
       (narrow ? '' : '<span><i class="bk-wk-key no"></i>Not available</span>') +
       '<button type="button" class="bk-wk-feeq" id="bkFeeWhy" aria-expanded="false" aria-controls="bkFeeRules">When is there a fee?</button>' +
-      '<p class="bk-wk-rules" id="bkFeeRules" hidden>Some times cost a little more: ' + rushWords() +
-        '. When a time costs more, it says so in gold.</p>' +
+      '<p class="bk-wk-rules" id="bkFeeRules" hidden>' + feeRules() +
+        ' When a time costs more, it says so in gold.</p>' +
       '</div>' + weatherNote(calc);
 
     if (!week.openCount) {
@@ -4464,11 +4320,10 @@
     var sel = pickDay(week);
     html += dayStrip(week, sel) + (narrow ? dayList(week.days[sel], dur) : dayTimeline(week.days[sel], week.rows, dur));
 
-    // Go to a date, and the way out, in one bar pinned to the bottom of the
-    // window, like the one under our recommended times.
+    // Go to a date, in a bar pinned to the bottom of the window.
     html += '<div class="bk-wk-gobar bk-pinbar"><label class="bk-wk-go"><span class="bk-long">Go to a date</span><span class="bk-short">Go to</span> ' +
       '<input type="date" data-weekjump min="' + dateInputValue(now) + '" max="' + dateInputValue(lastBookableMs()) + '" /></label>' +
-      '<button type="button" class="bk-askwhen-link" id="bkAskMode2"><span class="bk-long">None of these work? Tell us when does</span><span class="bk-short">Tell us when suits</span></button>' + '</div>';
+      '</div>' + callLine('Nothing here works?');
 
     box.innerHTML = html + '</div>';
     if (narrow) pinWeek();
@@ -4573,17 +4428,18 @@
     var html = '<div class="bk-wk-strip" role="tablist" aria-labelledby="bkWkTitle">';
     week.days.forEach(function (day, i) {
       var starts = dayStarts(day);
-      var std = starts.some(function (s) { return !surchargeBp(s.ms); });
+      var fee = dayFee(starts.map(function (s) { return s.ms; }));
+      var std = !fee;
       // Against what a free day could offer this job (owner, November 11).
       var fill = Math.max(12, Math.round(P.dayOpenShare(day, holdMinutes(), hasExterior()) * 100));
       var name = tzDay(day.dayStart + DAY / 2, { weekday: 'long', month: 'long', day: 'numeric' });
       html += '<button type="button" class="bk-wk-day' + (i === sel ? ' on' : '') + (day.past ? ' past' : '') +
         '" role="tab" aria-selected="' + (i === sel) + '" data-wkday="' + i + '" aria-label="' +
-        esc(name + ', ' + (starts.length ? starts.length + (starts.length === 1 ? ' time' : ' times') + ' open' : 'nothing open')) + '">' +
+        esc(name + ', ' + (starts.length ? starts.length + (starts.length === 1 ? ' time' : ' times') + ' open' : 'nothing open') + (fee ? ', ' + fee : '')) + '">' +
         '<b>' + tzDay(day.dayStart + DAY / 2, { weekday: 'short' }) + '</b><span>' + day.d + '</span>' +
         '<i class="bk-wk-bar' + (starts.length ? '' : ' no') + '" aria-hidden="true">' +
           (starts.length ? '<i class="' + (std ? 'ok' : 'fee') + '" style="width:' + fill + '%"></i>' : '') + '</i>' +
-        (day.rush ? '<em>Rush</em>' : '') +
+        (day.rush ? '<em>Rush</em>' : fee ? '<em>' + esc(fee.replace('from ', '')) + '</em>' : '') +
         '</button>';
     });
     return html + '</div>';
@@ -5040,55 +4896,6 @@
     return p[2] + '-' + p[0] + '-' + p[1];
   }
 
-  /**
-   * "Help me choose a time", at the top of the time step, for everybody.
-   *
-   * The calendar is the right default: a real time beats a conversation
-   * about times for almost everyone. But a list of days is the wrong shape
-   * of question for some people, and until now the only way out of it was a
-   * collapsed line at the foot of a list that could be twenty days long.
-   * Somebody who cannot see a time that works does not scroll to the bottom
-   * looking for an escape hatch, they close the tab.
-   *
-   * Nothing chosen here is a booking. It is the time they would LIKE, and
-   * the copy says so in both directions, because a request that the reader
-   * believes is confirmed is the single worst outcome on this screen.
-   */
-  function timeSwitch() {
-    if (state.timeMode === 'ask') {
-      return '<div class="bk-timeswitch on">' +
-        '<div class="bk-timeswitch-t">' +
-          '<b>Tell us when could work</b>' +
-          '<span>Pick the days and the part of the day that suit you. ' +
-          '<strong>This is not a booking</strong>: it is the time you would like, and we come back ' +
-          'to agree one with you, usually within a few hours.</span>' +
-        '</div>' +
-        (state.slot
-          ? '<p class="bk-timeswitch-warn">You have <b>' +
-            esc(longWhen(state.slot)) +
-            '</b> picked. Choosing a day below swaps that confirmed time for a request.</p>'
-          : '') +
-        '<button type="button" class="bk-timeswitch-b" id="bkSlotMode">Show me real times instead</button>' +
-        '</div>';
-    }
-
-    // More suggestive for somebody who has already told us they are not sure.
-    // They said they cannot choose a package; not being able to choose an
-    // hour either is the likeliest next thing.
-    var advice = state.advice;
-    return '<div class="bk-timeswitch' + (advice ? ' nudge' : '') + '">' +
-      '<div class="bk-timeswitch-t">' +
-        '<b>' + (advice ? 'Not sure when, either?' : 'Would you rather we found a time?') + '</b>' +
-        '<span>' + (advice
-          ? 'You can tell us the days that could work instead of picking an hour from the calendar, ' +
-            'and we will come back with a time that fits.'
-          : 'Tell us roughly when suits and we will come back with a time, usually within a few hours. ' +
-            'Nothing is charged either way.') + '</span>' +
-      '</div>' +
-      '<button type="button" class="bk-timeswitch-b" id="bkAskMode">Help me choose a time</button>' +
-      '</div>';
-  }
-
   /** A finish time from minutes past midnight, rolling past midnight safely. */
   function endLabel(minutesOfDay) {
     var h = Math.floor(minutesOfDay / 60) % 24;
@@ -5131,29 +4938,37 @@
     return rushVal;
   }
 
-  /** "early or late starts, and times in the next 2 days", or without the rush when it is off. */
-  function rushWords() {
-    var n = rushWin().minLeadDays;
-    return 'early or late starts' + (n === 1 ? ', and times today' : n > 1 ? ', and times in the next ' + n + ' days' : '');
+  /**
+   * When a time costs more, in one or two plain sentences. The rush is left
+   * out when it is off, and the weekend fee for paint correction, which only
+   * starts on weekends and never pays it.
+   */
+  function feeRules() {
+    var n = rushWin().minLeadDays, wk = hasCorrection() ? 0 : RULES.surcharge.weekendCents;
+    var list = ['early or late starts'];
+    if (wk) list.push('any start from Friday to Sunday (' + $(wk) + ')');
+    if (n > 0) list.push(n === 1 ? 'times today' : 'times in the next ' + n + ' days');
+    return 'Some times cost a little more: ' +
+      (list.length > 2 ? list.slice(0, -1).join(', ') + ', and ' + list[list.length - 1] : list.join(' and ')) + '.' +
+      (wk ? ' An early or late start on a weekend pays the larger of those two fees, never both.' : '');
   }
 
   /**
-   * What a given start costs on top, in money.
+   * What a given start costs on top, in money, and whether the Friday to
+   * Sunday fee is the part being charged (it never stacks with early or late).
    *
    * Both surcharges, judged on the slot itself rather than on the state of a
    * checkbox, so the figure beside a time is the figure that time is charged
    * at. They are capped together, so a 7am slot tomorrow is +30%, not +40%.
    */
-  function deltaFor(ms) {
-    return Math.round((q().serviceSubtotalCents * surchargeBp(ms)) / 10000);
+  function feeOn(ms) {
+    return P.surchargeCharge(q().serviceSubtotalCents, feeCtx(ms), RULES.surcharge);
   }
 
   function vTime() {
     if (state.slot) return null;
     if (isInquiry()) return null;
-    return state.timeMode === 'ask'
-      ? needs('Pick at least one day or time of day that could work.', '[data-prefday],[data-prefpart]')
-      : needs('Pick a time, or tell us when suits.', '[data-slot],[data-prefday],[data-prefpart]');
+    return needs('Pick a day, then a part of the day.', '[data-pday],[data-slot]');
   }
 
   /* ================= step 8: contact ================= */
@@ -5606,13 +5421,8 @@
     // the same story. One has a time on the calendar; the other is waiting
     // for us to offer one.
     if (state.advice && state.slot) {
-      out.push('<li><b>Your time is held.</b> ' +
-        (calendar ? 'It came off our live calendar as you picked it, so it is yours.' : 'We will confirm it shortly.') +
-        ' We are holding ' + Math.round(P.ADVICE_HOLD_MIN / 60) + ' hours for it.</li>');
-      out.push('<li><b>We work out the package with you.</b> Either beforehand, from what you have told ' +
-        'us, or on the day when we can see the vehicle. You hear the price before we start.</li>');
-      out.push('<li><b>You decide, and you can still say no.</b> If nothing we suggest is worth it to ' +
-        'you, we leave and there is nothing to pay.</li>');
+      // The message above says the rest (Elijah, December 22: no more than that).
+      if (!calendar || shortNotice(state.slot)) out.push('<li><b>We confirm the time with you</b>, as fast as we can.</li>');
     } else if (state.advice) {
       out.push('<li><b>We come back with a recommendation.</b> Usually within a few hours: the package ' +
         'we would suggest, what it costs, and a time from the days you picked.</li>');
@@ -5625,7 +5435,7 @@
       out.push('<li><b>We come back with a time.</b> Usually within a few hours, ' +
         (email ? 'by email' : 'by text or email, whichever you said') +
         '. Nothing is booked and nothing is charged until you say yes to it.</li>');
-      out.push('<li><b>Say yes and it is yours.</b> That is the point the time is held and these terms start.</li>');
+      out.push('<li><b>Once you confirm</b>, your time is held for you and the booking is yours.</li>');
     } else if (state.slot && shortNotice(state.slot)) {
       // Short notice is a request until a detailer accepts it (owner,
       // November 10), and the screen and the email say so too (session
@@ -5635,7 +5445,7 @@
     } else if (calendar) {
       // The calendar is live, so the slot really was taken when they picked
       // it. Saying somebody will confirm it by hand would be wrong.
-      out.push('<li><b>Your time is booked.</b> It came off our live calendar as you picked it, so it is yours.' +
+      out.push('<li><b>Your time is booked and confirmed.</b> We\'re looking forward to seeing you.' +
         (email ? ' A confirmation is in your inbox now.' : '') + '</li>');
       // Inside a day, the calendar is still right but nobody may have read a
       // phone between this booking and the van needing to leave. Saying so is
@@ -5654,8 +5464,7 @@
       ? '<li><b>A call before we set off</b>, if anything changes. You said no to texts, so we email or call.</li>'
       : texts
         ? '<li><b>A reminder before the day</b>, and a text when we are on the way.</li>'
-        : '<li><b>A text before we set off</b>, with an ETA. We send that one by hand, so if you need to ' +
-          'move anything, replying to it reaches a person.</li>');
+        : '<li><b>We\u2019ll text you when we\u2019re on the way.</b> Just reply if you need anything.</li>');
 
     if (state.advice && state.slot) {
       out.push('<li><b>Pay when it is done</b>, by ' + IN_PERSON + ', for whatever we agreed to do. ' +
@@ -5800,16 +5609,16 @@
 
     if (state.advice) {
       html += '<div class="bk-asknote">' +
-        '<b>' + (state.slot ? 'Your time is held. The package is the open question.' : 'This is a request for a recommendation') + '</b>' +
+        '<b>' + (state.slot
+          // Nothing is on the calendar until they confirm, so it isn't "held" yet here.
+          ? (shortNotice(state.slot) ? 'Confirm below to ask for this time' : 'Confirm below and your time is held')
+          : 'This is a request for a recommendation') + '</b>' +
         '<span>' +
         (state.slot
-          ? 'We are holding ' + Math.round(P.ADVICE_HOLD_MIN / 60) + ' hours on ' +
-            esc(longWhen(state.slot)) +
-            '. Before we start we will look at the vehicle with you, recommend the package, and tell you ' +
-            'what it costs. You can say no to it and we will do less, or nothing at all, at no charge. '
+          ? esc(longWhen(state.slot)) + '. ' + esc(adviceWords(quote))
           : esc(preferenceSummary()) + ' We will read what you have told us, come back with the package we ' +
-            'would suggest and what it costs, and you decide from there. ') +
-        '<strong>Nothing is charged today.</strong>' +
+            'would suggest and what it costs, and you decide from there. ' +
+            '<strong>Nothing is charged today.</strong>') +
         '</span></div>';
     } else if (ask) {
       html += '<div class="bk-asknote">' +
@@ -5861,8 +5670,10 @@
     if (state.advice) {
       html += '<div class="bk-accbox">' +
         '<h4>Tell us about the vehicle</h4>' +
-        '<p class="bk-hint">This is what the recommendation is based on, so the more you say the closer ' +
-        'the quote will be. Photos help too, and you can text those to us afterwards.</p>' +
+        '<p class="bk-hint">' + (state.slot
+          ? 'This helps us get ready for your inspection. Photos help too, and you can text those to us afterwards.'
+          : 'This is what the recommendation is based on, so the more you say the closer ' +
+            'the quote will be. Photos help too, and you can text those to us afterwards.') + '</p>' +
         '<div class="bk-field"><label for="bkNotes">What condition is it in, and what bothers you most?</label>' +
         '<textarea id="bkNotes" data-note="general" rows="4" maxlength="500" ' +
         'placeholder="e.g. two dogs, the carpets are the worst of it, and it has not been washed since spring">' +
@@ -5899,27 +5710,28 @@
       html += '<div class="bk-cardbox">' +
         '<h4>Nothing to pay today</h4>' +
         '<p class="bk-hint">' +
-          (state.advice
+          (state.advice && state.slot
+            ? 'If you go forward, you pay once the detail is finished.'
+            : state.advice
             ? 'There is nothing to pay for a recommendation. When we come back with a package and a ' +
               'price, you decide whether to book it.'
             // Whether anybody confirms this by hand depends on the calendar.
             // With it live, the time was taken when they picked it, and
             // promising a confirmation nobody is going to send leaves them
             // waiting on an email that is never coming.
-            : 'You pay once the detail is finished. Nothing is taken beforehand. ' +
+            // Elijah's words, December 21: simpler is better.
+            : 'You pay once the detail is finished. ' +
               (state.slot && !isInquiry() && shortNotice(state.slot)
                 // Owner, November 10: an hour's notice is fine, as long as
                 // nobody thinks a short-notice time is settled before we say so.
-                ? 'This is short notice, so it is a request until a detailer accepts it. ' +
-                  'We reply as fast as we can, and nothing is charged either way.'
+                ? 'This is short notice, so we need to check first. We\u2019ll get back to you as fast as we can.'
                 : P.isLive('liveCalendar') && state.slot && !isInquiry()
-                ? 'Send it and the time is yours.'
+                ? 'You\u2019re good to go.'
                 : isInquiry()
                 // A request is not a booking (validation, November 11).
                 ? (state.prefer.flex ? 'Send your request and we will confirm the day, usually within a few hours.'
                   : 'Send your request and we will come back with a time, usually within a few hours.')
-                : 'Send your booking and we will confirm it, usually within a few hours.') +
-              ' After you book, a few quick questions help us get ready.') +
+                : 'Send your booking and we will confirm it, usually within a few hours.')) +
         '</p></div>';
     } else {
       html += '<div class="bk-cardbox">' +
@@ -6003,6 +5815,10 @@
     // card box, which isn't drawn while cards are off, while the server asks
     // for its token on every booking once TURNSTILE_SECRET_KEY is set.
     if (CFG.turnstileSiteKey) html += '<div id="bkTurnstile" class="bk-turnstile"></div>';
+
+    // Last thing before Confirm (owner, December 21): one booking, one total,
+    // and nobody confirms before they have seen it.
+    if (!state.advice && state.payState !== 'paid') html += moreVehicles();
 
     html += '<div class="bk-msg" id="bkMsg" role="status" aria-live="polite"></div>';
 
@@ -6438,7 +6254,7 @@
     var c = cart();
     c.promoCode = null;
     c.payInFull = false;
-    return P.quote(c, Object.assign({}, RULES, { additionalVehicleDiscountBp: 0, comboDiscountCents: 0, payInFullDiscountBp: 0 }));
+    return P.quote(c, Object.assign({}, RULES, { additionalVehicleDiscountBp: 0, additionalVehicleSeparateVisitBp: 0, comboDiscountCents: 0, payInFullDiscountBp: 0 }));
   }
 
   /** What every discount is worth, with its note (web/lib/pricing/savings.ts). */
@@ -6530,13 +6346,13 @@
 
   function onClick(e) {
     var t = e.target.closest(
-      '[data-size],[data-intent],[data-pkg],[data-addon],[data-clear],[data-slot],' +
+      '[data-recall],[data-size],[data-intent],[data-pkg],[data-addon],[data-clear],[data-slot],' +
       '[data-pay],[data-delveh],[data-vehback],[data-browsepick],[data-max],[data-sort],[data-pkgfirst],' +
       '[data-kind],[data-paymethod],[data-corr],[data-coating],[data-garage],[data-step],' +
-      '[data-prefday],[data-prefpart],[data-interest],[data-interest-only],[data-wkday],[data-more],[data-steer],[data-flexday],[data-wkfold],[data-ckcont],[data-cksec],[data-access],[data-extrarm],' +
+      '[data-pday],[data-interest],[data-interest-only],[data-wkday],[data-steer],[data-wkfold],[data-ckcont],[data-cksec],[data-access],[data-extrarm],' +
       '#bkWkPrev,#bkWkNext,#bkWkNext2,#bkWkToday,#bkWkBack,#bkShowAll,#bkShowRecs,#bkFeeWhy,' +
       '#bkAddVeh,#bkNext,#bkBack,#bkClose,#bkScrim,#bkBrowse,#bkBrowseBack,' +
-      '#bkAskMode,#bkAskMode2,#bkSlotMode,#bkFlexOpen,#bkPickChange,#bkShowExtras,' +
+      '#bkPickChange,#bkShowExtras,' +
       '#bkLeaveStay,#bkLeaveKeep,#bkLeaveAsk,#bkLeaveDrop,#bkFresh,' +
       '#bkDoneClose,#bkDoneAsk,#bkDoneCopy,#bkDoneAgain,#bkPrepSend,[data-media],' +
       '#bkPromoApply,#bkPromoClear,' +
@@ -6631,7 +6447,12 @@
       return go(v.size ? 3 : 0);
     }
 
-    if (t.dataset.size) { v.size = t.dataset.size; return advance(); }
+    if (t.dataset.recall !== undefined) return changePicks();
+    if (t.dataset.size) {
+      v.size = t.dataset.size;
+      if (step().id === 'size') el('bkNext').hidden = false;
+      return advance();
+    }
     if (t.dataset.intent) {
       if (t.dataset.intent === 'advice') {
         if (state.vehicles.length > 1) return;
@@ -6723,28 +6544,23 @@
       track('time_change', { step: step().id });
       return ckOpenSection('when');
     }
-    if (t.dataset.more) return openMoreTimes(t);
-    if (t.id === 'bkFlexOpen') {
-      if (togglePanel(t.closest('.bk-pickday'), t)) track('time_flex_open', { rules: P.TIME_RECOMMENDATION_RULES.version });
-      return;
-    }
-    if (t.dataset.flexday) {
-      var flexMs = Number(t.dataset.flexday);
-      state.slot = null;
-      state.checkedSlot = null;
-      state.prefer = { parts: [], days: [cinciKey(flexMs)], flex: true };
-      track('time_flex_pick', { days_ahead: Math.round((flexMs - Date.now()) / DAY), rules: P.TIME_RECOMMENDATION_RULES.version });
-      return timeChosen();
+    if (t.dataset.pday) {
+      state.day = Number(t.dataset.pday);
+      // Another day is another time: the old one is not carried along unseen.
+      if (state.slot && P.localDayStart(state.slot, TZ) !== state.day) { state.slot = null; state.checkedSlot = null; }
+      state.whenNote = '';
+      return repaintPicker('[data-pday="' + state.day + '"]');
     }
     if (t.dataset.slot) {
       if (tlPicking) return;
-      selectSlot(Number(t.dataset.slot), t.dataset.via || 'calendar',
-        t.dataset.rank ? { rank: Number(t.dataset.rank), reason: t.dataset.reason } : null);
+      selectSlot(Number(t.dataset.slot), t.dataset.via || 'calendar');
       renderTotal();
-      // Every time on the time step is one tap (owner, November 10): our
-      // recommended times, the chips in the bottom bar, and a start picked on
-      // the week (its hover block already showed the whole detail, start to
-      // finish). The time is chosen and checked, and the next step opens.
+      // A part of the day: its arrival window and full price show under it,
+      // and Continue moves on once they have been read (owner, December 22).
+      if (t.dataset.via === 'part') return repaintPicker('[data-slot="' + t.dataset.slot + '"]');
+      // Every clock time is one tap (owner, November 10): the chips in the
+      // bottom bar, and a start picked on the week (its hover block already
+      // showed the whole detail, start to finish). The time is chosen and checked, and the next step opens.
       // Coming back shows it as the block and in the bottom bar.
       // The day timeline is the exception (owner, November 12): a tap on a
       // row only selects it, so its card can be read and times compared (a
@@ -6769,7 +6585,7 @@
         setTimeout(function () { tlPicking = false; timeChosen(); }, reducedMotion() ? 0 : 450);
         return;
       }
-      if (t.dataset.go || t.closest('.bk-wk')) return timeChosen();
+      if (t.closest('.bk-wk')) return timeChosen();
       // The multi-day list: mark the choice in place.
       root.querySelectorAll('[data-slot]').forEach(function (b) {
         b.classList.toggle('on', b === t);
@@ -6838,32 +6654,6 @@
       toggle(state.interest, t.dataset.interest);
       return render();
     }
-    if (t.dataset.prefday !== undefined || t.dataset.prefpart !== undefined) {
-      var isDay = t.dataset.prefday !== undefined;
-      toggle(isDay ? state.prefer.days : state.prefer.parts,
-             isDay ? t.dataset.prefday : t.dataset.prefpart);
-      // Chosen by hand, so no longer the one flexible day.
-      state.prefer.flex = false;
-      // A preference and a fixed slot are different answers to one question.
-      state.slot = null;
-
-      // In place. These sit at the foot of a long list of days, inside a
-      // panel that a render() would have closed on the way to throwing the
-      // reader back to the top of it.
-      t.classList.toggle('on');
-      root.querySelectorAll('[data-slot]').forEach(function (b) { b.classList.remove('on'); });
-      root.querySelectorAll('.bk-pref-hint,.bk-pref-ok').forEach(function (p) {
-        var ok = isInquiry();
-        p.className = ok ? 'bk-pref-ok' : 'bk-pref-hint';
-        p.textContent = ok ? PREF_OK : PREF_ASK;
-      });
-      // Continue shows only for a time or a request, and this updates in
-      // place, so show or hide it here (final validation, November 11:
-      // "Carry on" with nothing to carry on with).
-      if (onCheckout()) { el('bkNext').hidden = ckNextIdle(); fitCkCont(false); }
-      renderTotal();
-      return;
-    }
     if (t.dataset.ckcont) return ckAdvance(t.dataset.ckcont);
     if (t.dataset.cksec) return ckOpenSection(t.dataset.cksec);
     if (t.dataset.wkfold) {
@@ -6883,37 +6673,31 @@
       track('extras_open', {});
       return render();
     }
-    if (t.id === 'bkAskMode' || t.id === 'bkAskMode2') {
-      state.timeMode = 'ask';
-      return render();
-    }
-    if (t.id === 'bkSlotMode') {
-      state.timeMode = 'slots';
-      // Their preferences stay recorded. If they pick a real time the slot
-      // wins, because isInquiry() reads the slot first, and if they do not
-      // then the request is still complete.
-      return render();
-    }
-
     if (t.dataset.pay) { state.payInFull = t.dataset.pay === 'now'; return render(); }
 
     if (t.id === 'bkAddVeh') {
       // The vehicle being left has to be finished: only the active one is
       // checked before checkout (validation pass, November 16).
+      // Confirm already pressed: the booking on its way must be the one on screen.
+      if (state.sending || el('bkNext').disabled) return;
       var unfinished = firstProblem();
       if (unfinished) { showProblem(unfinished); return; }
       state.browse = false;
+      state.adding = true;
+      state.recall = state.extrasSeen = false;
       state.vehicles.push(newVehicle());
       state.active = state.vehicles.length - 1;
       return go(0);
     }
     if (t.dataset.vehback !== undefined) return backToVehicle();
     if (t.dataset.delveh) {
+      if (state.sending || el('bkNext').disabled) return;
       var gone = Number(t.dataset.delveh);
       state.vehicles.splice(gone, 1);
       // The vehicles after the removed one move up one place, the active one included.
       if (gone < state.active) state.active--;
       state.active = Math.min(state.active, state.vehicles.length - 1);
+      if (state.vehicles.length < 2) state.separateTimes = false;
       return render();
     }
 
@@ -6923,7 +6707,12 @@
       if (inCheckout(want) ? reachNow >= LOC_I : want <= reachNow) return go(want);
       return;
     }
-    if (t.id === 'bkNext') return advance();
+    if (t.id === 'bkNext') {
+      // The bar's button has just turned from Continue into Confirm under
+      // their thumb: a double tap must not book (owner, December 21).
+      if (onReview() && Date.now() - reviewAt < CONFIRM_HOLD_MS) return;
+      return advance();
+    }
     if (t.id === 'bkBack') return goBack();
     if (t.id === 'bkClose' || t.id === 'bkScrim') return requestClose();
     if (t.id === 'bkLeaveStay') { state.leaving = false; return renderLeave(); }
@@ -6960,12 +6749,14 @@
       state.address = keep.address;
       state.contact = keep.contact;
       state.access = keep.access;
+      // They have booked: no "you didn't finish" email for this one.
+      state.hasBooked = true;
       state.step = 0;
       return render();
     }
     // Cancelling is a clear no: no follow-up for this booking.
-    if (t.id === 'bkLeaveDrop') { clearDraft(); state.noFollowUp = true; return close(); }
-    if (t.id === 'bkFresh') { clearDraft(); reset(); return render(); }
+    if (t.id === 'bkLeaveDrop') { clearDraft(); state.noFollowUp = true; forgetCaptured(); forgetPicks(); close(); reset(); return paintSizeSteps(); }
+    if (t.id === 'bkFresh') { clearDraft(); forgetPicks(); reset(); return render(); }
   }
 
   /** Drop add-ons whose requirement no longer holds after a package change. */
@@ -7067,25 +6858,6 @@
       state.wkEarly = state.wkLate = false;
       state.weekStart = weekOf(jumped + DAY / 2);
       return loadSlots();
-    }
-    if (t.dataset.otherstart !== undefined) {
-      if (!t.value) return;
-      if (t.value === 'early' || t.value === 'late' || t.value === 'std') {
-        var from = t.dataset.mode || '', to = t.value;
-        t.innerHTML = otherStartOptions(t.dataset.std, t.dataset.early, t.dataset.late, to);
-        t.dataset.mode = to === 'std' ? '' : to;
-        // Back from a group rests on that group's own item, not on "Choose a
-        // time": arrow keys on a closed list fire input, and resting on the
-        // first line sent the next arrow straight back into the group, so a
-        // keyboard user bounced between the two lists (validation, November 16).
-        t.value = to === 'std' ? from : '';
-        t.focus();
-        // Open it again where the browser allows; otherwise it waits, focused, for one more tap.
-        try { if (t.showPicker) t.showPicker(); } catch (err) { /* needs a fresh tap */ }
-        return;
-      }
-      selectSlot(Number(t.value), 'recommended_other', { rank: Number(t.dataset.rank), reason: t.dataset.reason });
-      return timeChosen();
     }
     if (t.dataset.heard !== undefined) {
       state.heard = t.value;
@@ -7345,6 +7117,9 @@
             var ok = Boolean(r.ok && j);
             return {
               taken: false,
+              // The server gives the job to the first detailer who is free
+              // (Kris), whoever the form had: the record here follows it.
+              detailer: ok && typeof j.detailer === 'string' ? j.detailer : null,
               // Someone has it: Elijah's email went out, the calendar has it,
               // or an earlier try saved it.
               saved: ok && Boolean(j.duplicate || j.owner || (j.calendar && j.calendar.ok)),
@@ -7370,16 +7145,16 @@
     turnstileReady().then(sendConfirmation).then(function (res) {
       // A Turnstile token is good once: a retry or a second Confirm needs a new one.
       spendTurnstile();
-      if (!res.taken) return sendRecord(quote, msg, res);
+      if (!res.taken) {
+        if (res.detailer) state.detailer = res.detailer;
+        return sendRecord(quote, msg, res);
+      }
       // The server found the time booked by someone else since it was checked:
       // nothing was written or sent. Back to Time, with the times still open.
       state.sending = false;
       el('bkNext').disabled = false;
       track('time_taken_at_confirm', {});
-      // A fresh calendar read, so the taken time is not offered again.
-      lastSlotsKey = '';
-      dropSlot('Someone booked that time while you were deciding. These are the times still open.');
-      render();
+      slotTaken();
     });
   }
 
@@ -7549,6 +7324,11 @@
     }).join('') + '</dl>';
   }
 
+  /** The Help me decide message: what happens on the day, and what saying no costs. */
+  function adviceWords(quote) {
+    return P.adviceNext({ measured: state.travel.source === 'routes', travelCents: quote.travelCents });
+  }
+
   /** " before travel" while the drive is unmeasured, ", travel included" once it is in the total. */
   function travelWord(quote) {
     return quote.travelIsEstimate ? ' before travel' : quote.travelCents > 0 ? ', travel included' : '';
@@ -7557,6 +7337,8 @@
   function done(quote) {
     state.done = true;
     clearDraft();
+    forgetPicks();
+    forgetCaptured();
     track(isInquiry() ? 'booking_request' : 'booking_complete', {
       value: Math.round(quote.totalCents) / 100,
       currency: 'USD',
@@ -7606,15 +7388,13 @@
             '. We confirm the day, usually within a few hours, and let you know the start time by the evening before.'
           : 'We have your request and the times that suit you. 513 Auto Clean will come back with a time to confirm.')
         : state.advice
-          ? 'Your time is held' + (state.slot ? ' for <b>' +
-              longWhen(state.slot) +
-              '</b>' : '') + '. There is no total yet, because we have not recommended anything yet. ' +
-            'We will do that with you before we start, and nothing is charged until you have agreed to it.'
+          ? (shortNotice(state.slot) || state.unconfirmed
+              ? 'We got your request for <b>' + longWhen(state.slot) + '</b>. It\u2019s not confirmed yet. We\u2019ll let you know as fast as we can. '
+              : 'Your time is held for <b>' + longWhen(state.slot) + '</b>. ') + esc(adviceWords(quote))
           : shortNotice(state.slot)
-          ? 'We have your short-notice request for <b>' +
+          ? 'We got your request for <b>' +
               longWhen(state.slot) +
-              '</b>. It is not confirmed until we reply, which depends on whether a detailer can take it. ' +
-              'We will be in touch as fast as we can. Your total is <b>' + $(quote.totalCents) + '</b>' + travelWord(quote) + '.'
+              '</b>. It\u2019s not confirmed yet. We\u2019ll let you know as fast as we can. Your total is <b>' + $(quote.totalCents) + '</b>' + travelWord(quote) + '.'
           : state.unconfirmed
           // The calendar could not be confirmed (validation cycle 1, November
           // 16): the title says "Request sent", so the body says request too.
@@ -7756,8 +7536,8 @@
   var DRAFT_FIELDS = [
     'step', 'vehicles', 'active', 'address', 'noGoodLocation', 'covered', 'locationNote',
     'priority', 'slot', 'detailer', 'contact', 'consent', 'interest',
-    'prefer', 'promoCode', 'notes', 'separateTimes', 'payInFull', 'access', 'heard',
-    'advice', 'timeMode'
+    'promoCode', 'notes', 'separateTimes', 'payInFull', 'access', 'heard',
+    'advice', 'part'
   ];
 
   /**
@@ -7806,6 +7586,7 @@
     if (!building && !kept[0].packageIds.length) state.step = 0;
   }
 
+  var draftAt = 0;
   function saveDraft() {
     try {
       var keep = {};
@@ -7826,6 +7607,7 @@
       var d = JSON.parse(raw);
       if (!d || d.v !== 1 || !d.state) return null;
       if (Date.now() - (d.at || 0) > DRAFT_DAYS * 86400000) { clearDraft(); return null; }
+      draftAt = d.at || 0;
       return d.state;
     } catch (e) {
       return null;
@@ -7834,6 +7616,90 @@
 
   function clearDraft() {
     try { localStorage.removeItem(DRAFT_KEY); } catch (e) { /* nothing to do */ }
+  }
+
+  /* ---------------- what they picked, on any page, this visit ---------------- */
+
+  /**
+   * Everything tapped is remembered (owner, December 22): size, service,
+   * package, extras, a second vehicle and a copied promo code, from any page,
+   * so booking opens with them set and never asks again.
+   *
+   * sessionStorage: it lasts until the tab closes and never leaves the
+   * browser. Only these fields, never a name, contact detail, address or the
+   * free-text vehicle description (privacy.html says so).
+   */
+  var PICKS_KEY = 'ac-picks', PICK_FIELDS = ['size', 'intent', 'packageIds', 'addons', 'correctionTier', 'coatingTerm', 'noGarage'];
+  // In memory too, for private windows. `picksFrom` is the /book address
+  // whose choice is already in here, so a reload does not undo a change.
+  var _picks = null, picksFrom = '';
+  function savedPicks() {
+    try { return JSON.parse(sessionStorage.getItem(PICKS_KEY)) || _picks; } catch (e) { return _picks; }
+  }
+  function forgetPicks() {
+    _picks = null;
+    try { sessionStorage.removeItem(PICKS_KEY); } catch (e) { /* nothing to do */ }
+  }
+  function rememberPicks() {
+    if (state.done) return;
+    var any = state.advice || state.promoCode || state.interest.length ||
+      state.vehicles.some(function (v) { return v.size || v.intent || v.packageIds.length; });
+    if (!any) return;
+    _picks = {
+      at: Date.now(), from: picksFrom, advice: state.advice, extrasSeen: state.extrasSeen,
+      promoCode: state.promoCode || '', interest: state.interest,
+      vehicles: state.vehicles.map(function (v) {
+        var keep = {};
+        PICK_FIELDS.forEach(function (k) { keep[k] = v[k]; });
+        return keep;
+      })
+    };
+    // A copy, so later taps never change what was remembered behind its back.
+    _picks = JSON.parse(JSON.stringify(_picks));
+    try { sessionStorage.setItem(PICKS_KEY, JSON.stringify(_picks)); } catch (e) { /* memory has it */ }
+  }
+  /** Puts this visit's picks into the form. False when there are none. */
+  function recallPicks() {
+    var p = savedPicks();
+    if (!p || !Array.isArray(p.vehicles) || !p.vehicles.length) return false;
+    var vs = p.vehicles.map(function (raw) {
+      var v = newVehicle();
+      PICK_FIELDS.forEach(function (k) { if (raw && raw[k] !== undefined) v[k] = raw[k]; });
+      if (!Array.isArray(v.packageIds) || !Array.isArray(v.addons)) return newVehicle();
+      cleanImportedVehicle(v);
+      return v;
+    });
+    state.vehicles = vs;
+    state.active = 0;
+    state.advice = Boolean(p.advice) && vs.length < 2;
+    state.promoCode = p.promoCode || '';
+    state.interest = Array.isArray(p.interest) ? p.interest.slice() : [];
+    state.extrasSeen = Boolean(p.extrasSeen);
+    state.recall = Boolean(picksLine());
+    picksFrom = p.from || '';
+    return true;
+  }
+  /** "Medium, Full Interior, Pet Hair Removal": all of it on one line. */
+  function picksLine() {
+    var line = state.vehicles.map(function (v) {
+      var z = v.size ? P.vehicleSize(v.size) : null;
+      var names = v.packageIds.map(function (id) { return (P.findPackage(id) || {}).name; }).filter(Boolean).join(' + ');
+      var side = v.intent === 'both' ? 'Inside and out' : v.intent ? v.intent.charAt(0).toUpperCase() + v.intent.slice(1) : '';
+      var one = v.addons.length === 1 ? (P.findAddon(v.addons[0].addonId) || {}).name : v.addons.length ? v.addons.length + ' extras' : '';
+      return [z && z.label, names || side, one].filter(Boolean).join(', ');
+    }).filter(Boolean);
+    if (state.advice) line.push('Help me decide');
+    if (line.length && state.promoCode && P.findPromo(state.promoCode).promo) line.push('Code ' + state.promoCode);
+    return line.join(' · ');
+  }
+  function picksRow() {
+    return '<button type="button" class="bk-donerow bk-recall" data-recall><span>You picked</span><b>' + esc(picksLine()) + '</b><em>Change</em></button>';
+  }
+  /** Change: the answers unfold, each with its own Change, at the last one given. */
+  function changePicks() {
+    state.recall = false;
+    var v = veh();
+    go(state.advice ? lastBuildStep() : v.packageIds.length ? (vPackage() ? 2 : indexOfStep('addons')) : v.intent && v.size ? 2 : 0);
   }
 
   /**
@@ -7845,6 +7711,8 @@
    */
   function worthKeeping() {
     if (state.done || state.sending) return false;
+    // Opened and closed with only what this visit already remembers.
+    if (state.recall && state.step === 0 && !state.contact.name && !state.contact.email) return false;
     var v = state.vehicles[0];
     return Boolean(
       (v && (v.size || v.packageIds.length || v.addons.length)) ||
@@ -7911,15 +7779,8 @@
     else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
   }
 
-  function open() {
-    if (!host) return;
-    reset();
-    // A new booking gets a new key. Kept, a second booking in the same visit
-    // carried the first one's key: JobsSync counted it as a duplicate, and the
-    // retry check would have dropped it (final review, November 13).
-    _key = null;
-    track('booking_open');
-
+  /** A fresh form's answers: a kept booking, and what was picked this visit. */
+  function restore() {
     // Pick up exactly where they left off, including the step they were on,
     // because that is what they asked for when they kept it.
     var draft = loadDraft();
@@ -7929,6 +7790,8 @@
           if (draft[k] !== undefined) state[k] = draft[k];
         });
         state.resumed = true;
+        // An older draft may hold a "tell us when suits" request, which no screen asks for now.
+        state.prefer = { parts: [], days: [] };
         state.step = Math.max(0, Math.min(STEPS.length - 1, Number(state.step) || 0));
         // A draft written by an older build could be shaped differently.
         // Prove it before trusting it, rather than rendering a broken form.
@@ -7948,8 +7811,30 @@
       } catch (e) {
         clearDraft();
         reset();
+        draft = null;
       }
     }
+    // What they picked in this visit, over an older kept booking: the last
+    // thing tapped wins, and the rest of the kept booking stays.
+    var p = savedPicks();
+    if (draft && (!p || draftAt >= p.at)) return;
+    if (!recallPicks() || !draft) return;
+    state.recall = false;
+    var open1 = unfinishedVehicle();
+    if (open1 > -1) { state.active = open1; state.step = firstOpenStep(); }
+  }
+
+  function open() {
+    if (!host) return;
+    reset();
+    holdFollowUp();
+    // A new booking gets a new key. Kept, a second booking in the same visit
+    // carried the first one's key: JobsSync counted it as a duplicate, and the
+    // retry check would have dropped it (final review, November 13).
+    _key = null;
+    track('booking_open');
+
+    restore();
 
     host.hidden = false;
     document.body.classList.add('bk-open');
@@ -8008,8 +7893,8 @@
           '<button type="button" class="bk-leave-drop" id="bkLeaveDrop">Discard this quote</button>' +
         '</div>' +
         '<p class="bk-leave-note">Keeping it stores your answers in this browser only, for ' +
-          DRAFT_DAYS + ' days.' + (P.isLive('checkoutFollowUp') && onCheckout() && canFollowUp()
-            ? ' The contact details you gave at checkout reach us, so we can follow up once about this booking.'
+          DRAFT_DAYS + ' days.' + (P.isLive('checkoutFollowUp') && state.step > 0 && canFollowUp()
+            ? ' The contact details you gave reach us, so we can follow up once about this booking.'
             : ' They never reach us until you book.') + '</p>' +
       '</div>';
 
@@ -8034,6 +7919,7 @@
       'My quote: ' + url + '\n\nMy question: ';
 
     saveDraft();
+    state.asking = true;
     close();
     toQuestionForm(msg);
   }
@@ -8050,6 +7936,7 @@
     var msg = 'Please tell me when ' + interestNames().join(' and ') + ' opens. I would like to be one of the first.\n\n' +
       (size ? 'My vehicle: ' + size.label + ' (' + size.examples + ')\n\n' : '') +
       'Anything else: ';
+    state.asking = true;
     close();
     toQuestionForm(msg);
   }
@@ -8113,23 +8000,67 @@
     return Boolean(String(c.name || '').trim()) && (/^[2-9]\d{9}$/.test(digits) || /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email));
   }
 
+  /** The shared quote link, which reopens the form with these picks (as Copy my booking link). */
+  function resumeLink() {
+    try { return P.quoteUrl(quotePayload(), location.origin + location.pathname); } catch (e) { return ''; }
+  }
+  function toCapture(payload) {
+    var body = JSON.stringify(payload);
+    var sent = navigator.sendBeacon && navigator.sendBeacon('/api/cart-capture', new Blob([body], { type: 'application/json' }));
+    if (!sent) fetch('/api/cart-capture', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body, keepalive: true }).catch(function () {});
+  }
+
+  /**
+   * What was last sent in this visit: { k: contact and cart, e: email }. In
+   * sessionStorage so another page of the site knows it too, and in memory
+   * for private windows.
+   */
+  var _captured = null;
+  function lastCaptured() {
+    try { return JSON.parse(sessionStorage.getItem('ac-captured')) || _captured || {}; } catch (e) { return _captured || {}; }
+  }
+  /** Booked, or said no: nothing sent earlier may start again. */
+  function forgetCaptured() {
+    _captured = null;
+    try { sessionStorage.removeItem('ac-captured'); } catch (e) { /* nothing to do */ }
+  }
+  /** Back in the form: the "you didn't finish" email waits until they leave again. */
+  function holdFollowUp() {
+    var e = lastCaptured().e;
+    if (e) toCapture({ contact: { email: e }, reopened: true });
+  }
+
   function captureUnfinished(reason) {
     try {
       // While Confirm is still sending, this is a booking, not an abandoned one.
-      if (!P.isLive('checkoutFollowUp') || state.done || state.sending || state.noFollowUp || !onCheckout()) return;
+      if (!P.isLive('checkoutFollowUp') || state.done || state.sending || state.noFollowUp) return;
+      if (state.step === 0) {
+        // Came back and left at once: the wait starts over.
+        var was = lastCaptured().e;
+        if (was && !state.hasBooked && !state.asking) toCapture({ contact: { email: was }, again: true });
+        return;
+      }
       var c = state.contact;
       var digits = String(c.phone || '').replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '');
       var email = String(c.email || '').trim();
       if (!canFollowUp()) return;
       var lines = draftSummary();
       var key = [c.name, digits, email, lines.join('|')].join('#');
-      try { if (sessionStorage.getItem('ac-captured') === key) return; sessionStorage.setItem('ac-captured', key); } catch (e) { /* private mode: send anyway */ }
-      var body = JSON.stringify({
+      // Has booked, or left to ask us something: Elijah hears, they get no email.
+      var noEmail = Boolean(state.hasBooked || state.asking);
+      if (lastCaptured().k === key) {
+        if (email && !noEmail) toCapture({ contact: { email: email }, again: true });
+        return;
+      }
+      _captured = { k: key, e: noEmail ? '' : email };
+      try { sessionStorage.setItem('ac-captured', JSON.stringify(_captured)); } catch (e) { /* private mode: memory has it */ }
+      toCapture({
         contact: { name: c.name, phone: c.phone, email: c.email },
-        summary: lines.join('\n'), reason: reason, source: source(), heard: state.heard
+        summary: lines.join('\n'), reason: reason, source: source(), heard: state.heard,
+        // For the customer's own follow-up email: a link that reopens the form
+        // with these picks. The server rebuilds it from the ids alone.
+        resume: resumeLink(), noEmail: noEmail
       });
-      var sent = navigator.sendBeacon && navigator.sendBeacon('/api/cart-capture', new Blob([body], { type: 'application/json' }));
-      if (!sent) fetch('/api/cart-capture', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body, keepalive: true }).catch(function () {});
       track('checkout_left', { reason: reason });
     } catch (e) { /* a follow-up must never get in the way of leaving */ }
   }
@@ -8192,54 +8123,132 @@
    */
   var sizeSteps = [];
   function paintSizeSteps() {
-    sizeSteps.forEach(function (c) { c.innerHTML = rSize(); });
+    if (!sizeSteps.length) return;
+    // What this visit already picked: one line, and no size to ask again.
+    var line = state.done ? '' : picksLine();
+    var known = Boolean(line && state.vehicles[0].size);
+    sizeSteps.forEach(function (c) {
+      c.innerHTML = (line ? picksRow() : '') +
+        (known ? '<button type="button" class="btn btn-primary btn-block bk-recall-go" data-recallgo>Continue booking</button>' : rSize());
+      var h = c.parentNode && c.parentNode.querySelector('h2');
+      if (h) h.textContent = known ? 'Your detail so far' : 'How big is your vehicle?';
+    });
   }
   /**
    * A package or a "register interest" from a Book link: set it exactly as if
    * it had been picked inside the form. Returns the step to go to, or null.
    */
-  function applyIntent(wanted, id, side) {
+  function applyIntent(wanted, id, side, general, extra) {
+    var v = veh();
+    // A page about one extra (stains, headlights): that extra chosen at its
+    // first level and its side with it, the package still theirs to pick. It
+    // joins whatever they already chose on that side; a job on the other side
+    // stays as it is, like every general Book Now.
+    var ex = extra ? P.findAddon(extra) : null;
+    if (ex && !ex.unavailable && !(general && (state.advice || (v.intent && v.intent !== ex.scope && v.intent !== 'both')))) {
+      if (v.intent !== ex.scope && v.intent !== 'both') { v.intent = ex.scope; v.packageIds = []; v.addons = []; }
+      if (!v.addons.some(function (a) { return a.addonId === ex.id; })) {
+        v.addons.push({ addonId: ex.id, tierId: ex.tiers[0].id });
+        pruneAddons(v);
+        state.extrasSeen = false;
+      }
+      state.advice = false;
+      return firstOpenStep();
+    }
+    // A general "Book Now" on a page about one service only suggests it:
+    // what they chose themselves stays (owner, December 22).
+    if (general && (v.packageIds.length || v.intent || state.advice)) return firstOpenStep();
+    // Only the extras this vehicle can still take.
+    var fits = function () {
+      var sides = v.intent === 'both' ? ['interior', 'exterior'] : [v.intent];
+      v.addons = v.addons.filter(function (a) {
+        return sides.some(function (x) { return P.addonsFor(x).some(function (y) { return y.id === a.addonId; }); });
+      });
+      pruneAddons(v);
+      state.advice = false;
+      state.extrasSeen = false;
+      return firstOpenStep();
+    };
     if (wanted) {
       if (state.interest.indexOf(wanted) < 0) state.interest.push(wanted);
-      var wv = veh();
       var wp = P.findPackage(wanted);
-      if (wp) wv.intent = wp.category;
-      return wv.size ? 2 : 0;
+      if (wp && !v.packageIds.length) v.intent = wp.category;
+      state.advice = false;
+      return firstOpenStep();
     }
     var picked = id ? P.findPackage(id) : null;
     if (picked) {
-      var v = veh();
-      v.intent = picked.category;
-      v.packageIds = [picked.id];
-      v.addons = [];
-      return 0;
+      if (v.packageIds.indexOf(picked.id) > -1) return firstOpenStep();
+      // The other side of an inside-and-out pair stays; otherwise the last
+      // package chosen is the one they want.
+      v.packageIds = v.intent === 'both'
+        ? v.packageIds.filter(function (x) { return P.findPackage(x).category !== picked.category; }).concat(picked.id)
+        : [picked.id];
+      if (v.intent !== 'both') v.intent = picked.category;
+      v.correctionTier = null;
+      return fits();
     }
     // "Interior" or "Exterior" from the home page's service buttons: that
     // side chosen, the package still theirs to pick.
     if (side && P.BOOK_INTENTS.indexOf(side) > -1) {
-      veh().intent = side;
-      return 0;
+      if (v.intent === side || v.intent === 'both') return firstOpenStep();
+      v.intent = side;
+      v.packageIds = [];
+      return fits();
     }
     return null;
   }
 
+  /** What a Book link says it is for, applied to the form. */
+  function applyLink(a) {
+    return applyIntent(a.getAttribute('data-book-interest'), a.getAttribute('data-book-package'),
+      a.getAttribute('data-book-intent'), a.hasAttribute('data-book-general'), a.getAttribute('data-book-addon'));
+  }
+  /**
+   * A choice made with the form closed: a Book link on its way to /book, or
+   * a promo code copied from a page. Remembered before the page changes.
+   */
+  function notePick(change) {
+    reset();
+    restore();
+    change();
+    rememberPicks();
+  }
+  function onPagePick(e) {
+    var t = e.target && e.target.closest ? e.target : null;
+    if (!t || (host && !host.hidden)) return;
+    var c = t.closest('[data-copy-code]');
+    if (c) return notePick(function () { state.promoCode = P.normalisePromo(c.getAttribute('data-copy-code')); });
+    var a = t.closest('a[data-book-package],a[data-book-interest],a[data-book-addon],a[data-book-intent]');
+    var to = a && /^\/book(\?.*)?$/.exec(a.getAttribute('href') || '');
+    if (to) notePick(function () { applyLink(a); picksFrom = to[1] || ''; });
+  }
+
   /**
    * Arriving on /book from a Book link elsewhere (bookLinks "page", Imperion,
-   * November 14): what the link carried rides in the query and is applied the
-   * first time the form opens here. Used once, so a later open starts fresh.
+   * November 14): what the link carried rides in the query. The tap already
+   * remembered it (onPagePick); a link from anywhere else is read here, once,
+   * when the page loads (takeArrival). "View Services" opens the catalogue.
    */
   // Read with the words in config/booking-page.json bookLinkParams (bookLinks.ts).
   var arrival = P.parseArrival(location.search || '');
+  function takeArrival() {
+    if (!arrival || arrival.kind === 'browse') return;
+    var a = arrival, from = location.search || '';
+    arrival = null;
+    var p = savedPicks();
+    if (p && p.from === from) return;
+    notePick(function () {
+      applyIntent(a.kind === 'interest' ? a.id : null, a.kind === 'package' ? a.id : null, a.kind === 'intent' ? a.id : null, false, a.kind === 'addon' ? a.id : null);
+      picksFrom = from;
+    });
+  }
   function applyArrival() {
     if (!arrival) return null;
-    var a = arrival;
     arrival = null;
     // A kept draft wins: they asked to pick up where they left off.
-    if (state.resumed) return null;
-    // "View Services": the catalogue, as the link did on its own page.
-    if (a.kind === 'browse') { state.step = 1; state.browse = true; return null; }
-    if (a.kind === 'intent') return applyIntent(null, null, a.id);
-    return a.kind === 'interest' ? applyIntent(a.id, null) : applyIntent(null, a.id);
+    if (!state.resumed) { state.step = 1; state.browse = true; }
+    return null;
   }
 
   /**
@@ -8258,12 +8267,14 @@
     document.querySelectorAll('[data-bk-sizestep]').forEach(function (c) {
       sizeSteps.push(c);
       c.addEventListener('click', function (e) {
-        var b = e.target.closest && e.target.closest('[data-size]');
+        var b = e.target.closest && e.target.closest('[data-size],[data-recallgo],[data-recall]');
         if (!b) return;
         var from = document.querySelector(c.getAttribute('data-bk-from')) || c;
         openWithSize(b.getAttribute('data-size'), from);
+        if (b.hasAttribute('data-recall') && !host.hidden) changePicks();
       });
     });
+    if (sizeSteps.length) { reset(); restore(); }
     paintSizeSteps();
   }
 
@@ -8273,8 +8284,8 @@
     if (host.hidden) return;
     takeBookPageConsent();
     applyArrival();
-    veh().size = id;
-    if (state.step === 0) advance(); else render();
+    if (id) { state.vehicles[0].size = id; state.recall = true; }
+    if (id && state.step === 0 && !vStart()) advance(); else render();
     flipFrom(fromEl);
   }
 
@@ -8328,6 +8339,8 @@
       // Answers typed on Done and never sent still reach us when the tab closes.
       if (state.done) sendPrep(true);
     });
+    // The back button can bring the page back with the form still open.
+    window.addEventListener('pageshow', function (e) { if (e.persisted && host && !host.hidden) holdFollowUp(); });
     host.innerHTML = SHELL;
     root = host;
 
@@ -8497,7 +8510,7 @@
     });
 
     // Any Book Now link opens the funnel in place rather than navigating.
-    document.querySelectorAll('a[href="book.html"], a[href="./book.html"], [data-book-browse], [data-book-interest], [data-book-intent]').forEach(function (a) {
+    document.querySelectorAll('a[href="book.html"], a[href="./book.html"], [data-book-browse], [data-book-interest], [data-book-addon], [data-book-intent]').forEach(function (a) {
       a.addEventListener('click', function (e) {
         // A link the build pointed at /book (config/booking-page.json
         // bookLinks) goes there; the form opens on that page.
@@ -8519,12 +8532,14 @@
         // "Register interest" from the services grid: open the funnel with
         // that box already ticked, so they land on the picker able to carry
         // on and book something they CAN have.
-        var to = applyIntent(a.getAttribute('data-book-interest'), a.getAttribute('data-book-package'), a.getAttribute('data-book-intent'));
+        var to = applyLink(a);
         if (to === null) to = applyArrival();
         if (to !== null) return go(to);
       });
     });
 
+    document.addEventListener('click', onPagePick, true);
+    takeArrival();
     mountSizeSteps();
 
     // A shared quote link. Fragment, not query, so a customer's name and
@@ -8542,7 +8557,7 @@
       } else {
         el('bkBody').innerHTML = '<div class="bk-noslots"><b>This link has expired</b><span>' +
           esc(decoded.reason || 'Ask us to send a fresh one.') +
-          '</span></div><p class="bk-pref-call">Text or call ' +
+          '</span></div><p class="bk-dp-call">Text or call ' +
           '<a href="sms:+15132792915">(513) 279-2915</a> and we will send another.</p>';
       }
       return;

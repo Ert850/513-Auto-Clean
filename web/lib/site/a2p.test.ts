@@ -4,7 +4,7 @@
  * T1  one phone number: BUSINESS_PHONE in Netlify, else config/business.json
  * T2  the Contact form's "Request a quote" mode, switchable back with one word
  * T3  the booking form's texts box, in the same words as the Contact form's
- * T4  the hours, from config/business.json
+ * T4  7 days a week, and no hours
  */
 import { describe, expect, it } from "vitest";
 import fs from "node:fs";
@@ -16,7 +16,7 @@ import { root } from "../../scripts/chrome.mjs";
 import { stampPhone, phoneHashSalt } from "../../scripts/phone-stamp.mjs";
 // @ts-expect-error: plain ESM build script, no types
 import { contactCard, contactHead, loadContactForm } from "../../scripts/contact-form.mjs";
-import { HOURS, REPO_PHONE, businessPhone, hoursText, parsePhone, phoneTrace, swapPhone } from "./business.js";
+import { REPO_PHONE, businessPhone, parsePhone, phoneTrace, swapPhone } from "./business.js";
 
 const read = (p: string) => fs.readFileSync(path.join(root, p), "utf8");
 const NEW = "5555550100";
@@ -135,7 +135,10 @@ describe("T2: the Contact form", () => {
     const ticks = /\n          <div class="inq-ticks">[\s\S]*?\n          <\/div>\n/.exec(card);
     expect(ticks, "the boxes, after the last field and before the button").not.toBeNull();
     expect(card.indexOf(ticks![0])).toBeLessThan(card.indexOf('<div class="form-foot">'));
-    expect(card.replace(ticks![0], "").replace("js-w3form inq-compact", "js-w3form")).toBe(read("web/lib/site/fixtures/contact-question-card.html"));
+    // The line that a person answers is new on December 22 (Elijah).
+    const human = `\n            <p class="fineprint inq-human">${cfg.modes.question.humanLine}</p>`;
+    expect(card).toContain(human);
+    expect(card.replace(ticks![0], "").replace(human, "").replace("js-w3form inq-compact", "js-w3form")).toBe(read("web/lib/site/fixtures/contact-question-card.html"));
   });
 
   it("the two boxes and the terms line are on every mode, unticked and optional (Emmett, November 26)", () => {
@@ -235,21 +238,15 @@ describe("T3: the booking form's texts box", () => {
   });
 });
 
-describe("T4: the hours", () => {
-  it("come from config/business.json", () => {
-    expect(HOURS).toEqual({ opens: "06:00", closes: "24:00" });
-    expect(hoursText()).toBe("6 AM to midnight");
-    expect(hoursText({ opens: "07:30", closes: "22:00" })).toBe("7:30 AM to 10 PM");
-  });
-
-  it("no page says the old hours, and the hidden business data agrees", () => {
+describe("T4: 7 days a week, and no hours", () => {
+  // Elijah, December 22: the site says the days and never the hours. With no
+  // hours to state, the hidden business data leaves them out too.
+  it("no page states opening hours, in words or in the data", () => {
     for (const f of ["index.html", "contact.html", "services.html", "about.html", "faq.html", "service-area.html", "lp-golf.html", "lp-prestige.html"]) {
       const html = read(f);
-      expect(html, f).not.toMatch(/7 AM to 10 PM/);
-      expect(html, f).toContain(`7 days/week · ${hoursText()}`);
+      expect(html, f).toContain("7 days a week");
+      expect(html, f).not.toMatch(/(AM|PM) to (midnight|\d)|openingHours|"opens"/);
     }
-    expect(read("index.html")).toContain(`"opens": "${HOURS.opens}", "closes": "${HOURS.closes}"`);
-    expect(read("index.html")).toContain(`Available 7 days a week, ${hoursText()}`);
   });
 });
 
@@ -272,7 +269,7 @@ describe("T7: the booking page at /book", () => {
     const html = read("booking.html");
     expect(html).toContain("data-bk-sizestep");
     expect(html, "no size cards typed into the page").not.toContain("data-size=");
-    expect(read("js/funnel.js")).toContain("c.innerHTML = rSize();");
+    expect(read("js/funnel.js")).toMatch(/c\.innerHTML = [^;]*rSize\(\)\);/);
   });
 
   it("carries the Cincinnati pill in its top bar only (owner's pick, November 13)", () => {

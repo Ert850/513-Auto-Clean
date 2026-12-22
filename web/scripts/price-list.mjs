@@ -11,10 +11,10 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const m = await import(path.join(root, "netlify/functions/_pricing.mjs"));
+const m = await import(pathToFileURL(path.join(root, "netlify/functions/_pricing.mjs")).href);
 const R = m.DEFAULT_RULES;
 const usd = (c) => "$" + (c / 100).toLocaleString("en-US", { maximumFractionDigits: 0 });
 const hrs = (min) => (min % 60 ? `${Math.floor(min / 60)} h ${min % 60} min` : `${min / 60} h`).replace(/^0 h /, "");
@@ -45,7 +45,7 @@ out();
 out(`- **Prices are per vehicle, before Ohio or Kentucky sales tax and before travel.**`);
 out(`- **Vehicle size:** ${sizes.map(([l, ex, c]) => `${l} (${ex}) ${c ? "+" + usd(c) : "no extra"}`).join("; ")}.`);
 out(`- **Travel:** the first ${R.mileage.freeMinutes} minutes of drive time are free; after that the site works out the fee from the address before booking.`);
-out(`- **More than one vehicle:** ${R.additionalVehicleDiscountBp / 100}% off each extra vehicle. **Interior and exterior together:** ${usd(R.comboDiscountCents)} off per vehicle.`);
+out(`- **More than one vehicle:** ${R.additionalVehicleDiscountBp / 100}% off each vehicle after the first, in one visit (${R.additionalVehicleSeparateVisitBp / 100}% if it needs its own visit). A discount code never adds to that on the same vehicle: the bigger one applies. **Interior and exterior together:** ${usd(R.comboDiscountCents)} off per vehicle.`);
 out(`- **Add-ons are booked with a package.** A single job on its own (one stain, a spill, odor) is quoted by text or call: see "Spot and restoration jobs".`);
 out(`- **Nothing is charged up front;** customers pay when the detail is finished.`);
 out();
@@ -94,7 +94,7 @@ const spot = [
   ["Single stains on seats or carpet", "stain", "Stain treatment, surface or deep"],
   ["Smoke, mildew or lingering odors", "ozone", "Ozone Odor Reset"],
   ["Pet hair", "pet-hair", "Pet Hair Removal"],
-  ["Germs and allergens (sanitizing)", "steam", "Full Vehicle Steam Treatment"],
+  ["Grease and built-up grime", "steam", "Full Vehicle Steam Treatment"],
   ["Under the front seats", "seat-removal", "Seat Removal"],
 ];
 out(`| Problem | Treated with | Add-on price |`);
@@ -126,7 +126,7 @@ const gbp = [
   ["Engine detailing", "Engine Bay Detail: included in Full Exterior, or an add-on", `${usd(addon("engine-bay").tiers[0].priceCents)} add-on`],
   ["Full body wash", "Express Exterior / Basic Exterior", `from ${ext("express-exterior")}`],
   ["Headlight polishing", "Headlight Restoration (add-on)", usd(addon("headlight").tiers[0].priceCents)],
-  ["Seat shampooing", "Full Interior (shampoo scrub of the upholstery); single stains: Stain Treatment", `from ${ext("full-interior")}; stains from ${tierFrom(addon("stain"))}`],
+  ["Seat shampooing", "Full Interior (scrub of the upholstery); single stains: Stain Treatment", `from ${ext("full-interior")}; stains from ${tierFrom(addon("stain"))}`],
   ["Steam cleaning", "Full Vehicle Steam Treatment (add-on to an interior package)", tierText(addon("steam").tiers[0])],
   ["Vehicle interior vacuuming", "Basic Interior", `from ${ext("basic-interior")}`],
   ["Wheel washing", "Hubcaps scrubbed in Express Exterior; wheels, tires and wells in Basic and Full Exterior; Tire and Rim Shine add-on", `from ${ext("express-exterior")}; shine ${usd(addon("tire-rim-shine").tiers[0].priceCents)}`],

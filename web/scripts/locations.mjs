@@ -158,6 +158,16 @@ export function reviewFromArea(loc, area) {
   return Boolean(town) && reviewPlaces(loc).includes(town);
 }
 
+/**
+ * Whether a job counts for a page: its town is one the page is for (areaServed),
+ * whatever the ZIP. Not its neighborhood list, which can name a next-door town
+ * ("South Kenwood" on the Indian Hill and Madeira page) (Elijah, December 22).
+ */
+export function jobInTown(loc, town) {
+  const t = String(town ?? "").toLowerCase().split(/[,(]/)[0].trim();
+  return Boolean(t) && (loc.areaServed ?? [loc.name]).some((a) => a.toLowerCase().split(",")[0].trim() === t);
+}
+
 /** Words of some text with the given place names and every ZIP blanked to one token each (SEO-COMPLIANCE.md R2). */
 export function normalWords(text, places) {
   let t = String(text).toLowerCase().replace(/<[^>]+>/g, " ");

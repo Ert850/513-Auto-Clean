@@ -54,6 +54,8 @@ export interface Package {
   durationMin: number;
   componentIds: string[];
   featured: boolean;
+  /** A short card tag of its own, shown when it is not the "Most popular" one. It must be plainly true. */
+  tag?: string;
   sortOrder: number;
   /** Upper bound where a package is quoted as a range, e.g. 6 to 8 hours. */
   durationMaxMin?: number;
