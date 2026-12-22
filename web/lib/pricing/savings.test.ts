@@ -54,6 +54,10 @@ describe("savings: bar and You saved", () => {
     expect(r.struck - r.q.totalCents).toBe(r.saved);
     expect(r.note).toMatch(/^10% off, tax and rush fee included$/);
   });
+  it.each([[false, "weekend fee"], [true, "rush and weekend fee"]])("the weekend fee is named the same short way (rush %s)", (priorityBooking, name) => {
+    const v = { label: "Car", packages: [FULL_INT], addons: [] };
+    expect(shown(cart({ vehicles: [v, v], surchargeContext: { startMinutesLocal: minutesOfDay(11), priorityBooking, weekend: true } })).note).toBe("10% off, tax and " + name + " included");
+  });
   it("no ZIP yet: no tax to mention", () => {
     const v = { label: "Car", packages: [FULL_INT], addons: [] };
     expect(shown(cart({ vehicles: [v, v], zip: null })).note).toBe("10% off");

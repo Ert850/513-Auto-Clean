@@ -160,9 +160,10 @@ describe("the copy at booking time (send-confirmation)", () => {
     const empty = await run("");
     const blank = await run("   ");
     expect(unset.r.statusCode).toBe(200);
-    // The booking did its usual work: the retry look-up, the event, both emails.
+    // The booking did its usual work: the retry look-up, the same look-up on both
+    // calendars before giving the job to the first detailer free (firstChoice), the event, both emails.
     expect(unset.calls.map((c) => `${c.method} ${c.calendarId ?? new URL(c.url).host}`)).toEqual([
-      `GET ${KRIS_JOBS}`, `POST ${KRIS_JOBS}`, "POST api.resend.com", "POST api.resend.com",
+      `GET ${KRIS_JOBS}`, `GET ${OWNER_JOBS}`, `GET ${KRIS_JOBS}`, `POST ${KRIS_JOBS}`, "POST api.resend.com", "POST api.resend.com",
     ]);
     expect(empty.calls).toEqual(unset.calls);
     expect(blank.calls).toEqual(unset.calls);

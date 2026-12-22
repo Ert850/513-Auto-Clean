@@ -121,7 +121,9 @@ const live = (loc) => loc.status !== "draft";
 
 for (const loc of locs) {
   const url = `${SITE}/${loc.slug}`;
-  const ctaAttrs = loc.book?.package ? ` data-book-package="${esc(loc.book.package)}"` : loc.book?.intent ? ` data-book-intent="${esc(loc.book.intent)}"` : "";
+  // data-book-general: these say Book Now, so they only suggest this page's
+  // service; anything the visitor already chose stays (js/funnel.js applyIntent).
+  const ctaAttrs = loc.book?.package ? ` data-book-package="${esc(loc.book.package)}" data-book-general` : loc.book?.intent ? ` data-book-intent="${esc(loc.book.intent)}" data-book-general` : "";
   const li = (t) => `        <li>${esc(t)}</li>`;
   // A draft's links to other drafts are left out; a published page can't have any (checked above).
   const nearby = (loc.nearby ?? []).map((s) => locs.find((l) => l.slug === s)).filter((l) => l && live(l));

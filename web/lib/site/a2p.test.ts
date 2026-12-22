@@ -266,7 +266,7 @@ describe("T7: the booking page at /book", () => {
     const html = read("booking.html");
     expect(html).toContain("data-bk-sizestep");
     expect(html, "no size cards typed into the page").not.toContain("data-size=");
-    expect(read("js/funnel.js")).toContain("c.innerHTML = rSize();");
+    expect(read("js/funnel.js")).toMatch(/c\.innerHTML = [^;]*rSize\(\)\);/);
   });
 
   it("carries the Cincinnati pill in its top bar only (owner's pick, November 13)", () => {
