@@ -224,7 +224,7 @@ ${panel("exterior")}
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
       <div class="svc-offers">
         <p>Booking interior <em>and</em> exterior together? Take <strong>${money(DEFAULT_RULES.comboDiscountCents)} off automatically${fold ? "." : " when you book together."}</strong></p>
-        <p>Have multiple vehicles? <strong>Get ${DEFAULT_RULES.additionalVehicleDiscountBp / 100}% off each one after the first</strong> when we detail them in one visit!</p>
+        <p>More than one vehicle? <strong>Each one after the first is ${DEFAULT_RULES.additionalVehicleSeparateVisitBp / 100}-${DEFAULT_RULES.additionalVehicleDiscountBp / 100}% off.</strong></p>
       </div>${
         // services.html: the banner ends the first screen, so it says where
         // the page goes next. The add-ons section follows straight after it.

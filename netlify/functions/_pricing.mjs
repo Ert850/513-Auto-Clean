@@ -147,7 +147,7 @@ var PACKAGES = [
     slug: "express-exterior",
     name: "Express Exterior",
     category: "exterior",
-    tagline: "A clean hand wash and dry to bring back the shine.",
+    tagline: "A quick hand wash and dry.",
     note: "A rinse, hubcaps scrubbed, a gentle hand wash and a towel dry, with the windows and mirrors cleaned. It takes the surface dirt off and it is quick. It does NOT decontaminate or clay the paint, dress the tires, touch the engine bay, or leave any protection behind. The paint will still feel rough to the touch afterwards, because a wash cannot remove what is bonded to it.",
     notIncluded: ["Decontaminating or claying the paint", "Tire dressing", "The engine bay", "Any lasting protection"],
     tip: "Paint still rough to the touch? A wash cannot remove what is bonded to it. Basic or Full can.",
@@ -177,7 +177,7 @@ var PACKAGES = [
     slug: "full-exterior",
     name: "Full Exterior",
     category: "exterior",
-    tagline: "Strips what a wash cannot reach, then protects the paint underneath. Decontaminated, clayed, engine bay cleaned and finished with a ceramic wax sealant.",
+    tagline: "A deeper clean for the paint, plus the engine bay. We finish with a ceramic wax sealant.",
     note: "Everything in Basic, then the paint is actually decontaminated: iron and fallout dissolved chemically, a clay towel to shear off what is left, hard water spotting treated, the engine bay cleaned and protected, and a ceramic wax sealant applied so water beads and dirt struggles to stick. It does NOT correct the paint. Swirl marks, scratches and etching stay exactly as they are, and the sealant goes on over the top of them. Removing those means machine polishing, which is Paint Correction and Protection.",
     notIncluded: ["Correcting swirl marks, scratches or etching"],
     tip: "Want those gone? That takes machine polishing, which is Paint Correction and Protection.",
@@ -205,7 +205,7 @@ var PACKAGES = [
     // Everything in Full Exterior, then a required correction or coating
     // tier on top. The base here is the Full Exterior work; the tier adds its
     // own price and hours. See CORRECTION_TIERS in ./addons.ts.
-    tagline: "Everything in Full Exterior, then the swirls come out and a real ceramic coating goes on. Pick how far to take it below.",
+    tagline: "Everything in Full Exterior, plus machine polishing and a ceramic coating.",
     note: "Everything in Full Exterior, then the paint is machine corrected and a durable ceramic coating goes on the paint, wheels, plastic trim and glass. How much correction depends on the tier you pick below. It does NOT repair physical damage. Dents, rock chips and any scratch deep enough to have gone through the clear coat cannot be polished out, because correction removes a little clear coat, it does not add any. We will tell you what will and will not come out before we start.",
     notIncluded: ["Repairing dents, rock chips or scratches through the clear coat"],
     tip: "We will tell you what will and will not come out before we start.",
@@ -215,7 +215,7 @@ var PACKAGES = [
     // Not taking these yet. Listed with a price and an explanation so people
     // can see it is coming and say they want it.
     comingSoon: true,
-    comingSoonNote: "We are building up to correction work. Register your interest and we will come to you first when it opens.",
+    comingSoonNote: "We don\u2019t offer this yet. Leave your details and we\u2019ll tell you first when we do.",
     schedulingDurationMin: 480,
     componentIds: [
       ...BASIC_EXT_IDS,

@@ -2843,14 +2843,13 @@
     if (state.advice) html += timeSwitch();
 
     if (state.vehicles.length > 1) {
+      var againCents = P.mileageFeeCents(state.address.zip ? P.estimateOneWayMinutes(state.address.zip) || 0 : 0, RULES.mileage);
       html += '<label class="bk-check bk-split' + (state.separateTimes ? ' on' : '') + '">' +
         '<input type="checkbox" id="bkSplit"' + (state.separateTimes ? ' checked' : '') + ' />' +
         '<span><b>My vehicles need separate times</b>' +
-        '<i>Only if they cannot be done in one visit. It means driving out twice, so travel is charged ' +
-        'twice and you would pay ' + $(P.mileageFeeCents(
-          state.address.zip ? P.estimateOneWayMinutes(state.address.zip) || 0 : 0, RULES.mileage
-        )) + ' extra. One visit is usually easier for everyone, and takes ' + pctOf(RULES.additionalVehicleDiscountBp) +
-        ' off each vehicle after the first instead of ' + pctOf(RULES.additionalVehicleSeparateVisitBp) + '.</i></span></label>';
+        '<i>Only if one visit won\u2019t work. We\u2019d drive out twice, so travel is ' +
+        (againCents ? $(againCents) + ' more' : 'charged twice') + ', and the next vehicle is ' +
+        pctOf(RULES.additionalVehicleSeparateVisitBp) + ' off instead of ' + pctOf(RULES.additionalVehicleDiscountBp) + '.</i></span></label>';
     }
 
     // No "I need it soon" box: the rush days are marked on the
@@ -3607,8 +3606,7 @@
   function inquiryPanel(why) {
     return '<div class="bk-noslots">' +
         '<b>' + esc(why) + '</b>' +
-        '<span>Tell us roughly when suits and we will come back with a time, ' +
-        'usually within a few hours. Nothing is charged until you have agreed to it.</span>' +
+        '<span>Tell us which days work. We\u2019ll get back to you with a time, usually within a few hours.</span>' +
       '</div>' + preferPicker();
   }
 
