@@ -207,12 +207,13 @@ describe("the pages", () => {
     expect(read("web/templates/offer.html")).not.toMatch(/\$\d/);
   });
 
-  it("Full Interior uses Elijah's plainer words; shampoo stays with steam", () => {
+  it("Full Interior uses Elijah's plainer words, and steam says Scrub upholstery too", () => {
     const by = (id: string) => pages.find((p) => p.o.id === id)!.html;
     expect(by("full-interior")).toContain("<li>Treat and reduce minor stains</li>");
     expect(by("full-interior")).not.toMatch(/shampoo/i);
     expect(by("full-interior")).toContain("Every set-in stain gone completely: some only fade");
-    expect(by("full-interior-steam")).toContain("Shampoo scrub upholstery");
+    expect(by("full-interior-steam")).toContain("<li>Scrub upholstery</li>");
+    expect(by("full-interior-steam")).not.toMatch(/shampoo/i);
     expect(by("full-interior-steam")).toContain("<li>Light stain extraction</li>");
     expect(by("full-interior-steam")).toContain("stains usually improve more than with Full Interior, but some still only fade");
   });

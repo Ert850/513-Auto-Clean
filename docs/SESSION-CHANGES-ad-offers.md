@@ -26,7 +26,7 @@ Book now, then contact, address, time, review, Confirm. It is the site's own boo
 ## Owner answers, December 22
 
 - **No rush fee on an offer.** `rushWindow()` answers 0 days for one, and the server only says "offer" for one that is on. Early and late starts still add their fee. Every other booking pays the rush fee as before.
-- **Full Interior's checklist** is in his plainer words, on that page only (`words` in `config/ad-offers.json`). "Shampoo scrub upholstery" stays on the steam page.
+- **Full Interior's checklist** is in his plainer words, on that page only (`words` in `config/ad-offers.json`). The steam page says "Scrub upholstery" too (his later answer the same day).
 - **Consent.** One required tick for the terms and privacy policy. It opens three separate, optional, unticked boxes: texts about this booking (`sms`), marketing texts and offers (`marketing`), photos and video (`media`). A box left alone is recorded as a no. (Reworked later that day, below.)
 
 ## Owner answers, later on December 22

@@ -40,7 +40,7 @@
       "active": false,
       "lead": "A full interior detail with steam, at your home or work.",
       "includes": ["int-steam-full", "int-vac-deep", "int-shampoo", "int-mats-dress", "int-leather", "int-glass", "int-jams"],
-      "words": ["Full upholstery and applicable trim steam treatment", "Thorough vacuum of seats, carpet and trunk", "Shampoo scrub upholstery", "Light stain extraction", "Wash and dress floor mats", "Condition leather", "Clean glass", "Clean door jambs"],
+      "words": ["Full upholstery and applicable trim steam treatment", "Thorough vacuum of seats, carpet and trunk", "Scrub upholstery", "Light stain extraction", "Wash and dress floor mats", "Condition leather", "Clean glass", "Clean door jambs"],
       "notIncluded": ["Every stain gone completely: stains usually improve more than with Full Interior, but some still only fade", "Repairing tears, burns or worn out material"],
       "photo": "audi-seat"
     }
