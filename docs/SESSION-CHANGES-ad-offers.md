@@ -73,6 +73,6 @@ Before switching an offer on, the legal pages need wording they don't have (not 
 ## Steam and ozone wording fixes (December 22)
 
 - **Elijah: "Use the fixes".** The same swaps as `elijah-dec21-booking`, in the catalog, the Full Interior ad page, the stain and odor draft, the price list and the reply templates: "sanitized" is "steam cleaned", "kills bacteria on contact" is "kills many of the bacteria it reaches", "dries in minutes" is "most surfaces dry quickly", and the ozone text claims less. The steam ad page never had these phrases, so its words are the same.
-- **Still open:** "aired out afterwards" stays until Elijah confirms how the team runs the ozone machine.
+- **Airing out:** Elijah confirmed the team does it "every time", so "aired out afterwards" stays and the ozone text adds "Nobody is in the car while the ozone runs, and we air it out before you get back in."
 - **Not here:** the terms note for section 7. It is on `elijah-dec21-booking`, whose session log lists what to keep from each branch when the terms are merged.
 - **To test:** each ad page and Services at 375.
