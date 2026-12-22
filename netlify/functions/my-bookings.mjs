@@ -11,6 +11,7 @@
  * name an email or a booking. "link" answers the same for every address, and
  * looks it up only after answering.
  */
+import { ownerAddress } from "./_giftmail.mjs";
 import { SIGNIN, bookingsFor, cleanEmail } from "./_pricing.mjs";
 import { requestHost, siteUrl } from "./_giftcards.mjs";
 import { bookingsCalendars } from "./jobs-mirror.mjs";
@@ -69,7 +70,7 @@ async function sendLink(store, email, site) {
     if (!mine.upcoming.length && !mine.past.length) return log("link=unknown");
     const url = `${site}/my-bookings#t=${await newLink(store, email)}`;
     const from = process.env.RESEND_FROM || "513 Auto Clean <onboarding@resend.dev>";
-    const owner = process.env.OWNER_EMAIL || "elijahthackerllc@gmail.com";
+    const owner = ownerAddress();
     log(`link=${(await send(process.env.RESEND_API_KEY, from, email, linkEmail(url), owner)) ? "sent" : "failed"}`);
   } catch (err) {
     console.error("[signin] link=failed", String(err?.message || err).slice(0, 120));

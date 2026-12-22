@@ -29,6 +29,7 @@ The bookings calendars, read when the page loads (`_mastercal.mjs` `listWindow`)
 | Signed | `id.expiry.signature`: 256 random bits, and an HMAC-SHA256 over the purpose, id and expiry with `SIGNIN_SECRET`. A link's token can't be used as a session or the other way round. Changed tokens are refused before the store is read. |
 | Expires | `linkMinutes` (15), checked against the signed time. |
 | Used once | The stored record is swapped for "used" in one conditional write (`onlyIfMatch`), so of two tries at the same moment only one gets in. The email address leaves the record in the same write. |
+| Used already | If this browser is signed in, its bookings show, with the email they belong to. Otherwise the page offers a new link. |
 | Mail scanners | Opening the link does nothing. The customer presses a button, and that POST uses it up. |
 | Other devices | Works in any browser: people ask on a laptop and open the email on a phone. |
 
