@@ -5636,13 +5636,8 @@
     // the same story. One has a time on the calendar; the other is waiting
     // for us to offer one.
     if (state.advice && state.slot) {
-      out.push('<li><b>Your time is held.</b> ' +
-        (calendar ? '' : 'We will confirm it shortly. ') +
-        'We are holding ' + Math.round(P.ADVICE_HOLD_MIN / 60) + ' hours for it.</li>');
-      out.push('<li><b>We work out the package with you.</b> Either beforehand, from what you have told ' +
-        'us, or on the day when we can see the vehicle. You hear the price before we start.</li>');
-      out.push('<li><b>You decide, and you can still say no.</b> If nothing we suggest is worth it to ' +
-        'you, we leave and there is nothing to pay.</li>');
+      // The message above says the rest (Elijah, December 22: no more than that).
+      if (!calendar || shortNotice(state.slot)) out.push('<li><b>We confirm the time with you</b>, as fast as we can.</li>');
     } else if (state.advice) {
       out.push('<li><b>We come back with a recommendation.</b> Usually within a few hours: the package ' +
         'we would suggest, what it costs, and a time from the days you picked.</li>');
@@ -5829,16 +5824,16 @@
 
     if (state.advice) {
       html += '<div class="bk-asknote">' +
-        '<b>' + (state.slot ? 'Your time is held. The package is the open question.' : 'This is a request for a recommendation') + '</b>' +
+        '<b>' + (state.slot
+          // Nothing is on the calendar until they confirm, so it isn't "held" yet here.
+          ? (shortNotice(state.slot) ? 'Confirm below to ask for this time' : 'Confirm below and your time is held')
+          : 'This is a request for a recommendation') + '</b>' +
         '<span>' +
         (state.slot
-          ? 'We are holding ' + Math.round(P.ADVICE_HOLD_MIN / 60) + ' hours on ' +
-            esc(longWhen(state.slot)) +
-            '. Before we start we will look at the vehicle with you, recommend the package, and tell you ' +
-            'what it costs. You can say no to it and we will do less, or nothing at all, at no charge. '
+          ? esc(longWhen(state.slot)) + '. ' + esc(P.ADVICE_NEXT)
           : esc(preferenceSummary()) + ' We will read what you have told us, come back with the package we ' +
-            'would suggest and what it costs, and you decide from there. ') +
-        '<strong>Nothing is charged today.</strong>' +
+            'would suggest and what it costs, and you decide from there. ' +
+            '<strong>Nothing is charged today.</strong>') +
         '</span></div>';
     } else if (ask) {
       html += '<div class="bk-asknote">' +
@@ -5890,8 +5885,10 @@
     if (state.advice) {
       html += '<div class="bk-accbox">' +
         '<h4>Tell us about the vehicle</h4>' +
-        '<p class="bk-hint">This is what the recommendation is based on, so the more you say the closer ' +
-        'the quote will be. Photos help too, and you can text those to us afterwards.</p>' +
+        '<p class="bk-hint">' + (state.slot
+          ? 'This helps us get ready for your inspection. Photos help too, and you can text those to us afterwards.'
+          : 'This is what the recommendation is based on, so the more you say the closer ' +
+            'the quote will be. Photos help too, and you can text those to us afterwards.') + '</p>' +
         '<div class="bk-field"><label for="bkNotes">What condition is it in, and what bothers you most?</label>' +
         '<textarea id="bkNotes" data-note="general" rows="4" maxlength="500" ' +
         'placeholder="e.g. two dogs, the carpets are the worst of it, and it has not been washed since spring">' +
@@ -5928,7 +5925,9 @@
       html += '<div class="bk-cardbox">' +
         '<h4>Nothing to pay today</h4>' +
         '<p class="bk-hint">' +
-          (state.advice
+          (state.advice && state.slot
+            ? 'You pay once the detail is finished.'
+            : state.advice
             ? 'There is nothing to pay for a recommendation. When we come back with a package and a ' +
               'price, you decide whether to book it.'
             // Whether anybody confirms this by hand depends on the calendar.
@@ -7651,10 +7650,9 @@
             '. We confirm the day, usually within a few hours, and let you know the start time by the evening before.'
           : 'We have your request and the times that suit you. 513 Auto Clean will come back with a time to confirm.')
         : state.advice
-          ? 'Your time is held' + (state.slot ? ' for <b>' +
-              longWhen(state.slot) +
-              '</b>' : '') + '. There is no total yet, because we have not recommended anything yet. ' +
-            'We will do that with you before we start, and nothing is charged until you have agreed to it.'
+          ? (shortNotice(state.slot) || state.unconfirmed
+              ? 'We got your request for <b>' + longWhen(state.slot) + '</b>. It\u2019s not confirmed yet. We\u2019ll let you know as fast as we can. '
+              : 'Your time is held for <b>' + longWhen(state.slot) + '</b>. ') + esc(P.ADVICE_NEXT)
           : shortNotice(state.slot)
           ? 'We got your request for <b>' +
               longWhen(state.slot) +

@@ -92,3 +92,11 @@ Asked by Elijah (owner) on December 21. Preview first; he approves the merge.
 - **Contact and Range & Travel** use his shorter lines. The page no longer says "12 hours each way", so that stamp is gone; the form's own limit (`MAX_ONE_WAY_MINUTES`) is unchanged.
 - **End of booking:** shorter lines for a short-notice request (before and after sending) and for the text on the way. The "Help me decide" line stays until he has seen where it shows.
 - **"Most popular" is on Full Interior** now, not Full Interior + Steam (Elijah, December 22), and the Steam tagline no longer says it. A package can carry its own short `tag` in the catalog; none is set yet, Elijah picks the words.
+
+## Elijah's answers, December 22 (second round)
+
+- **Help me decide, after a time is picked:** one short message (`ADVICE_NEXT` in `web/lib/pricing/wire.ts`), the same on the last step, the Done screen and the confirmation email. "Tell us about the vehicle" sits below it. The last step says "Confirm below and your time is held", because the calendar event is only written on Confirm. Short notice and an unconfirmed calendar now say it's a request.
+- **Interior packages:** "Scrub upholstery" replaces "Shampoo scrub upholstery"; "Treat and reduce minor stains" is on the Full Interior list; Full Interior + Steam lists "Light stain extraction" and has clearer stain lines. Prices and booked lengths didn't change.
+- **Full Interior + Steam** carries the "Most thorough package" tag.
+- **Meet the Team:** the heading and three check marks he approved.
+- **Area drafts:** Indian Hill and Madeira approved with one line changed. West Price Hill reworded, not approved yet. Both stay drafts.

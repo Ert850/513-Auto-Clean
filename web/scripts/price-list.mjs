@@ -126,7 +126,7 @@ const gbp = [
   ["Engine detailing", "Engine Bay Detail: included in Full Exterior, or an add-on", `${usd(addon("engine-bay").tiers[0].priceCents)} add-on`],
   ["Full body wash", "Express Exterior / Basic Exterior", `from ${ext("express-exterior")}`],
   ["Headlight polishing", "Headlight Restoration (add-on)", usd(addon("headlight").tiers[0].priceCents)],
-  ["Seat shampooing", "Full Interior (shampoo scrub of the upholstery); single stains: Stain Treatment", `from ${ext("full-interior")}; stains from ${tierFrom(addon("stain"))}`],
+  ["Seat shampooing", "Full Interior (scrub of the upholstery); single stains: Stain Treatment", `from ${ext("full-interior")}; stains from ${tierFrom(addon("stain"))}`],
   ["Steam cleaning", "Full Vehicle Steam Treatment (add-on to an interior package)", tierText(addon("steam").tiers[0])],
   ["Vehicle interior vacuuming", "Basic Interior", `from ${ext("basic-interior")}`],
   ["Wheel washing", "Hubcaps scrubbed in Express Exterior; wheels, tires and wells in Basic and Full Exterior; Tire and Rim Shine add-on", `from ${ext("express-exterior")}; shine ${usd(addon("tire-rim-shine").tiers[0].priceCents)}`],

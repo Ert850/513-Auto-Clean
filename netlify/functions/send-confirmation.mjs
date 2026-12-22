@@ -1,4 +1,4 @@
-import { priceFromWire, validateWire, findPackage, findAddon, vehicleSize, isLive, ADVICE_HOLD_MIN, ARRIVAL_WINDOW_MIN, businessPhone, multiDayEvents, LONG_JOB_STARTS, CORRECTION_RULES, wireNeeds, SCHEDULING, parseDetailers } from "./_pricing.mjs";
+import { priceFromWire, validateWire, findPackage, findAddon, vehicleSize, isLive, ADVICE_HOLD_MIN, ADVICE_NEXT, ARRIVAL_WINDOW_MIN, businessPhone, multiDayEvents, LONG_JOB_STARTS, CORRECTION_RULES, wireNeeds, SCHEDULING, parseDetailers } from "./_pricing.mjs";
 
 /** Inside this, a booking is a request until a detailer accepts it (config/scheduling.json). */
 const SHORT_NOTICE_MS = SCHEDULING.shortNoticeHours * 3_600_000;
@@ -237,9 +237,8 @@ ${receiptRows(priced)}`,
    * A HELD TIME WITH NO PRICE ON IT.
    *
    * They pressed "help me decide", so the appointment is real and the
-   * package is not. Both halves have to be said, in that order: the thing
-   * that is settled first, so the email reads as a confirmation rather than
-   * as a loose end, then the thing that is still open and when it closes.
+   * package is not. The time comes first, then what happens on the day
+   * (ADVICE_NEXT, the same words the booking form shows).
    *
    * There is no receipt, because priced.lines is empty, and receiptRows()
    * already returns nothing for that. A total of $0.00 would be worse than
@@ -248,8 +247,8 @@ ${receiptRows(priced)}`,
   const advice = kind === "advice";
 
   const opening = advice
-    ? `<p style="margin:0 0 14px">Your time is <strong>${confirmed ? "held" : "requested"}</strong>. What we have not settled yet is which detail you want, which is the part you asked us about.</p>` +
-      `<p style="margin:0 0 14px">We will work that out with you: from what you have told us if there is enough to go on, otherwise on the day, looking at the vehicle together. <strong>You hear the price before we start anything</strong>, and if none of it is worth it to you we will leave and there is nothing to pay.</p>`
+    ? (confirmed ? "" : `<p style="margin:0 0 14px">We will confirm the time with you as fast as we can. Treat it as requested until you hear back.</p>`) +
+      `<p style="margin:0 0 14px">${ADVICE_NEXT}</p>`
     : confirmed
       ? `<p style="margin:0 0 14px">Thank you for your trust and support. We hope you're as excited as we are!</p>`
       : `<p style="margin:0 0 14px">We will confirm this with you shortly, usually within a few hours. Treat the time as requested until you hear back.</p>`;
@@ -274,7 +273,7 @@ ${receiptRows(priced)}`,
 
   return {
     subject: advice
-      ? `Your time is held for ${when}`
+      ? confirmed ? `Your time is held for ${when}` : `We have your request for ${when}`
       : soon
         ? `We have your short-notice request for ${when}`
         : confirmed
@@ -282,7 +281,7 @@ ${receiptRows(priced)}`,
           : `We have your booking for ${when}`,
     html: SHELL(
       advice
-        ? `Thanks ${name}, your time is held`
+        ? confirmed ? `Thanks ${name}, your time is held` : `Thanks ${name}, we have your request`
         : soon
           ? `Thanks ${name}, we have your request`
           : confirmed
@@ -293,11 +292,7 @@ ${receiptRows(priced)}`,
 ${advice ? "" : `${label("Duration")}
 <p style="margin:0 0 16px;font-size:18px;font-weight:700">${durationText(minutes, days?.length ?? 1)}</p>`}
 <p style="margin:0 0 14px">${arrival} ${textsOk ? "We will text you an ETA before we set off." : "If anything changes we will call or email you."}</p>
-${
-  advice
-    ? `<p style="margin:0 0 14px">We have set aside <strong>${Math.round(ADVICE_HOLD_MIN / 60)} hours</strong>, which covers our longest single-vehicle detail. If what you pick needs less, we finish earlier and you pay less.</p>`
-    : ""
-}${receiptRows(priced)}`,
+${receiptRows(priced)}`,
     ),
   };
 }

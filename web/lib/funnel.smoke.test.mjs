@@ -474,8 +474,10 @@ describe("the booking funnel opens", () => {
     const last = fresh.lookup("bkBody").innerHTML;
 
     expect(last.length, "the last screen rendered nothing").toBeGreaterThan(200);
-    expect(last, "the time is settled, so say so").toContain("Your time is held");
-    expect(last, "and the price is not, so say that too").toContain("open question");
+    expect(last, "what confirming does, and what happens on the day").toMatch(/Confirm below and your time is held|Confirm below to ask for this time/);
+    expect(last, "Elijah's words, December 22").toContain("on-site inspection");
+    expect(last, "nothing about the open package").not.toContain("open question");
+    expect(last, "the message comes before the questions").toMatch(/on-site inspection[\s\S]*Tell us about the vehicle/);
     expect(last, "there is nothing priced, so no receipt").not.toContain("bk-review");
     expect(last, "and no promo box to apply to it").not.toContain("bkPromo");
     expect(last, "and no card to authorize").not.toContain("bkMandate");

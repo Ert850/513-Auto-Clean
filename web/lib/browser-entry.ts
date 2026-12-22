@@ -93,7 +93,7 @@ import { recommendAddons } from "./catalog/recommend.js";
 import { ZIP_GEO, zipGeo } from "./travel/zipGeo.js";
 // How long a "help me decide" visit holds. The funnel fits slots to it and
 // the confirmation function ends the calendar event with it. One definition.
-import { ADVICE_HOLD_MIN } from "./pricing/wire.js";
+import { ADVICE_HOLD_MIN, ADVICE_NEXT } from "./pricing/wire.js";
 import {
   MAX_ONE_WAY_MINUTES,
   estimateOneWayMinutes,
@@ -190,6 +190,7 @@ const api = {
   ZIP_GEO,
   MAX_ONE_WAY_MINUTES,
   ADVICE_HOLD_MIN,
+  ADVICE_NEXT,
   zipGeo,
   estimateOneWayMinutes,
   lookupZip,

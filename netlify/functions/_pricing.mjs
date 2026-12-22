@@ -22,14 +22,18 @@ var COMPONENTS = [
   /* ---- interior: full ---- */
   c("int-vac-deep", "Thorough vacuum of seats, carpet and trunk", "interior", 45, false),
   c("int-engrained", "Remove engrained particles", "interior", 40),
-  c("int-shampoo", "Shampoo scrub upholstery", "interior", 60),
+  c("int-shampoo", "Scrub upholstery", "interior", 60),
+  // No time of its own: it happens during the scrub (Elijah's list, December 22).
+  c("int-minor-stains", "Treat and reduce minor stains", "interior", 0),
   c("int-mats-dress", "Wash and dress floor mats", "interior", 20),
   c("int-leather", "Condition leather", "interior", 30),
   c("int-glass", "Clean glass", "interior", 15),
   c("int-jams", "Clean door jambs", "interior", 15),
-  c("int-crevice", "Brush detail every crack and crevice", "interior", 45),
+  c("int-crevice", "Brush detail crevices", "interior", 45),
   /* ---- interior: showroom ---- */
   c("int-steam-full", "Full upholstery and applicable trim steam treatment", "interior", 60),
+  // Part of the steam hour. Set-in stains are the Deep stain treatment extra.
+  c("int-light-extract", "Light stain extraction", "interior", 0),
   c("int-fiber-removal", "Individual removal of engrained fibers in upholstery", "interior", 90),
   c("int-mat-protect", "Floor mat water resistant protection", "interior", 20),
   c("int-trim-ceramic", "Full trim ceramic sealant coating and protection", "interior", 45),
@@ -56,6 +60,7 @@ var FULL_INT_IDS = [
   "int-vac-deep",
   "int-engrained",
   "int-shampoo",
+  "int-minor-stains",
   "int-mats-dress",
   "int-leather",
   "int-glass",
@@ -111,7 +116,7 @@ var PACKAGES = [
     name: "Full Interior",
     category: "interior",
     tagline: "A deep, top to bottom detail that makes it feel new again.",
-    note: "Everything in Basic, then the deep work: engrained particles pulled out of the carpet, upholstery shampooed and scrubbed, mats washed and dressed, leather conditioned, glass and door jambs cleaned, and every crack and crevice brush detailed. Stain reduction is part of it. It does NOT guarantee a stain comes out completely, steam sanitize the whole vehicle, or remove the seats to get underneath them. Most engrained fibers and pet hair come out at this level, but the truly stubborn ones woven deep into the carpet backing need the individual fiber lifting in Showroom Ready Restoration. Deep set stains want the Stain Treatment extra and lingering smells want the Ozone Odor Reset.",
+    note: "Everything in Basic, then the deep work: engrained particles pulled out of the carpet, upholstery scrubbed, minor stains treated and reduced, mats washed and dressed, leather conditioned, glass and door jambs cleaned, and every crevice brush detailed. It does NOT guarantee a stain comes out completely, steam sanitize the whole vehicle, or remove the seats to get underneath them. Most engrained fibers and pet hair come out at this level, but the truly stubborn ones woven deep into the carpet backing need the individual fiber lifting in Showroom Ready Restoration. Deep set stains want the Stain Treatment extra and lingering smells want the Ozone Odor Reset.",
     notIncluded: ["Every set-in stain gone completely: some only fade", "Steam sanitizing the whole vehicle", "Taking the seats out to clean underneath"],
     tip: "Deep stains or smells? Add a Stain Treatment or the Ozone Odor Reset. The most stubborn pet hair needs Showroom Ready Restoration.",
     priceCents: 23500,
@@ -130,14 +135,16 @@ var PACKAGES = [
     name: "Full Interior + Steam",
     category: "interior",
     tagline: "Full Interior with the whole cabin steam sanitized.",
-    note: "Everything in Full Interior, then the whole vehicle steamed: every safe surface sanitized and scrubbed with heat rather than chemicals, into the vents, seams and seat rails that no cloth reaches. The heat kills bacteria on contact and everything dries in minutes. It does NOT guarantee a stain comes out completely or repair damage. Deep set stains want the Stain Treatment extra and lingering smells want the Ozone Odor Reset.",
-    notIncluded: ["Every set-in stain gone completely: some only fade", "Repairing tears, burns or worn out material"],
-    tip: "Deep stains or smells? Add a Stain Treatment or the Ozone Odor Reset.",
+    note: "Everything in Full Interior, then the whole vehicle steamed: every safe surface sanitized and scrubbed with heat rather than chemicals, into the vents, seams and seat rails that no cloth reaches. Light stain extraction is included, for stains near the surface. The heat kills bacteria on contact and everything dries in minutes. It does NOT guarantee a stain comes out completely or repair damage. Set-in stains that have soaked into the padding want the Deep stain treatment extra, and lingering smells want the Ozone Odor Reset.",
+    notIncluded: ["Every stain gone completely: stains usually improve more than with Full Interior, but some still only fade", "Repairing tears, burns or worn out material"],
+    tip: "Deep stains or smells? Add the Deep stain treatment or the Ozone Odor Reset.",
     priceCents: 31500,
     // Steam counts as an hour on top of Full here (Elijah, November 12).
     durationMin: 300,
-    componentIds: [...FULL_INT_IDS, "int-steam-full"],
+    componentIds: [...FULL_INT_IDS, "int-steam-full", "int-light-extract"],
     featured: false,
+    // Elijah, December 22.
+    tag: "Most thorough package",
     sortOrder: 3,
     supersetOf: "full-interior"
   },
@@ -297,7 +304,7 @@ var ADDONS = [
     scope: "interior",
     icon: "droplet",
     description: "Two levels. Pick the one that matches what you are dealing with.",
-    note: "A stain is either sitting on the fibers or has soaked into them. Treatment breaks the bond so it can be agitated loose and wiped away, which deals with what is on the surface. The deep treatment goes further: heat and moisture draw what has soaked in back up out of the padding, and an extractor takes it away rather than pushing it deeper. That is why the deeper option costs more time, not just more product. How much of a stain lifts depends on what it is, how long it has set and the fabric, so we never promise it all comes out.",
+    note: "A stain is either sitting on the fibers or has soaked into them. Treatment breaks the bond so it can be agitated loose and wiped away, which deals with what is on the surface. The deep treatment goes further: heat and moisture draw what has soaked in back up out of the padding, and an extractor takes it away rather than pushing it deeper. That is why the deeper option costs more time, not just more product. Full Interior + Steam already includes light stain extraction; this is for the stains that need more than that. How much of a stain lifts depends on what it is, how long it has set and the fabric, so we never promise it all comes out.",
     tiers: [
       {
         id: "minor",
@@ -1811,6 +1818,7 @@ function normalisePhone(raw) {
 }
 var EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 var ADVICE_HOLD_MIN = 240;
+var ADVICE_NEXT = "We\u2019re looking forward to your detail. We\u2019ll give you an on-site inspection to see what your vehicle needs, and you can go forward or not, depending on what you think is the best fit for you and your family.";
 function validateWire(body, opts) {
   const fail = (error, message) => ({ ok: false, error, message });
   if (!isObj(body)) return fail("bad_body", "The request was not understood.");
@@ -4064,6 +4072,7 @@ function wireNeeds(wire) {
 export {
   ADDONS,
   ADVICE_HOLD_MIN,
+  ADVICE_NEXT,
   ARRIVAL_WINDOW_MIN,
   BOOK_INTENTS,
   BOOK_LINK_PARAMS,

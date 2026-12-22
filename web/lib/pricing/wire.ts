@@ -202,6 +202,15 @@ export interface ValidateOptions {
  */
 export const ADVICE_HOLD_MIN = 240;
 
+/**
+ * What a "help me decide" customer is told once they have a time, in Elijah's
+ * words (December 22). The last booking step, the Done screen and the
+ * confirmation email all read this. It says nothing about a fee for saying
+ * no: that is Elijah's to settle.
+ */
+export const ADVICE_NEXT =
+  "We\u2019re looking forward to your detail. We\u2019ll give you an on-site inspection to see what your vehicle needs, and you can go forward or not, depending on what you think is the best fit for you and your family.";
+
 export function validateWire(body: unknown, opts: ValidateOptions): WireValidation {
   const fail = (error: string, message: string): WireValidation => ({ ok: false, error, message });
 

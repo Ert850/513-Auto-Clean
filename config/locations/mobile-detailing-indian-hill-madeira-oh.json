@@ -1,6 +1,7 @@
 {
-  "_read_me": "City page (draft). Facts: docs/SEO-COMPLIANCE.md section 6. 45249 (Symmes, Montgomery) is kept for a later Montgomery page. Jobs count by town, not ZIP: part of Indian Hill is 45242. Before publishing: 2+ jobs from Indian Hill or Madeira with photos and 1+ Google review from here, confirmed by Elijah. The local paragraph is a draft he hasn't approved; set writtenBy once he does.",
+  "_read_me": "City page (draft). Facts: docs/SEO-COMPLIANCE.md section 6. 45249 (Symmes, Montgomery) is kept for a later Montgomery page. Jobs count by town, not ZIP: part of Indian Hill is 45242. Before publishing: 2+ jobs from Indian Hill or Madeira with photos and 1+ Google review from here, confirmed by Elijah. Elijah approved the local paragraph on December 22.",
   "status": "draft",
+  "writtenBy": "Elijah",
   "slug": "mobile-detailing-indian-hill-madeira-oh",
   "name": "Indian Hill & Madeira",
   "areaServed": [
@@ -23,11 +24,11 @@
       "console"
     ]
   },
-  "localParagraph": "We've detailed cars in Indian Hill and Madeira: more than one car at the same home, inside and out, full interior details, and an SUV with car seats. We've been asked back for a second detail too.\n\nWe look your vehicle over carefully and make sure the work is done right and properly. We take great pride in it, because we want you to feel as good about the detail as we do.\n\nWe can work in your driveway or garage, and we bring what we need. If there's a gate, leave us a note when you book. If there's a stain or a smell, tell us about that too, and we'll let you know what to expect before we start.\n\nWe'd love to take the same care of your vehicle that we've taken with your neighbors'.",
+  "localParagraph": "We've detailed cars in Indian Hill and Madeira: more than one car at the same home, inside and out, full interior details, and an SUV with car seats. One customer has had us back for a second time. Our customers really appreciate the quality of work that we're able to do for their vehicles.\n\nWe look your vehicle over carefully and make sure the work is done right and properly. We take great pride in it, because we want you to feel as good about the detail as we do.\n\nWe can work in your driveway or garage, and we bring what we need. If there's a gate, leave us a note when you book. If there's a stain or a smell, tell us about that too, and we'll let you know what to expect before we start.\n\nWe'd love to take the same care of your vehicle that we've taken with your neighbors'.",
   "whatH2": "What you can book",
   "highlights": [
     "Full Interior + Steam, from {price:full-steam-interior}: a Full Interior, then the whole cabin steamed",
-    "Full Interior, from {price:full-interior}: seats and carpet shampooed, mats washed, leather conditioned",
+    "Full Interior, from {price:full-interior}: seats and carpet scrubbed, mats washed, leather conditioned",
     "Pet hair removal, {addon:pet-hair}, added to any interior",
     "Showroom Ready Restoration: added to a Full Interior, and done by Elijah himself"
   ],
