@@ -35,11 +35,8 @@
     },
     {
       "label": "Spills and Stains",
-      "split": [
-        "images/ba-camry-trunk-before-760.webp",
-        "images/ba-camry-trunk-after-760.webp"
-      ],
-      "alt": "A trunk mat with leaves and a dried spill before, and after the clean",
+      "image": "images/tile-stains-1200.webp",
+      "alt": "A big stain across a light back seat",
       "book": {
         "addon": "stain"
       },

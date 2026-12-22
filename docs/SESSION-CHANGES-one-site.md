@@ -55,6 +55,6 @@ Everything unmerged, joined: booking (#20), team app (#21, with #18), service pa
 
 **Photos**
 - Home cards are 16:9 on a computer (they were a thin strip).
-- Interior and stains pages can show "What does yours look like?" (tap the mess, see one like it before and after) and a wall of before and afters: `web/scripts/work-wall.mjs`, `js/work.js`, `data/work.json`. Both stay hidden until photos are approved and added. **The list is empty in this branch on purpose:** the repo is public and Elijah approves each photo first.
+- Interior and stains pages can show "What does yours look like?" (tap the mess, see one like it before and after) and a wall of before and afters: `web/scripts/work-wall.mjs`, `js/work.js`, `data/work.json`. The stains page picker shows five pairs Elijah approved on December 22. The interior picker and the wall stay hidden until their photos are approved: the repo is public, so each photo gets a yes first.
 
 **To test:** book glass alone; book an interior with glass; two vehicles; close the form early; Services and FAQ show no exterior work.

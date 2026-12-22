@@ -33,7 +33,7 @@ export function workPairs(preview) {
   return { groups: data.groups, pairs: data.pairs.filter((p) => p.reviewed === true || preview) };
 }
 
-const pic = (p, side, big) => `<img src="images/work-${p.id}-${side}-${big ? 900 : 420}.webp" alt="${side === "before" ? "Before" : "After"}: ${esc(p.alt)}" width="${big ? 900 : 420}" height="${big ? 1200 : 560}" loading="lazy" decoding="async" />`;
+const pic = (p, side, big) => `<img src="images/work-${p.id}-${side}-${big ? 900 : 420}.webp" alt="${side === "before" ? "Before" : "After"}: ${esc(p.alt)}" width="${p.wide ? (big ? 1200 : 560) : big ? 900 : 420}" height="${p.wide ? (big ? 900 : 420) : big ? 1200 : 560}" loading="lazy" decoding="async" />`;
 
 export function workLooks(page, ctaAttrs, preview) {
   const { pairs } = workPairs(preview);
@@ -47,10 +47,10 @@ export function workLooks(page, ctaAttrs, preview) {
   <div class="wrap">
     <h2 id="wkLookH">${esc(page.looksH2 ?? "What does yours look like?")}</h2>
     <p class="wk-sub">Tap the closest one to see a car like it once we were done.</p>
-    <div class="wk-tiles" role="tablist" aria-label="Pick the closest one">
+    <div class="wk-tiles wk-n${looks.length}" role="tablist" aria-label="Pick the closest one">
 ${looks.map((l, i) => `      <button type="button" role="tab" class="wk-tile" id="wkT${i}" aria-controls="wkP${i}" aria-selected="${i === 0}"${i ? ' tabindex="-1"' : ""}><img src="images/work-${l.p.id}-before-420.webp" alt="" width="420" height="560" loading="lazy" decoding="async" /><span>${esc(l.label)}</span></button>`).join("\n")}
     </div>
-${looks.map((l, i) => `    <div class="wk-panel" id="wkP${i}" role="tabpanel" aria-labelledby="wkT${i}"${i ? " hidden" : ""}>
+${looks.map((l, i) => `    <div class="wk-panel${l.p.wide ? " wk-wide" : ""}" id="wkP${i}" role="tabpanel" aria-labelledby="wkT${i}"${i ? " hidden" : ""}>
       <div class="wk-pair"><figure>${pic(l.p, "before", true)}<figcaption>Before</figcaption></figure><figure>${pic(l.p, "after", true)}<figcaption>After</figcaption></figure></div>
       <div class="wk-say"><h3>${esc(l.label)}</h3><p>${esc(l.text)}</p><a class="btn btn-primary" href="book.html"${ctaAttrs}>Book Now</a><a class="wk-call" href="tel:+15132792915">Or call (513) 279-2915</a></div>
     </div>`).join("\n")}
@@ -61,7 +61,8 @@ ${looks.map((l, i) => `    <div class="wk-panel" id="wkP${i}" role="tabpanel" ar
 
 export function workWall(page, preview) {
   if (!page.wall) return "";
-  const { groups, pairs: all } = workPairs(preview);
+  const { groups, pairs: shown } = workPairs(preview);
+  const all = shown.filter((p) => !p.wide);
   const pairs = page.wall.groups ? all.filter((p) => page.wall.groups.includes(p.group) || page.wall.also?.includes(p.id)) : all;
   if (pairs.length < 6) return "";
   const used = Object.keys(groups).filter((g) => pairs.filter((p) => p.group === g).length > 2);

@@ -4,7 +4,8 @@
   "Same car and same spot in both photos, 3:4, nothing changed but the crop. Files: images/work-<id>-before-420.webp, -900.webp, and the same for after.",
   "Check each for plates, faces, papers, belongings, house fronts and door stickers, and strip the photo's location, first. This repo is public: a photo goes in only after Elijah has said yes to it.",
   "reviewed: true once Elijah has seen it. Until then only preview builds show it.",
-  "group: which filter it's under."
+  "group: which filter it's under.",
+  "wide: true for a 4:3 photo (560x420 and 1200x900). It shows in the picker, not on the wall."
  ],
  "groups": {
   "seats": "Seats",
@@ -12,5 +13,41 @@
   "trunks": "Trunks",
   "console": "Dash and console"
  },
- "pairs": []
+ "pairs": [
+  {
+   "id": "101",
+   "group": "seats",
+   "alt": "Water rings on a light cloth seat",
+   "wide": true,
+   "reviewed": true
+  },
+  {
+   "id": "102",
+   "group": "seats",
+   "alt": "Caked dirt on a dark back seat",
+   "wide": true,
+   "reviewed": true
+  },
+  {
+   "id": "103",
+   "group": "seats",
+   "alt": "A big stain across a light back seat",
+   "wide": true,
+   "reviewed": true
+  },
+  {
+   "id": "104",
+   "group": "seats",
+   "alt": "Dark spots on a light cloth seat",
+   "wide": true,
+   "reviewed": true
+  },
+  {
+   "id": "105",
+   "group": "seats",
+   "alt": "A brown stain on a gray cloth seat",
+   "wide": true,
+   "reviewed": true
+  }
+ ]
 }

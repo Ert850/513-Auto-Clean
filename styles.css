@@ -2356,6 +2356,9 @@ html.nav-burger:has(.mobile-bar.show) .gift-note.in { opacity: 0; transform: tra
 .wk-pair figure { position: relative; margin: 0; }
 .wk-pair img { display: block; width: 100%; height: auto; aspect-ratio: 3 / 4; object-fit: cover; }
 .wk-pair figcaption { position: absolute; left: 10px; top: 10px; padding: 3px 10px; border-radius: 99px; background: rgba(11,14,19,.8); color: #ffffff; font-size: .8rem; font-weight: 700; }
+.wk-wide .wk-pair img { aspect-ratio: 4 / 3; }
+.wk-wide { grid-template-columns: minmax(0, 2.4fr) minmax(0, 1fr); }
+.wk-n5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .wk-say h3 { font-size: 1.35rem; margin: 0 0 .4rem; }
 .wk-say p { margin: 0 0 1.1rem; line-height: 1.6; max-width: 34rem; }
 .wk-call { display: block; margin-top: .8rem; font-weight: 650; color: inherit; }
@@ -2378,6 +2381,7 @@ html.nav-burger:has(.mobile-bar.show) .gift-note.in { opacity: 0; transform: tra
 @media (max-width: 1000px) { .wk-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 760px) {
   .wk-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .wk-wide { grid-template-columns: 1fr; }
   .wk-tile { border-radius: 14px; }
   .wk-tile span { left: 8px; right: 6px; bottom: 7px; font-size: .84rem; }
   .wk-panel { grid-template-columns: 1fr; }
