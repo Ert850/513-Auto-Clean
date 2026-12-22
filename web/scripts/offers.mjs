@@ -9,7 +9,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { AD_TERMS_COVER, OFFERS, REPO_PHONE, SEED_CATALOG, componentsOf, findPackage } from "../../netlify/functions/_pricing.mjs";
+import { AD_TERMS_COVER, DEFAULT_RULES, OFFERS, REPO_PHONE, SEED_CATALOG, componentsOf, findPackage } from "../../netlify/functions/_pricing.mjs";
 import { renderPart, root } from "./chrome.mjs";
 import { isPreviewBuild } from "./locations.mjs";
 
@@ -23,6 +23,8 @@ export const offerDistPages = (env = process.env, offers = OFFERS) =>
 
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const dollars = (cents) => "$" + (cents % 100 ? (cents / 100).toFixed(2) : cents / 100);
+/** What is not in the price, said beside it. */
+const adds = "Tax and travel fee added." + (DEFAULT_RULES.surcharge.weekendCents ? ` Friday to Sunday adds ${dollars(DEFAULT_RULES.surcharge.weekendCents)}.` : "");
 const list = (items) => items.map((t) => `<li>${esc(t)}</li>`).join("\n          ");
 
 function photo(pair, side) {
@@ -55,6 +57,7 @@ export function offerHtml(offer) {
     lead: esc(offer.lead),
     price: dollars(offer.priceCents),
     usual: offer.priceCents < pkg.priceCents ? ` <span class="lo-usual">Usually <s>${dollars(pkg.priceCents)}</s></span>` : "",
+    adds,
     included: list(offer.words ?? componentsOf(pkg, SEED_CATALOG).filter((c) => offer.includes.includes(c.id)).map((c) => c.name)),
     notincluded: list(offer.notIncluded ?? pkg.notIncluded ?? []),
     before: photo(pair, "before"),

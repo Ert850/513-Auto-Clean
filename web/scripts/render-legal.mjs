@@ -101,10 +101,10 @@ function priceFees() {
   const s = R.surcharge;
   const clock = (min) => `${(min / 60) % 12 || 12}${min < 720 ? "am" : "pm"}`;
   const weekend = s.weekendCents
-    ? ` A start from Friday to Sunday adds $${s.weekendCents / 100}. The two never add up: you pay whichever is larger.`
+    ? ` A start from Friday to Sunday adds $${s.weekendCents / 100}. The two never add up: you pay whichever is larger. Paint correction only starts on weekends, so it never pays the weekend fee.`
     : "";
-  return `<p><strong>Early and late starts.</strong> A start before ${clock(s.earlyBeforeMinutes)} or from ${clock(s.lateFromMinutes)} usually adds ${pct(s.timeOfDayBp)} to the price of the detail.${weekend} Any fee is shown beside the time before you pick it, and in the total before you confirm.</p>
-    <p><strong>Ad prices.</strong> The price on one of our ad pages is for that service on one standard size vehicle. A vehicle with a third row costs more, and we show how much as soon as you tell us it has one. Tax, travel and any early or late fee are added, and you see the total before you confirm. There is no rush fee on an ad price, and it can't be combined with a promo code.</p>`;
+  return `<p><strong>Early${s.weekendCents ? ", late and weekend" : " and late"} starts.</strong> A start before ${clock(s.earlyBeforeMinutes)} or from ${clock(s.lateFromMinutes)} usually adds ${pct(s.timeOfDayBp)} to the price of the detail.${weekend} Any fee is shown beside the time before you pick it, and in the total before you confirm.</p>
+    <p><strong>Ad prices.</strong> The price on one of our ad pages is for that service on one standard size vehicle. A vehicle with a third row costs more, and we show how much as soon as you tell us it has one. Tax, travel and any early, ${s.weekendCents ? "late or weekend" : "or late"} fee are added, and you see the total before you confirm. There is no rush fee on an ad price, and it can't be combined with a promo code.</p>`;
 }
 
 /**
@@ -299,6 +299,7 @@ const inline = { inline: true };
   s("EFFECTIVE", `Effective ${longDate(LEGAL.termsEffective)} &middot; Version ${LEGAL.termsEffective}`, inline);
   s("CONFIRMATION", copyFor("confirmation"), inline);
   s("TRAVEL_BASIS", copyFor("travelBasis"), inline);
+  s("PRICE_FEES", priceFees());
   s("PAYMENT_METHODS", copyFor("paymentMethods"), inline);
   s("WHO_CAN_BOOK", copyFor("whoCanBook"), inline);
   s("CARD_AT_BOOKING", copyFor("cardAtBooking"), inline);

@@ -30,7 +30,7 @@ export const LEGAL = {
    * more processors.
    */
   termsEffective: "2026-12-22",
-  // 2026-12-22: early and late starts and ad prices (section 3), photos under the terms tick on ad pages (section 10), each text box its own (section 11).
+  // 2026-12-22: early, late and weekend starts and ad prices (section 3), photos under the terms tick on ad pages (section 10), each text box its own (section 11).
   // 2026-11-25: gift cards last 5 years from purchase (the date is printed on the card), not "never expire".
   // 2026-11-23: section 4 has the gift card rules while gift cards are sold online (giftCardSales).
   // 2026-11-14: section 11 describes the text program for the toll-free number verification.

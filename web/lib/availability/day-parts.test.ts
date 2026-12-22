@@ -100,11 +100,11 @@ describe("daylight saving", () => {
 });
 
 describe("the Friday to Sunday fee", () => {
-  const on = { ...DEFAULT_RULES.surcharge, weekendCents: 2000 };
+  const on = DEFAULT_RULES.surcharge;
   const ctx = (o: object) => ({ startMinutesLocal: 12 * 60, priorityBooking: false, weekend: true, ...o });
-  it("is off, and the config refuses nonsense", () => {
-    expect(DEFAULT_RULES.surcharge.weekendCents).toBe(0);
-    expect(surchargeCharge(20000, ctx({}), DEFAULT_RULES.surcharge).cents).toBe(0);
+  it("is $20 (owner, December 22), 0 turns it off, and the config refuses nonsense", () => {
+    expect(on.weekendCents).toBe(2000);
+    expect(surchargeCharge(20000, ctx({}), { ...on, weekendCents: 0 }).cents).toBe(0);
     expect(() => checkScheduling({ ...raw, weekendFeeDollars: -1 })).toThrow(/weekendFeeDollars/);
     expect(() => checkScheduling({ ...raw, weekendDays: [7] })).toThrow(/weekendDays/);
   });

@@ -89,6 +89,16 @@ describe("the server's price for each offer", () => {
     expect(p.lines.some((l) => /rush/i.test(l.label))).toBe(true);
   });
 
+  it("a weekend start adds $20 to the offer price, before tax, or the late fee when that is more", () => {
+    allOn();
+    const DAY = 86_400_000; // SLOT is a Wednesday
+    const sat = run(body("full-interior", "full-interior", { slot: SLOT + 3 * DAY })) as any;
+    expect(sat.lines.map((l: any) => [l.label, l.amountCents])).toEqual([["Full Interior", 23500], ["Offer price", -3600], ["Weekend fee, Friday to Sunday", 2000], ["Sales tax, 7.80%", 1708]]);
+    expect(sat.totalCents).toBe(23608);
+    const late = run(body("full-interior", "full-interior", { slot: SLOT + 3 * DAY + 8 * 3_600_000 })) as any;
+    expect(late.lines.filter((l: any) => /fee/.test(l.label)).map((l: any) => l.amountCents)).toEqual([3980]);
+  });
+
   it("ignores any price in the request", () => {
     allOn();
     const b = body("full-interior", "full-interior", { priceCents: 100, totalCents: 100, offerPriceCents: 100 }, { priceCents: 100 });
@@ -189,7 +199,7 @@ describe("the pages", () => {
     expect(html).toMatch(/<meta name="robots" content="noindex"/);
     expect(html).not.toContain('rel="canonical"');
     expect(html).not.toContain("data-bk-sizestep");
-    expect(html).toContain("Tax and travel fee added.");
+    expect(html).toContain("Tax and travel fee added. Friday to Sunday adds $20.");
     expect(html).toContain("Same price for any standard size vehicle.");
     expect(html).not.toMatch(/any size|Starts before|before you confirm/);
     expect(html).not.toMatch(/\brush|today or tomorrow/i);
