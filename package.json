@@ -8,6 +8,7 @@
     "test": "cd web && npm test",
     "check:live": "node web/scripts/check-live.mjs",
     "gcal:token": "node web/scripts/gcal-token.mjs",
+    "drive:token": "node web/scripts/gcal-token.mjs --drive",
     "typecheck": "cd web && npm run typecheck"
   },
   "dependencies": {

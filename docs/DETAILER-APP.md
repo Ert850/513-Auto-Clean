@@ -60,7 +60,7 @@ Kept in Netlify Blobs, shown only to someone who can see the job. With Google Dr
 | `GIFT_CODE_SECRET` | Gift cards. |
 | `RESEND_API_KEY`, `RESEND_FROM` | Emails to the owner about damage, injuries and unpaid jobs. |
 | `GHL_PRIVATE_TOKEN`, `GHL_LOCATION_ID` | Moving pipeline cards. |
-| `DRIVE_CLIENT_ID`, `DRIVE_CLIENT_SECRET`, `DRIVE_REFRESH_TOKEN` | Photo copies (`drive.file`: it can only see files it made). |
+| `DRIVE_CLIENT_ID`, `DRIVE_CLIENT_SECRET`, `DRIVE_REFRESH_TOKEN` | Photo copies (`drive.file`: it can only see files it made). Run `npm run drive:token` once; the Google app made for the calendar works. |
 
 Payment names (Venmo and so on) and the review link are typed in the app: Settings > Getting paid.
 
