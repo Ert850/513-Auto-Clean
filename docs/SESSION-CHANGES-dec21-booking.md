@@ -122,5 +122,37 @@ Asked by Elijah (owner) on December 21. Preview first; he approves the merge.
 ## Steam and ozone back to the live words (December 22, fifth round)
 
 - **Elijah: the live steam section converts well, keep it.** The steam and ozone wording in the catalog is the live site's again, which undoes that part of the third round. The two FAQ answers on steam and ozone are gone. His other approved changes stay (scrub, light stain extraction, the insurance answer).
-- **Not settled:** which words the facts support ("sanitized", "kills bacteria on contact", "leaves nothing behind"). He is choosing from a sourced list; a terms note alone can't fix an unproven claim.
+- **Which words the facts support:** settled in the sixth round, below.
 - **To test:** Services, both "How it works" texts, and the FAQ, at 375 and 1440.
+
+## Steam and ozone wording fixes, and the terms note (December 22, sixth round)
+
+- **Elijah: "Use the fixes and the terms note".** Only these words changed, everywhere the catalog text shows (Services, the home page, the interior page, the stain and odor draft, booking) and in the reply templates:
+  - "sanitized" is "steam cleaned".
+  - "the heat kills bacteria on contact" is "the heat kills many of the bacteria it reaches".
+  - "everything dries in minutes" is "most surfaces dry quickly".
+  - Ozone "can oxidize odor molecules and smoke residue" and reaches "the vents and headliner". "Leaves nothing behind" is gone, and the vehicle is "closed up" while it runs, not "sealed".
+- **Still open:** "aired out afterwards" stays until Elijah confirms how the team runs the ozone machine.
+- **Terms, section 7:** a new paragraph says what "steam clean or sanitize" means and what isn't promised. It is approved word for word, and `terms.test.ts` holds it. The version stays 2026-12-22 because nothing with that date is live yet; the lock was rerun.
+- The same word swaps are on `elijah-ad-offers`, without the terms note.
+- **To test:** Services, both "How it works" texts, and terms section 7, at 375 and 1440.
+
+### Merging the terms: read this first
+
+Four unmerged branches changed the terms and all say version 2026-12-22. The date is the same, so it won't warn anyone if a merge drops a paragraph. Keep all of these:
+
+| Branch | Terms text to keep |
+| --- | --- |
+| `elijah-dec21-booking` | Section 5, the fee is our choice (`FEE_CHOICE`, `feeChoice()`). Section 7, the steam note (typed in `terms.html`). |
+| `elijah-time-picker`, `elijah-customer-signin` | Section 3, early, late and weekend starts (`PRICE_FEES`, `priceFees()`), the same text on both. |
+| `elijah-ad-offers` | Section 3, the same plus "Ad prices": use this branch's `priceFees()`, it is the fuller one. Section 10, photos (`MEDIA`, `MEDIA_YES`, from `termsCoverPhotos` in `config/ad-offers.json`). Section 11, the text boxes (`TEXT_BOXES`) and "If you choose marketing texts, we also send news and offers." |
+
+The privacy policy changed too, on every one of these branches (version 2026-12-21 on this one and on `elijah-simple-page`, 2026-12-22 on the other three). `elijah-ad-offers` has the fullest text about unfinished bookings. `elijah-customer-signin` also adds the sign-in and remembered details parts, which follow `config/signin.json`.
+
+After each merge:
+
+1. In `web/lib/site/legal.ts`, keep the dated comment lines from both sides.
+2. In `web/scripts/render-legal.mjs`, keep every function and marker in the table.
+3. Don't pick a side of `web/legal.lock.json`. Run `npm run build`, then `npm run lock:legal` in `web/`, then build again.
+4. Read terms sections 3, 5, 7, 10 and 11 against the table.
+5. If any 2026-12-22 version has gone live by then, use a new date.

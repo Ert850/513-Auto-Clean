@@ -56,10 +56,10 @@ the site. Send the link rather than retyping them.
 > Full: thorough vacuum, shampoo and scrub upholstery, treat stains, wash and
 > dress mats, condition leather, clean glass, brush detail every crevice.
 >
-> Full + Steam: everything in Full, then the whole cabin steamed and sanitized.
+> Full + Steam: everything in Full, then the whole cabin steam cleaned.
 >
-> Showroom Ready Restoration: everything in Full, then the cabin steamed and
-> sanitized, engrained fibers lifted out individually, and a ceramic coating on
+> Showroom Ready Restoration: everything in Full, then the cabin steam
+> cleaned, engrained fibers lifted out individually, and a ceramic coating on
 > the trim and interior metal.
 >
 > **Exterior:** Express Exterior ($75), Basic Exterior ($125), or Full

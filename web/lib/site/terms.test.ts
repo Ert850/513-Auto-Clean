@@ -131,3 +131,19 @@ describe("no claim outruns the build", () => {
     }
   });
 });
+
+describe("what steam and ozone can do", () => {
+  it("section 7 carries the note Elijah approved, word for word", () => {
+    const section = terms.slice(terms.indexOf('id="results"'), terms.indexOf('id="damage"'));
+    expect(section).toContain(
+      "When we say we steam clean or sanitize, we mean we clean the surface and go over it with high-heat steam, which lowers the amount of bacteria on it. We don't test for germs. It is not a medical or disinfection service, and we don't promise that all germs, allergens or smells are gone.",
+    );
+  });
+
+  it("the catalog doesn't claim more than the note does", () => {
+    const catalog = ["addons.ts", "seed.ts"]
+      .map((f) => readFileSync(new URL(`../catalog/${f}`, import.meta.url), "utf8"))
+      .join("\n");
+    expect(catalog).not.toMatch(/sanitiz|kills bacteria|dries in minutes|leaves nothing behind|seat foam/i);
+  });
+});
