@@ -1,0 +1,77 @@
+{
+  "_read_me": "City page (draft). West Price Hill only: no confirmed job in Delhi yet (December 22, 2026). Facts: docs/SEO-COMPLIANCE.md section 6. Prices are {price:<package id>} tokens filled from the catalog. Before publishing: 2+ jobs with photos (localJobs, each with the town it was in) and 1+ Google review from here (reviews), confirmed by Elijah. The local paragraph follows Elijah's own dictation; set writtenBy once he approves it.",
+  "status": "draft",
+  "slug": "mobile-detailing-west-price-hill-oh",
+  "name": "West Price Hill",
+  "areaServed": [
+    "West Price Hill, Cincinnati, OH"
+  ],
+  "title": "Mobile Detailing in West Price Hill, OH | 513 Auto Clean",
+  "meta": "Mobile car detailing in West Price Hill, at your home or work. Full Interiors from {price:full-interior}. See your price first, pay when it's done.",
+  "eyebrow": "West side Cincinnati",
+  "h1": "Mobile car detailing in West Price Hill",
+  "sub": "We come to your house or work in West Price Hill and clean your car where it's parked. You see the whole price, travel and tax included, before you book.",
+  "book": {
+    "intent": "interior"
+  },
+  "hero": {
+    "pairs": [
+      "pethair",
+      "sonic-interior",
+      "crv-interior",
+      "console"
+    ]
+  },
+  "localParagraph": "We've detailed cars in West Price Hill. We can handle anything from stained cloth seats, to a full stain treatment and extraction, to a detail with the headlights done. We've done all of these.\n\nWe work where your car's parked. A driveway is easiest. Street parking can work if there's room to open the doors, and we can always find somewhere nearby if needed. You don't have to be home, as long as we can get into the car.\n\nSome stains lift a lot and some only fade, so we'll always let you know what to expect before we start. We've never turned a customer away for a stain that was too bad or a car that was too dirty.",
+  "whatH2": "What you can book",
+  "highlights": [
+    "Full Interior + Steam, from {price:full-steam-interior}: the deep clean, then every surface steamed",
+    "Full Interior, from {price:full-interior}: seats and carpet shampooed, mats washed, leather conditioned",
+    "Basic Interior, from {price:basic-interior}: a thorough vacuum and wipe-down between deep cleans",
+    "Stain treatment, from {addon:stain}, added to any interior"
+  ],
+  "neighborhoods": [
+    "West Price Hill",
+    "Covedale",
+    "East Price Hill",
+    "Lower Price Hill",
+    "Incline District"
+  ],
+  "area": "West side",
+  "zips": [
+    "45238",
+    "45205"
+  ],
+  "map": {
+    "center": [
+      39.11,
+      -84.6
+    ],
+    "radiusMiles": 1.8,
+    "zips": {
+      "45205": {
+        "lat": 39.11,
+        "lon": -84.574
+      }
+    }
+  },
+  "nearby": [],
+  "localJobs": [],
+  "reviews": [],
+  "faq": [
+    {
+      "q": "I only have street parking. Can you still do it?",
+      "a": "Often, yes, if there's a safe, legal spot right beside your car. If there isn't, tick \"I do not have a good location for a detail near me\" when you book and we'll meet at a nearby lot."
+    },
+    {
+      "q": "Can you do my car while I'm at work?",
+      "a": "Yes, if your lot allows it. Add a note about where the car is parked and how we'll get the keys."
+    },
+    {
+      "q": "How is travel priced to West Price Hill?",
+      "a": "By the drive to your address. The booking form works it out and puts it in your total, with tax, before you book. Nothing is added after."
+    }
+  ],
+  "localH2": "Driveway, street or work lot",
+  "faqH2": "Common questions"
+}

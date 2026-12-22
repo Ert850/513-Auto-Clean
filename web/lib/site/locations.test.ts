@@ -93,7 +93,7 @@ describe("SEO build checks (docs/SEO-COMPLIANCE.md, November 15)", () => {
   });
 
   it("R1: a review counts for a page only from a town it names, never just Cincinnati (validation cycle 3)", () => {
-    const delhi = locs.find((l: { slug: string }) => l.slug === "mobile-detailing-delhi-price-hill-oh");
+    const delhi = { name: "Delhi & Price Hill", neighborhoods: ["Sayler Park", "West Price Hill"], areaServed: ["Delhi Township, OH", "Price Hill, Cincinnati, OH"] };
     for (const a of ["Delhi Township, OH", "Sayler Park", "Price Hill (Cincinnati)", "West Price Hill, Cincinnati, OH"]) expect(reviewFromArea(delhi, a), a).toBe(true);
     for (const a of ["Cincinnati", "Cincinnati, OH", "Mount Washington, Cincinnati", "West Chester (Cincinnati area)", "OH", ""]) expect(reviewFromArea(delhi, a), a).toBe(false);
   });
