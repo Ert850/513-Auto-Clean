@@ -103,8 +103,8 @@ export const THIRD_ROW_SIZE = VEHICLE_SIZES.reduce((a, b) => (b.upchargeCents > 
 
 export const OFFERS: Offer[] = checkOffers(raw);
 
-/** Whether agreeing to the terms also covers booking texts and photos. Off until the terms say so (offers.mjs checks). */
-export const AD_TERMS_COVER: boolean = raw.termsCoverTextsAndPhotos === true;
+/** Whether agreeing to the terms on an ad page also covers photos and video. Never texts. The terms say the same (render-legal.mjs; offers.mjs checks). */
+export const AD_TERMS_COVER: boolean = raw.termsCoverPhotos === true;
 
 /** An offer by id, on or off: what the page shows. */
 export const findOffer = (id: unknown): Offer | undefined => OFFERS.find((o) => o.id === id);

@@ -19,6 +19,9 @@ describe("config/scheduling.json", () => {
       arrivalWindowMinutes: 60,
       driveFallbackMinutes: 30,
       correctionWeekdays: [0, 6],
+      // December 22: Friday to Sunday, with its fee off until the owner turns it on.
+      weekendDays: [0, 5, 6],
+      weekendFeeDollars: 0,
       bookAheadDays: 365,
       acceptAheadDays: 400,
     });

@@ -51,7 +51,8 @@ import {
   computeSlots,
   localMinutesOfDay,
 } from "./availability/slots.js";
-import { addWeeks, buildWeek, daySuggestions, dayOpenShare, lastRowForSlots, stretchStarts, timelineRange, recommendBestDays, TIME_RECOMMENDATION_RULES, weekStartOf, weekFromToday } from "./availability/week.js";
+import { addWeeks, buildWeek, daySuggestions, dayOpenShare, lastRowForSlots, stretchStarts, timelineRange, TIME_RECOMMENDATION_RULES, weekStartOf, weekFromToday } from "./availability/week.js";
+import { DAY_PARTS, nextOpening, partOf, pickerDays } from "./availability/dayParts.js";
 import { coldPause, parseGridpoint, WEATHER_RULES, weatherVerdict } from "./availability/weather.js";
 import { assignStarts, canDo, parseDetailers, waivesFeeAt } from "./availability/crew.js";
 import { componentsOf } from "./catalog/types.js";
@@ -62,8 +63,10 @@ import { DEFAULT_RULES } from "./pricing/rules.js";
 import {
   computeSurcharge,
   earliestBookableDate,
+  isWeekendStart,
   minutesOfDay,
   slotNeedsPriority,
+  surchargeCharge,
 } from "./pricing/surcharge.js";
 import { quote } from "./pricing/quote.js";
 import { discountKinds, barLabel, savingSummary } from "./pricing/savings.js";
@@ -166,7 +169,6 @@ const api = {
   dayOpenShare,
   stretchStarts,
   timelineRange,
-  recommendBestDays,
   daySuggestions,
   TIME_RECOMMENDATION_RULES,
   lastRowForSlots,
@@ -204,6 +206,12 @@ const api = {
   minutesOfDay,
   earliestBookableDate,
   slotNeedsPriority,
+  isWeekendStart,
+  surchargeCharge,
+  DAY_PARTS,
+  nextOpening,
+  partOf,
+  pickerDays,
   rushWindow,
   BOOK_LINK_PARAMS,
   BOOK_INTENTS,

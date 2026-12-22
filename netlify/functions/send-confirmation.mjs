@@ -4,7 +4,7 @@ import { priceFromWire, validateWire, findPackage, findAddon, vehicleSize, isLiv
 const SHORT_NOTICE_MS = SCHEDULING.shortNoticeHours * 3_600_000;
 /** The drive allowed for when it could not be measured, as the booking form allows. */
 const DRIVE_FALLBACK_MIN = SCHEDULING.driveFallbackMinutes;
-import { blockFeeFor, detailerFor, homeFor, inTime, slotStatus, timeFeeWaived } from "./_detailers.mjs";
+import { blockFeeFor, crewFor, detailerFor, homeFor, inTime, slotStatus, timeFeeWaived } from "./_detailers.mjs";
 import { markBooked } from "./_followup.mjs";
 import { createBookingEvent, findBookingEvent, gcalAuthMode, gcalConfigured } from "./_gcal.mjs";
 import { MASTER_CALENDAR, copyBookingToMaster, masterCalendarId, mwarn } from "./_mastercal.mjs";
@@ -544,6 +544,41 @@ export function stillFreeJob({ cart, priced, kind, measuredMin }) {
   };
 }
 
+/**
+ * WHO GETS THE JOB: the first detailer who is free for it, by the "Priority: N"
+ * on each availability calendar (Kris before Elijah), whoever the form had
+ * (owner, December 22). The form gives a time to the same person, so this
+ * only changes anything when it could not: a calendar it failed to read, an
+ * opening that came back since, or a request edited by hand.
+ *
+ * Returns { detailer, measured } to change to, or null to leave it alone:
+ * nobody ahead is free for certain, or this booking is already on a calendar
+ * (a retry has to find its first try, not write a second one).
+ */
+async function firstChoice({ cart, priced, kind, requested, key }) {
+  // Help me decide could turn out to be any job, so it stays with whoever does all of them.
+  if (!cart.slot || kind !== "booking" || !gcalConfigured()) return null;
+  const able = crewFor(cart);
+  if (able.length < 2) return null;
+  const mine = requested?.id ?? "owner";
+  const look = async () => {
+    const tries = key
+      ? await Promise.all(able.map((d) => findBookingEvent({ key, calendarId: d.owner ? "" : d.bookingsCalendarId, aroundMs: cart.slot })))
+      : [];
+    if (tries.some(Boolean)) return null;
+    const seen = await Promise.all(able.map(async (d) => {
+      const detailer = d.owner ? null : d;
+      const measured = await measuredOneWayMinutes(cart, homeFor(detailer)).catch(() => null);
+      return { id: d.id, detailer, measured, st: await slotStatus(detailer, stillFreeJob({ cart, priced, kind, measuredMin: measured })) };
+    }));
+    // Down the priority list as far as whoever has it now, never past them.
+    const first = seen.sort((a, b) => (a.st.priority ?? 999) - (b.st.priority ?? 999)).find((x) => x.id === mine || x.st.status === "free");
+    return first.id !== mine ? { detailer: first.detailer, measured: first.measured } : null;
+  };
+  // One time limit for all of it: slow or failing, the booking goes on as it came.
+  return inTime(look()).catch((e) => { console.error("first choice", String(e).slice(0, 200)); return null; });
+}
+
 // `written` collects each event as it was written (with its id and key), for
 // the copy on 513 All Jobs; it never reaches the reply.
 async function writeCalendar({ contact, cart, priced, extras, payInFull, key, kind, detailer, measuredMin, standardHours = false, written = [] }) {
@@ -730,16 +765,24 @@ export async function handler(event) {
   // no-fee hours (Kris at 6 to 7pm) are applied here too, so the receipt in
   // the email matches the price the customer saw, and the drive is measured
   // from their home (DETAILER_HOMES).
-  const detailer = detailerFor(payload?.detailer, cart);
+  let detailer = detailerFor(payload?.detailer, cart);
   // Out of time is the same as unmeasured: the form's fallback drive (_detailers.mjs inTime).
-  const measured = await inTime(measuredOneWayMinutes(cart, homeFor(detailer))).catch(() => null);
-  const priced = priceFromWire(cart, {
-    measuredOneWayMinutes: measured,
+  let measured = await inTime(measuredOneWayMinutes(cart, homeFor(detailer))).catch(() => null);
+  const priceFor = async (who, drive) => priceFromWire(cart, {
+    measuredOneWayMinutes: drive,
     nowMs: Date.now(),
     payInFull,
-    timeOfDayWaived: timeFeeWaived(detailer, cart.slot),
-    blockFeeBp: await blockFeeFor(detailer, cart.slot, payload?.timeFeeBp),
+    timeOfDayWaived: timeFeeWaived(who, cart.slot),
+    blockFeeBp: await blockFeeFor(who, cart.slot, payload?.timeFeeBp),
   });
+  let priced = await priceFor(detailer, measured);
+  const first = await firstChoice({ cart, priced, kind, requested: detailer, key: text(payload?.idempotencyKey, 120) });
+  if (first) {
+    ({ detailer, measured } = first);
+    // Never more than the customer was shown for the person they had.
+    const theirs = await priceFor(detailer, measured);
+    if (!payInFull && theirs.totalCents < priced.totalCents) priced = theirs;
+  }
   const when = whenLabel(cart.slot);
   const ctx = { contact, when, priced, kind, cart, slot: cart.slot ?? null, detailer, measured, consent, textsOk: consent.sms === true };
 
@@ -823,5 +866,5 @@ export async function handler(event) {
   const toCustomer = contact.email ? await send(apiKey, from, contact.email, customerEmail(ctx)) : false;
   await done({ owner: toOwner ? "sent" : "failed", customer: contact.email ? (toCustomer ? "sent" : "failed") : "none" });
 
-  return json(200, { sent: toOwner || toCustomer, owner: toOwner, customer: toCustomer, calendar: calendarOut });
+  return json(200, { sent: toOwner || toCustomer, owner: toOwner, customer: toCustomer, calendar: calendarOut, detailer: detailer?.id ?? "owner" });
 }

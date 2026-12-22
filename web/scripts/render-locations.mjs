@@ -88,11 +88,11 @@ for (const loc of locs) {
   for (const r of loc.reviews ?? []) need(reviews.reviews.some((x) => x.author === r.author && x.date === r.date), loc, `reviews: no review by ${r.author} on ${r.date}`);
   // Things only this page has: its own paragraph and FAQ always; local jobs and reviews once Elijah's data is in.
   if (loc.status !== "draft") {
-    // R1: evidence only this page has. A job counts when its ZIP is this
-    // page's and a person checked its photos (plates, faces, house numbers).
+    // R1: evidence only this page has. A job counts when its town is one
+    // this page names (by town, not ZIP: Elijah, December 22) and a person checked its photos (plates, faces, house numbers).
     need((loc.localJobs ?? []).length >= 2, loc, "a published page needs at least 2 local jobs with photos");
     for (const j of loc.localJobs ?? []) {
-      need((loc.zips ?? []).includes(j.zip), loc, `localJobs "${j.pair}": its job ZIP (zip) must be one of this page's ZIPs`);
+      need(reviewFromArea(loc, j.town), loc, `localJobs "${j.pair}": its town (town, "${j.town}") must be one this page names`);
       need(j.reviewed === true, loc, `localJobs "${j.pair}": photos not marked reviewed (reviewed: true, after a person checks them)`);
     }
     need((loc.reviews ?? []).length >= 1, loc, "a published page needs at least 1 review from this area");
@@ -121,7 +121,9 @@ const live = (loc) => loc.status !== "draft";
 
 for (const loc of locs) {
   const url = `${SITE}/${loc.slug}`;
-  const ctaAttrs = loc.book?.package ? ` data-book-package="${esc(loc.book.package)}"` : loc.book?.intent ? ` data-book-intent="${esc(loc.book.intent)}"` : "";
+  // data-book-general: these say Book Now, so they only suggest this page's
+  // service; anything the visitor already chose stays (js/funnel.js applyIntent).
+  const ctaAttrs = loc.book?.package ? ` data-book-package="${esc(loc.book.package)}" data-book-general` : loc.book?.intent ? ` data-book-intent="${esc(loc.book.intent)}" data-book-general` : "";
   const li = (t) => `        <li>${esc(t)}</li>`;
   // A draft's links to other drafts are left out; a published page can't have any (checked above).
   const nearby = (loc.nearby ?? []).map((s) => locs.find((l) => l.slug === s)).filter((l) => l && live(l));

@@ -37,7 +37,7 @@ function photo(pair, side) {
 /** The form may only pre-tick texts and photos once the terms page says agreeing covers them. */
 export function checkTerms(cover = AD_TERMS_COVER, terms = fs.readFileSync(path.join(root, "terms.html"), "utf8")) {
   if (cover && terms.includes("The question is not pre-ticked")) {
-    throw new Error("config/ad-offers.json: termsCoverTextsAndPhotos is true, but terms.html still says texts and photos are asked separately");
+    throw new Error("config/ad-offers.json: termsCoverPhotos is true, but terms.html still says photos are asked separately");
   }
 }
 

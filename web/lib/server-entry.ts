@@ -32,7 +32,7 @@ import { liveOffer } from "./catalog/offers.js";
 import { componentsOf } from "./catalog/types.js";
 import { DEFAULT_RULES } from "./pricing/rules.js";
 import { SEED_TAX_TABLE } from "./pricing/tax.js";
-import { minutesOfDay, slotNeedsPriority } from "./pricing/surcharge.js";
+import { isWeekendStart, minutesOfDay, slotNeedsPriority } from "./pricing/surcharge.js";
 import { rushWindow } from "./pricing/rush.js";
 import { localMinutesOfDay } from "./availability/slots.js";
 import { estimateOneWayMinutes } from "./travel/zipRanges.js";
@@ -184,6 +184,7 @@ export function priceFromWire(wire: WireCart, opts: PriceOptions = {}): PricedCa
     // word of the request. Without a slot there is no window to be inside.
     surchargeContext: wire.slot
       ? { startMinutesLocal: localMinutesOfDay(wire.slot), priorityBooking: priority,
+          weekend: isWeekendStart(wire.slot, vehicles.some((v) => "correction" in v)),
           ...(opts.timeOfDayWaived ? { timeOfDayWaived: true } : {}),
           ...(typeof opts.blockFeeBp === "number" ? { blockFeeBp: opts.blockFeeBp } : {}) }
       : null,

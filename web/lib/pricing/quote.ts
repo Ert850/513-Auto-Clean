@@ -6,7 +6,7 @@ import {
 } from "./promos.js";
 import { mileageFeeCents } from "./mileage.js";
 import type { PricingRules } from "./rules.js";
-import { applySurchargeCents, computeSurcharge, type SurchargeContext } from "./surcharge.js";
+import { surchargeCharge, type SurchargeContext } from "./surcharge.js";
 import { computeTax, SEED_TAX_TABLE, type TaxTable } from "./tax.js";
 
 export type ServiceCategory = "interior" | "exterior" | "other";
@@ -184,6 +184,10 @@ export interface Quote {
  * "Early start fee", "Late start fee", or both, e.g. "Rush and late start
  * fee". Five different names for one fee read as five different fees.
  */
+function weekendLabel(priorityBp: number): string {
+  return priorityBp > 0 ? "Rush (" + priorityBp / 100 + "%) and weekend fee" : "Weekend fee, Friday to Sunday";
+}
+
 export function surchargeLabel(
   bd: { timeOfDayBp: number; priorityBp: number; appliedBp: number },
   startMinutesLocal?: number,
@@ -337,14 +341,15 @@ export function quote(
   const serviceSubtotalCents = lines.reduce((s, l) => s + l.amountCents, 0);
   const serviceDurationMin = lines.reduce((s, l) => s + l.durationMin, 0);
 
-  const bd = cart.surchargeContext
-    ? computeSurcharge(cart.surchargeContext, r.surcharge)
-    : { timeOfDayBp: 0, priorityBp: 0, appliedBp: 0, capped: false };
+  const fee = cart.surchargeContext
+    ? surchargeCharge(serviceSubtotalCents, cart.surchargeContext, r.surcharge)
+    : { cents: 0, weekend: false, bd: { timeOfDayBp: 0, priorityBp: 0, appliedBp: 0, capped: false } };
+  const bd = fee.bd;
 
-  const surchargeCents = applySurchargeCents(serviceSubtotalCents, bd.appliedBp);
+  const surchargeCents = fee.cents;
   if (surchargeCents > 0) {
     lines.push({
-      kind: "surcharge", label: surchargeLabel(bd, cart.surchargeContext?.startMinutesLocal),
+      kind: "surcharge", label: fee.weekend ? weekendLabel(bd.priorityBp) : surchargeLabel(bd, cart.surchargeContext?.startMinutesLocal),
       vehicleIndex: null, amountCents: surchargeCents, durationMin: 0,
     });
   }
@@ -398,7 +403,7 @@ export function quote(
     promoDiscountCents,
     promoRejected: promoLookup.rejected,
     lines, serviceSubtotalCents, surchargeCents,
-    surchargeBp: bd.appliedBp, surchargeCapped: bd.capped,
+    surchargeBp: fee.weekend ? bd.priorityBp : bd.appliedBp, surchargeCapped: bd.capped,
     travelCents, travelIsEstimate,
     taxCents: t.taxCents, taxRateBp: t.rateBp, taxIsEstimate, taxCounty: t.county,
     totalCents, depositCents, balanceCents: totalCents - depositCents,

@@ -157,11 +157,13 @@ it("the unfinished-booking email goes back to the offer while it is on, else to 
   expect(made().packageName).toBe("Basic Interior");
 });
 
-it("texts and photos can't be pre-ticked while the terms say they are asked separately", async () => {
+it("photos can't be pre-ticked while the terms say they are asked separately, and texts never are", async () => {
   const { checkTerms } = (await import(`../scripts/${"offers"}.mjs`)) as any;
   expect(() => checkTerms()).not.toThrow();
-  expect(() => checkTerms(true, read("terms.html"))).toThrow(/asked separately/);
-  expect(() => checkTerms(true, "new wording")).not.toThrow();
+  expect(() => checkTerms(true, "The question is not pre-ticked")).toThrow(/asked separately/);
+  const terms = read("terms.html");
+  expect(terms).toContain("agreeing to these terms includes that permission");
+  expect(terms).toContain("Both start unticked, and agreeing to these terms does not turn either one on.");
 });
 
 describe("config/ad-offers.json", () => {

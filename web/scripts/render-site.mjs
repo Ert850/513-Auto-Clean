@@ -29,7 +29,6 @@ import {
   SEED_CATALOG,
   componentsOf,
   findPackage,
-  MAX_ONE_WAY_MINUTES,
   packagesFor,
   unavailableReason,
   BOOK_INTENTS,
@@ -196,7 +195,7 @@ ${feats}
     : body;
 
   return `        <article class="svc-card${p.featured ? " featured" : ""}${wide} reveal">
-${p.featured ? '          <span class="svc-tag">Most Popular</span>\n' : ""}${
+${p.featured || p.tag ? `          <span class="svc-tag">${p.featured ? "Most Popular" : esc(p.tag)}</span>\n` : ""}${
     p.comingSoon ? '          <span class="svc-tag soon">Coming soon</span>\n' : ""
   }${inner}
         </article>`;
@@ -224,7 +223,7 @@ ${panel("exterior")}
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
       <div class="svc-offers">
         <p>Booking interior <em>and</em> exterior together? Take <strong>${money(DEFAULT_RULES.comboDiscountCents)} off automatically${fold ? "." : " when you book together."}</strong></p>
-        <p>Have multiple vehicles? <strong>Get ${DEFAULT_RULES.additionalVehicleDiscountBp / 100}% off each one after the first</strong> when we detail them in one visit!</p>
+        <p>More than one vehicle? <strong>Each one after the first is ${DEFAULT_RULES.additionalVehicleSeparateVisitBp / 100}-${DEFAULT_RULES.additionalVehicleDiscountBp / 100}% off.</strong></p>
       </div>${
         // services.html: the banner ends the first screen, so it says where
         // the page goes next. The add-ons section follows straight after it.
@@ -439,10 +438,14 @@ for (const f of PAGES) fs.writeFileSync(path.join(root, f), pages[f]);
     return p;
   };
   const num = (n) => String(Math.round(n * 100) / 100);
+  const { carsDetailed } = JSON.parse(read("config/business.json"));
+  const fiveStar = JSON.parse(read("data/reviews.json")).reviews.filter((r) => r.rating === 5).length;
+  if (!(Number.isInteger(carsDetailed) && carsDetailed > 0 && fiveStar > 0)) {
+    throw new Error("render-site: carsDetailed (config/business.json) and the five-star reviews (data/reviews.json) must be whole numbers above 0");
+  }
   // [file, pattern (a group around each number), the numbers in order, matches expected]
   const STAMPS = [
-    ["service-area.html", /(first )\d+( minutes are free)/g, [R.mileage.freeMinutes], 1],
-    ["service-area.html", /(travel up to <b>)\d+( hours each way)/g, [MAX_ONE_WAY_MINUTES / 60], 1],
+    ["service-area.html", /(first )\d+( minutes of driving are free)/g, [R.mileage.freeMinutes], 1],
     ["terms.html", /(first )\d+( minutes of drive time are free)/g, [R.mileage.freeMinutes], 1],
     ["terms.html", /([Mm]ore than )\d+( hours notice)/g, [R.refundFullWindowHours], 2],
     ["terms.html", /(Inside )\d+( hours the day is half committed and hard to refill; inside )\d+( hours it is gone)/g,
@@ -453,6 +456,9 @@ for (const f of PAGES) fs.writeFileSync(path.join(root, f), pages[f]);
       [pkg("basic-interior").priceCents / 100, pkg("basic-interior").priceCents / 100], 1],
     ["faq.html", /(basic details around )[\d.]+( hours, and full details about )[\d.]+( hours)/g,
       [pkg("basic-interior").durationMin / 60, pkg("full-interior").durationMin / 60], 2],
+    // Elijah's story (December 21)
+    ["about.html", /(a small team with )\d+(\+ cars detailed and <span id="storyReviews">)\d+( five-star reviews<\/span> on Google)/g,
+      [carsDetailed, fiveStar], 1],
   ];
   const files = {};
   for (const [f, re, values, expected] of STAMPS) {

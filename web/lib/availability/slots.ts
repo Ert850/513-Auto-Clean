@@ -6,7 +6,7 @@
  * the exclusion constraint and is transactionally correct, while Google is a
  * mirror with eventual consistency and rate limits.
  */
-import { localWeekday } from "../time/zone.js";
+import { localWeekday, zoneFormat } from "../time/zone.js";
 import { SCHEDULING } from "./scheduling.js";
 
 /**
@@ -514,7 +514,7 @@ function matchesPreferred(
 
 /** Local minutes past midnight for an epoch ms, in a given IANA zone. */
 export function localMinutesOfDay(ms: number, timeZone = "America/New_York"): number {
-  const parts = new Intl.DateTimeFormat("en-US", {
+  const parts = zoneFormat("minutes", "en-US", {
     timeZone,
     hour: "2-digit",
     minute: "2-digit",

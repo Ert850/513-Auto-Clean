@@ -71,3 +71,24 @@ Asked by Elijah (owner) on December 21. Preview first; he approves the merge.
 - Package intro on the home and services pages: "Pick the best package for you. Every detail is done with care, by hand, at your home or office."
 - "It came off our live calendar as you picked it" is gone from the held-time line too.
 - He kept the Full Interior line and "No upsells, no pressure" as they were.
+
+## Meet the Team: Elijah's story (December 21)
+
+- The paragraph on `about.html` is now the three he approved, word for word. The heading, photo and three promises are unchanged.
+- Both numbers are stamped by the build (`STAMPS` in `render-site.mjs`): "100+ cars" from `carsDetailed` in `config/business.json`, the five-star count from `data/reviews.json`. `js/reviews.js` updates the count when the live Google feed answers.
+- **The page says 32, not the 33 he approved.** Google showed 33 on December 21, but the stored copy (September 10) has 32 reviews, and `reviews.test.ts` needs every counted review to be in it. Add the newest review to `data/reviews.json`, raise `count` and `fetchedOn`, and rebuild: every page then says 33.
+- The story is longer, so at 1440 by 790 the Google score now starts at 770 px, just under the edge (it was at 668). The owner's first-screen rule for this page needs a shorter heading or his OK.
+- `styles.css`: from 1000 px, a small gap between the story's paragraphs (there was none, because it used to be one paragraph).
+- **To test:** Meet the Team at 375 and 1440.
+
+## Shorter lines (Elijah, December 22)
+
+- **Home:** the two hero lines, the Book Now intro, the "Ready to book?" line and the packages link are his shorter versions. The offers banner (home and Services) says "Each one after the first is 10-20% off": 20% in the same visit, 10% when vehicles need separate times. Both numbers come from `additionalVehicleDiscountBp` and `additionalVehicleSeparateVisitBp` in `rules.ts`.
+- **Packages:** shorter taglines for Express Exterior, Full Exterior, and Paint Correction and Protection, and a shorter "not yet" note (`web/lib/catalog/seed.ts`).
+- **Booking form:** a shorter "no time to offer" panel (it no longer mentions paying) and a shorter "separate times" note. With no travel fee, the note says "charged twice" instead of an amount.
+- **Not changed:** the "no good location" help, and "Flexible on the time?", which customers can still reach.
+- **The hero lines changed while the headline test runs (to December 24).** Every version of the test shows the same new lines.
+- **To test:** the home hero, the Book Now section, the offers banner and the Exterior tab at 375 and 1440; in the form, two vehicles on the Time step.
+- **Contact and Range & Travel** use his shorter lines. The page no longer says "12 hours each way", so that stamp is gone; the form's own limit (`MAX_ONE_WAY_MINUTES`) is unchanged.
+- **End of booking:** shorter lines for a short-notice request (before and after sending) and for the text on the way. The "Help me decide" line stays until he has seen where it shows.
+- **"Most popular" is on Full Interior** now, not Full Interior + Steam (Elijah, December 22), and the Steam tagline no longer says it. A package can carry its own short `tag` in the catalog; none is set yet, Elijah picks the words.

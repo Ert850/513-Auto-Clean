@@ -32,9 +32,10 @@ Book now, then contact, address, time, review, Confirm. It is the site's own boo
 ## Owner answers, later on December 22
 
 - **One page is the layout.** The steps and the `?layout=one` switch are gone from ad pages. The normal form keeps its steps.
-- **Times.** Short day buttons first ("Tue 22"), then the tapped day's times, one an hour (`paintDays`). A fee shows on its own time. The one sentence is the short-notice line, only on a day it is true for. "See more days" adds a week at a time.
+- **Times.** The main booking's picker (`paintPicker`, `docs/SESSION-CHANGES-time-picker.md`): a day, then Morning, Afternoon or Evening, with clock times behind "See more times". The ad page's own list of days and hours (`paintDays`) is gone.
 - **Terms.** One box: the tick, one line saying what it covers, and "See more details", which opens the three choices. The cancellation fee line is gone from this box (the normal form still has it).
-- **Texts and photos under the terms: built, switched off.** `termsCoverTextsAndPhotos` in `config/ad-offers.json`. False: booking texts and photos start unticked, as the terms say. True: they start ticked and can be turned off, and the tick itself still starts empty. The build refuses true while `terms.html` still says they are asked separately. Marketing texts always start unticked: consent to them can't be a condition of booking.
+- **Photos under the terms tick, texts on their own (approved December 22).** `termsCoverPhotos` in `config/ad-offers.json`, on. The photo box starts ticked under "See more details"; booking texts and marketing texts start unticked. Terms section 10 is written from the same switch, and the build stops if they disagree.
+- **Remembered picks.** A size picked on the site answers the third row question. The ad's service is what the site's booking opens with later, at the site's own price.
 - **Third row.** The first question is "Does it have a third row?". Yes adds the price list's Large extra (`THIRD_ROW_SIZE`, a stand-in until Elijah names an amount) and the total changes at once. The browser sends `cart.thirdRow`; the server refuses an offer without an answer (`offer_third_row`), sets the size itself and ignores any other size sent. The calendar entry says yes or no.
 - **The pages.** "Same price for any standard size vehicle." Under Book now, one line: "Tax and travel fee added." An early or late fee shows on its time and in the total before Confirm. The steam page adds "Light stain extraction" and its own not-included stain line (`notIncluded` in `config/ad-offers.json`). Order: Standard Interior, Full Interior, Full Interior + Steam.
 - **A call.** "Not sure? Call us" is at the top of every step, and X opens "Not sure? Give us a call" with Call us, Keep booking and Close. The number comes from `config/business.json`. Close keeps what they typed until they leave the page.
@@ -44,7 +45,7 @@ Book now, then contact, address, time, review, Confirm. It is the site's own boo
 Before switching an offer on, the legal pages need wording they don't have (not changed here):
 
 - Privacy: when someone leaves without finishing we may call as well as send the one email.
-- Terms, sections 10 and 11, and privacy: agreeing covers booking texts and photos (needed before `termsCoverTextsAndPhotos` goes on). Drafts are with Elijah.
+- Terms, sections 10 and 11, and privacy: agreeing covers photos on ad pages; texts are their own boxes.
 - Terms, section 11: the text program describes quote and appointment texts only, not marketing texts.
 - Terms, section 3: the early and late start fee, and what an ad price covers (one standard size vehicle; a third row costs more).
 
