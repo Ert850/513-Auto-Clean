@@ -747,6 +747,61 @@ function componentsOf(pkg, catalog) {
   return pkg.componentIds.map((id) => catalog.components[id]).filter((c2) => c2 !== void 0);
 }
 
+// ../config/scheduling.json
+var scheduling_default = {
+  _read_me: [
+    "Scheduling numbers the booking form and the booking functions both read. A change goes live on the next deploy; a mistake fails the build instead of reaching customers.",
+    "minNoticeMinutes: the soonest a booking can start, counted from now (owner, November 10: an hour).",
+    "shortNoticeHours: a booking starting sooner than this is a request until a detailer accepts it, in the form, the emails and the calendar title.",
+    `arrivalWindowMinutes: how long after the start time we may arrive ("we arrive between 6 and 7pm"). A detailer's own arrivalWindow in DETAILERS overrides it for them.`,
+    "driveFallbackMinutes: the one-way drive allowed for when the drive could not be measured.",
+    "correctionWeekdays: the days paint correction may start, 0 Sunday to 6 Saturday.",
+    "bookAheadDays: how far ahead the form offers times. acceptAheadDays: how far ahead the server accepts one; keep it a little above bookAheadDays.",
+    'weekendDays: Friday to Sunday, 0 Sunday to 6 Saturday. On days only Elijah works these wait behind "See more times", and they are the days weekendFeeDollars applies to.',
+    "weekendFeeDollars: extra dollars for a start on one of weekendDays. 0 is off (December 22, waiting on the owner; $20 was the idea). It never stacks with the early or late fee: the customer pays the larger of the two. The rush fee is separate and still adds. Paint correction, which only starts on weekends, never pays it. Before turning it on, say it in the terms' booking fees.",
+    "Moved here from code on November 14, 2026 (calendar fix 5), with no change in behaviour."
+  ],
+  minNoticeMinutes: 60,
+  shortNoticeHours: 24,
+  arrivalWindowMinutes: 60,
+  driveFallbackMinutes: 30,
+  correctionWeekdays: [0, 6],
+  weekendDays: [5, 6, 0],
+  weekendFeeDollars: 0,
+  bookAheadDays: 365,
+  acceptAheadDays: 400
+};
+
+// lib/availability/scheduling.ts
+function checkScheduling(input) {
+  const o = input ?? {};
+  const bad = (field, what) => {
+    throw new Error(`config/scheduling.json: ${field}: ${what}`);
+  };
+  const whole = (field, min, max) => {
+    const v = o[field];
+    return typeof v === "number" && Number.isInteger(v) && v >= min && v <= max ? v : bad(field, `must be a whole number from ${min} to ${max}`);
+  };
+  const dayList = (field) => {
+    const days = o[field];
+    return Array.isArray(days) && days.length && days.every((d) => Number.isInteger(d) && d >= 0 && d <= 6) ? [...new Set(days)].sort() : bad(field, "must be a list of days, 0 Sunday to 6 Saturday");
+  };
+  const s = {
+    minNoticeMinutes: whole("minNoticeMinutes", 0, 7 * 24 * 60),
+    shortNoticeHours: whole("shortNoticeHours", 0, 14 * 24),
+    arrivalWindowMinutes: whole("arrivalWindowMinutes", 0, 240),
+    driveFallbackMinutes: whole("driveFallbackMinutes", 0, 240),
+    correctionWeekdays: dayList("correctionWeekdays"),
+    weekendDays: dayList("weekendDays"),
+    weekendFeeDollars: whole("weekendFeeDollars", 0, 200),
+    bookAheadDays: whole("bookAheadDays", 1, 730),
+    acceptAheadDays: whole("acceptAheadDays", 1, 800)
+  };
+  if (s.acceptAheadDays < s.bookAheadDays) bad("acceptAheadDays", "must be at least bookAheadDays, or the server refuses times the form offers");
+  return s;
+}
+var SCHEDULING = checkScheduling(scheduling_default);
+
 // ../config/rush-fee.json
 var rush_fee_default = {
   _read_me: [
@@ -801,8 +856,9 @@ var DEFAULT_RULES = {
     // +20%
     priorityBp: 2e3,
     // +20%
-    maxTotalBp: 3e3
+    maxTotalBp: 3e3,
     // 20% each, +30% when both apply
+    weekendCents: SCHEDULING.weekendFeeDollars * 100
   },
   // The rush window now comes from config/rush-fee.json (pricing/rush.ts
   // rushWindow), per booking. This is that file's default, kept here so
@@ -908,8 +964,15 @@ function computeTax(taxableBaseCents, zip, table, currentYear) {
 
 // lib/time/zone.ts
 var DAY_MS = 864e5;
+var formatters = /* @__PURE__ */ new Map();
+function zoneFormat(key, locale, opts) {
+  const id = `${key}|${opts.timeZone}`;
+  let f = formatters.get(id);
+  if (!f) formatters.set(id, f = new Intl.DateTimeFormat(locale, opts));
+  return f;
+}
 function zoneOffsetMs(utcMs, timeZone) {
-  const dtf = new Intl.DateTimeFormat("en-US", {
+  const dtf = zoneFormat("offset", "en-US", {
     timeZone,
     hour12: false,
     year: "numeric",
@@ -946,7 +1009,7 @@ function zonedToUtc(y, mo, d, h, mi, s, timeZone) {
   return guess - Math.min(off2, off3);
 }
 function localParts(ms, timeZone) {
-  const dtf = new Intl.DateTimeFormat("en-CA", {
+  const dtf = zoneFormat("parts", "en-CA", {
     timeZone,
     year: "numeric",
     month: "2-digit",
@@ -964,11 +1027,14 @@ function localTimeOnDay(dayStartMs, daysAhead, minutesOfDay2, timeZone) {
   return zonedToUtc(y, mo, d, 0, minutesOfDay2, 0, timeZone);
 }
 function localWeekday(ms, timeZone) {
-  const name = new Intl.DateTimeFormat("en-US", { timeZone, weekday: "short" }).format(new Date(ms));
+  const name = zoneFormat("weekday", "en-US", { timeZone, weekday: "short" }).format(new Date(ms));
   return ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(name);
 }
 
 // lib/pricing/surcharge.ts
+function isWeekendStart(slotMs, correction) {
+  return !correction && SCHEDULING.weekendDays.includes(localWeekday(slotMs, "America/New_York"));
+}
 function computeSurcharge(ctx, r) {
   const isEarlyOrLate = !ctx.timeOfDayWaived && (ctx.startMinutesLocal < r.earlyBeforeMinutes || ctx.startMinutesLocal >= r.lateFromMinutes);
   const fromCalendar = typeof ctx.blockFeeBp === "number" && ctx.blockFeeBp >= 0;
@@ -981,6 +1047,13 @@ function computeSurcharge(ctx, r) {
 }
 function applySurchargeCents(baseCents, appliedBp) {
   return Math.round(baseCents * appliedBp / 1e4);
+}
+function surchargeCharge(baseCents, ctx, r) {
+  const bd = computeSurcharge(ctx, r);
+  const cents = applySurchargeCents(baseCents, bd.appliedBp);
+  if (!ctx.weekend || !r.weekendCents || baseCents <= 0) return { cents, weekend: false, bd };
+  const withWeekend = applySurchargeCents(baseCents, bd.priorityBp) + r.weekendCents;
+  return withWeekend > cents ? { cents: withWeekend, weekend: true, bd } : { cents, weekend: false, bd };
 }
 function slotNeedsPriority(slotMs, nowMs, r, timeZone = "America/New_York") {
   if (!Number.isFinite(slotMs) || !Number.isFinite(nowMs)) return false;
@@ -1082,55 +1155,6 @@ function rushWindow(b, nowMs, s = RUSH_SETTINGS, timeZone = "America/New_York") 
   const rule = rushRuleFor(b, nowMs, s, timeZone);
   return { minLeadDays: rule ? rule.rushDays : s.defaultRushDays };
 }
-
-// ../config/scheduling.json
-var scheduling_default = {
-  _read_me: [
-    "Scheduling numbers the booking form and the booking functions both read. A change goes live on the next deploy; a mistake fails the build instead of reaching customers.",
-    "minNoticeMinutes: the soonest a booking can start, counted from now (owner, November 10: an hour).",
-    "shortNoticeHours: a booking starting sooner than this is a request until a detailer accepts it, in the form, the emails and the calendar title.",
-    `arrivalWindowMinutes: how long after the start time we may arrive ("we arrive between 6 and 7pm"). A detailer's own arrivalWindow in DETAILERS overrides it for them.`,
-    "driveFallbackMinutes: the one-way drive allowed for when the drive could not be measured.",
-    "correctionWeekdays: the days paint correction may start, 0 Sunday to 6 Saturday.",
-    "bookAheadDays: how far ahead the form offers times. acceptAheadDays: how far ahead the server accepts one; keep it a little above bookAheadDays.",
-    "Moved here from code on November 14, 2026 (calendar fix 5), with no change in behaviour."
-  ],
-  minNoticeMinutes: 60,
-  shortNoticeHours: 24,
-  arrivalWindowMinutes: 60,
-  driveFallbackMinutes: 30,
-  correctionWeekdays: [0, 6],
-  bookAheadDays: 365,
-  acceptAheadDays: 400
-};
-
-// lib/availability/scheduling.ts
-function checkScheduling(input) {
-  const o = input ?? {};
-  const bad = (field, what) => {
-    throw new Error(`config/scheduling.json: ${field}: ${what}`);
-  };
-  const whole = (field, min, max) => {
-    const v = o[field];
-    return typeof v === "number" && Number.isInteger(v) && v >= min && v <= max ? v : bad(field, `must be a whole number from ${min} to ${max}`);
-  };
-  const days = o["correctionWeekdays"];
-  if (!Array.isArray(days) || !days.length || days.some((d) => !Number.isInteger(d) || d < 0 || d > 6)) {
-    bad("correctionWeekdays", "must be a list of days, 0 Sunday to 6 Saturday");
-  }
-  const s = {
-    minNoticeMinutes: whole("minNoticeMinutes", 0, 7 * 24 * 60),
-    shortNoticeHours: whole("shortNoticeHours", 0, 14 * 24),
-    arrivalWindowMinutes: whole("arrivalWindowMinutes", 0, 240),
-    driveFallbackMinutes: whole("driveFallbackMinutes", 0, 240),
-    correctionWeekdays: [...new Set(days)].sort(),
-    bookAheadDays: whole("bookAheadDays", 1, 730),
-    acceptAheadDays: whole("acceptAheadDays", 1, 800)
-  };
-  if (s.acceptAheadDays < s.bookAheadDays) bad("acceptAheadDays", "must be at least bookAheadDays, or the server refuses times the form offers");
-  return s;
-}
-var SCHEDULING = checkScheduling(scheduling_default);
 
 // lib/availability/slots.ts
 var ZONE = "America/New_York";
@@ -1290,7 +1314,7 @@ function matchesPreferred(ms, wanted, timeZone) {
   return list.includes(mins);
 }
 function localMinutesOfDay(ms, timeZone = "America/New_York") {
-  const parts = new Intl.DateTimeFormat("en-US", {
+  const parts = zoneFormat("minutes", "en-US", {
     timeZone,
     hour: "2-digit",
     minute: "2-digit",
@@ -1545,6 +1569,9 @@ function mileageFeeCents(oneWayMinutes, r) {
 }
 
 // lib/pricing/quote.ts
+function weekendLabel(priorityBp) {
+  return priorityBp > 0 ? "Rush (" + priorityBp / 100 + "%) and weekend fee" : "Weekend fee, Friday to Sunday";
+}
 function surchargeLabel(bd, startMinutesLocal) {
   const pct = " (" + bd.appliedBp / 100 + "%)";
   const hour = startMinutesLocal !== void 0 && startMinutesLocal < 12 * 60 ? "early start" : "late start";
@@ -1659,12 +1686,13 @@ function quote(cart, r, taxTable = SEED_TAX_TABLE, year = (/* @__PURE__ */ new D
   const payInFullDiscountCents = cart.payInFull ? discount("pay_in_full_discount", "Paid in full, " + r.payInFullDiscountBp / 100 + "% off", payInFullSavingsCents) : 0;
   const serviceSubtotalCents = lines.reduce((s, l) => s + l.amountCents, 0);
   const serviceDurationMin = lines.reduce((s, l) => s + l.durationMin, 0);
-  const bd = cart.surchargeContext ? computeSurcharge(cart.surchargeContext, r.surcharge) : { timeOfDayBp: 0, priorityBp: 0, appliedBp: 0, capped: false };
-  const surchargeCents = applySurchargeCents(serviceSubtotalCents, bd.appliedBp);
+  const fee = cart.surchargeContext ? surchargeCharge(serviceSubtotalCents, cart.surchargeContext, r.surcharge) : { cents: 0, weekend: false, bd: { timeOfDayBp: 0, priorityBp: 0, appliedBp: 0, capped: false } };
+  const bd = fee.bd;
+  const surchargeCents = fee.cents;
   if (surchargeCents > 0) {
     lines.push({
       kind: "surcharge",
-      label: surchargeLabel(bd, cart.surchargeContext?.startMinutesLocal),
+      label: fee.weekend ? weekendLabel(bd.priorityBp) : surchargeLabel(bd, cart.surchargeContext?.startMinutesLocal),
       vehicleIndex: null,
       amountCents: surchargeCents,
       durationMin: 0
@@ -1705,7 +1733,7 @@ function quote(cart, r, taxTable = SEED_TAX_TABLE, year = (/* @__PURE__ */ new D
     lines,
     serviceSubtotalCents,
     surchargeCents,
-    surchargeBp: bd.appliedBp,
+    surchargeBp: fee.weekend ? bd.priorityBp : bd.appliedBp,
     surchargeCapped: bd.capped,
     travelCents,
     travelIsEstimate,
@@ -2071,7 +2099,7 @@ var LEGAL = {
   // not exist, and the record of what was agreed names the terms' date.
   // 2026-11-11 (later): A/B tests (config/experiments.json) remember which
   // version a visitor saw and send it with a booking. Same day, nothing live.
-  privacyEffective: "2026-12-21"
+  privacyEffective: "2026-12-22"
   // 2026-12-21: name and email are asked at the start of booking, and an unfinished booking gets one email to the customer (checkoutFollowUp).
   // 2026-11-25: Amazon Pay named while it is offered for gift cards.
   // 2026-11-23: Stripe for gift cards, and what a gift card purchase collects (giftCardSales).
@@ -4021,6 +4049,7 @@ function priceFromWire(wire, opts = {}) {
     surchargeContext: wire.slot ? {
       startMinutesLocal: localMinutesOfDay(wire.slot),
       priorityBooking: priority,
+      weekend: isWeekendStart(wire.slot, vehicles.some((v) => "correction" in v)),
       ...opts.timeOfDayWaived ? { timeOfDayWaived: true } : {},
       ...typeof opts.blockFeeBp === "number" ? { blockFeeBp: opts.blockFeeBp } : {}
     } : null,

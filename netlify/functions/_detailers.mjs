@@ -153,7 +153,7 @@ export async function slotStatus(detailer, job, env = process.env, plainDrive = 
     ]);
     const cal = { open: win.open, busy: [...(win.busy || []), ...(personal.body?.busy || [])] };
     const res = slotStillFree(job, cal);
-    if (res.free) return { status: "free", lateMin: res.lateMin };
+    if (res.free) return { status: "free", lateMin: res.lateMin, priority: win.priority ?? null };
     if (plainDrive && parseDetailers(env.DETAILERS).crew.length > 1) {
       const formDrive = await inTime(plainDrive()).catch(() => null);
       if (Number.isFinite(formDrive) && formDrive < job.driveMin) {
@@ -161,11 +161,16 @@ export async function slotStatus(detailer, job, env = process.env, plainDrive = 
         if (lenient.free) return { status: "free", lateMin: lenient.lateMin, tight: true };
       }
     }
-    return { status: "taken" };
+    return { status: "taken", priority: win.priority ?? null };
   } catch (e) {
     console.error("still free", String(e).slice(0, 200));
     return { status: "unread" };
   }
+}
+
+/** Everyone in this deploy who can do every part of the job, in DETAILERS order. */
+export function crewFor(cart, env = process.env) {
+  return parseDetailers(env.DETAILERS).crew.filter((d) => canDo(d, wireNeeds(cart)));
 }
 
 /**

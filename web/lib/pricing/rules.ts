@@ -11,6 +11,7 @@
  * Percentages are basis points (bp): 2000 bp = 20%.
  */
 
+import { SCHEDULING } from "../availability/scheduling.js";
 import rushFee from "../../../config/rush-fee.json" with { type: "json" };
 
 export interface MileageRules {
@@ -59,6 +60,12 @@ export interface SurchargeRules {
    * rather than +40%.
    */
   maxTotalBp: number;
+  /**
+   * A flat fee for a Friday to Sunday start (config/scheduling.json
+   * weekendFeeDollars; 0 is off). Never on top of the early or late fee:
+   * the larger of the two is charged (surchargeCharge).
+   */
+  weekendCents: number;
 }
 
 export interface BookingWindowRules {
@@ -160,6 +167,7 @@ export const DEFAULT_RULES: PricingRules = {
     timeOfDayBp: 2000, // +20%
     priorityBp: 2000, // +20%
     maxTotalBp: 3000, // 20% each, +30% when both apply
+    weekendCents: SCHEDULING.weekendFeeDollars * 100,
   },
   // The rush window now comes from config/rush-fee.json (pricing/rush.ts
   // rushWindow), per booking. This is that file's default, kept here so

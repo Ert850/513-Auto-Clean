@@ -77,7 +77,9 @@ const cities = loadLocations().filter(live);
 
 for (const p of pages) {
   const url = `${SITE}/${p.slug}`;
-  const ctaAttrs = p.book?.package ? ` data-book-package="${esc(p.book.package)}"` : p.book?.intent ? ` data-book-intent="${esc(p.book.intent)}"` : "";
+  // data-book-general: these say Book Now, so they only suggest this page's
+  // service; anything the visitor already chose stays (js/funnel.js applyIntent).
+  const ctaAttrs = p.book?.package ? ` data-book-package="${esc(p.book.package)}" data-book-general` : p.book?.intent ? ` data-book-intent="${esc(p.book.intent)}" data-book-general` : "";
   // The hero carousel holds every before/after of the page: the chosen first
   // pair, then the service's other pairs (they had their own row until the
   // carousel, November 15).
