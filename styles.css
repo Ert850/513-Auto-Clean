@@ -2041,6 +2041,22 @@ html.nav-burger:has(.mobile-bar.show) .gift-note.in { opacity: 0; transform: tra
 .gc-tier .gc-face-value { font-size: clamp(2.8rem, 27cqi, 5rem); margin-top: .7rem; }
 .gc-tier .gc-face + h2 + .svc-foot { margin-top: 1rem; container-type: inline-size; }
 .gc-tier [data-gc-buy] { padding: .8rem 1rem; }
+/* Phones: the four cards two by two, so every amount is on the first screen
+   (Elijah, December 22). */
+@media (max-width: 559.98px) {
+  .gc-tiers { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem; }
+  .gc-tiers .gc-tier { padding: .6rem; }
+  .gc-tier .gc-face { padding: .8rem .7rem; }
+  .gc-tier .gc-face-label { display: none; }
+  .gc-tier .gc-face-brand { font-size: .78rem; gap: .35rem; white-space: nowrap; }
+  .gc-tier .gc-face-value { font-size: 2.4rem; }
+  .gc-tier .gc-face + h2 + .svc-foot { margin-top: .6rem; }
+  .gc-tier [data-gc-buy] { padding: .6rem .4rem; }
+  .gc-tier .gc-buy-line { flex-wrap: wrap; justify-content: center; gap: .1rem .4rem; }
+  .gc-tier .gc-buy-for { flex: 0 0 100%; font-size: .85rem; }
+  .gc-steps li { padding-block: .8rem; }
+}
+@media (max-width: 359.98px) { .gc-tier .gc-face-mark { display: none; } }
 .gc-buy-line { display: inline-flex; align-items: baseline; gap: .5rem; }
 .gc-buy-for { font-size: clamp(1rem, 6cqi, 1.2rem); font-weight: 600; }
 .gc-buy-was { font-size: clamp(1.05rem, 6.6cqi, 1.3rem); font-weight: 600; color: var(--text-soft); text-decoration: line-through; text-decoration-color: var(--red); text-decoration-thickness: 2px; }
