@@ -7,9 +7,10 @@
  */
 import raw from "../../../config/booking-page.json" with { type: "json" };
 import { SEED_CATALOG, findPackage } from "../catalog/seed.js";
+import { findAddon } from "../catalog/addons.js";
 
-export type ArrivalKind = "package" | "interest" | "intent" | "browse";
-const KINDS: ArrivalKind[] = ["package", "interest", "intent", "browse"];
+export type ArrivalKind = "package" | "interest" | "addon" | "intent" | "browse";
+const KINDS: ArrivalKind[] = ["package", "interest", "addon", "intent", "browse"];
 
 function load(): Record<ArrivalKind, string> {
   const p = (raw as { bookLinkParams?: Record<string, unknown> }).bookLinkParams;
@@ -37,6 +38,8 @@ export const BOOK_INTENTS: string[] = [...new Set(SEED_CATALOG.packages.map((p) 
 export function arrivalValueOk(kind: ArrivalKind, id: string): boolean {
   if (kind === "browse") return id === "1";
   if (kind === "intent") return BOOK_INTENTS.includes(id);
+  // An extra that can be booked today, never one that is only listed.
+  if (kind === "addon") return Boolean(findAddon(id) && !findAddon(id)!.unavailable);
   return Boolean(findPackage(id));
 }
 

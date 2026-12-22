@@ -35,17 +35,24 @@ export function bookLinksSetting(cfg) {
 const BOOK_HREF = /\bhref="(?:(?:\.\/)?book\.html|#quote|#book|\/#book|(?:\/|\.\/)?index\.html#book)"/;
 
 /** Rewrites one page's Book links to /book, keeping what each link carried. */
-export function routeBookLinks(html) {
+export function routeBookLinks(page) {
   let n = 0;
+  // A service page says what its visitors came for (render-services.mjs,
+  // <main data-page-book>), so its header, menu and bottom bar Book links
+  // carry that too, not only the buttons in the page (Elijah, December 22).
+  const about = /<main\b[^>]*\bdata-page-book="(package|addon|intent):([a-z0-9-]+)"/.exec(page);
+  const html = !about ? page : page.replace(new RegExp(`<a\\b[^>]*${BOOK_HREF.source}[^>]*>`, "g"), (tag) =>
+    /\bdata-book-(?:package|interest|addon|intent|browse)\b/.test(tag) ? tag : tag.replace(/>$/, ` data-book-${about[1]}="${about[2]}" data-book-general>`));
   const out = html.replace(new RegExp(`<a\\b[^>]*${BOOK_HREF.source}[^>]*>`, "g"), (tag) => {
     n++;
     const pkg = /\bdata-book-package="([a-z0-9-]+)"/.exec(tag);
     const interest = /\bdata-book-interest="([a-z0-9-]+)"/.exec(tag);
+    const addon = /\bdata-book-addon="([a-z0-9-]+)"/.exec(tag);
     const browse = /\bdata-book-browse\b/.test(tag);
     const side = /\bdata-book-intent="([a-z0-9-]+)"/.exec(tag);
     // The address words come from config/booking-page.json bookLinkParams.
     const q = pkg ? arrivalQuery("package", pkg[1]) : interest ? arrivalQuery("interest", interest[1])
-      : side ? arrivalQuery("intent", side[1]) : browse ? arrivalQuery("browse") : "";
+      : addon ? arrivalQuery("addon", addon[1]) : side ? arrivalQuery("intent", side[1]) : browse ? arrivalQuery("browse") : "";
     return tag.replace(BOOK_HREF, `href="${BOOK_PAGE}${q}"`);
   });
   // Marks the page, so an old address that opens the form here (/#book, the

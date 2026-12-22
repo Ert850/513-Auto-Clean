@@ -16,6 +16,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  findAddon,
   ADDONS,
   addonIcon,
   addonsFor,
@@ -34,7 +35,7 @@ import {
   arrivalQuery,
 } from "../../netlify/functions/_pricing.mjs";
 import { contactCard, contactHead, loadContactForm, bookPageConsent } from "./contact-form.mjs";
-import { loadServices } from "./locations.mjs";
+import { isPreviewBuild, loadServices, pageFile } from "./locations.mjs";
 import { addonGuide } from "./page-links.mjs";
 import { BOOK_PAGE } from "./book-links.mjs";
 
@@ -590,7 +591,7 @@ for (const f of PAGES) fs.writeFileSync(path.join(root, f), pages[f]);
   };
   const isExterior = (b) => {
     const k = b.book ?? {};
-    return k.intent === "exterior" || findPackage(k.package ?? k.interest)?.category === "exterior";
+    return k.intent === "exterior" || findAddon(k.addon)?.scope === "exterior" || findPackage(k.package ?? k.interest)?.category === "exterior";
   };
   const shown = cfg.buttons.filter((b) => homeExterior || !isExterior(b));
   if (!shown.length) bad("showExterior false leaves no buttons");
@@ -602,16 +603,21 @@ for (const f of PAGES) fs.writeFileSync(path.join(root, f), pages[f]);
       ? (Array.isArray(b.split) && b.split.length === 2 ? `<span class="pk-split"><img src="${img(b.split[0])}" alt="" loading="lazy" decoding="async" /><img src="${img(b.split[1])}" alt="" loading="lazy" decoding="async" /></span>` : bad(`${where}.split needs two photos`))
       : `<img src="${img(b.image)}" alt="" loading="lazy" decoding="async" />`;
     let attrs;
-    if (cfg.linkTo === "page") {
-      if (typeof b.page !== "string" || !b.page) bad(`${where}.page is missing`);
+    if (typeof b.page !== "string" || !b.page) bad(`${where}.page is missing`);
+    const own = loadServices().find((s) => pageFile(s) === b.page);
+    if (!own && !fs.existsSync(path.join(root, b.page.split("#")[0]))) bad(`${where}.page "${b.page}" doesn't exist`);
+    // A draft page isn't on the live site, so there its card starts the
+    // booking, as before. Publishing the page is what switches the card over.
+    if (cfg.linkTo === "page" && (!own || own.status !== "draft" || isPreviewBuild())) {
       attrs = `href="${esc(b.page)}"`;
     } else {
       const k = b.book ?? {};
       if (k.intent && !BOOK_INTENTS.includes(k.intent)) bad(`${where}.book.intent must be one of ${BOOK_INTENTS.join(", ")}`);
       if (k.package && !findPackage(k.package)) bad(`${where}.book.package "${k.package}" is not a package`);
       if (k.interest && !findPackage(k.interest)) bad(`${where}.book.interest "${k.interest}" is not a package`);
+      if (k.addon && !findAddon(k.addon)) bad(`${where}.book.addon "${k.addon}" is not an add-on`);
       attrs = `href="book.html"` +
-        (k.package ? ` data-book-package="${k.package}"` : k.interest ? ` data-book-interest="${k.interest}"` : k.intent ? ` data-book-intent="${k.intent}"` : "");
+        (k.package ? ` data-book-package="${k.package}"` : k.interest ? ` data-book-interest="${k.interest}"` : k.addon ? ` data-book-addon="${k.addon}"` : k.intent ? ` data-book-intent="${k.intent}"` : "");
     }
     return `      <a class="pk" ${attrs} aria-label="${esc(b.label)}: ${esc(b.alt)}">${photo}<span class="pk-l">${esc(b.label)} <i aria-hidden="true">&rarr;</i></span></a>`;
   });
