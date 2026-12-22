@@ -234,6 +234,36 @@
         420,
         760
       ]
+    },
+    {
+      "slug": "muddy-back-floor",
+      "caption": "Muddy back floor",
+      "altBefore": "Before: dried mud across the back floor carpet of a car",
+      "altAfter": "After: the same back floor carpet, clean",
+      "services": [],
+      "video": null,
+      "widths": [
+        420,
+        760,
+        1120
+      ],
+      "source": "West Price Hill job folder, IMG_6809 and IMG_6810; approved by Elijah December 22",
+      "reviewed": true
+    },
+    {
+      "slug": "rusty-wheel",
+      "caption": "Rusty wheel",
+      "altBefore": "Before: brown rust stains around a silver wheel",
+      "altAfter": "After: the same wheel, cleaned, with a few small marks left",
+      "services": [],
+      "video": null,
+      "widths": [
+        420,
+        760,
+        1120
+      ],
+      "source": "West Price Hill job folder, IMG_1193 and IMG_1195; approved by Elijah December 22",
+      "reviewed": true
     }
   ]
 }

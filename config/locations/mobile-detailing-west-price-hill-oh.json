@@ -56,7 +56,11 @@
     }
   },
   "nearby": [],
-  "localJobs": [],
+  "jobsH2": "Jobs we've done here",
+  "localJobs": [
+    { "pair": "muddy-back-floor", "town": "West Price Hill", "note": "in West Price Hill", "reviewed": true },
+    { "pair": "rusty-wheel", "town": "West Price Hill", "note": "in West Price Hill", "reviewed": true }
+  ],
   "reviews": [],
   "faq": [
     {

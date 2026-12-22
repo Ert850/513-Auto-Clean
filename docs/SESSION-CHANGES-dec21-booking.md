@@ -99,7 +99,7 @@ Asked by Elijah (owner) on December 21. Preview first; he approves the merge.
 - **Interior packages:** "Scrub upholstery" replaces "Shampoo scrub upholstery"; "Treat and reduce minor stains" is on the Full Interior list; Full Interior + Steam lists "Light stain extraction" and has clearer stain lines. Prices and booked lengths didn't change.
 - **Full Interior + Steam** carries the "Most thorough package" tag.
 - **Meet the Team:** the heading and three check marks he approved.
-- **Area drafts:** Indian Hill and Madeira approved with one line changed. West Price Hill reworded, not approved yet. Both stay drafts.
+- **Area drafts:** Indian Hill and Madeira approved with one line changed. West Price Hill reworded (approved later the same day). Both stay drafts.
 
 ## Claims, hours and the late travel price (December 22, third round)
 
@@ -110,3 +110,11 @@ Asked by Elijah (owner) on December 21. Preview first; he approves the merge.
 - **Bug fixed, every booking:** if the drive was measured after the review opened, the bar showed the new total and the table kept the old one. `repaintTravel()` in `js/funnel.js` now redraws the table too (the same fix as `elijah-customer-signin`, without the rest of that commit).
 - **Area pages:** a job counts only from a town in the page's `areaServed` (`jobInTown()`), not from its neighborhood list or ZIP.
 - **To test:** FAQ, Services (both "How it works" texts), the footer and Contact at 375 and 1440.
+
+## Saying no, and the cancellation fee (December 22, fourth round)
+
+- **Help me decide:** "If you decide not to, you only pay the travel fee." now ends the message on the last step, the Done screen and the confirmation email (`adviceNext()` in `web/lib/pricing/wire.ts`). It is left off only when the measured drive is free. The card below it says "If you go forward, you pay once the detail is finished."
+- **Sales tax:** with no package the total bar is travel plus sales tax on it. Whether tax is owed when they say no is still open.
+- **Terms, section 5:** charging a cancellation fee is our choice, it may be added to the next booking, and it is let go if there isn't one (`feeChoice()` in `web/scripts/render-legal.mjs`). Terms version 2026-12-22. The booking form's fee line, the FAQ and the emails don't contradict it, so they didn't change.
+- **West Price Hill draft:** Elijah approved the words and two photo pairs (`muddy-back-floor`, `rusty-wheel`). They are lined up to the same spot, at the end of the gallery and in the page's local jobs. The page stays a draft.
+- **To test:** Help me decide with a time, one address with a travel fee and one without; terms section 5 at 375.

@@ -78,6 +78,8 @@ export interface PricedCart {
   oneWayMinutes: number | null;
   /** "routes" when measured from the address, "estimate" when from ZIP bands. */
   travelSource: "routes" | "estimate" | "none";
+  /** Travel alone, before sales tax. */
+  travelCents: number;
   /** Derived from the slot on the server. The browser's flag is ignored. */
   priority: boolean;
   /** The code that survived server side lookup. Null when none did. */
@@ -203,6 +205,7 @@ export function priceFromWire(wire: WireCart, opts: PriceOptions = {}): PricedCa
         : cart.oneWayMinutes != null
           ? "estimate"
           : "none",
+    travelCents: q.travelCents,
     promoCode: q.promoCode,
     promoDiscountCents: q.promoDiscountCents,
     lines: q.lines.map((l) => ({ label: l.label, amountCents: l.amountCents })),
@@ -213,7 +216,7 @@ export function priceFromWire(wire: WireCart, opts: PriceOptions = {}): PricedCa
 import { addonIcon } from "./catalog/icons.js";
 
 export { MAX_ONE_WAY_MINUTES } from "./travel/zipRanges.js";
-export { validateWire, driveTooFar, ADVICE_HOLD_MIN, ADVICE_NEXT } from "./pricing/wire.js";
+export { validateWire, driveTooFar, ADVICE_HOLD_MIN, ADVICE_NEXT, ADVICE_DECLINE, adviceNext } from "./pricing/wire.js";
 export { MAX_BOOKING_CENTS } from "./pricing/rules.js";
 export { LEGAL, longDate } from "./site/legal.js";
 export { legalFingerprint } from "./site/legalFingerprint.js";

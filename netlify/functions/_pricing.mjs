@@ -1819,6 +1819,10 @@ function normalisePhone(raw) {
 var EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 var ADVICE_HOLD_MIN = 240;
 var ADVICE_NEXT = "We\u2019re looking forward to your detail. We\u2019ll give you an on-site inspection to see what your vehicle needs, and you can go forward or not, depending on what you think is the best fit for you and your family.";
+var ADVICE_DECLINE = "If you decide not to, you only pay the travel fee.";
+function adviceNext(travel) {
+  return travel.measured && travel.travelCents === 0 ? ADVICE_NEXT : `${ADVICE_NEXT} ${ADVICE_DECLINE}`;
+}
 function validateWire(body, opts) {
   const fail = (error, message) => ({ ok: false, error, message });
   if (!isObj(body)) return fail("bad_body", "The request was not understood.");
@@ -2058,7 +2062,8 @@ var LEGAL = {
    * terms describe taking a card again, and the privacy policy names two
    * more processors.
    */
-  termsEffective: "2026-11-25",
+  termsEffective: "2026-12-22",
+  // 2026-12-22: section 5 says charging a cancellation fee is our choice, may wait for the next booking, and is let go if there is none.
   // 2026-11-25: gift cards last 5 years from purchase (the date is printed on the card), not "never expire".
   // 2026-11-23: section 4 has the gift card rules while gift cards are sold online (giftCardSales).
   // 2026-11-14: section 11 describes the text program for the toll-free number verification.
@@ -4026,6 +4031,7 @@ function priceFromWire(wire, opts = {}) {
     oneWayMinutes: cart.oneWayMinutes,
     priority,
     travelSource: opts.measuredOneWayMinutes != null ? "routes" : cart.oneWayMinutes != null ? "estimate" : "none",
+    travelCents: q.travelCents,
     promoCode: q.promoCode,
     promoDiscountCents: q.promoDiscountCents,
     lines: q.lines.map((l) => ({ label: l.label, amountCents: l.amountCents })),
@@ -4051,6 +4057,7 @@ function wireNeeds(wire) {
 }
 export {
   ADDONS,
+  ADVICE_DECLINE,
   ADVICE_HOLD_MIN,
   ADVICE_NEXT,
   ARRIVAL_WINDOW_MIN,
@@ -4082,6 +4089,7 @@ export {
   VEHICLE_SIZES,
   addonIcon,
   addonsFor,
+  adviceNext,
   arrivalQuery,
   blockFeeAt,
   businessPhone,

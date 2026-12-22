@@ -1,4 +1,4 @@
-import { priceFromWire, validateWire, findPackage, findAddon, vehicleSize, isLive, ADVICE_HOLD_MIN, ADVICE_NEXT, ARRIVAL_WINDOW_MIN, businessPhone, multiDayEvents, LONG_JOB_STARTS, CORRECTION_RULES, wireNeeds, SCHEDULING, parseDetailers } from "./_pricing.mjs";
+import { priceFromWire, validateWire, findPackage, findAddon, vehicleSize, isLive, ADVICE_HOLD_MIN, adviceNext, ARRIVAL_WINDOW_MIN, businessPhone, multiDayEvents, LONG_JOB_STARTS, CORRECTION_RULES, wireNeeds, SCHEDULING, parseDetailers } from "./_pricing.mjs";
 
 /** Inside this, a booking is a request until a detailer accepts it (config/scheduling.json). */
 const SHORT_NOTICE_MS = SCHEDULING.shortNoticeHours * 3_600_000;
@@ -238,7 +238,7 @@ ${receiptRows(priced)}`,
    *
    * They pressed "help me decide", so the appointment is real and the
    * package is not. The time comes first, then what happens on the day
-   * (ADVICE_NEXT, the same words the booking form shows).
+   * (adviceNext, the same words the booking form shows).
    *
    * There is no receipt, because priced.lines is empty, and receiptRows()
    * already returns nothing for that. A total of $0.00 would be worse than
@@ -248,7 +248,7 @@ ${receiptRows(priced)}`,
 
   const opening = advice
     ? (confirmed ? "" : `<p style="margin:0 0 14px">We will confirm the time with you as fast as we can. Treat it as requested until you hear back.</p>`) +
-      `<p style="margin:0 0 14px">${ADVICE_NEXT}</p>`
+      `<p style="margin:0 0 14px">${adviceNext({ measured: priced?.travelSource === "routes", travelCents: priced?.travelCents })}</p>`
     : confirmed
       ? `<p style="margin:0 0 14px">Thank you for your trust and support. We hope you're as excited as we are!</p>`
       : `<p style="margin:0 0 14px">We will confirm this with you shortly, usually within a few hours. Treat the time as requested until you hear back.</p>`;

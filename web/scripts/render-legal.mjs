@@ -90,6 +90,11 @@ function lateMove() {
   return `<p>You can still do it, and your money still follows you. There is one extra charge: <strong>a flat ${fee} late move fee, charged each time you move a booking at that notice.</strong> It stays ${fee} every time. Moving twice means two separate ${fee} charges, not ${fee} and then ${twice}.</p>`;
 }
 
+/** Elijah's words, December 22: charging is our choice, and it can wait for the next booking. */
+function feeChoice() {
+  return `Whether we charge a cancellation fee is up to us, and often we do not. If we do, we may add it to your next booking instead of charging it right away. It is added to that booking's price, and it does not change the reschedule credit or the ${pct(R.lateRescheduleFeeBp)} late move fee above. If you do not book again, we let it go.`;
+}
+
 function credit() {
   const days = R.rescheduleCreditDays;
   return `<p>Credit from a reschedule is good for <strong>${days} days</strong> from the appointment you moved, and comes straight off the price of the new booking. If the new detail costs more, you pay the difference. If it costs less, we hold the rest for you for the remainder of the ${days} days.</p>`;
@@ -287,6 +292,7 @@ const inline = { inline: true };
   s("CHANGES", changeRules());
   s("LATE_MOVE", lateMove(), inline);
   s("CREDIT", credit(), inline);
+  s("FEE_CHOICE", feeChoice(), inline);
   s("HOWTOCHANGE", `<p>${copyFor("howToChange")}</p>
     <p>If you want to move it rather than cancel, say so, because moving is nearly always cheaper for you. Tell us roughly when suits and we will find you something.</p>`);
   fs.writeFileSync(TERMS, html);

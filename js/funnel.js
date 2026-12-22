@@ -5835,7 +5835,7 @@
           : 'This is a request for a recommendation') + '</b>' +
         '<span>' +
         (state.slot
-          ? esc(longWhen(state.slot)) + '. ' + esc(P.ADVICE_NEXT)
+          ? esc(longWhen(state.slot)) + '. ' + esc(adviceWords(quote))
           : esc(preferenceSummary()) + ' We will read what you have told us, come back with the package we ' +
             'would suggest and what it costs, and you decide from there. ' +
             '<strong>Nothing is charged today.</strong>') +
@@ -5931,7 +5931,7 @@
         '<h4>Nothing to pay today</h4>' +
         '<p class="bk-hint">' +
           (state.advice && state.slot
-            ? 'You pay once the detail is finished.'
+            ? 'If you go forward, you pay once the detail is finished.'
             : state.advice
             ? 'There is nothing to pay for a recommendation. When we come back with a package and a ' +
               'price, you decide whether to book it.'
@@ -7597,6 +7597,11 @@
     }).join('') + '</dl>';
   }
 
+  /** The Help me decide message: what happens on the day, and what saying no costs. */
+  function adviceWords(quote) {
+    return P.adviceNext({ measured: state.travel.source === 'routes', travelCents: quote.travelCents });
+  }
+
   /** " before travel" while the drive is unmeasured, ", travel included" once it is in the total. */
   function travelWord(quote) {
     return quote.travelIsEstimate ? ' before travel' : quote.travelCents > 0 ? ', travel included' : '';
@@ -7657,7 +7662,7 @@
         : state.advice
           ? (shortNotice(state.slot) || state.unconfirmed
               ? 'We got your request for <b>' + longWhen(state.slot) + '</b>. It\u2019s not confirmed yet. We\u2019ll let you know as fast as we can. '
-              : 'Your time is held for <b>' + longWhen(state.slot) + '</b>. ') + esc(P.ADVICE_NEXT)
+              : 'Your time is held for <b>' + longWhen(state.slot) + '</b>. ') + esc(adviceWords(quote))
           : shortNotice(state.slot)
           ? 'We got your request for <b>' +
               longWhen(state.slot) +
