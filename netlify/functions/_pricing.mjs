@@ -117,8 +117,8 @@ var PACKAGES = [
     priceCents: 23500,
     durationMin: 240,
     componentIds: [...FULL_INT_IDS],
-    // "Most popular" moved to Full Interior + Steam, the lead offer (Elijah, November 12).
-    featured: false,
+    // "Most popular" is this one: it is what people book most (Elijah, December 22).
+    featured: true,
     sortOrder: 2
   },
   {
@@ -129,7 +129,7 @@ var PACKAGES = [
     slug: "full-steam-interior",
     name: "Full Interior + Steam",
     category: "interior",
-    tagline: "Our most popular detail: Full Interior with the whole cabin steam sanitized.",
+    tagline: "Full Interior with the whole cabin steam sanitized.",
     note: "Everything in Full Interior, then the whole vehicle steamed: every safe surface sanitized and scrubbed with heat rather than chemicals, into the vents, seams and seat rails that no cloth reaches. The heat kills bacteria on contact and everything dries in minutes. It does NOT guarantee a stain comes out completely or repair damage. Deep set stains want the Stain Treatment extra and lingering smells want the Ozone Odor Reset.",
     notIncluded: ["Every set-in stain gone completely: some only fade", "Repairing tears, burns or worn out material"],
     tip: "Deep stains or smells? Add a Stain Treatment or the Ozone Odor Reset.",
@@ -137,7 +137,7 @@ var PACKAGES = [
     // Steam counts as an hour on top of Full here (Elijah, November 12).
     durationMin: 300,
     componentIds: [...FULL_INT_IDS, "int-steam-full"],
-    featured: true,
+    featured: false,
     sortOrder: 3,
     supersetOf: "full-interior"
   },

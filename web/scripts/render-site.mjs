@@ -195,7 +195,7 @@ ${feats}
     : body;
 
   return `        <article class="svc-card${p.featured ? " featured" : ""}${wide} reveal">
-${p.featured ? '          <span class="svc-tag">Most Popular</span>\n' : ""}${
+${p.featured || p.tag ? `          <span class="svc-tag">${p.featured ? "Most Popular" : esc(p.tag)}</span>\n` : ""}${
     p.comingSoon ? '          <span class="svc-tag soon">Coming soon</span>\n' : ""
   }${inner}
         </article>`;

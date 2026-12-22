@@ -94,7 +94,7 @@ ${p.packages.map((id) => {
   const k = findPackage(id);
   const parts = componentsOf(k, SEED_CATALOG).map((c) => c.name);
   return `      <article class="svp-level${k.featured ? " featured" : ""}">
-        ${k.featured ? '<span class="svc-tag">Most Popular</span>' : ""}<h3>${esc(k.name)}</h3>
+        ${k.featured || k.tag ? `<span class="svc-tag">${k.featured ? "Most Popular" : esc(k.tag)}</span>` : ""}<h3>${esc(k.name)}</h3>
         <p class="svp-price"><b>from ${money(k.priceCents)}</b> <span>${hrs(k.durationMin)}</span></p>
         <p class="svp-tag">${esc(k.tagline)}</p>
         <ul>${parts.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>

@@ -91,3 +91,4 @@ Asked by Elijah (owner) on December 21. Preview first; he approves the merge.
 - **To test:** the home hero, the Book Now section, the offers banner and the Exterior tab at 375 and 1440; in the form, two vehicles on the Time step.
 - **Contact and Range & Travel** use his shorter lines. The page no longer says "12 hours each way", so that stamp is gone; the form's own limit (`MAX_ONE_WAY_MINUTES`) is unchanged.
 - **End of booking:** shorter lines for a short-notice request (before and after sending) and for the text on the way. The "Help me decide" line stays until he has seen where it shows.
+- **"Most popular" is on Full Interior** now, not Full Interior + Steam (Elijah, December 22), and the Steam tagline no longer says it. A package can carry its own short `tag` in the catalog; none is set yet, Elijah picks the words.

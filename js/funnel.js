@@ -394,7 +394,7 @@
         // package check and the server refused it at Confirm (validation pass, November 16).
         unavailable: p.comingSoon ? (p.comingSoonNote || 'Not bookable yet.') : '',
         priceCents: p.priceCents, pricePlus: Boolean(p.pricePlus),
-        durationMin: p.durationMin, tagline: p.tagline, featured: p.featured,
+        durationMin: p.durationMin, tagline: p.tagline, featured: p.featured, tag: p.tag,
         note: p.note || '',
         detail: p.supersetOf
           ? 'Everything in ' + (P.findPackage(p.supersetOf) || {}).name + ', plus ' +
@@ -2082,7 +2082,7 @@
             '<b>' + esc(i.name) + '</b>' +
             '<i class="bk-cat">' + (i.category === 'interior' ? 'Interior' : 'Exterior') +
               (i.kind === 'addon' ? ' add-on' : '') + '</i>' +
-            (i.featured ? '<i class="bk-flag">Most popular</i>' : '') +
+            (i.featured || i.tag ? '<i class="bk-flag">' + (i.featured ? 'Most popular' : esc(i.tag)) + '</i>' : '') +
             '<span class="bk-pkg-tag">' + esc(i.tagline) + '</span>' +
             (i.detail ? '<span class="bk-pkg-feat">' + esc(i.detail) + '</span>' : '') +
           '</span>' +
@@ -2184,7 +2184,7 @@
           '<button type="button" class="bk-pkg" data-pkg="' + p.id + '" data-cat="' + cat + '">' +
             '<span class="bk-pkg-l">' +
               '<b>' + esc(p.name) + levelMeter(p) + '</b>' +
-              (p.featured ? '<i class="bk-flag">Most popular</i>' : '') +
+              (p.featured || p.tag ? '<i class="bk-flag">' + (p.featured ? 'Most popular' : esc(p.tag)) + '</i>' : '') +
               '<span class="bk-pkg-tag">' + esc(p.tagline) + '</span>' +
             '</span>' +
             '<span class="bk-pkg-r"><b>' + pkgPrice(p) + '</b><i>' + dur + '</i></span>' +
