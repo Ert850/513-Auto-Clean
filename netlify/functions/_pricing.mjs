@@ -4301,6 +4301,20 @@ var experiments_default = {
       status: "queued",
       labels: { book: "Book Now", times: "See times & prices" },
       versions: { book: 50, times: 50 }
+    },
+    {
+      id: "home-buttons",
+      name: 'Home top: three buttons, or two (no "See prices")',
+      status: "queued",
+      labels: { three: "Three buttons", two: "Two buttons" },
+      versions: { three: 50, two: 50 }
+    },
+    {
+      id: "home-lines",
+      name: "Home top: two lines of text, or one",
+      status: "queued",
+      labels: { two: "Two lines", one: "One line" },
+      versions: { two: 50, one: 50 }
     }
   ]
 };

@@ -654,7 +654,7 @@ ${quotes.map((r, i) => `      <figure${i ? ' data-exp="home-reviews:three"' : ""
   for (const [name, part] of [
     ["REVIEWS", said + "\n"],
     ["SERVICES", body + "\n"],
-    ["HEROLINE", `      <p class="hero-sub hero-sub2 reveal" data-d="2">${esc(line).replace(/'|&#39;/g, "&rsquo;")}</p>\n`],
+    ["HEROLINE", `      <p class="hero-sub hero-sub2 reveal" data-d="2" data-exp="home-lines:two">${esc(line).replace(/'|&#39;/g, "&rsquo;")}</p>\n`],
     // One panel needs no tabs. The add-ons link that sat beside them goes under the packages.
     ["TABS", homeExterior ? read("web/partials/home-tabs.html").replace(/\r\n/g, "\n").replace(/^<!--.*-->\n/, "") : ""],
     ["ADDONS", homeExterior ? "" : '    <p class="svc-addons-more"><a class="btn btn-ghost" href="services.html#addons">See all add-ons</a></p>\n'],

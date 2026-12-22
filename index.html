@@ -54,7 +54,7 @@
      analytics.js loads nothing until the visitor accepts the banner. It is
      not deferred, so an A/B test's words are in place before the first paint
      (docs/AB-TESTING.md); its own work waits until the page is parsed. -->
-<script src="js/config.js?v=060e016ff2"></script>
+<script src="js/config.js?v=3d7041119e"></script>
 <script src="js/vendors.js?v=22f2d19191"></script>
 <script src="js/analytics.js?v=3d3b1617f7"></script>
 <!-- CHROME:HEAD:END -->
@@ -649,7 +649,7 @@
       <h1 class="reveal" data-d="1" data-exp-words="hero-headline" data-exp-cincinnati="Professional mobile detailing in &lt;span class=&quot;grad&quot;&gt;Cincinnati.&lt;/span&gt;" data-exp-the-513="Professional mobile detailing across &lt;span class=&quot;grad&quot;&gt;the 513.&lt;/span&gt;">Professional mobile detailing in <span class="grad">Greater Cincinnati.</span></h1>
       <p class="hero-sub reveal" data-d="2">We&rsquo;re a small UC student-owned team you can trust.</p>
 <!-- HOME:HEROLINE:START -->
-      <p class="hero-sub hero-sub2 reveal" data-d="2">We detail your car inside and out, at your home or work.</p>
+      <p class="hero-sub hero-sub2 reveal" data-d="2" data-exp="home-lines:two">We detail your car inside and out, at your home or work.</p>
 <!-- HOME:HEROLINE:END -->
       <div class="hero-cta reveal" data-d="3">
         <a class="btn btn-primary btn-lg" href="#quote">
@@ -657,7 +657,7 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
         </a>
         <a class="btn btn-ghost on-dark btn-lg" href="#get-quote" data-quote-link><span data-exp-words="quote-words" data-exp-price="Ask for a price">Get a quote</span></a>
-        <a class="btn btn-ghost on-dark btn-lg hero-contact" href="services.html">See prices</a>
+        <a class="btn btn-ghost on-dark btn-lg hero-contact" href="services.html" data-exp="home-buttons:three">See prices</a>
       </div>
     </div>
   </div>

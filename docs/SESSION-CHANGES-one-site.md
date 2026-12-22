@@ -9,7 +9,7 @@ Everything unmerged, joined: booking (#20), team app (#21, with #18), service pa
 - **Home page:** three full reviews instead of the moving strip; "See prices" goes to the prices on Services.
 
 ## Added
-- **Website tests that run themselves:** `docs/AB-TESTING.md`. Three are queued: "Get a quote" or "Ask for a price", three reviews or one, "Book Now" or "See times & prices". They wait until `hero-headline` ends and `GIFT_REBUILD_HOOK` is set.
+- **Website tests that run themselves:** `docs/AB-TESTING.md`. Five are queued: "Get a quote" or "Ask for a price", three reviews or one, "Book Now" or "See times & prices", three top buttons or two, two top lines or one. They wait until `hero-headline` ends and `GIFT_REBUILD_HOOK` is set.
 - One sentence in the privacy policy about the anonymous counts.
 
 ## Still off, waiting for a separate yes
