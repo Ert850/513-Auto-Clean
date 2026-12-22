@@ -17,9 +17,8 @@
 4. **Tick these permissions (scopes)**, and nothing else:
    - **Contacts:** View Contacts, Edit Contacts
    - **Opportunities:** View Opportunities, Edit Opportunities
-   - **Calendars:** View Calendars, View Calendar Events, Edit Calendar Events
-   - **Locations:** View Locations, View Custom Fields, Edit Custom Fields, View Tags, Edit Tags
-   - **Conversations:** View Conversations, Edit Conversations, View Conversation Messages, Edit Conversation Messages. These are for texts once A2P is approved; ticking them now saves making a new token later.
+
+   That is all the feed uses. It sends no messages and reads no calendars, so leave Conversations and Calendars off.
 5. Click **Create**. **Leave the window open with the token showing** and go straight to step 3 below.
 
 ## 2. Copy the Location ID (1 minute)
@@ -36,14 +35,15 @@ The Location ID isn't secret; it's fine to send it in chat.
    - **Key:** `GHL_PRIVATE_TOKEN`
    - **Value:** paste the token.
    - Tick **"Contains secret values"**.
-   - **Scopes:** Functions. **Deploy contexts:** all (Production and Deploy Previews), so the feed can be tested on a preview before it goes live.
+   - **Scopes:** Functions. **Deploy contexts:** all (Production and Deploy Previews), so the feed can be tested on a preview before it goes live. (It stays off until step 3's third variable.)
    - **Create variable.**
 3. **Second variable:**
    - **Key:** `GHL_LOCATION_ID`
    - **Value:** the Location ID.
    - **Scopes:** All. **Deploy contexts:** all.
    - **Create variable.**
-4. Close the GoHighLevel token window.
+4. **Third variable, the switch, last of all:** `GHL_FEED` = `on`. Deploy Previews first; Production only after a preview test and the check in "Before it goes on". Any other value, or none, is off.
+5. Close the GoHighLevel token window.
 
 Nothing redeploys and nothing on the site changes from this.
 
@@ -63,19 +63,24 @@ In GoHighLevel: **Opportunities → Pipelines → Create new pipeline**.
 
 The website finds the pipeline and its stages by name. No IDs need copying.
 
-## 5. Send Emmett's Claude one line
+Then, in **Settings → Business Profile**, turn on **Allow duplicate opportunities** (without it, a repeat customer's second job is refused and Elijah gets an email).
 
-> "GHL done: token and location ID are in Netlify for all contexts, pipeline 'Website bookings' made with the 6 stages."
+Optional: two opportunity custom fields, text, with the keys `booking_key` and `detailer`. The feed fills them in once they exist.
 
-Also mention anything that didn't match these steps, such as a missing menu or a scope with a different name.
+## 5. How the feed works (built December 21, `netlify/functions/_ghl.mjs`)
 
-## What happens next (Claude, no one else's time needed)
+For each job the website has just put on the calendar, after both booking emails have gone:
+1. **Contact:** created, or matched by phone or email and updated: name, phone, email, address.
+2. **The customer's two answers, as tags:** `ok service texts` and `ok marketing`. The latest booking wins: an unticked box takes the tag off. The feed never changes do-not-disturb, so a STOP stays.
+3. **Opportunity** in "Website bookings" at **Booked**: the job's title, the total, the date.
 
-1. **Build the feed** on a branch:
-   - each booking creates or updates the GoHighLevel contact (name, phone, email, address, SMS consent answer, source);
-   - it adds an opportunity in "Website bookings" at **Booked**, with the total, the package, the date and time, and the detailer.
-2. **Test it on a deploy preview** with a test booking, then delete the test contact and opportunity.
-3. **Ship it with a PR**, with your approval as usual.
-4. **Later:**
-   - a deleted calendar event moves the opportunity to **Cancelled**;
-   - texts start once A2P is approved.
+- **It never sends a message.** Workflows in GHL do, only to contacts with the right tag.
+- **Not covered:** jobs typed onto the calendar by hand, requests without a time, cancellations and moves. Those are changed in GHL by hand.
+- **If GHL is down or a name was changed,** the booking is untouched and Elijah gets one email, "CHECK GOHIGHLEVEL". Nothing retries it. It adds at most 4 seconds to the reply.
+- **Log lines:** `[ghl] {"action":"fed"|"failed","key":...}`, no customer details.
+
+## Before it goes on
+
+- **Privacy policy, section 4** says opt-in data and consent "will not be shared with any third parties". The feed gives the two answers to GHL, our texting provider. Elijah and Imperion settle that sentence first.
+- **The new consent boxes** go live only once Imperion says a wording change won't upset the number's verification.
+- Test on a preview: one booking, one contact, one opportunity; then delete all three and the event.

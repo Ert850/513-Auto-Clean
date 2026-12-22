@@ -10,7 +10,7 @@ import { limited } from "./_ratelimit.mjs";
 import { changeBlob, openStore } from "./_store.mjs";
 import { giftDone, settle, stripeFor } from "./_cards.mjs";
 import { withCard } from "./_giftlock.mjs";
-import { queueSync, syncOne, syncState } from "./_sync.mjs";
+import { ON_WAY, ghlOn, queueSync, syncOne, syncState, tagCustomer } from "./_sync.mjs";
 import {
   METHODS, Refused, addDays, cents, clean, clockIn, clockOut, closeJob, csv, dayOf, dayStart, endBreak,
   jobFromEvent, joinDays, workDone, lastTime, money, onBreak, openJob, shiftMinutes, startBreak, startJob, validRef, weekOf,
@@ -247,7 +247,7 @@ async function act({ p, env, event, people, owner, me, store, giftStore }) {
       const seen = await withRecords(jobs);
       const open = openJob(shift);
       if (open && !seen.some((j) => j.ref === open.ref)) seen.unshift(await jobFor(open.ref).then(async (j) => view(j, await settled(j))));
-      return { now, today, calendar: ok, linked: own.length > 0, shift, onBreak: onBreak(shift), openJob: open?.ref || "", jobs: seen,
+      return { now, today, texts: ghlOn(env), calendar: ok, linked: own.length > 0, shift, onBreak: onBreak(shift), openJob: open?.ref || "", jobs: seen,
         finished: finished.map((x) => ({ ...x.data, minutes: shiftMinutes(x.data) })), methods: METHODS,
         pay: { venmo: set.venmo || "", zelle: set.zelle || "", cashapp: set.cashapp || "", paypal: set.paypal || "", card: Boolean(env.STRIPE_SECRET_KEY) }, reviewUrl: set.reviewUrl || "" };
     }
@@ -289,6 +289,14 @@ async function act({ p, env, event, people, owner, me, store, giftStore }) {
       await passOn(job, { stage: "in progress" });
       return { shift };
     }
+    case "on_way": {
+      const job = await jobFor(p.ref);
+      if (day(job, await record(job)).status === "closed") throw new Refused("job_closed");
+      // Tried once, now: a text saying we're on the way must never go out late. Anything but "sent" means reach them by hand.
+      let said = "off";
+      if (ghlOn(env)) try { said = await tagCustomer(env, job, ON_WAY); } catch (e) { said = "failed"; console.error("crew on_way", String(e?.message || e).slice(0, 200)); }
+      return { onWay: said === "tagged" || said === "there" ? "sent" : said };
+    }
     case "job_complete": {
       const job = await jobFor(p.ref);
       const shift = await store.get(cur, { type: "json" });
@@ -318,6 +326,7 @@ async function act({ p, env, event, people, owner, me, store, giftStore }) {
       if (day(job, await record(job)).status !== "closed") {
         await saveJob(job, (r, d) => Object.assign(d, { status: "closed", outcome: "cant", closedAt: when, cantReason: why, by: me.name || me.email }));
         await report("other", `Couldn't finish this job: ${why}`, job);
+        await passOn(job, { notDone: true });
       }
       return { shift: open?.ref === p.ref ? await clock((x, t) => closeJob(x, p.ref, t, "cant")) : shift };
     }

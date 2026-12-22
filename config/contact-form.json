@@ -3,7 +3,7 @@
     "The Contact page's form (contact.html). One setting decides which wording it shows: mode.",
     "mode \"quote\": \"Request a quote\". Imperion asked for it, November 12, 2026, while the new number went through texting approval (A2P).",
     "mode \"question\": the form as it was before, \"Got a question first?\". Live since November 26, 2026 (Emmett).",
-    "consent: the two optional tick boxes (texts, offers) and the terms line. Standard on every mode (Emmett, November 26): the Contact form and the /book page always show them, and the booking form's own boxes say the same words.",
+    "consent: the two optional tick boxes (texts about the job, offers) and the terms line. Split into service and marketing on December 21, as toll-free verification asks. Neither names a phone number, because texts may come from another number than the site's. Standard on every mode (Emmett, November 26): the Contact form and the /book page always show them, and the booking form's own boxes say the same words.",
     "Both wordings stay in this file. HTML is allowed in the text (links, &rsquo;). {phone} becomes the business number (config/business.json, or BUSINESS_PHONE in Netlify).",
     "humanLine: the small line under the question form (Elijah, December 22, 2026). True only while people write every answer: take it out before any automatic or AI answering is turned on.",
     "onHomePage: true puts a copy of the whole Contact section on the home page, between the reviews and the photos. Imperion asked for it for the number verification (November 13); off since November 27 (Emmett: the site is no longer part of the verification), so the home page is back to its November 12 order. One word brings it back.",
@@ -13,8 +13,8 @@
   "mode": "question",
   "onHomePage": false,
   "consent": {
-    "smsBox": "I consent to receive SMS notifications, alerts &amp; occasional marketing communication from 513 Auto Clean. Message frequency varies. Message &amp; data rates may apply. Text HELP to {phone} for assistance. You can reply STOP to unsubscribe at any time.",
-    "marketingBox": "I want to receive news, feature updates, discounts &amp; offers from 513 Auto Clean.",
+    "smsBox": "513 Auto Clean may text me about my quote or appointment: confirmations, reminders, on-the-way alerts and one review request. Some texts are automated. Message frequency varies. Message &amp; data rates may apply. Reply STOP to opt out, HELP for help. Not a condition of purchase.",
+    "marketingBox": "Also text or email me 513 Auto Clean offers and rebooking reminders (some automated). Frequency varies. Msg &amp; data rates may apply. Reply STOP to opt out, HELP for help. Not a condition of purchase.",
     "termsLine": "By continuing you agree to our <a href=\"terms.html\">Terms &amp; Conditions</a> and <a href=\"privacy.html\">Privacy Policy</a>."
   },
   "quick": {

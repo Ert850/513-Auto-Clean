@@ -2253,6 +2253,7 @@ var LEGAL = {
    * more processors.
    */
   termsEffective: "2026-12-22",
+  // 2026-12-22: section 11 names the review request, and offers and rebooking reminders for those who tick the offers box.
   // 2026-12-22: section 7 says what we mean by steam clean or sanitize, and what we don't promise.
   // 2026-12-22: section 5 says charging a cancellation fee is our choice, may wait for the next booking, and is let go if there is none.
   // 2026-12-22: section 3 says when a start costs more, with the $20 Friday to Sunday fee.
@@ -2278,6 +2279,7 @@ var LEGAL = {
   // 2026-11-11 (later): A/B tests (config/experiments.json) remember which
   // version a visitor saw and send it with a booking. Same day, nothing live.
   privacyEffective: "2026-12-22"
+  // 2026-12-22 (with the GoHighLevel feed): the customer management provider also gets bookings, contact details and texting choices (the GoHighLevel feed).
   // 2026-12-22: picks remembered for the visit; what an unfinished booking sends, and that we may call; the text boxes; the ad pages' third row.
   // 2026-12-21: name and email are asked at the start of booking, and an unfinished booking gets one email to the customer (checkoutFollowUp).
   // 2026-11-25: Amazon Pay named while it is offered for gift cards.
@@ -3264,10 +3266,11 @@ var PROCESSORS = [
   { name: "Our text messaging provider", does: "delivers the text messages we send you. It receives your mobile number and each message, only to deliver it, and may not use them for anything else." },
   // Named generically for the same reason (Emmett, November 27): Imperion supplies
   // the GoHighLevel account, so one provider row covers both. They see 513 All Jobs, the bookings and
-  // availability calendars and the job records sheet. Calendar events carry no
-  // texting consent (send-confirmation.mjs eventDescription), so the opt-in
-  // sentence in section 4 stays true.
-  { name: "Our customer management provider", does: "can see our booked jobs and job records, to help us run bookings, and may not use them for anything else." },
+  // availability calendars and the job records sheet. The feed
+  // (_ghl.mjs) also gives them the two consent answers, as tags: section 4's
+  // opt-in sentence has no exception for that, so settle its wording before
+  // GHL_FEED goes on (docs/GHL-SETUP.md).
+  { name: "Our customer management provider", does: "keeps our customer list, and can see our booked jobs and job records: your contact details, your bookings, and whether you said yes to texts and offers. It uses them only to help us run bookings and follow up with you, and may not use them for anything else." },
   { name: "Resend", does: "sends our booking confirmation emails, and the emails we receive about bookings and unfinished checkouts." + (signin_default.enabled ? " It also sends sign-in links." : ""), capability: "automatedEmail" },
   // Named separately from the hosting row on purpose. "Netlify hosts the
   // website" does not tell a reader that a script is running in their

@@ -461,6 +461,7 @@ window.Team = (function () {
     const tips = js.reduce((n, j) => n + j.money.tips, 0);
     return '<div class="card" style="text-align:center;padding:26px 18px"><div class="tick" style="margin-top:0">' + icon('ok') + '</div><p class="say">Done for today</p><p class="soft" style="margin-top:5px">Clocked out at ' + clockTime(D.finished[D.finished.length - 1].out) + '</p></div><div style="height:12px"></div><div class="stats"><div><b class="num">' + span(m * 60000) + '</b><span>Worked</span></div><div><b class="num">' + js.filter((j) => /done$/.test(j.outcome)).length + '</b><span>Jobs done</span></div><div><b class="num">' + usd(tips) + '</b><span>Tips</span></div></div>';
   }
+  const told = {}; // jobs we already said "on the way" for
   /** One clear next thing, at the bottom, always. */
   function dock() {
     if (tab !== 'today' || !D) return '';
@@ -471,7 +472,7 @@ window.Team = (function () {
     else if (open) a = btn('', 'break_start', { cls: 'side brk', icon: 'pause' }) + btn('Finish up', 'finish', { v: open.ref, cls: 'go' });
     else if (next) a = btn('', 'break_start', { cls: 'side brk', icon: 'pause' }) + btn('Start ' + esc(first(next.name)) + '’s job', 'job_start', { v: next.ref, cls: 'go' });
     else a = btn('Clock out', 'clock_out_ask', { cls: 'go', icon: 'out' });
-    const tip = !s && next && !D.finished.length ? '<p class="cap">Tap when you get to the job</p>' : '';
+    const tip = !s && next && !D.finished.length ? '<p class="cap">Tap when you get to the job</p>' : s && !open && !rest && next && next.phone && D.texts && !told[next.ref] ? link('Text ' + esc(first(next.name)) + ' that you’re on the way', 'on_way', next.ref) : '';
     return a ? '<div class="dock">' + tip + a.replace('data-do="break_start"', 'data-do="break_start" aria-label="Start a break"') + '</div>' : '';
   }
 
@@ -1013,6 +1014,7 @@ window.Team = (function () {
     break_start() { tap({ action: 'break_start' }); toast('Break started'); },
     break_end() { tap({ action: 'break_end' }); toast('Welcome back'); },
     job_start(v) { const go = () => { tap({ action: 'job_start', ref: v }); tab = 'today'; history.replaceState(history.state, '', '#today'); draw(); scrollTo(0, 0); }; if (sheets.length) close(sheets.length, go); else go(); },
+    async on_way(v) { const n = first(job(v).name); told[v] = true; draw(); const r = await call({ action: 'on_way', ref: v }); if (r.onWay === 'sent') return toast(n + ' is getting a text'); if (r.error || r.onWay === 'failed') delete told[v]; draw(); toast(r.onWay === 'no texts' ? n + ' didn’t say yes to texts. Give them a call.' : 'That didn’t send. Text or call ' + n + ' yourself.', true); },
     finish(v) { openSheet('finish', { ref: v }); },
     complete(v) { const j = job(v); close(sheets.length, () => { tap({ action: 'job_complete', ref: v }); scrollTo(0, 0); toast(j.part && j.part[0] < j.part[1] ? 'Day ' + j.part[0] + ' is done' : first(j.name) + ' is complete'); }); },
     unpaid(v) { ask({ title: 'Not paid today', lead: 'The owner gets told, and you can still finish the job.', label: 'Why?', quick: ['Owner said it’s fine', 'They’ll pay later'], button: 'Complete without payment', send: (w) => { const j = job(v); close(sheets.length, () => { tap({ action: 'job_complete', ref: v, unpaidReason: w }); scrollTo(0, 0); toast(first(j.name) + ' is complete. The owner knows it’s not paid.'); }); } }); },
