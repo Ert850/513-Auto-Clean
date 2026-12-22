@@ -14,7 +14,7 @@
 <link rel="icon" href="images/icon-192.png" />
 <link rel="apple-touch-icon" href="images/apple-touch-icon.png" />
 <link rel="manifest" href="team.webmanifest" />
-<link rel="stylesheet" href="team.css" />
+<link rel="stylesheet" href="team.css?v=6b0ffbf229" />
 </head>
 <body>
 <!-- The team app (docs/ADMIN-PORTAL.md for signing in, docs/DETAILER-APP.md
@@ -25,12 +25,12 @@
   <img class="mark" src="images/logo-mark.png" alt="513 Auto Clean" width="76" height="76" />
   <div id="stepLoading"><h1>One moment</h1><p>Checking who’s signed in.</p></div>
   <div id="stepSignin" hidden>
-    <h1>Team sign in</h1>
+    <h2>Team sign in</h2>
     <p>Use the Gmail address you were invited with.</p>
     <div class="gbtn" id="signGoogle"></div>
   </div>
   <div id="stepEnroll" hidden>
-    <h1 id="enrollHi">Welcome</h1>
+    <h2 id="enrollHi">Welcome</h2>
     <p>One-time setup, about two minutes. After this you only type a code when you sign in.</p>
     <ol class="how" style="margin-top:18px">
       <li>Get an authenticator app if you don’t have one: <b>Google Authenticator</b>, <b>Microsoft Authenticator</b> or <b>Duo Mobile</b>. All are free.</li>
@@ -42,7 +42,7 @@
     </ol>
   </div>
   <form id="stepCode" hidden autocomplete="off">
-    <div id="codeHead"><h1>Enter your code</h1><p>The 6 digits in your authenticator app for 513 Auto Clean.</p></div>
+    <div id="codeHead"><h2>Enter your code</h2><p>The 6 digits in your authenticator app for 513 Auto Clean.</p></div>
     <input class="code" id="signCode" inputmode="numeric" autocomplete="one-time-code" maxlength="7" aria-label="6-digit code" required />
     <button class="btn go" type="submit">Continue</button>
     <div class="center"><button type="button" class="link plain" id="codeBack">Use a different account</button></div>
@@ -55,8 +55,8 @@
 </div>
 <div id="sheets"></div>
 <div class="toast" id="toast" role="status"></div>
-<script src="js/qrcode.js" defer></script>
-<script src="js/crew.js" defer></script>
-<script src="js/admin.js" defer></script>
+<script src="js/qrcode.js?v=d3d6cf683d" defer></script>
+<script src="js/crew.js?v=ec1563a7c1" defer></script>
+<script src="js/admin.js?v=7732b053ac" defer></script>
 </body>
 </html>
