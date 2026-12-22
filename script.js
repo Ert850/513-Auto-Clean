@@ -369,6 +369,10 @@
     else if (foldMq.addListener) foldMq.addListener(syncFold);
   }
 
+  /* Phones: the exterior add-ons start folded (Elijah, December 22). */
+  var addonFold = document.querySelector('.addon-fold');
+  if (addonFold && window.matchMedia('(max-width: 699.98px)').matches) addonFold.open = false;
+
   /* ---------- Before / after sliders ----------
      Exposed so js/gallery.js can bind the ones it injects from the manifest,
      which do not exist when this runs. */

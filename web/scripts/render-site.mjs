@@ -287,10 +287,12 @@ function addonsHtml() {
     const list = addonsFor(scope);
     if (!list.length) return "";
     // h3: under the section's h2 ("Add-ons for any package").
-    return `      <h3 class="addon-grp">${scope === "interior" ? "Interior" : "Exterior"}</h3>
-      <div class="addon-grid">
+    // Exterior is open in the page; script.js folds it on phones.
+    const grid = `      <div class="addon-grid">
 ${list.map(card).join("\n")}
       </div>`;
+    if (scope === "interior") return `      <h3 class="addon-grp">Interior</h3>\n${grid}`;
+    return `      <details class="addon-fold" open><summary><h3 class="addon-grp">Exterior</h3></summary>\n${grid}\n      </details>`;
   });
 
   // No "Add-ons" heading here: the section above already says "Add-ons for any

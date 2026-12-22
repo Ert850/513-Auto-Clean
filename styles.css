@@ -1628,6 +1628,27 @@ body > #quote { padding-block: clamp(40px, 4.4vw, 64px); }
    ============================================================ */
 .addon-grp { font-size: .95rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--text-soft); margin: 1.4rem 0 .65rem; }
 .addons > .addon-grp:first-child { margin-top: 0; }
+.addon-fold > summary { list-style: none; pointer-events: none; }
+.addon-fold > summary::-webkit-details-marker { display: none; }
+.svc-about { margin: 1.1rem 0 0; color: var(--text-soft); font-size: .95rem; }
+/* Phones (Elijah, December 22: fewer choices, less scrolling): the add-on's
+   price sits beside its name, the exterior ones fold, and the way to the
+   add-ons is one plain link. */
+@media (max-width: 699.98px) {
+  .svc-tabs-row .svc-addons-link { padding: .5rem 0; background: none; border: 0; box-shadow: none; text-decoration: underline; text-underline-offset: .25em; }
+  .svc-note .svc-next { display: none; }
+  .addon-grid { gap: .5rem; }
+  .addon { padding: .8rem .9rem; }
+  .addon .addon-body { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: .8rem; }
+  .addon .addon-body > * { grid-column: 1 / -1; }
+  .addon .addon-body > b { grid-area: 1 / 1; }
+  .addon .addon-body > .addon-price { grid-area: 1 / 2; padding: 0; margin: 0; max-width: 8.5rem; text-align: right; line-height: 1.25; }
+  .addon-fold > summary { pointer-events: auto; cursor: pointer; display: flex; align-items: center; justify-content: space-between; margin-top: 1rem; padding: .9rem 1rem; background: var(--paper-2); border: 1px solid var(--line); border-radius: var(--r-md); }
+  .addon-fold > summary .addon-grp { margin: 0; }
+  .addon-fold > summary::after { content: "+"; color: var(--red); font-size: 1.4rem; font-weight: 700; line-height: 1; }
+  .addon-fold[open] > summary::after { content: "\2212"; }
+  .addon-fold[open] > .addon-grid { margin-top: .5rem; }
+}
 .addon .addon-price { display: block; font-style: normal; font-weight: 800; color: var(--red); font-size: .88rem; margin-top: .35rem; }
 .swide-main { display: flex; flex-direction: column; min-width: 0; }
 /* Stacked on a phone the tier box came straight after the Register button,
