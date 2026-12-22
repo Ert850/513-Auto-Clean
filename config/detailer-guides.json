@@ -108,6 +108,11 @@
     "gap": {
       "kind": "gap",
       "what": "Not known yet. The owner has been asked."
+    },
+    "cdc-bleach": {
+      "kind": "official",
+      "what": "CDC, Cleaning and Disinfecting with Bleach, read December 22, 2026",
+      "url": "https://www.cdc.gov/hygiene/about/cleaning-and-disinfecting-with-bleach.html"
     }
   },
   "groups": [
@@ -1000,17 +1005,49 @@
           "part": "start-in"
         },
         {
+          "title": "Mats",
+          "steps": [
+            {
+              "text": "Do the mats first, so they dry while you work.",
+              "src": "answers-2026-12"
+            },
+            {
+              "text": "Rubber mats: spray APC, scrub with the flat brush, then push the dirt off in strips with the round brush. Fabric mats: treat them like the carpet.",
+              "src": "answers-2026-12"
+            },
+            {
+              "text": "Wash the mats and dress them.",
+              "src": "catalog",
+              "covers": [
+                "int-mats-dress"
+              ]
+            },
+            {
+              "text": "Let them dry before they go back in.",
+              "src": "plain"
+            }
+          ]
+        },
+        {
           "part": "blowout"
         },
         {
           "title": "Deep vacuum",
           "steps": [
             {
+              "text": "Work back to front, one section at a time: blow it out, pick up the big stuff, get the hair, blow it out again, then vacuum. Then move to the next section.",
+              "src": "answers-2026-12"
+            },
+            {
               "text": "Go back over the carpet for what's worked its way in: grit, fibers and hair.",
               "src": "catalog",
               "covers": [
                 "int-engrained"
               ]
+            },
+            {
+              "text": "Pet hair: test each hair tool on a small spot, then use the two that work best and don't hurt the fabric.",
+              "src": "answers-2026-12"
             },
             {
               "text": "Pet hair is its own extra. If there's a lot and it isn't booked, call the owner before you start on it.",
@@ -1023,7 +1060,19 @@
           "title": "Seats, carpet and stains",
           "steps": [
             {
-              "text": "Scrub the upholstery.",
+              "text": "Leather seats? Do only the carpet here.",
+              "src": "answers-2026-12"
+            },
+            {
+              "text": "Spray carpet shampoo in straight lines, close enough that it lands on the fabric. Spray a little more on stains. Skip any part that doesn't need it.",
+              "src": "answers-2026-12"
+            },
+            {
+              "text": "Add a little water until it foams lightly. Add less than you think, then more if it doesn't foam.",
+              "src": "answers-2026-12"
+            },
+            {
+              "text": "Scrub the upholstery with the flat drill brush. Keep it moving, even on a stain. Use the round brush between cushions and around the belt buckles.",
               "src": "catalog",
               "covers": [
                 "int-shampoo"
@@ -1036,6 +1085,14 @@
               "covers": [
                 "int-minor-stains"
               ]
+            },
+            {
+              "text": "Extract in one direction, then across it. Do both again if it's still pulling up a lot of water. One pass is enough if it isn't.",
+              "src": "answers-2026-12"
+            },
+            {
+              "text": "Still stained? Go over that spot once more, and only once.",
+              "src": "answers-2026-12"
             },
             {
               "text": "Don't overwork a permanent stain. If it stopped changing, stop.",
@@ -1103,22 +1160,10 @@
               "covers": [
                 "int-glass"
               ]
-            }
-          ]
-        },
-        {
-          "title": "Mats",
-          "steps": [
-            {
-              "text": "Wash the mats and dress them.",
-              "src": "catalog",
-              "covers": [
-                "int-mats-dress"
-              ]
             },
             {
-              "text": "Let them dry before they go back in.",
-              "src": "plain"
+              "text": "Glass: spray in side to side strips, wipe with the glass towel, then dry with the waffle weave towel. For screens, spray lightly and wipe one way. Flip or change towels when they streak.",
+              "src": "answers-2026-12"
             }
           ]
         },
@@ -1165,17 +1210,49 @@
           "part": "start-in"
         },
         {
+          "title": "Mats",
+          "steps": [
+            {
+              "text": "Do the mats first, so they dry while you work.",
+              "src": "answers-2026-12"
+            },
+            {
+              "text": "Rubber mats: spray APC, scrub with the flat brush, then push the dirt off in strips with the round brush. Fabric mats: treat them like the carpet.",
+              "src": "answers-2026-12"
+            },
+            {
+              "text": "Wash the mats and dress them.",
+              "src": "catalog",
+              "covers": [
+                "int-mats-dress"
+              ]
+            },
+            {
+              "text": "Let them dry before they go back in.",
+              "src": "plain"
+            }
+          ]
+        },
+        {
           "part": "blowout"
         },
         {
           "title": "Deep vacuum",
           "steps": [
             {
+              "text": "Work back to front, one section at a time: blow it out, pick up the big stuff, get the hair, blow it out again, then vacuum. Then move to the next section.",
+              "src": "answers-2026-12"
+            },
+            {
               "text": "Go back over the carpet for what's worked its way in: grit, fibers and hair.",
               "src": "catalog",
               "covers": [
                 "int-engrained"
               ]
+            },
+            {
+              "text": "Pet hair: test each hair tool on a small spot, then use the two that work best and don't hurt the fabric.",
+              "src": "answers-2026-12"
             },
             {
               "text": "Pet hair is its own extra. If there's a lot and it isn't booked, call the owner before you start on it.",
@@ -1188,7 +1265,19 @@
           "title": "Seats, carpet and stains",
           "steps": [
             {
-              "text": "Scrub the upholstery.",
+              "text": "Leather seats? Do only the carpet here.",
+              "src": "answers-2026-12"
+            },
+            {
+              "text": "Spray carpet shampoo in straight lines, close enough that it lands on the fabric. Spray a little more on stains. Skip any part that doesn't need it.",
+              "src": "answers-2026-12"
+            },
+            {
+              "text": "Add a little water until it foams lightly. Add less than you think, then more if it doesn't foam.",
+              "src": "answers-2026-12"
+            },
+            {
+              "text": "Scrub the upholstery with the flat drill brush. Keep it moving, even on a stain. Use the round brush between cushions and around the belt buckles.",
               "src": "catalog",
               "covers": [
                 "int-shampoo"
@@ -1201,6 +1290,10 @@
               "covers": [
                 "int-minor-stains"
               ]
+            },
+            {
+              "text": "Still stained? Go over that spot once more, and only once.",
+              "src": "answers-2026-12"
             },
             {
               "text": "Don't overwork a permanent stain. If it stopped changing, stop.",
@@ -1327,22 +1420,10 @@
               "covers": [
                 "int-glass"
               ]
-            }
-          ]
-        },
-        {
-          "title": "Mats",
-          "steps": [
-            {
-              "text": "Wash the mats and dress them.",
-              "src": "catalog",
-              "covers": [
-                "int-mats-dress"
-              ]
             },
             {
-              "text": "Let them dry before they go back in.",
-              "src": "plain"
+              "text": "Glass: spray in side to side strips, wipe with the glass towel, then dry with the waffle weave towel. For screens, spray lightly and wipe one way. Flip or change towels when they streak.",
+              "src": "answers-2026-12"
             }
           ]
         },
@@ -1960,6 +2041,15 @@
           "title": "Mold, vomit and other messes",
           "steps": [
             {
+              "text": "We do take mold jobs. The owner uses steam, scrubbing and an enzyme cleaner, and bleach only if it's needed. Do these with the owner.",
+              "src": "answers-2026-12"
+            },
+            {
+              "text": "Never use bleach on or near another cleaner. Rinse the spot well first.",
+              "src": "cdc-bleach",
+              "warn": true
+            },
+            {
               "text": "We can turn down or stop a job that isn't safe. Stop, step back and call the owner before you clean it.",
               "src": "terms"
             },
@@ -2414,9 +2504,44 @@
       "group": "every",
       "title": "Products, and where not to use them",
       "icon": "book",
-      "summary": "What each bottle is for.",
+      "summary": "What each bottle is for, and how to mix it.",
       "checked": "2026-12-22",
       "sections": [
+        {
+          "title": "How to mix them",
+          "steps": [
+            {
+              "text": "**APC:** 1 part APC to 9 parts distilled water. It's strong (pH 12), so keep it off your skin and out of your eyes.",
+              "src": "answers-2026-12"
+            },
+            {
+              "text": "**Carpet shampoo (Zep):** 1 part shampoo to 9 parts distilled water.",
+              "src": "answers-2026-12"
+            },
+            {
+              "text": "**Glass cleaner:** 1 part cleaner to 9 parts distilled water.",
+              "src": "answers-2026-12"
+            },
+            {
+              "text": "**New car scent:** 50 mL in a 1 liter (32 oz) bottle, then fill it with water.",
+              "src": "answers-2026-12"
+            },
+            {
+              "text": "**Fur Kleen:** ready to use. Don't add water.",
+              "src": "answers-2026-12"
+            },
+            {
+              "text": "Never mix bleach with any other cleaner. It can make a gas that's very dangerous to breathe. Our glass cleaner has ammonia in it, so keep them well apart.",
+              "src": "cdc-bleach",
+              "warn": true
+            },
+            {
+              "text": "Put the name on every bottle you fill. Work with the doors open. If it gets in your eyes, rinse for several minutes and get help if it still hurts.",
+              "src": "answers-2026-12",
+              "warn": true
+            }
+          ]
+        },
         {
           "title": "Inside",
           "steps": [
@@ -2432,6 +2557,19 @@
               "text": "APC never goes on screens or vents.",
               "src": "job-2026-07-14",
               "warn": true
+            },
+            {
+              "text": "Never use APC with the steamer, or on fragile plastic.",
+              "src": "answers-2026-12",
+              "warn": true
+            },
+            {
+              "text": "**Fur Kleen:** a light mist helps pet hair let go before you brush. Mist again before the last vacuum. It isn't a shampoo.",
+              "src": "answers-2026-12"
+            },
+            {
+              "text": "**New car scent:** 1 or 2 sprays under the seats or on the mats at the very end. Never on the seats.",
+              "src": "answers-2026-12"
             },
             {
               "text": "**Leather cleaner and conditioner:** leather only. Overspray leaves a residue on everything else.",
@@ -2496,7 +2634,7 @@
               "src": "plain"
             },
             {
-              "text": "The exact name of each product and how it's mixed aren't written down yet. Until they are, use what the owner mixed for you.",
+              "text": "The mixes for interior detailer, stain remover, leather cleaner, engine degreaser and iron remover aren't written down yet. Until they are, use what the owner mixed for you.",
               "src": "gap",
               "gap": true
             }
