@@ -144,6 +144,9 @@ export function jobFromEvent(ev, cal) {
   const total = price.map((l) => l.match(/^TOTAL: \$([\d,]+(?:\.\d{1,2})?)/)?.[1]).find(Boolean);
   const name = who ? who.replace(EMAIL, "").replace(PHONE, "").trim() : (title.includes(",") ? title.split(",").pop().trim() : title);
   const known = Boolean(who);
+  // A booking over days in a row is one event a day (send-confirmation.mjs calendarEntries).
+  const n = (title.match(/\bDay (\d) of (\d)\b/) || d.match(/^\s*Day (1) of (\d)\. This job runs/m) || []).slice(1).map(Number);
+  const key = String(priv.bookingKey || "").replace(/:day\d+$/, "");
   return {
     ref: `${cal}:${ev.id}`, cal, id: ev.id, title, startMs, endMs: Date.parse(ev.end?.dateTime || "") || startMs,
     day: dayOf(startMs), name, phone, address, vehicles,
@@ -151,8 +154,18 @@ export function jobFromEvent(ev, cal) {
     totalCents: total ? Math.round(Number(total.replace(/,/g, "")) * 100) : null,
     paidOnline: price.some((l) => l.startsWith("PAID IN FULL")),
     arrival: block("ON ARRIVAL"),
+    ...(n.length && key ? { part: n, bookingKey: key } : {}),
     notes: known ? "" : d.replace(EMAIL, "").trim().slice(0, 2000),
   };
+}
+
+/** Later days of a longer booking get what's only written on day 1: the customer, the work and the money. `root` is day 1's ref. */
+export function joinDays(jobs, all) {
+  return jobs.map((j) => {
+    if (!(j.part?.[0] > 1) || j.root) return j;
+    const one = all.find((x) => x.cal === j.cal && x.bookingKey === j.bookingKey && x.part[0] === 1);
+    return one ? { ...one, ref: j.ref, id: one.id, startMs: j.startMs, endMs: j.endMs, day: j.day, address: j.address || one.address, part: j.part, root: one.ref } : j;
+  });
 }
 
 export const validRef = (r) => /^[a-z0-9-]{1,40}:[A-Za-z0-9_-]{4,300}$/.test(String(r || ""));

@@ -24,6 +24,19 @@ const db = {
   failOwnerMark: false,
 };
 
+const blob = new Map<string, string>();
+let tag = 0; const tags = new Map<string, string>();
+vi.mock("@netlify/blobs", () => ({
+  connectLambda: () => {},
+  getStore: () => ({
+    get: async (k: string) => (blob.has(k) ? JSON.parse(blob.get(k)!) : null),
+    getWithMetadata: async (k: string) => (blob.has(k) ? { data: JSON.parse(blob.get(k)!), etag: tags.get(k) || "" } : null),
+    setJSON: async (k: string, v: unknown, o: any = {}) => {
+      if ((o.onlyIfNew && blob.has(k)) || (o.onlyIfMatch !== undefined && o.onlyIfMatch !== (tags.get(k) || ""))) return { modified: false };
+      blob.set(k, JSON.stringify(v)); tags.set(k, String(++tag)); return { modified: true };
+    },
+  }),
+}));
 vi.mock("stripe", () => ({
   default: class FakeStripe {
     checkout = {

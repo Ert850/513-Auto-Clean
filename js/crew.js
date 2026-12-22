@@ -332,7 +332,9 @@ window.Team = (function () {
   function dueTag(j) {
     if (j.outcome === 'cant') return '<span class="tag warn">Not finished</span>';
     if (j.outcome === 'owner') return '<span class="tag">Closed</span>';
-    const m = j.money;
+    const m = j.money, days = j.part ? 'Day ' + j.part[0] + ' of ' + j.part[1] : '';
+    if (days && j.part[0] < j.part[1]) return j.status === 'closed' ? '<span class="tag ok">Day ' + j.part[0] + ' done</span>' : '<span class="tag">' + days + '</span>';
+    if (days && j.status !== 'closed') return '<span class="tag">' + days + '</span>';
     if (m.due === 0) return j.status === 'closed' ? '<span class="tag ok">Done, paid</span>' : '<span class="tag ok">Paid' + (j.paidOnline ? ' online' : '') + '</span>';
     if (j.status === 'closed') return m.due === null ? '<span class="tag ok">Done</span>' : '<span class="tag warn">Done, ' + usd(m.due) + ' not paid</span>';
     return '';
@@ -358,7 +360,7 @@ window.Team = (function () {
     const plan = Math.max(1800000, j.endMs - j.startMs);
     const rest = s ? D.shift.breaks.filter((b) => (b.end || now()) > s.start).reduce((n, b) => n + (b.end || now()) - Math.max(b.start, s.start), 0) : 0;
     return '<div class="card job' + (active ? ' live' : '') + '"><p class="at"><span>' + (active ? 'Working now' : 'Arrive about ' + clockTime(j.startMs)) + '</span><span>' + (active ? 'Booked ' + clockTime(j.startMs) : span(plan) + ' job') + '</span></p>' +
-      '<h2>' + esc(j.name) + '</h2>' + (j.address ? '<p class="place">' + esc(j.address).replace(/,\s*/, '<br>') + '</p>' : '') + contact(j) +
+      '<h2>' + esc(j.name) + '</h2>' + (j.part ? '<p class="place"><b>Day ' + j.part[0] + ' of ' + j.part[1] + '</b></p>' : '') + (j.address ? '<p class="place">' + esc(j.address).replace(/,\s*/, '<br>') + '</p>' : '') + contact(j) +
       (s ? '<p class="clock"><b>' + (now() - s.start < 60000 ? 'Just started' : since(s.start, rest) + ' on this job') + '</b><span>Planned ' + span(plan) + '</span></p><div class="meter"><i data-meter="' + (s.start + rest) + ',' + plan + '"></i></div>' : '') + '</div>';
   }
   const cars = (j) => (j.vehicles.length ? '<div class="card">' + j.vehicles.map((v) => '<div class="car"><b>' + esc(car(v) || 'Vehicle') + '</b>' + (size(v) ? ' <span class="soft">' + esc(size(v)) + '</span>' : '') + '<ul>' + v.work.map((w) => (w[0] === '+' ? '<li class="add">' + esc(w.slice(1).trim()) : '<li>' + esc(w)) + '</li>').join('') + '</ul></div>').join('') + '</div>' : '') +
@@ -497,7 +499,7 @@ window.Team = (function () {
   function weekOwner(w) {
     const by = {};
     for (const s of w.shifts) (by[s.name] = by[s.name] || { m: 0, t: 0 }).m += net(s);
-    for (const p of w.payments) if (p.tipCents) (by[p.by] = by[p.by] || { m: 0, t: 0 }).t += p.tipCents;
+    for (const p of w.payments) if (p.tipCents) { const n = p.worked || p.by; (by[n] = by[n] || { m: 0, t: 0 }).t += p.tipCents; }
     const ways = {};
     for (const p of w.payments) ways[p.method] = (ways[p.method] || 0) + p.amountCents + p.tipCents;
     const names = Object.keys(by);
@@ -532,7 +534,7 @@ window.Team = (function () {
   function drawOver() {
     if (!O) return loaded.over ? head(longDay(now()), 'Business') + empty('cloud', 'Couldn’t load', words(loaded.over)) + link('Try again', 'retry') : skeleton();
     const t = today(), tm = addDays(t, 1), js = O.jobs.filter((j) => j.day === t), pays = O.jobs.flatMap((j) => live(j)).filter((p) => isoDay(p.at) === t);
-    const got = pays.reduce((n, p) => n + p.amountCents, 0), left = js.filter((j) => j.outcome !== 'cant' && j.outcome !== 'owner').reduce((n, j) => n + (j.money.due || 0), 0);
+    const got = pays.reduce((n, p) => n + p.amountCents, 0), left = js.filter((j) => j.outcome !== 'cant' && j.outcome !== 'owner' && !js.some((x) => j.root && x !== j && (x.ref === j.root || (x.root === j.root && x.day < j.day)))).reduce((n, j) => n + (j.money.due || 0), 0);
     const long = O.team.filter((p) => p.shift && now() - p.shift.in > 14 * 3600000);
     let h = head(longDay(now()), 'Business');
     h += (O.reports.length || long.length ? '<h2 class="sec" style="margin-top:0">Needs you</h2><div class="list">' + long.map((p) => '<button type="button" class="row" data-do="fix" data-v="' + p.shift.id + '"><span class="dot warn">' + icon('today', 22) + '</span><div><b>' + esc(first(p.name)) + ' never clocked out</b><span>Clocked in ' + weekday(p.shift.in) + ' at ' + clockTime(p.shift.in) + '</span></div>' + chev + '</button>').join('') +
@@ -679,12 +681,12 @@ window.Team = (function () {
     } },
     finish: { draw(s) {
       const j = job(s.ref); if (!j) return null;
-      const m = j.money, paid = m.due === 0 || (m.due === null && m.paid > 0), n = j.photos.filter((p) => p.kind === 'after').length;
+      const m = j.money, more = j.part && j.part[0] < j.part[1], paid = m.due === 0 || (m.due === null && m.paid > 0), n = j.photos.filter((p) => p.kind === 'after').length;
       const row = (ok, t, sub, act) => '<button type="button" class="row" data-do="' + act + '" data-v="' + esc(j.ref + (act === 'shoot' ? '|after' : '')) + '"><span class="check' + (ok ? ' ok' : '') + '">' + icon('ok') + '</span><div><b>' + t + '</b><span>' + sub + '</span></div>' + chev + '</button>';
       return { title: 'Finish up with ' + esc(first(j.name)), body: '<div class="list">' + row(n > 0, 'After photos', n ? plural(n, 'photo') + ' taken' : 'Same spots as your before photos', 'shoot') +
         row(paid, 'Payment', paid ? (j.paidOnline && !live(j).length ? 'Paid online' : usd(m.paid) + ' paid' + (m.tips ? ', ' + usd(m.tips) + ' tip' : '')) : m.due === null ? 'This booking has no price yet' : usd(m.due) + ' to collect' + (m.paid ? ', ' + usd(m.paid) + ' paid so far' : ''), 'pay') +
-        row(s.asked || j.asked || reviewed[j.ref], 'Google review', 'Show them the code', 'review') + '</div>' + (paid ? '' : link('They’re not paying today', 'unpaid', j.ref, 'plain')),
-        act: paid ? btn('This customer is complete', 'complete', { v: j.ref, cls: 'go', icon: 'ok' }) : btn(m.due === null ? 'Set the price' : 'Collect ' + usd(m.due), 'pay', { v: j.ref, cls: 'go' }) };
+        (more ? '' : row(s.asked || j.asked || reviewed[j.ref], 'Google review', 'Show them the code', 'review')) + '</div>' + (more ? '<p class="hint" style="text-align:center">Day ' + j.part[0] + ' of ' + j.part[1] + '. They can pay on the last day.</p>' : paid ? '' : link('They’re not paying today', 'unpaid', j.ref, 'plain')),
+        act: more ? btn('Done for day ' + j.part[0], 'complete', { v: j.ref, cls: 'go', icon: 'ok' }) : paid ? btn('This customer is complete', 'complete', { v: j.ref, cls: 'go', icon: 'ok' }) : btn(m.due === null ? 'Set the price' : 'Collect ' + usd(m.due), 'pay', { v: j.ref, cls: 'go' }) };
     } },
     pay: { draw(s) {
       const j = job(s.ref); if (!j) return null;
@@ -753,7 +755,7 @@ window.Team = (function () {
     } },
     stuck: { draw: () => ({ title: 'Didn’t go through', body: stuckNow().map((q) => {
       const b = q.body, j = b.ref && job(b.ref), money = b.action === 'pay' ? usd(cents(b.amount) + cents(b.tip)) + ' ' + ((D && D.methods && D.methods[b.method]) || b.method) : '';
-      return '<div class="card"><h3><span>' + (money || TAPS[b.action] || 'Something you tapped') + (j ? ', ' + esc(first(j.name)) : '') + '</span><span class="num">' + clockTime(q.at) + '</span></h3><p>' + esc(WORDS[q.no] || 'The server couldn’t take it.') + '</p>' + (b.words || b.reason || b.note ? '<p class="hint">' + esc(b.words || b.reason || b.note) + '</p>' : '') +
+      return '<div class="card"><h3><span>' + (money || TAPS[b.action] || 'Something you tapped') + (j ? ', ' + esc(first(j.name)) : '') + '</span><span class="num">' + clockTime(q.at) + '</span></h3><p>' + (b.action === 'pay' && q.no === 'start_job_first' ? 'The job was already closed when this got here. Ask the owner to add it.' : esc(WORDS[q.no] || 'The server couldn’t take it.')) + '</p>' + (b.words || b.reason || b.note ? '<p class="hint">' + esc(b.words || b.reason || b.note) + '</p>' : '') +
         '<div class="two">' + btn('Remove', 'stuck_drop', { v: q.key, cls: 'sm' }) + btn('Try again', 'stuck_again', { v: q.key, cls: 'sm' }) + '</div></div>';
     }).join('') + '<p class="hint">Not sure? Leave it here and ask the owner. Nothing is lost until you remove it.</p>' }) },
     sure: { draw: (s) => ({ title: s.title, body: '<p class="say" style="font-weight:500;font-size:17px;margin:8px 8px 4px">' + s.text + '</p>', act: btn(s.button, 'sure_yes', { cls: 'go', wait: s.wait, off: s.wait }) }) },
@@ -860,7 +862,7 @@ window.Team = (function () {
     break_end() { tap({ action: 'break_end' }); toast('Welcome back'); },
     job_start(v) { const go = () => { tap({ action: 'job_start', ref: v }); tab = 'today'; history.replaceState(history.state, '', '#today'); draw(); scrollTo(0, 0); }; if (sheets.length) close(sheets.length, go); else go(); },
     finish(v) { openSheet('finish', { ref: v }); },
-    complete(v) { const j = job(v); close(sheets.length, () => { tap({ action: 'job_complete', ref: v }); scrollTo(0, 0); toast(first(j.name) + ' is complete'); }); },
+    complete(v) { const j = job(v); close(sheets.length, () => { tap({ action: 'job_complete', ref: v }); scrollTo(0, 0); toast(j.part && j.part[0] < j.part[1] ? 'Day ' + j.part[0] + ' is done' : first(j.name) + ' is complete'); }); },
     unpaid(v) { ask({ title: 'Not paid today', lead: 'The owner gets told, and you can still finish the job.', label: 'Why?', quick: ['Owner said it’s fine', 'They’ll pay later'], button: 'Complete without payment', send: (w) => { const j = job(v); close(sheets.length, () => { tap({ action: 'job_complete', ref: v, unpaidReason: w }); scrollTo(0, 0); toast(first(j.name) + ' is complete. The owner knows it’s not paid.'); }); } }); },
     cant(v) { ask({ title: 'Can’t finish this job', lead: 'This closes the job and tells the owner. You’ll be able to clock out.', quick: ['Customer cancelled', 'Nobody home', 'Ran out of time', 'Weather'], button: 'Close this job', send: (w) => close(sheets.length, () => { tap({ action: 'job_cant', ref: v, reason: w }); scrollTo(0, 0); toast('Closed. The owner knows.'); }) }); },
     quick(v) { const s = topSheet(); s.words = v; drawSheet(s); },

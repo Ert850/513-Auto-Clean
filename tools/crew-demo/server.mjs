@@ -58,10 +58,15 @@ const EVENTS = {
   ],
   [cal("Jordan")]: [
     ev("jordanone", at(0, 9), 3, { name: "Sky Fakename", phone: "(513) 555-0105", where: "300 Stand-in St, Cincinnati, OH 45206", total: "145", work: [["2020 Mazda 3  [Small]", ["Interior Refresh"]]] }),
+    // One booking over two days, as the website writes it.
+    { ...ev("jordanbig", at(0, 13), 6, { name: "Harper Twoday", phone: "(513) 555-0107", where: "5 Longjob Ln, Cincinnati, OH 45211", total: "612", work: [["2019 Chevy Suburban  [Large]", ["Full Detail", "+ Paint correction"]]] }), extendedProperties: { private: { bookingKey: "demobig" } } },
+    { id: "jordanbig2", summary: "Day 2 of 2, Full Detail, Harper Twoday", description: "Day 2 of 2 of Harper Twoday's booking. The total, the contact details and the notes are on day 1.", location: "5 Longjob Ln, Cincinnati, OH 45211", start: { dateTime: new Date(at(1, 8)).toISOString() }, end: { dateTime: new Date(at(1, 11)).toISOString() }, extendedProperties: { private: { bookingKey: "demobig:day2" } } },
     ev("jordantwo", at(1, 13), 3, { ...pat, name: "Pat Example", total: "299", work: [["2023 Kia Telluride  [Large]", ["Full Detail"]]] }),
   ],
   [cal("owner")]: [ev("ownerone", at(0, 13), 3, { name: "Quinn Madeup", phone: "(513) 555-0106", where: "12 Invented Way, Cincinnati, OH 45243", total: "299", work: [["2018 BMW X5  [Large]", ["Full Detail"]]] })],
 };
+
+{ const one = EVENTS[cal("Jordan")].find((e) => e.id === "jordanbig"); one.description += "\nDAYS\n  Day 1 of 2. This job runs over 2 days in a row; each day is its own event, and only this one carries the total."; }
 
 // ---- stand-ins for everything the functions would call ----
 const outside = [];

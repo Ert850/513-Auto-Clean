@@ -24,6 +24,21 @@ export function isLiveHost(host, env = process.env) {
 
 const named = (name, live) => (live ? name : `${name}-preview`);
 
+/**
+ * Read, change, write, and start again if someone else wrote in between, so
+ * two taps or two phones can't lose each other's change. `fn` may run more
+ * than once.
+ */
+export async function changeBlob(store, key, fn) {
+  for (let i = 0; i < 8; i++) {
+    const have = await store.getWithMetadata(key, { type: "json" });
+    const next = await fn(have ? have.data : null);
+    const r = await store.setJSON(key, next, have ? { onlyIfMatch: have.etag } : { onlyIfNew: true });
+    if (r?.modified !== false) return next;
+  }
+  throw Object.assign(new Error("too many writes at once"), { code: "busy" });
+}
+
 /** For a function with a default export (asRequest, or a schedule). Reads see the latest write. */
 export function openStore(name, { live }) {
   return getStore({ name: named(name, live), consistency: "strong" });

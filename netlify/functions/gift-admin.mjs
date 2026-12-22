@@ -5,6 +5,7 @@ import { buyerEmail, recipientEmail, sendMail } from "./_giftmail.mjs";
 import { limited } from "./_ratelimit.mjs";
 import { normEmail, readCookie, SESSION_COOKIE, sessionPerson, teamRequest, withOwner } from "./_admin.mjs";
 import { openStore } from "./_store.mjs";
+import { withCard } from "./_giftlock.mjs";
 
 /**
  * Elijah's gift card tool (/gift-admin): look a card up by its code, take an
@@ -101,14 +102,14 @@ export async function handle(event) {
   try {
     const hit = await findCard(stripe, p.code, secret);
     if (hit.error) return json(hit.error === "bad_code" ? 400 : 404, { error: hit.error });
-    const pi = await stripe.paymentIntents.retrieve(hit.pi.id);
+    const read = () => stripe.paymentIntents.retrieve(hit.pi.id);
+    if (p.action === "lookup") return json(200, { card: view(await read()) });
+    if (!REQUEST_ID.test(p.requestId || "")) return json(400, { error: "bad_request_id" });
+    return await withCard(openStore("gift-locks", { live: event.live }), hit.pi.id, read, async (pi) => {
     const card = cardFromMeta(pi.metadata);
     const day = cincinnatiDay(Date.now());
     const note = typeof p.note === "string" ? p.note.replace(/[;\u0000-\u001f]+/g, " ").trim().slice(0, 60) : "";
 
-    if (p.action === "lookup") return json(200, { card: view(pi) });
-
-    if (!REQUEST_ID.test(p.requestId || "")) return json(400, { error: "bad_request_id" });
     // Already done (the answer to the first try was lost): say so, change nothing.
     if (pi.metadata.gift_last_req === p.requestId) return json(200, { card: view(pi), repeated: true });
     // No Stripe idempotency key: Stripe would replay a failed answer for 24
@@ -156,7 +157,9 @@ export async function handle(event) {
     }
 
     return json(400, { error: "bad_action" });
+    });
   } catch (err) {
+    if (err?.code === "busy") return json(429, { error: "slow_down" });
     console.error("gift-admin", err?.type, String(err?.message || "").slice(0, 200));
     return json(502, { error: "stripe" });
   }

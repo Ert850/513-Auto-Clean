@@ -1,4 +1,4 @@
-import { openStore } from "./_store.mjs";
+import { changeBlob, openStore } from "./_store.mjs";
 import {
   PRE_AUTH_COOKIE, PRE_AUTH_MINUTES, ROLES, SESSION_COOKIE, SESSION_DAYS,
   checkTotp, cleanName, detailerIds, newSessionVersion, sessionPerson, teamRequest, cookieHeader, inviteEmail, isEmail, newTotpSecret, normEmail, otpauthUri,
@@ -56,45 +56,56 @@ export async function handle(event) {
 
   const store = openStore(STORE, { live: event.live });
   let people = await loadPeople(store, owner);
-  const save = () => store.setJSON(KEY, people);
+  /**
+   * Every change is made to the list as it is at that moment, one person at a
+   * time, so a sign-in in progress can't bring back someone just removed.
+   * `fn` gets the person, or null if they're gone, and the whole list.
+   */
+  const edit = async (email, fn) => {
+    let r;
+    people = await changeBlob(store, KEY, (all) => { const x = withOwner(all || {}, owner); r = fn(x[email] || null, x); return x; });
+    return r;
+  };
 
   // ---- step 1: Google ----
   if (action === "google") {
     const who = await verifyGoogle(p.credential, env.GOOGLE_CLIENT_ID);
     if (!who) return json(401, { error: "google_failed" });
-    const person = people[who.email];
-    if (!person) return json(403, { error: "not_on_list", email: who.email });
-    if (!person.name || person.name === "Owner") person.name = who.name || person.name;
-    const exp = Date.now() + PRE_AUTH_MINUTES * 60_000;
-    if (person.totp) {
-      await save();
-      return json(200, { step: "code", name: person.name }, [cookieHeader(PRE_AUTH_COOKIE, signToken({ email: who.email, stage: "code", exp }, secret), PRE_AUTH_MINUTES * 60)]);
-    }
     const totp = newTotpSecret();
-    person.pending = seal(totp, secret);
-    await save();
-    return json(200, { step: "enroll", name: person.name, uri: otpauthUri(totp, who.email), key: totp.replace(/(.{4})/g, "$1 ").trim() },
-      [cookieHeader(PRE_AUTH_COOKIE, signToken({ email: who.email, stage: "enroll", exp }, secret), PRE_AUTH_MINUTES * 60)]);
+    const exp = Date.now() + PRE_AUTH_MINUTES * 60_000;
+    const r = await edit(who.email, (person) => {
+      if (!person) return null;
+      if (!person.name || person.name === "Owner") person.name = who.name || person.name;
+      if (!person.totp) person.pending = seal(totp, secret);
+      return { name: person.name, stage: person.totp ? "code" : "enroll" };
+    });
+    if (!r) return json(403, { error: "not_on_list", email: who.email });
+    const cookie = [cookieHeader(PRE_AUTH_COOKIE, signToken({ email: who.email, stage: r.stage, exp }, secret), PRE_AUTH_MINUTES * 60)];
+    if (r.stage === "code") return json(200, { step: "code", name: r.name }, cookie);
+    return json(200, { step: "enroll", name: r.name, uri: otpauthUri(totp, who.email), key: totp.replace(/(.{4})/g, "$1 ").trim() }, cookie);
   }
 
   // ---- step 2: the 6-digit code ----
   if (action === "verify") {
     const pre = readToken(readCookie(event, PRE_AUTH_COOKIE), secret);
     if (!pre) return json(401, { error: "start_over" });
-    const person = people[pre.email];
-    if (!person) return json(403, { error: "not_on_list" });
-    if ((person.lockUntil || 0) > Date.now()) return json(429, { error: "locked" });
-    const sealed = pre.stage === "enroll" ? person.pending : person.totp;
-    const totp = sealed && unseal(sealed, secret);
-    if (!totp || !checkTotp(totp, p.code)) {
-      person.fails = (person.fails || 0) + 1;
-      if (person.fails >= MAX_FAILS) { person.lockUntil = Date.now() + LOCK_MS; person.fails = 0; }
-      await save();
-      return json(401, { error: person.lockUntil > Date.now() ? "locked" : "wrong_code" });
-    }
-    delete person.fails; delete person.lockUntil;
-    if (pre.stage === "enroll") { person.totp = person.pending; delete person.pending; person.sv = newSessionVersion(); person.activeAt = new Date().toISOString(); }
-    await save();
+    // Checked and counted in one step, so guesses sent together each count.
+    const r = await edit(pre.email, (person) => {
+      if (!person) return { status: 403, error: "not_on_list" };
+      if ((person.lockUntil || 0) > Date.now()) return { status: 429, error: "locked" };
+      const sealed = pre.stage === "enroll" ? person.pending : person.totp;
+      const totp = sealed && unseal(sealed, secret);
+      if (!totp || !checkTotp(totp, p.code)) {
+        person.fails = (person.fails || 0) + 1;
+        if (person.fails >= MAX_FAILS) { person.lockUntil = Date.now() + LOCK_MS; person.fails = 0; }
+        return { status: 401, error: person.lockUntil > Date.now() ? "locked" : "wrong_code" };
+      }
+      delete person.fails; delete person.lockUntil;
+      if (pre.stage === "enroll") { person.totp = person.pending; delete person.pending; person.sv = newSessionVersion(); person.activeAt = new Date().toISOString(); }
+      return { person };
+    });
+    if (r.error) return json(r.status, { error: r.error });
+    const { person } = r;
     const session = signToken({ email: pre.email, sv: person.sv || "", exp: Date.now() + SESSION_DAYS * 86_400_000 }, secret);
     return json(200, { ok: true, me: publicPerson(pre.email, person, owner) },
       [cookieHeader(SESSION_COOKIE, session, SESSION_DAYS * 86_400), cookieHeader(PRE_AUTH_COOKIE, "", 0)]);
@@ -125,8 +136,8 @@ export async function handle(event) {
     const role = ROLES.includes(p.role) ? p.role : "";
     if (!name || !isEmail(email) || !role) return json(400, { error: "fill_all" });
     if (people[email]) return json(409, { error: "already_on_list" });
-    people[email] = { name, role, ...(detailerIds(env).includes(p.detailerId) ? { detailerId: p.detailerId } : {}), invitedAt: new Date().toISOString(), invitedBy: s.email };
-    await save();
+    const added = await edit(email, (x, all) => { if (x) return false; all[email] = { name, role, ...(detailerIds(env).includes(p.detailerId) ? { detailerId: p.detailerId } : {}), invitedAt: new Date().toISOString(), invitedBy: s.email }; return true; });
+    if (!added) return json(409, { error: "already_on_list" });
     return json(200, { ok: true, emailed: await invite(email, people[email]), people: list() });
   }
 
@@ -136,14 +147,13 @@ export async function handle(event) {
   if (target === s.email && action !== "resend" && action !== "calendar") return json(400, { error: "not_yourself" });
 
   if (action === "resend") return json(200, { ok: true, emailed: await invite(target, people[target]), people: list() });
-  if (action === "remove") { delete people[target]; await save(); return json(200, { ok: true, people: list() }); }
-  if (action === "reset") { delete people[target].totp; delete people[target].pending; delete people[target].sv; await save(); return json(200, { ok: true, people: list() }); }
+  if (action === "remove") { await edit(target, (x, all) => { delete all[target]; }); return json(200, { ok: true, people: list() }); }
+  if (action === "reset") { await edit(target, (x) => { if (x) { delete x.totp; delete x.pending; delete x.sv; } }); return json(200, { ok: true, people: list() }); }
 
   // Whose bookings calendar this person's jobs come from (an id in DETAILERS).
   if (action === "calendar") {
     if (p.detailerId && !detailerIds(env).includes(p.detailerId)) return json(400, { error: "no_calendar" });
-    if (p.detailerId) people[target].detailerId = p.detailerId; else delete people[target].detailerId;
-    await save();
+    await edit(target, (x) => { if (!x) return; if (p.detailerId) x.detailerId = p.detailerId; else delete x.detailerId; });
     return json(200, { ok: true, people: list() });
   }
 

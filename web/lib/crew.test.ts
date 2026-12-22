@@ -459,7 +459,7 @@ describe("GoHighLevel", () => {
     await kris({ action: "job_complete", ref: J1 });
     expect(ghl.moves).toEqual(["In Progress", "Completed", "Paid"]);
     expect(ghl.calls.every((c: any) => c[2] === "v3")).toBe(true);
-    expect([...blob.keys()].some((k) => k.includes("sync/"))).toBe(false);
+    expect((await boss({ action: "overview" })).links.ghl).toMatchObject({ waiting: 0, error: "" });
   });
   it("stops at Completed when it isn't paid, and goes to Paid when the owner takes the money later", async () => {
     on();
@@ -496,7 +496,9 @@ describe("GoHighLevel", () => {
     expect(await run(process.env, Date.now())).toBe(1); expect(ghl.moves).toEqual([]); // too soon after the last try
     await run(process.env, Date.now() + 10 * MIN);
     expect(ghl.moves).toEqual(["In Progress"]);
-    expect([...blob.keys()].some((k) => k.includes("sync/"))).toBe(false);
+    await run(process.env, Date.now() + 10 * MIN);
+    await run(process.env, Date.now() + 48 * 60 * MIN);
+    expect([...blob.keys()].some((k) => k.includes("sync/"))).toBe(false); // the empty note goes a day later
   });
 });
 
@@ -553,5 +555,88 @@ describe("the owner marks a job complete", () => {
     await boss({ action: "pay", ref: J1, method: "cash", amount: "235" });
     expect((await boss({ action: "job_close", ref: J1, done: true })).job).toMatchObject({ status: "closed", outcome: "owner-done" });
     expect((await kris({ action: "job_close", ref: J1, done: true })).error).toBe("owner_only");
+  });
+});
+
+describe("a booking over two days", () => {
+  const D2 = "kris:evtday2x";
+  const open2 = async () => {
+    const one: any = events[CAL.kris]!.find((e: any) => `kris:${e.id}` === J1);
+    one.extendedProperties = { private: { bookingKey: "bk1" } };
+    one.description += "\n\nDAYS\n  Day 1 of 2. This job runs over 2 days in a row; each day is its own event, and only this one carries the total.";
+    const next = (x: any) => ({ dateTime: new Date(Date.parse(x.dateTime) + 24 * 3600_000).toISOString() });
+    events[CAL.kris] = [one, { id: "evtday2x", status: "confirmed", summary: "Day 2 of 2, Full Interior, Pat Example", description: "Day 2 of 2 of Pat Example's booking. The total, the contact details and the notes are on day 1.", location: one.location, start: next(one.start), end: next(one.end), extendedProperties: { private: { bookingKey: "bk1:day2" } } }];
+  };
+  it("is one bill: day 1 ends unpaid, day 2 knows the customer and the price, and the card moves once", async () => {
+    Object.assign(process.env, { GHL_PRIVATE_TOKEN: "t", GHL_LOCATION_ID: "loc" });
+    await open2();
+    await kris({ action: "clock_in" }); await kris({ action: "job_start", ref: J1 });
+    expect((await kris({ action: "job_complete", ref: J1 })).status).toBe(200);
+    expect(ghl.moves).toEqual(["In Progress"]); // not done until day 2 is
+    await kris({ action: "clock_out" });
+    later(24 * 60);
+    const j = (await kris({ action: "day" })).jobs.find((x: any) => x.ref === D2);
+    expect(j).toMatchObject({ status: "open", phone: "5135550101", part: [2, 2], root: J1, money: { due: 23500 } });
+    await kris({ action: "clock_in" });
+    expect((await kris({ action: "job_start", ref: D2 })).status).toBe(200);
+    expect((await kris({ action: "job_complete", ref: D2 })).error).toBe("not_paid");
+    await kris({ action: "pay", ref: D2, method: "cash", amount: "235" });
+    expect((await kris({ action: "job_complete", ref: D2 })).status).toBe(200);
+    expect(ghl.moves).toEqual(["In Progress", "Completed", "Paid"]);
+    expect((await boss({ action: "week" })).payments).toHaveLength(1);
+    expect((await kris({ action: "clock_out" })).status).toBe(200);
+  });
+});
+
+describe("money that arrives late", () => {
+  it("counts when the owner ended the shift first", async () => {
+    await kris({ action: "clock_in" }); await kris({ action: "job_start", ref: J1 });
+    later(120);
+    const { shift } = await kris({ action: "day" });
+    expect((await boss({ action: "shift_fix", person: shift.person, id: shift.id, in: NOON, out: NOON + 120 * MIN, reason: "Forgot" })).status).toBe(200);
+    later(30);
+    const pay = { action: "pay", ref: J1, method: "cash", amount: "235", tip: "10", id: "ab".repeat(8) };
+    expect((await kris(pay)).error).toBe("start_job_first"); // made now, with no job open
+    expect((await kris({ ...pay, at: NOON + 90 * MIN })).job.money).toMatchObject({ paid: 23500, tips: 1000 });
+  });
+  it("shows a tip to whoever did the job, in the week it was paid", async () => {
+    await kris({ action: "clock_in" }); await kris({ action: "job_start", ref: J1 });
+    await kris({ action: "job_complete", ref: J1, unpaidReason: "Later" });
+    later(7 * 24 * 60);
+    await boss({ action: "pay", ref: J1, method: "venmo", amount: "235", tip: "40" });
+    expect((await kris({ action: "week" })).tips).toMatchObject([{ tipCents: 4000 }]);
+    expect((await sam({ action: "week" })).tips).toHaveLength(0);
+  });
+  it("tells the owner about a clock-in sent well after it was made", async () => {
+    await kris({ action: "clock_in", at: NOON - 180 * MIN });
+    expect((await boss({ action: "overview" })).reports).toMatchObject([{ type: "time" }]);
+  });
+  it("hears about a card payment on its own when nobody opens the app", async () => {
+    await kris({ action: "clock_in" }); await kris({ action: "job_start", ref: J1 });
+    const { session } = await kris({ action: "card_start", ref: J1, amount: "235", tip: "0" });
+    Object.assign(sessions[session], { payment_status: "paid", status: "complete" });
+    for (const k of [...blob.keys()]) if (/^crew(-preview)?\|/.test(k)) blob.set(k.replace(/^crew(-preview)?\|/, "crew|"), blob.get(k)!);
+    const { run } = await import("../../netlify/functions/crew-sync.mjs");
+    await run(process.env, Date.now());
+    expect([...blob.entries()].find(([k]) => k.includes(`job/${J1}`))![1].v).toMatch(/"amountCents":23500/);
+    expect([...blob.keys()].some((k) => k.includes("cards/"))).toBe(false);
+  });
+});
+
+describe("one gift card, two phones", () => {
+  it("is never spent twice", async () => {
+    process.env.GIFT_CODE_SECRET = "g".repeat(40);
+    const G = await import("../../netlify/functions/_giftcards.mjs");
+    const code = G.codeFor("cs_gift", G.giftSecret()!);
+    giftPi = { id: "pi_gift1234", metadata: { kind: "giftcard", gift_code_hash: G.codeHash(code, G.giftSecret()!), gift_status: "active", gift_value_cents: "10000", gift_balance_cents: "10000", gift_last4: code.slice(-4), gift_expires: "" } };
+    await kris({ action: "clock_in" }); await kris({ action: "job_start", ref: J1 });
+    const use = (id: string) => kris({ action: "gift_use", ref: J1, code, amount: "100", id: id.repeat(16) });
+    const both = await Promise.all([use("a"), use("b")]);
+    expect(both.map((r: any) => r.status).sort()).toEqual([200, 409]);
+    expect((await boss({ action: "week" })).payments.length).toBeLessThanOrEqual(1);
+    giftPi.metadata.gift_last_req = "something else since"; // another change to the card, then the first try sent again
+    const again = await Promise.all([use("a"), use("b")]);
+    expect(again.filter((r: any) => r.status === 200)).toHaveLength(1);
+    expect(giftPi.metadata.gift_balance_cents).toBe("0");
   });
 });

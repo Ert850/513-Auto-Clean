@@ -1,5 +1,4 @@
 import crypto from "node:crypto";
-import Stripe from "stripe";
 import { sessionPerson, teamRequest, withOwner, normEmail } from "./_admin.mjs";
 import { bookedCalendarId, gcalConfigured, gcalRequest } from "./_gcal.mjs";
 import { listWindow } from "./_mastercal.mjs";
@@ -8,11 +7,13 @@ import { cardFromMeta, giftSecret, isExpired, requestHost, siteUrl } from "./_gi
 import { findCard, takeOff } from "./gift-admin.mjs";
 import { sendMail } from "./_giftmail.mjs";
 import { limited } from "./_ratelimit.mjs";
-import { openStore } from "./_store.mjs";
+import { changeBlob, openStore } from "./_store.mjs";
+import { giftDone, settle, stripeFor } from "./_cards.mjs";
+import { withCard } from "./_giftlock.mjs";
 import { queueSync, syncOne, syncState } from "./_sync.mjs";
 import {
   METHODS, Refused, addDays, cents, clean, clockIn, clockOut, closeJob, csv, dayOf, dayStart, endBreak,
-  jobFromEvent, lastTime, money, onBreak, openJob, shiftMinutes, startBreak, startJob, validRef, weekOf,
+  jobFromEvent, joinDays, lastTime, money, onBreak, openJob, shiftMinutes, startBreak, startJob, validRef, weekOf,
 } from "./_crew.mjs";
 
 /**
@@ -28,6 +29,7 @@ import {
  *   shift/<day>/<person>/<id>   a finished one
  *   job/<ref>                   payments, tips, photos, notes, how it ended
  *   photo/<ref>/<id>            {mime, data}
+ *   cards/<ref>                 a payment in Stripe still to hear about (_cards.mjs)
  *   sync/<ref>                  still to pass on (_sync.mjs)
  *   miles/<day>/<person>/<id>, report/<day>/<id>, settings
  */
@@ -42,22 +44,6 @@ const MAX_PHOTOS = 40;
 const LATE_DAYS = 7; // a phone that was off or out of signal: the real time still counts, marked as sent late
 const MAX_PHOTO_BYTES = 2_500_000;
 const REPORTS = { damage: "Damage", injury: "Injury", time: "Time correction", other: "Something else" };
-
-/**
- * Read, change, write, and start again if someone else wrote in between, so
- * two taps or two phones can't lose each other's change.
- */
-async function change(store, key, fn) {
-  for (let i = 0; i < 6; i++) {
-    const have = await store.getWithMetadata(key, { type: "json" });
-    const next = await fn(have ? have.data : null);
-    const r = await store.setJSON(key, next, have ? { onlyIfMatch: have.etag } : { onlyIfNew: true });
-    if (r?.modified !== false) return next;
-  }
-  throw new Refused("busy");
-}
-
-export { change as changeBlob };
 
 async function readAll(store, prefix) {
   const { blobs } = await store.list({ prefix });
@@ -83,7 +69,17 @@ async function jobsBetween(cals, fromMs, toMs) {
   const reads = await Promise.all(cals.map(async (c) => ({ c, r: await listWindow(c.calendarId, fromMs, toMs, { signal: signal() }) })));
   const jobs = reads.flatMap(({ c, r }) => (r.ok ? r.events.map((e) => jobFromEvent(e, c.cal)).filter((j) => j && j.startMs >= fromMs) : []));
   jobs.sort((a, b) => a.startMs - b.startMs);
-  return { ok: gcalConfigured() && reads.every((x) => x.r.ok), jobs };
+  let ok = gcalConfigured() && reads.every((x) => x.r.ok);
+  const joined = joinDays(jobs, jobs);
+  // The later day of a booking whose first day is before this window.
+  const lost = joined.filter((j) => j.part?.[0] > 1 && !j.root);
+  if (!lost.length) return { ok, jobs: joined };
+  const earlier = await Promise.all([...new Set(lost.map((j) => j.cal))].map(async (cal) => {
+    const r = await listWindow(cals.find((c) => c.cal === cal).calendarId, fromMs - 7 * 86_400_000, fromMs, { signal: signal() });
+    ok &&= r.ok;
+    return r.ok ? r.events.map((e) => jobFromEvent(e, cal)).filter(Boolean) : [];
+  }));
+  return { ok, jobs: joinDays(joined, earlier.flat()) };
 }
 
 export async function handle(event) {
@@ -103,15 +99,16 @@ export async function handle(event) {
   // Taps kept on a shared phone only ever count for the person who made them.
   if (p?.who && normEmail(p.who) !== s.email) return json(409, { error: "wrong_person" });
   try {
-    return json(200, await act({ p: p || {}, env, event, people, owner, me: { ...s.person, email: s.email, key: personKey(s.email) }, store: openStore("crew", { live: event.live }) }));
+    return json(200, await act({ p: p || {}, env, event, people, owner, giftStore: openStore("gift-locks", { live: event.live }), me: { ...s.person, email: s.email, key: personKey(s.email) }, store: openStore("crew", { live: event.live }) }));
   } catch (e) {
+    if (e?.code === "busy") return json(409, { error: "busy" });
     if (e instanceof Refused) return json(e.code === "owner_only" || e.code === "not_yours" ? 403 : 409, { error: e.code, ...e.extra });
     console.error("crew", p?.action, String(e?.message || e).slice(0, 200));
     return json(502, { error: "failed" });
   }
 }
 
-async function act({ p, env, event, people, owner, me, store }) {
+async function act({ p, env, event, people, owner, me, store, giftStore }) {
   const now = Date.now();
   const today = dayOf(now);
   const isOwner = me.role === "owner";
@@ -126,7 +123,7 @@ async function act({ p, env, event, people, owner, me, store }) {
   const isLate = tapped > now - LATE_DAYS * 86_400_000 && tapped < now - 20_000;
   const when = isLate ? Math.round(tapped) : now;
   /** Runs a clock rule at the time of the tap, never before what's already on the shift. */
-  const clock = (fn) => change(store, cur, (x) => {
+  const clock = (fn) => changeBlob(store, cur, (x) => {
     if (sentBefore(x)) return x;
     const t = Math.max(when, lastTime(x));
     const next = fn(x, t);
@@ -142,12 +139,17 @@ async function act({ p, env, event, people, owner, me, store }) {
   const doneShifts = async () => (await Promise.all([dayOf(when), addDays(dayOf(when), -1)].map((d) => readAll(store, `shift/${d}/${me.key}/`)))).flat().map((x) => x.data);
   const oldTap = async () => isLate && goodId(p.id) && (await doneShifts()).some(sentBefore);
   const passOn = async (job, what) => {
-    try { if (await queueSync(store, change, env, job, what, now)) await event.after?.(syncOne(store, change, env, job.ref).catch((e) => console.error("crew sync", String(e?.message || e).slice(0, 200)))); }
+    try { if (await queueSync(store, changeBlob, env, { ...job, ref: job.root || job.ref }, what, now)) await event.after?.(syncOne(store, changeBlob, env, job.root || job.ref).catch((e) => console.error("crew sync", String(e?.message || e).slice(0, 200)))); }
     catch (e) { console.error("crew sync", String(e?.message || e).slice(0, 200)); }
   };
   const paidUp = (job, rec) => { const m = money(job, rec); return m.due === 0 || (m.due === null && m.paid > 0); };
   const settings = async () => (await store.get("settings", { type: "json" })) || {};
-  const record = (ref) => store.get(`job/${ref}`, { type: "json" });
+  /** Every day of one booking shares one record, kept under its first day. How each later day ended is in `parts`. */
+  const record = (job) => store.get(`job/${job.root || job.ref}`, { type: "json" });
+  const lastDay = (job) => !job.part || job.part[0] === job.part[1];
+  const day = (job, r) => (job.root ? r?.parts?.[job.ref] : r) || {};
+  /** Tells GoHighLevel once the work is done, which on a longer job is its last day. */
+  const doneNews = async (job, rec) => { if (lastDay(job) && /done$/.test(day(job, rec).outcome || "")) await passOn(job, { stage: paidUp(job, rec) ? "paid" : "completed" }); };
 
   /** The job, straight from a calendar this person may read. */
   const jobFor = async (ref) => {
@@ -157,16 +159,23 @@ async function act({ p, env, event, people, owner, me, store }) {
     if (!c) throw new Refused("not_yours");
     const r = await gcalRequest("GET", c.calendarId, `/${encodeURIComponent(id)}`, { signal: signal() });
     const job = r.ok ? jobFromEvent(r.data, cal) : null;
-    if (job) return job;
+    if (job && !(job.part?.[0] > 1)) return job;
+    if (job) {
+      const w = await listWindow(c.calendarId, job.startMs - 14 * 86_400_000, job.startMs, { signal: signal() });
+      if (!w.ok) throw new Refused("calendar_down");
+      return joinDays([job], w.events.map((e) => jobFromEvent(e, cal)).filter(Boolean))[0];
+    }
     // Taken off the calendar after it was started: the record still holds it.
-    const rec = await record(ref);
+    const rec = await store.get(`job/${ref}`, { type: "json" });
     if (rec?.job) return { ...rec.job, gone: true };
     throw new Refused(r.status === 404 || r.status === 410 || r.ok ? "no_job" : "calendar_down");
   };
-  const saveJob = (job, fn) => change(store, `job/${job.ref}`, (rec) => {
-    const next = rec || { ref: job.ref, payments: [], photos: [], status: "open" };
-    if (!job.gone) next.job = { ref: job.ref, cal: job.cal, title: job.title, name: job.name, phone: job.phone, address: job.address, day: job.day, startMs: job.startMs, endMs: job.endMs, totalCents: job.totalCents, paidOnline: job.paidOnline, vehicles: job.vehicles, price: [], arrival: [], notes: "" };
-    fn(next);
+  const kept = (job) => ({ ref: job.ref, cal: job.cal, title: job.title, name: job.name, phone: job.phone, address: job.address, day: job.day, startMs: job.startMs, endMs: job.endMs, totalCents: job.totalCents, paidOnline: job.paidOnline, vehicles: job.vehicles, price: [], arrival: [], notes: "", ...(job.part ? { part: job.part, root: job.root } : {}) });
+  /** `fn` gets the record, and this day's own part of it (the same thing unless the job runs over days). */
+  const saveJob = (job, fn) => changeBlob(store, `job/${job.root || job.ref}`, (rec) => {
+    const next = rec || { ref: job.root || job.ref, payments: [], photos: [], status: "open" };
+    if (!job.gone && (!job.root || !next.job)) next.job = { ...kept(job), ref: next.ref };
+    fn(next, job.root ? ((next.parts ||= {})[job.ref] ||= { status: "open" }) : next);
     return next;
   });
   /** A detailer changes a job only while it's their open one. The owner, any time. */
@@ -174,37 +183,13 @@ async function act({ p, env, event, people, owner, me, store }) {
     if (isOwner) return;
     if (openJob(await store.get(cur, { type: "json" }))?.ref !== ref) throw new Refused("start_job_first");
   };
-  const view = (job, rec) => ({ ...job, status: rec?.status || "open", outcome: rec?.outcome || "", photos: rec?.photos || [], note: rec?.note || "", payments: rec?.payments || [], money: money(job, rec) });
-  const withRecords = (jobs) => Promise.all(jobs.map(async (j) => view(j, await settle(j, await record(j.ref)))));
-  const stripeFor = () => new Stripe(env.STRIPE_SECRET_KEY, { maxNetworkRetries: 1, timeout: 9000 });
-  /**
-   * Card codes this job put up that nobody has seen the end of: the customer can
-   * pay after the screen that showed the code is gone. Asked whenever the job is
-   * read, until Stripe says paid or expired. `cancel` closes one still open.
-   */
-  const settle = async (job, rec, { cancel = false } = {}) => {
-    const waiting = (rec?.cards || []).filter((c) => !c.end);
-    if (!waiting.length || !env.STRIPE_SECRET_KEY) return rec;
-    const stripe = stripeFor();
-    const ends = await Promise.all(waiting.map(async (c) => {
-      try {
-        let cs = await stripe.checkout.sessions.retrieve(c.id);
-        if (cancel && cs.status === "open") cs = await stripe.checkout.sessions.expire(c.id).catch(() => stripe.checkout.sessions.retrieve(c.id));
-        return cs.payment_status === "paid" ? { cs, end: "paid" } : cs.status === "expired" ? { cs, end: "expired" } : null;
-      } catch (e) { console.error("crew card", String(e?.type || e?.message || e).slice(0, 120)); return null; }
-    }));
-    if (!ends.some(Boolean)) return rec;
-    const next = await saveJob(job, (r) => {
-      for (const { cs, end } of ends.filter(Boolean)) {
-        const c = r.cards.find((x) => x.id === cs.id);
-        if (c) c.end = end;
-        if (end !== "paid" || r.payments.some((x) => x.id === cs.id)) continue;
-        const tipCents = Number(cs.metadata?.tipCents) || 0;
-        r.payments.push({ id: cs.id, method: "card", amountCents: cs.amount_total - tipCents, tipCents, note: "", at: now, by: c?.by || me.name || me.email, proof: "stripe" });
-      }
-    });
-    if (/done$/.test(next.outcome || "") && paidUp(job, next)) await passOn(job, { stage: "paid" });
-    return next;
+  const view = (job, rec) => ({ ...job, status: day(job, rec).status || "open", outcome: day(job, rec).outcome || "", photos: rec?.photos || [], note: rec?.note || "", payments: rec?.payments || [], money: money(job, rec) });
+  const withRecords = (jobs) => Promise.all(jobs.map(async (j) => view(j, await settled(j))));
+  /** The record with every Stripe payment on it that has gone through by now. */
+  const settled = async (job, o = {}) => {
+    const had = await record(job), rec = await settle({ store, giftStore, env, rec: had, now, ...o });
+    if ((rec?.payments.length || 0) > (had?.payments.length || 0) && paidUp(job, rec)) await doneNews(job, rec);
+    return rec;
   };
   const tellOwner = async (subject, lines) => {
     if (!env.RESEND_API_KEY) return false;
@@ -217,22 +202,36 @@ async function act({ p, env, event, people, owner, me, store }) {
     r.emailed = await tellOwner(`${REPORTS[type] || "Report"} from ${r.by}`, [r.job, words].filter(Boolean)).catch(() => false);
     return r;
   };
+  /** A clock time sent well after it was made is for the owner to see, not to take on trust. */
+  const lateNews = async (label, at) => {
+    if (!isLate || now - tapped < 15 * 60_000) return;
+    const t = (ms) => new Date(ms).toLocaleString("en-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", minute: "2-digit" });
+    const id = newId();
+    await store.setJSON(`report/${today}/${id}`, { id, type: "time", words: `${label} at ${t(at)} reached us ${t(now)} (no signal). Check it looks right.`, at: now, by: me.name || me.email, person: me.key, ref: "", job: "", done: false });
+  };
   const finishShift = async (shift) => {
     // Saved before the clock is cleared: if the second write fails, the next try saves the same one again.
     await store.setJSON(`shift/${shift.day}/${me.key}/${shift.id}`, { ...shift, name: me.name || me.email });
-    await change(store, cur, () => null);
+    await changeBlob(store, cur, (x) => (x?.id === shift.id ? null : x));
+  };
+  /** The open shift. One that has its end written but wasn't put away yet is put away first. */
+  const openShift = async () => {
+    const x = await store.get(cur, { type: "json" });
+    if (!x?.out) return x;
+    await finishShift(x);
+    return null;
   };
 
   switch (p.action) {
     // ---- what the page opens with ----
     case "day": {
-      const [shift, set, finished] = await Promise.all([store.get(cur, { type: "json" }), settings(), readAll(store, `shift/${today}/${me.key}/`)]);
+      const [shift, set, finished] = await Promise.all([openShift(), settings(), readAll(store, `shift/${today}/${me.key}/`)]);
       // A shift left open overnight still answers for its own day's jobs.
       const from = shift && shift.day < today ? shift.day : today;
       const { ok, jobs } = await jobsBetween(own, dayStart(from), dayStart(today, 8));
       const seen = await withRecords(jobs);
       const open = openJob(shift);
-      if (open && !seen.some((j) => j.ref === open.ref)) seen.unshift(view(await jobFor(open.ref), await record(open.ref)));
+      if (open && !seen.some((j) => j.ref === open.ref)) seen.unshift(await jobFor(open.ref).then(async (j) => view(j, await settled(j))));
       return { now, today, calendar: ok, linked: own.length > 0, shift, onBreak: onBreak(shift), openJob: open?.ref || "", jobs: seen,
         finished: finished.map((x) => ({ ...x.data, minutes: shiftMinutes(x.data) })), methods: METHODS,
         pay: { venmo: set.venmo || "", zelle: set.zelle || "", cashapp: set.cashapp || "", paypal: set.paypal || "", card: Boolean(env.STRIPE_SECRET_KEY) }, reviewUrl: set.reviewUrl || "" };
@@ -242,19 +241,22 @@ async function act({ p, env, event, people, owner, me, store }) {
       if (!job.phone) return { jobs: [] };
       // Every calendar, but only this customer's phone number, and only what helps with the car.
       const { ok, jobs } = await jobsBetween(cals, now - 2 * 365 * 86_400_000, job.startMs);
-      const same = jobs.filter((j) => j.phone === job.phone && j.ref !== job.ref).reverse().slice(0, 12);
+      const same = jobs.filter((j) => j.phone === job.phone && j.ref !== job.ref && !j.root && j.ref !== job.root).reverse().slice(0, 12);
       return { ok, jobs: await Promise.all(same.map(async (j) => {
-        const rec = await record(j.ref);
+        const rec = await record(j);
         return { day: j.day, title: j.title, by: cals.find((c) => c.cal === j.cal)?.name || "", vehicles: j.vehicles, note: rec?.note || "", address: j.address };
       })) };
     }
 
     // ---- the clock ----
     case "clock_in": {
+      await openShift();
       const past = await doneShifts();
       if (past.some(sentBefore)) return { shift: await store.get(cur, { type: "json" }) };
       const before = Math.max(0, ...past.map((x) => x.out || 0));
-      return { shift: await clock((x, t) => clockIn(x, { id: newId(), now: Math.max(t, before), person: me.key })) };
+      const shift = await clock((x, t) => clockIn(x, { id: newId(), now: Math.max(t, before), person: me.key }));
+      await lateNews("Clock in", shift.in);
+      return { shift };
     }
     case "break_start":
     case "break_end": {
@@ -263,9 +265,11 @@ async function act({ p, env, event, people, owner, me, store }) {
     }
     case "job_start": {
       const job = await jobFor(p.ref);
-      if ((await record(p.ref))?.status === "closed") throw new Refused("job_closed");
+      if (day(job, await record(job)).status === "closed") throw new Refused("job_closed");
       const shift = await clock((x, t) => startJob(x, p.ref, t));
-      await saveJob(job, (r) => { r.startedAt ||= when; r.by = me.name || me.email; });
+      await saveJob(job, (r, d) => { d.startedAt ||= when; d.by = me.name || me.email; (r.workers ||= {})[me.key] = me.name || me.email; });
+      // So this day can still be closed if it's taken off the calendar.
+      if (job.root) await store.setJSON(`job/${job.ref}`, { ref: job.ref, job: kept(job) });
       await passOn(job, { stage: "in progress" });
       return { shift };
     }
@@ -274,16 +278,16 @@ async function act({ p, env, event, people, owner, me, store }) {
       const shift = await store.get(cur, { type: "json" });
       closeJob(structuredClone(shift), p.ref, now, "done"); // refuses before anything is written
       const why = clean(p.unpaidReason, 300);
-      await settle(job, await record(p.ref));
-      const rec = await saveJob(job, (r) => {
-        if (r.status === "closed") return;
+      await settled(job);
+      const rec = await saveJob(job, (r, d) => {
+        if (d.status === "closed") return;
         const m = money(job, r);
-        if (m.due !== 0 && !(m.due === null && m.paid > 0) && !why) throw new Refused("not_paid", { due: m.due });
-        Object.assign(r, { status: "closed", outcome: "done", closedAt: when, unpaidReason: why });
+        if (m.due !== 0 && !(m.due === null && m.paid > 0) && !why && lastDay(job)) throw new Refused("not_paid", { due: m.due });
+        Object.assign(d, { status: "closed", outcome: "done", closedAt: when, unpaidReason: why });
         if (p.note !== undefined) r.note = clean(p.note, 1000);
       });
       const next = await clock((x, t) => closeJob(x, p.ref, t, "done"));
-      await passOn(job, { stage: paidUp(job, rec) ? "paid" : "completed" });
+      await doneNews(job, rec);
       if (why) await report("other", `Finished, but not paid: ${why}`, job);
       return { shift: next };
     }
@@ -295,42 +299,53 @@ async function act({ p, env, event, people, owner, me, store }) {
       if (!shift) throw new Refused("clock_in_first");
       const open = openJob(shift);
       if (open?.ref === p.ref) closeJob(structuredClone(shift), p.ref, now, "cant");
-      const before = await record(p.ref);
-      if (before?.status !== "closed") {
-        await saveJob(job, (r) => Object.assign(r, { status: "closed", outcome: "cant", closedAt: when, cantReason: why, by: me.name || me.email }));
+      if (day(job, await record(job)).status !== "closed") {
+        await saveJob(job, (r, d) => Object.assign(d, { status: "closed", outcome: "cant", closedAt: when, cantReason: why, by: me.name || me.email }));
         await report("other", `Couldn't finish this job: ${why}`, job);
       }
       return { shift: open?.ref === p.ref ? await clock((x, t) => closeJob(x, p.ref, t, "cant")) : shift };
     }
     case "clock_out": {
-      const shift = await store.get(cur, { type: "json" });
+      const shift = await openShift();
       if (await oldTap()) return { shift };
       if (!shift) throw new Refused("clock_in_first");
       const { ok, jobs } = await jobsBetween(own, dayStart(shift.day), dayStart(shift.day, 1));
       const left = (await withRecords(jobs)).filter((j) => j.status !== "closed");
-      const t = Math.max(when, lastTime(shift));
-      const done = clockOut(shift, left, t);
-      if (isLate) (done.late ||= []).push({ what: "clock_out", at: t, sent: now });
-      if (goodId(p.id)) (done.taps ||= []).push(p.id);
-      // A calendar that can't be read never keeps someone on the clock. The owner sees it wasn't checked.
-      if (!ok && own.length) done.unchecked = true;
+      // Checked against the shift as it is now, so a job started or a time fixed meanwhile isn't lost.
+      const done = await changeBlob(store, cur, (x) => {
+        if (x?.id !== shift.id) throw new Refused("clock_in_first");
+        const t = Math.max(when, lastTime(x));
+        const d = clockOut(x, left, t);
+        if (isLate) (d.late ||= []).push({ what: "clock_out", at: t, sent: now });
+        if (goodId(p.id)) (d.taps ||= []).push(p.id);
+        // A calendar that can't be read never keeps someone on the clock. The owner sees it wasn't checked.
+        if (!ok && own.length) d.unchecked = true;
+        return d;
+      });
       await finishShift(done);
+      await lateNews("Clock out", done.out);
       return { shift: null, finished: { ...done, minutes: shiftMinutes(done) } };
     }
 
     // ---- money ----
     case "pay": {
-      await mustBeOpen(p.ref);
+      // Money taken while the job was open still counts if the shift was ended before it got here.
+      const wasOpen = async () => (await doneShifts()).some((x) => x.jobs.some((j) => j.ref === p.ref && j.start <= tapped && tapped <= (j.end || x.out)));
+      if (!(tapped > now - LATE_DAYS * 86_400_000 && tapped <= now && await wasOpen())) await mustBeOpen(p.ref);
       const job = await jobFor(p.ref);
       const amountCents = cents(p.amount), tipCents = cents(p.tip);
-      if (!Object.hasOwn(METHODS, p.method) || p.method === "card") throw new Refused("pick_method");
+      if (!Object.hasOwn(METHODS, p.method) || p.method === "card" || p.method === "gift") throw new Refused("pick_method");
       if (amountCents === null || tipCents === null || amountCents + tipCents <= 0) throw new Refused("bad_amount");
       const id = tapId(/^[a-z0-9-]{8,40}$/i);
       const rec = await saveJob(job, (r) => {
         if (r.payments.some((x) => x.id === id)) return; // the same tap twice
         r.payments.push({ id, method: p.method, amountCents, tipCents, note: clean(p.note, 200), at: when, by: me.name || me.email, proof: "by hand" });
       });
-      if (/done$/.test(rec.outcome || "") && paidUp(job, rec)) await passOn(job, { stage: "paid" });
+      if (paidUp(job, rec)) {
+        await doneNews(job, rec);
+        // Paid another way: a card code still up must not take the money again.
+        return { job: view(job, await settled(job, { cancel: true })) };
+      }
       return { job: view(job, rec) };
     }
     case "pay_void": {
@@ -360,27 +375,30 @@ async function act({ p, env, event, people, owner, me, store }) {
       const amountCents = cents(p.amount), tipCents = cents(p.tip);
       if (amountCents === null || tipCents === null || amountCents + tipCents < 50) throw new Refused("bad_amount");
       // One live code at a time, so nobody can pay twice. If the last one was paid after all, that's the answer.
-      const had = await record(p.ref), now2 = await settle(job, had, { cancel: true });
-      if ((now2?.payments.length || 0) > (had?.payments.length || 0)) return { paid: true, job: view(job, now2) };
+      const had = await record(job), rec = await settled(job, { cancel: true });
+      if ((rec?.payments.length || 0) > (had?.payments.length || 0)) return { paid: true, job: view(job, rec) };
+      const { due } = money(job, rec);
+      if (due !== null && amountCents > due) throw new Refused("bad_amount");
       const line = (name, c) => ({ quantity: 1, price_data: { currency: "usd", unit_amount: c, product_data: { name } } });
       const base = siteUrl(env, requestHost(event));
-      const session = await stripeFor().checkout.sessions.create({
+      const session = await stripeFor(env).checkout.sessions.create({
         mode: "payment",
         line_items: [amountCents && line("513 Auto Clean detail", amountCents), tipCents && line("Tip", tipCents)].filter(Boolean),
-        metadata: { kind: "onsite", job: job.ref.slice(0, 500), amountCents, tipCents },
-        payment_intent_data: { metadata: { kind: "onsite", job: job.ref.slice(0, 500), amountCents, tipCents } },
+        metadata: { kind: "onsite", job: (job.root || job.ref).slice(0, 500), amountCents, tipCents },
+        payment_intent_data: { metadata: { kind: "onsite", job: (job.root || job.ref).slice(0, 500), amountCents, tipCents } },
         success_url: `${base}/`,
         expires_at: Math.floor(now / 1000) + 31 * 60,
       });
+      await store.setJSON(`cards/${job.root || job.ref}`, { at: now });
       await saveJob(job, (r) => { (r.cards ||= []).push({ id: session.id, at: now, by: me.name || me.email }); });
       return { url: session.url, session: session.id };
     }
     case "card_check": {
       const job = await jobFor(p.ref);
-      const rec = await record(p.ref);
+      const rec = await record(job);
       // Only a session this job started, so one payment can't be claimed on two jobs.
       if (!rec?.cards?.some((c) => c.id === p.session)) throw new Refused("no_payment");
-      const next = await settle(job, rec);
+      const next = await settled(job);
       const end = next.cards.find((c) => c.id === p.session).end;
       return end === "paid" ? { paid: true, job: view(job, next) } : { paid: false, expired: end === "expired" };
     }
@@ -395,29 +413,42 @@ async function act({ p, env, event, people, owner, me, store }) {
       // The code only: a payment id is for the owner's own lookup page.
       if (/^\s*pi_/i.test(p.code || "")) throw new Refused("bad_code");
       const job = await jobFor(p.ref);
-      const stripe = stripeFor();
+      const stripe = stripeFor(env);
       const hit = await findCard(stripe, p.code, secret);
       if (hit.error) throw new Refused(hit.error === "bad_code" ? "bad_code" : "card_not_found");
-      const pi = await stripe.paymentIntents.retrieve(hit.pi.id);
-      const card = cardFromMeta(pi.metadata);
-      const id = tapId();
-      const again = pi.metadata.gift_last_req === `crew_${id}`;
-      if (!again && (card.status !== "active" || isExpired(card, cincinnatiDay(now)))) throw new Refused("card_not_active");
-      if (p.action === "gift_check") return { card: { balanceCents: card.balanceCents, last4: pi.metadata.gift_last4 || "" } };
-      const amountCents = cents(p.amount);
-      const had = await record(p.ref), before = money(job, had);
-      const same = had?.payments.find((x) => x.id === id);
-      if (same?.method === "gift") return { job: view(job, had) }; // sent twice
-      if (same) throw new Refused("bad_amount"); // never take money off a card for a payment that couldn't be written down
-      if (!amountCents || (!again && before.due !== null && amountCents > before.due)) throw new Refused("bad_amount");
-      if (!again) {
-        if (amountCents > card.balanceCents) throw new Refused("card_too_low");
-        await takeOff(stripe, pi, { amountCents, note: `${job.day} job`, requestId: `crew_${id}`, day: cincinnatiDay(now) });
+      const usable = (card) => { if (card.status !== "active" || isExpired(card, cincinnatiDay(now))) throw new Refused("card_not_active"); };
+      if (p.action === "gift_check") {
+        const pi = await stripe.paymentIntents.retrieve(hit.pi.id), card = cardFromMeta(pi.metadata);
+        usable(card);
+        return { card: { balanceCents: card.balanceCents, last4: pi.metadata.gift_last4 || "" } };
       }
-      const rec = await saveJob(job, (r) => {
-        if (r.payments.some((x) => x.id === id)) return;
-        r.payments.push({ id, method: "gift", amountCents, tipCents: 0, note: `Card ending ${pi.metadata.gift_last4 || ""}`, at: now, by: me.name || me.email, proof: "stripe" });
+      const id = tapId(), root = job.root || job.ref;
+      const amountCents = cents(p.amount);
+      const g = { id, pi: hit.pi.id, req: `crew_${id}_${personKey(root).slice(0, 12)}`, last4: hit.pi.metadata?.gift_last4 || "", at: now, by: me.name || me.email };
+      // Written down first, so a deduction whose answer is lost still finds its way onto the job (_cards.mjs).
+      let sent = false;
+      await store.setJSON(`cards/${root}`, { at: now });
+      const noted = await saveJob(job, (r) => {
+        const same = r.payments.find((x) => x.id === id);
+        sent = same?.method === "gift";
+        if (sent) return;
+        if (same) throw new Refused("bad_amount"); // that id is another payment's
+        const { due } = money(job, r);
+        if (!amountCents || (due !== null && amountCents > due)) throw new Refused("bad_amount");
+        if (!r.giftWait?.some((x) => x.id === id)) (r.giftWait ||= []).push(g);
       });
+      if (sent) return { job: view(job, noted) };
+      const forget = () => saveJob(job, (r) => giftDone(r, g, 0));
+      const took = await withCard(giftStore, g.pi, () => stripe.paymentIntents.retrieve(g.pi), async (pi, book) => {
+        if (book.used(g.req)) return book.used(g.req);
+        const card = cardFromMeta(pi.metadata);
+        usable(card);
+        if (amountCents > card.balanceCents) throw new Refused("card_too_low");
+        await book.spend(g.req, amountCents, () => takeOff(stripe, pi, { amountCents, note: `${job.day} job`, requestId: g.req, day: cincinnatiDay(now) }));
+        return amountCents;
+      }).catch(async (e) => { if (e instanceof Refused) await forget(); throw e; });
+      const rec = await saveJob(job, (r) => giftDone(r, g, took));
+      if (paidUp(job, rec)) await doneNews(job, rec);
       return { job: view(job, rec) };
     }
 
@@ -431,11 +462,11 @@ async function act({ p, env, event, people, owner, me, store }) {
       const kind = ["before", "after", "damage"].includes(p.kind) ? p.kind : "before";
       const buf = Buffer.from(String(p.data || ""), "base64");
       if (buf.length < 200 || buf.length > MAX_PHOTO_BYTES || buf[0] !== 0xff || buf[1] !== 0xd8) throw new Refused("bad_photo");
-      const have = await record(p.ref);
+      const have = await record(job);
       if (have?.photos?.some((x) => x.id === p.id)) return { job: view(job, have) }; // sent twice
       if ((have?.photos || []).length >= MAX_PHOTOS) throw new Refused("too_many_photos");
       const id = tapId();
-      await store.setJSON(`photo/${job.ref}/${id}`, { mime: "image/jpeg", data: buf.toString("base64") });
+      await store.setJSON(`photo/${job.root || job.ref}/${id}`, { mime: "image/jpeg", data: buf.toString("base64") });
       const rec = await saveJob(job, (r) => { if (!r.photos.some((x) => x.id === id)) r.photos.push({ id, kind, at: when, by: me.name || me.email }); });
       // Damage stays in the app: the shared photo folder is picked over for posts.
       if (kind !== "damage") await passOn(job, { photo: { id, kind } });
@@ -444,7 +475,7 @@ async function act({ p, env, event, people, owner, me, store }) {
     case "photo": {
       const job = await jobFor(p.ref);
       if (!/^[a-f0-9]{16}$/.test(p.id || "")) throw new Refused("no_photo");
-      const x = await store.get(`photo/${job.ref}/${p.id}`, { type: "json" });
+      const x = await store.get(`photo/${job.root || job.ref}/${p.id}`, { type: "json" });
       if (!x) throw new Refused("no_photo");
       return x;
     }
@@ -484,7 +515,7 @@ async function act({ p, env, event, people, owner, me, store }) {
       ownerOnly();
       const hit = (await store.list({ prefix: "report/" })).blobs.find((b) => b.key.endsWith(`/${p.id}`));
       if (!hit || !/^[a-f0-9]{16}$/.test(p.id || "")) throw new Refused("not_found");
-      await change(store, hit.key, (r) => ({ ...r, done: true, doneAt: now }));
+      await changeBlob(store, hit.key, (r) => ({ ...r, done: true, doneAt: now }));
       return { ok: true };
     }
     case "job_close": {
@@ -493,8 +524,8 @@ async function act({ p, env, event, people, owner, me, store }) {
       const why = clean(p.reason, 300);
       if (!why && !p.done) throw new Refused("say_why");
       const outcome = p.done ? "owner-done" : "owner";
-      const rec = await saveJob(job, (r) => { if (r.status !== "closed") Object.assign(r, { status: "closed", outcome, closedAt: now, cantReason: why, by: me.name }); });
-      if (rec.outcome === "owner-done") await passOn(job, { stage: paidUp(job, rec) ? "paid" : "completed" });
+      const rec = await saveJob(job, (r, d) => { if (d.status !== "closed") Object.assign(d, { status: "closed", outcome, closedAt: now, cantReason: why, by: me.name }); });
+      await doneNews(job, rec);
       return { job: view(job, rec) };
     }
     /** Fix someone's times, or end a shift they left open. The old times stay in `edits`. */
@@ -514,12 +545,12 @@ async function act({ p, env, event, people, owner, me, store }) {
       if (live?.id === p.id) {
         const who = Object.entries(people).find(([e]) => personKey(e) === p.person)?.[1];
         await store.setJSON(`shift/${live.day}/${p.person}/${live.id}`, { ...fix(live), name: who?.name || "" });
-        await change(store, `current/${p.person}`, (x) => (x?.id === p.id ? null : x));
+        await changeBlob(store, `current/${p.person}`, (x) => (x?.id === p.id ? null : x));
         return { ok: true };
       }
       const key = `shift/${p.day}/${p.person}/${p.id}`;
       if (!/^\d{4}-\d\d-\d\d$/.test(p.day || "") || !(await store.get(key, { type: "json" }))) throw new Refused("not_found");
-      await change(store, key, fix);
+      await changeBlob(store, key, fix);
       return { ok: true };
     }
     case "settings_save": {
@@ -543,8 +574,8 @@ async function act({ p, env, event, people, owner, me, store }) {
       const t = (ms) => (ms ? new Date(ms).toLocaleString("en-US", { timeZone: "America/New_York" }) : "");
       const d = (c) => (c / 100).toFixed(2);
       const rows = {
-        hours: [["Date", "Person", "In", "Out", "On the clock (hours)", "Breaks (minutes)", "Jobs", "Edited"], ...w.shifts.map((x) => [x.day, x.name, t(x.in), t(x.out), (x.minutes.total / 60).toFixed(2), x.minutes.breaks, x.jobs.length, x.edits?.length ? "yes" : ""])],
-        payments: [["Date", "Customer", "Job", "Method", "Job amount", "Tip", "Taken by", "Checked by"], ...w.payments.map((x) => [dayOf(x.at), x.customer, x.title, METHODS[x.method], d(x.amountCents), d(x.tipCents), x.by, x.proof])],
+        hours: [["Date", "Person", "In", "Out", "On the clock (hours)", "Breaks (minutes)", "Jobs", "Edited", "Sent late"], ...w.shifts.map((x) => [x.day, x.name, t(x.in), t(x.out), (x.minutes.total / 60).toFixed(2), x.minutes.breaks, x.jobs.length, x.edits?.length ? "yes" : "", x.late?.length ? "yes" : ""])],
+        payments: [["Date", "Customer", "Job", "Method", "Job amount", "Tip", "Taken by", "Worked by", "Checked by"], ...w.payments.map((x) => [dayOf(x.at), x.customer, x.title, METHODS[x.method], d(x.amountCents), d(x.tipCents), x.by, x.worked, x.proof])],
         miles: [["Date", "Person", "From", "To", "Purpose", "Miles"], ...w.miles.map((x) => [x.day, x.name, x.from, x.to, x.purpose, x.miles])],
       };
       if (!Object.hasOwn(rows, p.what)) throw new Refused("not_found");
@@ -561,8 +592,8 @@ async function week(store, start, person, current = null) {
   const [shifts, miles, jobs] = await Promise.all([under("shift"), under("miles"), readAll(store, "job/")]);
   const from = dayStart(start), to = dayStart(start, 7);
   const refs = person ? new Set([...shifts, current].flatMap((s) => (s?.jobs || []).map((j) => j.ref))) : null;
-  const payments = jobs.map((x) => x.data).filter((r) => !refs || refs.has(r.ref))
-    .flatMap((r) => (r.payments || []).filter((x) => !x.void && x.at >= from && x.at < to).map((x) => ({ ...x, customer: r.job?.name || "", title: r.job?.title || "", ref: r.ref })))
+  const payments = jobs.map((x) => x.data).filter((r) => !refs || r.workers?.[person] || refs.has(r.ref))
+    .flatMap((r) => (r.payments || []).filter((x) => !x.void && x.at >= from && x.at < to).map((x) => ({ ...x, customer: r.job?.name || "", title: r.job?.title || "", ref: r.ref, worked: Object.values(r.workers || {}).join(", ") })))
     .sort((a, b) => a.at - b.at);
   return { shifts: shifts.map((x) => ({ ...x, minutes: shiftMinutes(x) })).sort((a, b) => a.in - b.in), miles, payments, tipsCents: payments.reduce((n, x) => n + x.tipCents, 0) };
 }

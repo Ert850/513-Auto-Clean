@@ -78,7 +78,7 @@ export async function queueSync(store, change, env, job, { stage = "", photo = n
     n.job = { ref: job.ref, id: job.id, phone: job.phone, day: job.day, vehicles: job.vehicles };
     if (wantStage && STAGES.indexOf(stage) > STAGES.indexOf(n.stage || "")) { n.stage = stage; n.stageAt = now; }
     if (wantPhoto) n.photos.push({ ...photo, at: now });
-    n.next = 0;
+    n.next = 0; delete n.emptyAt;
     return n;
   });
   return true;
@@ -107,16 +107,17 @@ export async function syncOne(store, change, env, ref, now = Date.now()) {
     }
   }
   if (error) console.error("crew sync", error.slice(0, 200));
-  const left = await change(store, key, (y) => {
+  await change(store, key, (y) => {
     const n = y || x;
     if (stageDone && n.stage === x.stage) n.stage = "";
     n.photos = n.photos.filter((p) => !sent.has(p.id));
     n.result = result; n.error = error.slice(0, 200);
     n.tries = error ? (n.tries || 0) + 1 : 0;
     n.next = error ? now + Math.min(6 * 3600_000, 2 ** n.tries * 60_000) : 0;
+    // Kept empty for a day, not deleted here: something new could be added in between and go with it.
+    if (!n.stage && !n.photos.length) { n.emptyAt = now; n.next = now + 366 * 86_400_000; }
     return n;
   });
-  if (!left.stage && !left.photos.length && !left.error) await store.delete(key);
 }
 
 /** How the owner's settings page says each one is doing. */

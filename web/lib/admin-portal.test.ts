@@ -9,11 +9,16 @@ import {
 } from "../../netlify/functions/_admin.mjs";
 
 const blob = new Map<string, string>();
+let tag = 0; const tags = new Map<string, string>();
 vi.mock("@netlify/blobs", () => ({
   connectLambda: () => {},
   getStore: () => ({
     get: async (k: string) => (blob.has(k) ? JSON.parse(blob.get(k)!) : null),
-    setJSON: async (k: string, v: unknown) => { blob.set(k, JSON.stringify(v)); },
+    getWithMetadata: async (k: string) => (blob.has(k) ? { data: JSON.parse(blob.get(k)!), etag: tags.get(k) || "" } : null),
+    setJSON: async (k: string, v: unknown, o: any = {}) => {
+      if ((o.onlyIfNew && blob.has(k)) || (o.onlyIfMatch !== undefined && o.onlyIfMatch !== (tags.get(k) || ""))) return { modified: false };
+      blob.set(k, JSON.stringify(v)); tags.set(k, String(++tag)); return { modified: true };
+    },
   }),
 }));
 
@@ -184,6 +189,15 @@ describe("sign-in and the team list", () => {
     await owner({ action: "remove", email: "kris@gmail.com" });
     expect((await kris({ action: "google", credential: "kris" })).error).toBe("not_on_list");
     expect((await owner({ action: "remove", email: OWNER })).error).toBe("owner_fixed");
+  });
+
+  it("doesn't bring someone back who's removed while another person is signing in", async () => {
+    const owner = browser(); await signUp(owner, "owner");
+    for (const n of ["kris", "sam"]) await owner({ action: "invite", name: n, email: `${n}@gmail.com`, role: "detailer" });
+    const real = globalThis.fetch;
+    vi.stubGlobal("fetch", async (u: any, i: any) => { if (String(u).includes("tokeninfo")) { vi.stubGlobal("fetch", real); await owner({ action: "remove", email: "sam@gmail.com" }); } return real(u, i); });
+    expect((await browser()({ action: "google", credential: "kris" })).step).toBe("enroll");
+    expect((await owner({ action: "list" })).people.map((x: any) => x.email)).not.toContain("sam@gmail.com");
   });
 
   it("says when the invite email couldn't go, and still adds the person", async () => {
