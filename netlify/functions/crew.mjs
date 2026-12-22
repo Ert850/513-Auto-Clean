@@ -63,8 +63,8 @@ async function readAll(store, prefix) {
 }
 
 /** Every bookings calendar: the owner's, then each detailer's. */
-function calendars(env) {
-  const list = [{ cal: "owner", name: "Elijah", calendarId: bookedCalendarId() }];
+function calendars(env, ownerName = "Owner") {
+  const list = [{ cal: "owner", name: ownerName, calendarId: bookedCalendarId() }];
   for (const d of parseDetailers(env.DETAILERS).crew) {
     if (!d.owner && d.bookingsCalendarId && !list.some((c) => c.calendarId === d.bookingsCalendarId)) list.push({ cal: d.id, name: d.name, calendarId: d.bookingsCalendarId });
   }
@@ -107,7 +107,7 @@ async function act({ p, env, event, people, owner, me, store }) {
   const now = Date.now();
   const today = dayOf(now);
   const isOwner = me.role === "owner";
-  const cals = calendars(env);
+  const cals = calendars(env, people[owner]?.name);
   const mine = isOwner ? cals : cals.filter((c) => c.cal !== "owner" && c.cal === me.detailerId);
   // The jobs that hold up this person's clock-out: their own calendar's.
   const own = cals.filter((c) => c.cal === (me.detailerId || (isOwner ? "owner" : "")));

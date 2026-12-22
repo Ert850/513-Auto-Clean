@@ -8,7 +8,7 @@
   var STEPS = ['admLoading', 'admSignin', 'admEnroll', 'admCode', 'admHome'];
   var MSGS = {
     google_failed: 'Google sign-in didn’t go through. Try again.',
-    not_on_list: 'That Gmail address isn’t on the team list. Ask Elijah to add it.',
+    not_on_list: 'That Gmail address isn’t on the team list. Ask the owner to add it.',
     start_over: 'That took too long. Sign in with Google again.',
     wrong_code: 'That code didn’t match. Check the app and try the newest code.',
     locked: 'Too many wrong codes. Wait 15 minutes, then try again.',
