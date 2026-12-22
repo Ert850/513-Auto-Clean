@@ -1051,6 +1051,18 @@ html.scrolling-fast .reveal { transition: none; transition-delay: 0s; }
   .contact-grid > .book-cta { order: 1; margin-bottom: 2.5rem; }
   .contact-info > .contact-quick, .contact-info > .contact-hours { order: 2; }
 }
+/* Phones: call, text and email as three small buttons in one row (Elijah,
+   December 22). The number is in the top bar and the footer, and stays here
+   for screen readers. */
+@media (max-width: 559.98px) {
+  .contact-grid > .book-cta { margin-bottom: 1.4rem; }
+  .contact-info > p { margin-bottom: 1.4rem; }
+  .contact-info > .contact-quick { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; margin-bottom: 1.4rem; }
+  .contact-quick .cq { flex-direction: column; gap: .5rem; padding: .8rem .4rem; }
+  .contact-quick .cq-ic { width: 40px; height: 40px; border-radius: 12px; }
+  .contact-quick .cq-label { color: #fff; font-size: .95rem; letter-spacing: 0; text-transform: none; }
+  .contact-quick .cq-val { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
 @media (min-width: 960px) {
   .about-grid { grid-template-columns: .9fr 1.1fr; }
   .contact-grid { grid-template-columns: 1fr 1.1fr; }
