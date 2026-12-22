@@ -623,12 +623,12 @@ ${cards.join("\n")}
     </div>
   </div>
 </section>`;
-  const line = cfg.heroLine?.[homeExterior ? "withExterior" : "interiorOnly"];
-  if (typeof line !== "string" || !line) bad("heroLine needs withExterior and interiorOnly");
+  const line = cfg.heroLine;
+  if (typeof line !== "string" || !line) bad("heroLine is missing");
   let html = read("index.html");
   for (const [name, part] of [
     ["SERVICES", body + "\n"],
-    ["HEROLINE", `      <p class="hero-sub hero-sub2 reveal" data-d="2">${esc(line)}</p>\n`],
+    ["HEROLINE", `      <p class="hero-sub hero-sub2 reveal" data-d="2">${esc(line).replace(/'|&#39;/g, "&rsquo;")}</p>\n`],
     // One panel needs no tabs. The add-ons link that sat beside them goes under the packages.
     ["TABS", homeExterior ? read("web/partials/home-tabs.html").replace(/\r\n/g, "\n").replace(/^<!--.*-->\n/, "") : ""],
     ["ADDONS", homeExterior ? "" : '    <p class="svc-addons-more"><a class="btn btn-ghost" href="services.html#addons">See all add-ons</a></p>\n'],

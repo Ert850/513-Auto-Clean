@@ -63,7 +63,7 @@ describe("showExterior, the home page's exterior switch (Elijah, December 22)", 
   });
   it("on: everything is back, and off again gives the same page", () => {
     const text = body(on["index.html"]!);
-    for (const w of ["Register interest", "Book Full Exterior", 'data-panel="exterior"', "together?", "inside and out", "Paint Correction + Ceramic Coatings"]) expect(text, w).toContain(w);
+    for (const w of ["Register interest", "Book Full Exterior", 'data-panel="exterior"', "together?", "Paint Correction + Ceramic Coatings"]) expect(text, w).toContain(w);
     expect(text).not.toContain("data-skip");
     expect(text.match(/See all add-ons/g)).toHaveLength(1);
     expect(offAgain).toEqual(off);
