@@ -14,7 +14,7 @@
     "intent": "interior"
   },
   "hero": {
-    "pair": "pethair"
+    "pair": "camry-trunk"
   },
   "packages": [
     "basic-interior",
@@ -23,8 +23,8 @@
   ],
   "levelsH2": "Pick your level",
   "proofPairs": [
-    "crv-interior",
-    "sonic-interior"
+    "back-seat-toys",
+    "civic-back-floor"
   ],
   "howH2": "How it works",
   "steps": [

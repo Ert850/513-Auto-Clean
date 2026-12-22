@@ -59,14 +59,15 @@ describe("showExterior, the home page's exterior switch (Elijah, December 22)", 
     expect(text).not.toMatch(/exterior|register interest|paint correction|ceramic/i);
     expect(text.match(/student-owned team you can trust/g)).toHaveLength(1);
     expect(text).toContain("We detail your car inside and out, at your home or work.");
-    expect(off["index.html"]).toMatch(/id="baGrid" data-skip="headlight"/);
+    expect(off["index.html"]).toMatch(/id="baGrid" data-skip="headlight muddy-back-floor rusty-wheel"/);
     expect(text).toContain("See all add-ons");
     expect(text).toContain("Book Full Interior");
   });
   it("on: everything is back, and off again gives the same page", () => {
     const text = body(on["index.html"]!);
     for (const w of ["Register interest", "Book Full Exterior", 'data-panel="exterior"', "together?", "Paint Correction + Ceramic Coatings"]) expect(text, w).toContain(w);
-    expect(text).not.toContain("data-skip");
+    // The headlight pair is back. The two pairs only an area page uses stay out ("mainGallery": false).
+    expect(text).toMatch(/id="baGrid" data-skip="muddy-back-floor rusty-wheel"/);
     expect(text.match(/See all add-ons/g)).toHaveLength(1);
     expect(offAgain).toEqual(off);
   });

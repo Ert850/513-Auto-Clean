@@ -137,6 +137,16 @@ Asked by Elijah (owner) on December 21. Preview first; he approves the merge.
 - The same word swaps are on `elijah-ad-offers`, without the terms note.
 - **To test:** Services, both "How it works" texts, and terms section 7, at 375 and 1440.
 
+## The before and after gallery, approved pairs only (December 22, seventh round)
+
+- **Elijah's answer on the 14 pairs:** the five realigned ones, the Infiniti floor, the headlights and the CR-V front stay. Main gallery order: Camry trunk, Infiniti floor, back seat with toys, Audi back seat, Civic back floor, CR-V cargo, CR-V front, headlights.
+- **New crops** of the five (same photos, lined up again): `camry-trunk`, `back-seat-toys`, `audi-seat`, `civic-back-floor`, `crv-cargo`.
+- **Off the site:** `audi-cargo`, `pethair`, `sonic-interior`, `jeep-cargo`, `crv-interior`, `console`. Their photo files are still in `images/`; the build doesn't publish photos nothing uses.
+- **Where those were used:** the Interior button on the home page now shows the Audi back seat, and Spills and Stains shows the Camry trunk. The interior, Indian Hill and West Price Hill drafts use approved pairs.
+- **`"mainGallery": false`** (new, optional, in `data/gallery.json`) keeps a pair off the home page gallery. The two West Price Hill pairs have it: they were approved for that page only.
+- **Not in the site yet:** new dog hair and stain pairs, until Elijah has seen them. The stain and odor draft still has no photos.
+- **To test:** the home page buttons and gallery, at 375 and 1440.
+
 ### Merging the terms: read this first
 
 Four unmerged branches changed the terms and all say version 2026-12-22. The date is the same, so it won't warn anyone if a merge drops a paragraph. Keep all of these:

@@ -16,8 +16,8 @@
   "buttons": [
     {
       "label": "Interior",
-      "image": "images/ba-crv-interior-after-760.webp",
-      "alt": "A clean, freshly detailed car interior",
+      "image": "images/ba-audi-seat-after-760.webp",
+      "alt": "A clean leather back seat after an interior detail",
       "book": {
         "intent": "interior"
       },
@@ -35,10 +35,10 @@
     {
       "label": "Spills and Stains",
       "split": [
-        "images/ba-sonic-interior-before-760.webp",
-        "images/ba-sonic-interior-after-760.webp"
+        "images/ba-camry-trunk-before-760.webp",
+        "images/ba-camry-trunk-after-760.webp"
       ],
-      "alt": "A cluttered, dirty car interior before, and after the clean",
+      "alt": "A trunk mat with leaves and a dried spill before, and after the clean",
       "book": {
         "intent": "interior"
       },

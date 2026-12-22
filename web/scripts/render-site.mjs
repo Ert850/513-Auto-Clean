@@ -642,8 +642,9 @@ ${cards.join("\n")}
   }
   // Photos of exterior work only (every service they show is an exterior add-on or package) are left out by js/gallery.js.
   const outside = new Set([...addonsFor("exterior"), ...packagesFor("exterior")].map((x) => x.id));
-  const skip = homeExterior ? [] : JSON.parse(read("data/gallery.json")).pairs
-    .filter((p) => p.services?.length && p.services.every((id) => outside.has(id))).map((p) => p.slug);
+  // A pair with "mainGallery": false is only for the service or area page that names it.
+  const skip = JSON.parse(read("data/gallery.json")).pairs
+    .filter((p) => p.mainGallery === false || (!homeExterior && p.services?.length && p.services.every((id) => outside.has(id)))).map((p) => p.slug);
   html = html.replace(/(<div class="ba-track" id="baGrid")(?: data-skip="[^"]*")?/, `$1${skip.length ? ` data-skip="${skip.join(" ")}"` : ""}`);
   fs.writeFileSync(path.join(root, "index.html"), html);
 }
