@@ -1,9 +1,9 @@
 {
   "_read_me": [
-    "The four service buttons under the home page hero (Elijah, November 13; built on eNov14, November 14).",
+    "The service buttons under the home page hero (Elijah, November 13; built on eNov14, November 14).",
     "title: the line above the buttons.",
-    "linkTo: \"book\" opens the booking form with that service (and config/booking-page.json bookLinks decides whether that is /book or in place); \"page\" links each button to its page instead (the service pages, once they exist).",
-    "Each button: label; image (one photo) or split (two photos, before then after, shown left and right); alt (what the photo shows, for screen readers and search); book (what the form starts with: intent \"interior\" or \"exterior\", or package or interest, a package id); page (where \"page\" mode links).",
+    "linkTo: \"book\" opens the booking form with that service (and config/booking-page.json bookLinks decides whether that is /book or in place); \"page\" (Elijah, December 22) opens that service's own page, whose Book buttons start with the same service. A page still in draft isn't on the live site, so until it is published its button starts the booking instead.",
+    "Each button: label; image (one photo) or split (two photos, before then after, shown left and right); alt (what the photo shows, for screen readers and search); book (what the form starts with: intent \"interior\" or \"exterior\", addon, an extra's id, or package or interest, a package id); page (where \"page\" mode links).",
     "showExterior: true or false, the switch for everything exterior on the HOME PAGE (Elijah, December 22: too cold for exteriors, probably back in March). false hides the exterior and paint correction buttons, the Interior/Exterior tabs, the exterior packages with Register interest, the interior + exterior offer and the headlight photos. true brings all of it back as it was. It changes nothing on other pages, in the booking form, or in the data search engines read. Nothing switches it by date.",
     "heroLine: the second line under the headline. The first, the student team line, is in index.html. Elijah kept both on December 22, with showExterior on or off.",
     "Photos come from Elijah's Drive folder \"03 Website\", resized into images/. Check every photo for plates, faces, house numbers and personal items first.",
@@ -12,7 +12,7 @@
   "showExterior": false,
   "heroLine": "We detail your car inside and out, at your home or work.",
   "title": "What does your car need?",
-  "linkTo": "book",
+  "linkTo": "page",
   "buttons": [
     {
       "label": "Interior",
@@ -21,7 +21,7 @@
       "book": {
         "intent": "interior"
       },
-      "page": "services.html#services"
+      "page": "interior-car-detailing-cincinnati.html"
     },
     {
       "label": "Exterior",
@@ -30,7 +30,7 @@
       "book": {
         "intent": "exterior"
       },
-      "page": "services.html#services"
+      "page": "exterior-car-detailing-cincinnati.html"
     },
     {
       "label": "Spills and Stains",
@@ -40,9 +40,9 @@
       ],
       "alt": "A trunk mat with leaves and a dried spill before, and after the clean",
       "book": {
-        "intent": "interior"
+        "addon": "stain"
       },
-      "page": "services.html#addons"
+      "page": "car-stain-odor-treatment-cincinnati.html"
     },
     {
       "label": "Paint Correction + Ceramic Coatings",

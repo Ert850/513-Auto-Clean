@@ -3,7 +3,10 @@
   "status": "draft",
   "slug": "car-stain-odor-treatment-cincinnati",
   "name": "Stain, Spill & Odor Treatment",
-  "explains": { "addon": "stain", "link": "More on stains and odors" },
+  "explains": {
+    "addon": "stain",
+    "link": "More on stains and odors"
+  },
   "serviceType": "Car upholstery stain and odor treatment",
   "title": "Car Stain & Odor Treatment in Cincinnati | 513 Auto Clean",
   "meta": "Coffee, kid spills, pet accidents and smoke smell, treated at your house in Cincinnati. Stain treatment from {addon:stain}. Straight answers on what lifts.",
@@ -11,9 +14,11 @@
   "h1": "Car stain, spill and odor treatment in Cincinnati",
   "sub": "Coffee, kid spills, pet accidents, smoke. We treat your seats and carpet at your house and tell you up front what's likely to lift.",
   "book": {
-    "intent": "interior"
+    "addon": "stain"
   },
-  "hero": {},
+  "hero": {
+    "pair": "camry-trunk"
+  },
   "packages": [],
   "howH2": "How we treat it",
   "steps": [
@@ -23,7 +28,7 @@
     "You see the result before you pay."
   ],
   "honest": "how much of a stain lifts depends on what it is, how long it has set and the fabric. We never promise it all comes out, and we tell you before we start.",
-  "addonsH2": "What it costs",
+  "addonsH2": "What it adds to your detail",
   "addons": [
     "stain",
     "ozone",

@@ -36,6 +36,21 @@ describe("the service buttons", () => {
   });
 });
 
+describe("a service page's Book links", () => {
+  it("all start with that page's service, the header and bottom bar too", () => {
+    const page = '<header><a class="btn" href="book.html">Book Now</a></header><main data-page-book="addon:stain"><a href="book.html" data-book-package="full-interior">Book Full Interior</a></main><a class="mb-quote" href="book.html">Book</a>';
+    const links = [...routeBookLinks(page).html.matchAll(/href="(\/book[^"]*)"/g)].map((m) => m[1]);
+    expect(links).toEqual(["/book?addon=stain", "/book?package=full-interior", "/book?addon=stain"]);
+  });
+  it("every service page says what its bookings start with", () => {
+    for (const f of fs.readdirSync(path.join(root, "config/services"))) {
+      const s = JSON.parse(fs.readFileSync(path.join(root, "config/services", f), "utf8"));
+      const [kind, id] = Object.entries(s.book)[0]!;
+      expect(fs.readFileSync(path.join(root, `${s.slug}.html`), "utf8"), f).toContain(`<main data-page-book="${kind}:${id}">`);
+    }
+  });
+});
+
 describe("showExterior, the home page's exterior switch (Elijah, December 22)", () => {
   /** Runs the real render-site.mjs on a copy of the site, with the switch in each position. */
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "home-ext-"));
@@ -45,9 +60,9 @@ describe("showExterior, the home page's exterior switch (Elijah, December 22)", 
   for (const f of fs.readdirSync(root).filter((x) => x.endsWith(".html"))) fs.copyFileSync(path.join(root, f), path.join(tmp, f));
   fs.mkdirSync(path.join(tmp, "images")); // render-site only checks that a photo exists
   for (const f of fs.readdirSync(path.join(root, "images"))) fs.writeFileSync(path.join(tmp, "images", f), "");
-  const render = (showExterior: boolean) => {
+  const render = (showExterior: boolean, env: Record<string, string> = { CONTEXT: "production" }) => {
     fs.writeFileSync(path.join(tmp, "config/home-services.json"), JSON.stringify({ ...cfg, showExterior }));
-    execFileSync(process.execPath, [path.join(tmp, "web/scripts/render-site.mjs")], { stdio: "pipe" });
+    execFileSync(process.execPath, [path.join(tmp, "web/scripts/render-site.mjs")], { stdio: "pipe", env: { ...process.env, PREVIEW_BUILD: "", ...env } });
     return Object.fromEntries(["index.html", "services.html", "faq.html", "booking.html"].map((f) => [f, fs.readFileSync(path.join(tmp, f), "utf8")]));
   };
   const off = render(false), on = render(true), offAgain = render(false);
@@ -70,6 +85,12 @@ describe("showExterior, the home page's exterior switch (Elijah, December 22)", 
     expect(text).toMatch(/id="baGrid" data-skip="muddy-back-floor rusty-wheel"/);
     expect(text.match(/See all add-ons/g)).toHaveLength(1);
     expect(offAgain).toEqual(off);
+  });
+  it("a card opens its service page on a preview; live, a page still in draft is never linked", () => {
+    const cards = (h: string) => [...h.matchAll(/<a class="pk" href="([^"]*)"/g)].map((m) => m[1]);
+    expect(cards(render(false, { CONTEXT: "deploy-preview" })["index.html"]!)).toEqual(["interior-car-detailing-cincinnati.html", "car-stain-odor-treatment-cincinnati.html"]);
+    const drafts = fs.readdirSync(path.join(root, "config/services")).map((f) => JSON.parse(fs.readFileSync(path.join(root, "config/services", f), "utf8"))).filter((s) => s.status === "draft");
+    for (const d of drafts) expect(cards(off["index.html"]!)).not.toContain(`${d.slug}.html`);
   });
   it("changes only the home page, and not what search engines read there", () => {
     for (const f of ["services.html", "faq.html", "booking.html"]) expect(on[f], f).toBe(off[f]);

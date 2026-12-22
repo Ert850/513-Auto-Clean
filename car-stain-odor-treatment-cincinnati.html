@@ -164,7 +164,7 @@
 </aside>
 <!-- CHROME:HEADER:END -->
 
-<main>
+<main data-page-book="addon:stain">
 <section class="loc-hero" id="service">
   <div class="wrap">
     <nav class="loc-crumbs" aria-label="Breadcrumb"><a href="index.html">Home</a> <span aria-hidden="true">&rsaquo;</span> <a href="services.html">Services</a> <span aria-hidden="true">&rsaquo;</span> <span aria-current="page">Stain, Spill &amp; Odor Treatment</span></nav>
@@ -174,7 +174,7 @@
         <h1>Car stain, spill and odor treatment in Cincinnati</h1>
         <p class="loc-sub">Coffee, kid spills, pet accidents, smoke. We treat your seats and carpet at your house and tell you up front what's likely to lift.</p>
         <div class="loc-cta">
-          <a class="btn btn-primary btn-lg" href="book.html" data-book-intent="interior" data-book-general>Book Now <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+          <a class="btn btn-primary btn-lg" href="book.html" data-book-addon="stain" data-book-general>Book Now <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
         </div>
         <ul class="loc-trust">
           <li class="loc-trust-rating"><span class="hb-stars" aria-hidden="true">★★★★★</span> 5.0 on Google (32 reviews)</li>
@@ -183,7 +183,11 @@
           <li>Pay when it's done</li>
         </ul>
       </div>
-
+      <div class="loc-hero-pic loc-hero-ba">
+        <div class="ba-carousel" id="baCarousel" role="region" aria-roledescription="carousel" aria-label="Before and after photos">
+          <div class="ba-viewport"><div class="ba-track" id="baGrid" aria-live="off" aria-atomic="false"><figure class="ba-slider" role="group" aria-roledescription="slide" aria-label="1 of 1"><div class="ba-stage" style="--pos:50%"><picture><source type="image/webp" sizes="(min-width: 1000px) 520px, 92vw" srcset="images/ba-camry-trunk-after-420.webp 420w, images/ba-camry-trunk-after-760.webp 760w, images/ba-camry-trunk-after-1120.webp 1120w" /><img class="ba-img" src="images/ba-camry-trunk-after-760.jpg" alt="After: the same trunk mat, cleaned" width="1400" height="1050" decoding="async" fetchpriority="high" /></picture><div class="ba-before-layer"><picture><source type="image/webp" sizes="(min-width: 1000px) 520px, 92vw" srcset="images/ba-camry-trunk-before-420.webp 420w, images/ba-camry-trunk-before-760.webp 760w, images/ba-camry-trunk-before-1120.webp 1120w" /><img class="ba-img" src="images/ba-camry-trunk-before-760.jpg" alt="Before: leaves, crumbs and a dried spill on a Toyota Camry trunk mat" width="1400" height="1050" decoding="async" fetchpriority="high" /></picture></div><span class="ba-tag b">Before</span><span class="ba-tag a">After</span><div class="ba-divider"><div class="ba-knob"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/></svg></div></div><input class="ba-range" type="range" min="0" max="100" value="50" aria-label="Compare before and after: Trunk, Full Interior" /></div><figcaption>Trunk, Full Interior</figcaption></figure></div></div>
+        </div>
+      </div>
     </div>
   </div>
 </section>
@@ -201,7 +205,7 @@
       <p class="svp-honest"><b>Straight answer:</b> how much of a stain lifts depends on what it is, how long it has set and the fabric. We never promise it all comes out, and we tell you before we start.</p>
     </div>
     <aside class="loc-what" aria-labelledby="svpAddH">
-      <h2 id="svpAddH">What it costs</h2>
+      <h2 id="svpAddH">What it adds to your detail</h2>
       <ul class="loc-points">
         <li><b>Stain Treatment</b>, $50 to $100: Two levels. Pick the one that matches what you are dealing with.</li>
         <li><b>Ozone Odor Reset</b>, $50: An ozone treatment for smells that linger, run after the source is cleaned.</li>
@@ -220,7 +224,7 @@
     <details class="loc-q"><summary>Can you get rid of smoke or pet smell?</summary><p>We can usually improve it, but we can't promise it's all gone. The smell lives in the fabric, so we clean the source first, then the Ozone Odor Reset tends to help with what lingers.</p></details>
     <details class="loc-q"><summary>Do I need a full detail for a single stain?</summary><p>No. Stain treatment can go on any package, and you pick surface or deep treatment depending on how bad it is.</p></details>
     <p class="svp-where">We come to you anywhere in our <a href="service-area.html">service area</a>.</p>
-    <p class="loc-final"><a class="btn btn-primary btn-lg" href="book.html" data-book-intent="interior" data-book-general>Book Now</a> <a class="btn btn-ghost btn-lg" href="services.html">See all packages and prices</a></p>
+    <p class="loc-final"><a class="btn btn-primary btn-lg" href="book.html" data-book-addon="stain" data-book-general>Book Now</a> <a class="btn btn-ghost btn-lg" href="services.html">See all packages and prices</a></p>
   </div>
 </section>
 </main>
@@ -295,8 +299,8 @@
 <link rel="stylesheet" href="book.css?v=02e74757e6" />
 <!-- Deferred, so they run in this order: the pricing bundle before the
      booking form and before any page script that prices (travel.js). -->
-<script src="js/pricing.bundle.js?v=4d63278a97" defer></script>
-<script src="js/funnel.js?v=8965bea891" defer></script>
+<script src="js/pricing.bundle.js?v=07d689b35a" defer></script>
+<script src="js/funnel.js?v=8f97c032dc" defer></script>
 <script src="script.js?v=f987ca7d28" defer></script>
 <!-- CHROME:SCRIPTS:END -->
 <script src="js/gallery.js?v=da676ee5fc" defer></script>

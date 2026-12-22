@@ -3673,7 +3673,7 @@ var booking_page_default = {
     'video.poster: the still shown before the video plays, such as "images/book-montage-poster.jpg". Empty: the hero photo.',
     "The video plays muted, looping, inline, on its own; only its first frames load until it plays.",
     'bookLinks: "page" sends every Book link on the other pages to /book, where the consent boxes are, and the form opens from there (Imperion, November 14, for the toll-free verification). "inline": Book links open the form in place on every page, as before. Switching back is this one word.',
-    "bookLinkParams: the address words a Book link uses to carry what it started with into /book: package (a package id), interest (a coming-soon package id), intent (interior or exterior, the catalog's own categories) and browse (the full list). Change a word here and every link, the booking form and the build follow; the values themselves always come from the catalog.",
+    "bookLinkParams: the address words a Book link uses to carry what it started with into /book: package (a package id), interest (a coming-soon package id), addon (an extra's id, such as stain: its side and that extra are chosen, the package is still theirs to pick), intent (interior or exterior, the catalog's own categories) and browse (the full list). Change a word here and every link, the booking form and the build follow; the values themselves always come from the catalog.",
     "A mistake in this file fails the build."
   ],
   video: {
@@ -3684,13 +3684,14 @@ var booking_page_default = {
   bookLinkParams: {
     package: "package",
     interest: "interest",
+    addon: "addon",
     intent: "intent",
     browse: "browse"
   }
 };
 
 // lib/booking/bookLinks.ts
-var KINDS2 = ["package", "interest", "intent", "browse"];
+var KINDS2 = ["package", "interest", "addon", "intent", "browse"];
 function load() {
   const p = booking_page_default.bookLinkParams;
   if (!p || typeof p !== "object") throw new Error("config/booking-page.json: bookLinkParams is missing");
@@ -3712,6 +3713,7 @@ var BOOK_INTENTS = [...new Set(SEED_CATALOG.packages.map((p) => p.category))];
 function arrivalValueOk(kind, id) {
   if (kind === "browse") return id === "1";
   if (kind === "intent") return BOOK_INTENTS.includes(id);
+  if (kind === "addon") return Boolean(findAddon(id) && !findAddon(id).unavailable);
   return Boolean(findPackage(id));
 }
 function arrivalQuery(kind, id = "1") {

@@ -19,7 +19,7 @@ import { carouselHero } from "./split-hero.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { root, loadServices, loadLocations, pageFile, overlap, contained, typedNumbers, configWords, mainText, normalWords } from "./locations.mjs";
-import { findPackage, findAddon, componentsOf, SEED_CATALOG, vehicleSize, tierPriceFor } from "../../netlify/functions/_pricing.mjs";
+import { arrivalQuery, findPackage, findAddon, componentsOf, SEED_CATALOG, vehicleSize, tierPriceFor } from "../../netlify/functions/_pricing.mjs";
 import { explainsProblems, tabGuides } from "./page-links.mjs";
 
 const SITE = "https://513autoclean.com";
@@ -60,6 +60,9 @@ for (const p of pages) {
   need(p.meta.length <= 155, p, `meta is ${p.meta.length} characters (max 155)`);
   for (const id of p.packages ?? []) need(findPackage(id), p, `no package "${id}"`);
   for (const id of p.addons ?? []) need(findAddon(id), p, `no add-on "${id}"`);
+  const bk = Object.entries(p.book ?? {});
+  need(bk.length === 1 && ["package", "addon", "intent"].includes(bk[0][0]) && arrivalQuery(bk[0][0], bk[0][1]), p, 'book must be one of "package", "addon" or "intent", with something that can be booked today');
+  if (p.hero?.image) need(/^images\/[A-Za-z0-9._-]+\.webp$/.test(p.hero.image) && fs.existsSync(path.join(root, p.hero.image)) && p.hero.alt, p, "hero.image must be a .webp in images/, with hero.alt");
   need((p.steps ?? []).length >= 3, p, "at least 3 steps");
   need((p.faq ?? []).length >= 3, p, "at least 3 questions");
   for (const slug of p.proofPairs ?? []) need(gallery.some((g) => g.slug === slug), p, `no gallery pair "${slug}"`);
@@ -79,13 +82,16 @@ for (const p of pages) {
   const url = `${SITE}/${p.slug}`;
   // data-book-general: these say Book Now, so they only suggest this page's
   // service; anything the visitor already chose stays (js/funnel.js applyIntent).
-  const ctaAttrs = p.book?.package ? ` data-book-package="${esc(p.book.package)}" data-book-general` : p.book?.intent ? ` data-book-intent="${esc(p.book.intent)}" data-book-general` : "";
+  const [bookKind, bookId] = Object.entries(p.book)[0];
+  const ctaAttrs = ` data-book-${bookKind}="${esc(bookId)}" data-book-general`;
   // The hero carousel holds every before/after of the page: the chosen first
   // pair, then the service's other pairs (they had their own row until the
   // carousel, November 15).
   const first = p.hero?.pair ? gallery.find((g) => g.slug === p.hero.pair) : null;
   const shown = [...(first ? [first] : []), ...proofOf(p).filter((g) => g !== first)];
-  const hero = shown.length ? carouselHero(shown) : "";
+  // No before/after of this work yet: one photo of the finished work instead.
+  const hero = shown.length ? carouselHero(shown)
+    : p.hero?.image ? `      <figure class="loc-hero-pic"><img src="${esc(p.hero.image)}" alt="${esc(p.hero.alt)}" width="960" height="720" fetchpriority="high" decoding="async" /></figure>` : "";
 
   const levels = (p.packages ?? []).length ? `
 <section class="svp-levels">
@@ -142,7 +148,7 @@ ${p.packages.map((id) => {
     ROBOTS: live(p) ? "" : '<meta name="robots" content="noindex" />\n',
     JSONLD: JSON.stringify(jsonld, null, 2),
     NAME: esc(p.name), EYEBROW: esc(p.eyebrow ?? p.name), H1: esc(p.h1), SUB: esc(p.sub),
-    CTA_ATTRS: ctaAttrs,
+    CTA_ATTRS: ctaAttrs, PAGE_BOOK: ` data-page-book="${bookKind}:${esc(bookId)}"`,
     RATING: `${Number(reviews.rating).toFixed(1)} on Google (${reviews.count} reviews)`,
     TRUST: (p.trust ?? ["UC student-owned", "We come to you", "Pay when it's done"]).map((t) => `          <li>${esc(t)}</li>`).join("\n"),
     HERO: hero, LEVELS: levels,

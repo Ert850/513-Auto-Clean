@@ -1586,6 +1586,30 @@ describe("booking remembers everything they tapped this visit (owner, December 2
     });
   }
 
+  it("a stains page starts an interior job with stain treatment chosen, and it survives picking a package", () => {
+    const session = store();
+    tapPage(loadFunnel("", null, { session }), { "data-book-addon": "stain", "data-book-general": "", href: "/book?addon=stain" });
+    const env = bookNow(session, "?addon=stain");
+    expect(picked(env)).toBe("Interior, Stain Treatment");
+    expect(env.lookup("bkTotal").hidden, "an extra's price alone is never shown as the total").toBe(true);
+    startDetails(env);
+    click(env, { dataset: { size: "small" } });
+    click(env, { dataset: { pkg: "full-interior", cat: "interior" } });
+    expect(body(env)).toMatch(/class="bk-tier on"[^>]*data-addon="stain" data-tier="minor"/);
+  });
+  it("...joins the interior package they already chose, and leaves an exterior job alone", () => {
+    const stain = { "data-book-addon": "stain", "data-book-general": "", href: "/book?addon=stain" };
+    let session = store();
+    tapPage(loadFunnel("", null, { session }), { "data-book-package": "full-interior", href: "/book?package=full-interior" });
+    tapPage(loadFunnel("", null, { session }), stain);
+    tapPage(loadFunnel("", null, { session }), stain);
+    expect(picked(bookNow(session, "?addon=stain"))).toBe("Full Interior, Stain Treatment");
+    session = store();
+    tapPage(loadFunnel("", null, { session }), { "data-book-package": "basic-exterior", href: "/book?package=basic-exterior" });
+    tapPage(loadFunnel("", null, { session }), stain);
+    expect(picked(bookNow(session, "?addon=stain"))).toBe("Basic Exterior");
+  });
+
   it("a link from outside the site (no tap here) still sets it, once", () => {
     const session = store();
     const env = bookNow(session, "?package=full-interior");

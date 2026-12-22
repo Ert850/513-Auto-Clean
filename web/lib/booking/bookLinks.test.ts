@@ -12,6 +12,11 @@ describe("Book link parameters", () => {
   });
   it("only accept what the catalog has", () => {
     expect(BOOK_INTENTS).toEqual(expect.arrayContaining(["interior", "exterior"]));
+    expect(arrivalQuery("addon", "stain")).toBe(`?${BOOK_LINK_PARAMS.addon}=stain`);
+    expect(parseArrival(`?${BOOK_LINK_PARAMS.addon}=stain`)).toEqual({ kind: "addon", id: "stain" });
+    // Listed, not bookable today; and no such thing.
+    expect(arrivalQuery("addon", "paint-correction")).toBe("");
+    expect(arrivalQuery("addon", "boats")).toBe("");
     expect(arrivalQuery("intent", "boats")).toBe("");
     expect(arrivalQuery("package", "no-such-package")).toBe("");
     expect(parseArrival(`?${BOOK_LINK_PARAMS.package}=no-such-package`)).toBeNull();

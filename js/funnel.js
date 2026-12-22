@@ -1132,7 +1132,9 @@
     clearPromoRate();
     var quote = q();
     var box = el('bkTotal');
-    if (!quote.lines.length) { box.hidden = true; return; }
+    // An extra chosen before any package (a stains or headlights page): its price
+    // alone would read as the whole job's, so no total until there's a package.
+    if (!quote.lines.length || !state.vehicles.some(function (v) { return v.packageIds.length; })) { box.hidden = true; return; }
     box.hidden = false;
     box.querySelector('.bk-total-amt').textContent = $(quote.totalCents);
     var dur = quote.serviceDurationMin;
@@ -8136,8 +8138,23 @@
    * A package or a "register interest" from a Book link: set it exactly as if
    * it had been picked inside the form. Returns the step to go to, or null.
    */
-  function applyIntent(wanted, id, side, general) {
+  function applyIntent(wanted, id, side, general, extra) {
     var v = veh();
+    // A page about one extra (stains, headlights): that extra chosen at its
+    // first level and its side with it, the package still theirs to pick. It
+    // joins whatever they already chose on that side; a job on the other side
+    // stays as it is, like every general Book Now.
+    var ex = extra ? P.findAddon(extra) : null;
+    if (ex && !ex.unavailable && !(general && (state.advice || (v.intent && v.intent !== ex.scope && v.intent !== 'both')))) {
+      if (v.intent !== ex.scope && v.intent !== 'both') { v.intent = ex.scope; v.packageIds = []; v.addons = []; }
+      if (!v.addons.some(function (a) { return a.addonId === ex.id; })) {
+        v.addons.push({ addonId: ex.id, tierId: ex.tiers[0].id });
+        pruneAddons(v);
+        state.extrasSeen = false;
+      }
+      state.advice = false;
+      return firstOpenStep();
+    }
     // A general "Book Now" on a page about one service only suggests it:
     // what they chose themselves stays (owner, December 22).
     if (general && (v.packageIds.length || v.intent || state.advice)) return firstOpenStep();
@@ -8185,7 +8202,7 @@
   /** What a Book link says it is for, applied to the form. */
   function applyLink(a) {
     return applyIntent(a.getAttribute('data-book-interest'), a.getAttribute('data-book-package'),
-      a.getAttribute('data-book-intent'), a.hasAttribute('data-book-general'));
+      a.getAttribute('data-book-intent'), a.hasAttribute('data-book-general'), a.getAttribute('data-book-addon'));
   }
   /**
    * A choice made with the form closed: a Book link on its way to /book, or
@@ -8202,7 +8219,7 @@
     if (!t || (host && !host.hidden)) return;
     var c = t.closest('[data-copy-code]');
     if (c) return notePick(function () { state.promoCode = P.normalisePromo(c.getAttribute('data-copy-code')); });
-    var a = t.closest('a[data-book-package],a[data-book-interest],a[data-book-intent]');
+    var a = t.closest('a[data-book-package],a[data-book-interest],a[data-book-addon],a[data-book-intent]');
     var to = a && /^\/book(\?.*)?$/.exec(a.getAttribute('href') || '');
     if (to) notePick(function () { applyLink(a); picksFrom = to[1] || ''; });
   }
@@ -8222,7 +8239,7 @@
     var p = savedPicks();
     if (p && p.from === from) return;
     notePick(function () {
-      applyIntent(a.kind === 'interest' ? a.id : null, a.kind === 'package' ? a.id : null, a.kind === 'intent' ? a.id : null);
+      applyIntent(a.kind === 'interest' ? a.id : null, a.kind === 'package' ? a.id : null, a.kind === 'intent' ? a.id : null, false, a.kind === 'addon' ? a.id : null);
       picksFrom = from;
     });
   }
@@ -8493,7 +8510,7 @@
     });
 
     // Any Book Now link opens the funnel in place rather than navigating.
-    document.querySelectorAll('a[href="book.html"], a[href="./book.html"], [data-book-browse], [data-book-interest], [data-book-intent]').forEach(function (a) {
+    document.querySelectorAll('a[href="book.html"], a[href="./book.html"], [data-book-browse], [data-book-interest], [data-book-addon], [data-book-intent]').forEach(function (a) {
       a.addEventListener('click', function (e) {
         // A link the build pointed at /book (config/booking-page.json
         // bookLinks) goes there; the form opens on that page.
