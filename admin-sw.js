@@ -9,11 +9,15 @@ const refs = (html) => [...html.matchAll(/(?:href|src)="([^":]+\.(?:css|js|png|w
 
 /** Saves a page with every file it asks for. All or nothing, so an old file is never paired with a new page. */
 async function save(r) {
-  const box = await caches.open(SAVED), html = await r.clone().text(), files = refs(html);
-  const got = await Promise.all(files.map(async (u) => [u, (await box.match(u)) || (await fetch(u))]));
+  const box = await caches.open(SAVED), html = await r.text(), files = refs(html);
+  const got = await Promise.all(files.map(async (u) => {
+    const x = (await box.match(u)) || (await fetch(u));
+    // Read to the end here: a browser holds six downloads open at most, so one left unread stops the rest.
+    return [u, x.ok ? new Response(await x.blob(), { headers: { 'Content-Type': x.headers.get('Content-Type') || '' } }) : x];
+  }));
   if (got.some(([, x]) => !x.ok)) return;
   await Promise.all(got.map(([u, x]) => box.put(u, x)));
-  await box.put(PAGE, r);
+  await box.put(PAGE, new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8' } }));
   const keep = new Set([...files, location.origin + PAGE]);
   for (const k of await box.keys()) if (!keep.has(k.url)) await box.delete(k);
 }

@@ -34,7 +34,7 @@ Refunds happen in Stripe. A payment marked by hand can be undone; the record of 
 
 ## No signal
 
-Every tap shows at once and is kept on the phone (IndexedDB) until the server has it. Taps go in order, with the time they were made, and each has an id so sending twice records once. The server accepts a tap up to 12 hours late, marks it late on the shift, and never lets it go before the tap it follows. `admin-sw.js` lets the app open with no signal; it only covers `/admin` and never saves an API answer.
+Every tap shows at once and is kept on the phone (IndexedDB) until the server has it. Taps go in order, with the time they were made, and each has an id so sending twice records once. The server accepts a tap up to 7 days late, marks it late on the shift, and never lets it go before the tap it follows. A clock in or out that arrives more than 15 minutes late also goes on the owner's "Needs you" list with both times. A tap the server refuses is never thrown away: it stays under "didn't go through" with the reason, until the person tries it again or removes it. `admin-sw.js` lets the app open with no signal; it only covers `/admin` and never saves an API answer.
 
 Card codes, gift cards and photos already on the server need a connection.
 
