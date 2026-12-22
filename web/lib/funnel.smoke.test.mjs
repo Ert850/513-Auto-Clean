@@ -1672,13 +1672,13 @@ describe("Book same detail (docs/CUSTOMER-SIGNIN.md)", () => {
   const HOME = { line1: "1 Main St", city: "Cincinnati", region: "OH", zip: "45220" };
   const LAST_TIME = { email: ADA.email, vs: [{ z: "medium", i: "interior", p: ["full-interior"], a: [["steam", "std"]] }], gone: false, promo: false, total: "$1", on: "" };
   /** The booking page as it loads just after the button was pressed. */
-  const arrive = ({ remembered = true, live = true, draft, ...more } = {}) => {
+  const arrive = ({ remembered = true, live = true, draft, fetch, ...more } = {}) => {
     const kept = new Map([["ac-again", JSON.stringify({ ...LAST_TIME, ...more })]]);
     const local = new Map();
     if (remembered) local.set("ac-details-v1", JSON.stringify({ at: Date.now(), contact: ADA, address: HOME }));
     if (draft) local.set("ac-booking-draft-v2", JSON.stringify({ v: 1, at: Date.now(), state: draft }));
     const store = (m) => ({ getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: (k) => m.delete(k) });
-    const env = loadFunnel("", null, { session: store(kept), before: (window) => {
+    const env = loadFunnel("", null, { session: store(kept), fetch, before: (window) => {
       Object.assign(window.localStorage, store(local));
       const P = window.ACPricing, isLive = P.isLive;
       P.isLive = (id) => (id === "customerSignIn" ? live : isLive(id));
@@ -1696,7 +1696,7 @@ describe("Book same detail (docs/CUSTOMER-SIGNIN.md)", () => {
     const p = panel(body());
     for (const t of ["Same as last time", "Full Interior", "1 Main St, Cincinnati", "Ada"]) expect(p).toContain(t);
     for (const row of ["0|size", "0|package", "0|addons"]) expect(p).toContain(`data-againrow="${row}"`);
-    expect(p).toContain('data-cksec="where"');
+    expect(p).toContain('data-againrow="0|where"');
     expect(kept.has("ac-again"), "read once and deleted").toBe(false);
     expect([...kept.values()].join(), "nothing personal stays in the tab").not.toMatch(/Ada|ada@|Main St/);
     expect(env.window.location.hash + env.window.location.href, "nothing in the address").toBe("");
@@ -1712,48 +1712,144 @@ describe("Book same detail (docs/CUSTOMER-SIGNIN.md)", () => {
     expect(body(), "today's price is on the same screen").toContain('class="bk-lines"');
   });
 
-  it("changing the vehicle size comes straight back, with the rest kept", () => {
+  const row = (r) => ({ dataset: { againrow: r } });
+  const pick = (x) => ({ dataset: { againset: x } });
+  const picker = (html) => html.split('id="bkAgainEd"')[1]?.split('data-againrow="')[0] ?? "";
+
+  it("Change opens the sizes right there, one tap picks, and the total moves at once", () => {
     const { env, body, open } = arrive();
-    click(env, { dataset: { againrow: "0|size" } });
-    expect(open()).toBe("size");
-    expect(body(), "only the size is asked").not.toContain("bkStartName");
-    click(env, { dataset: { size: "large" } });
+    click(env, row("0|size"));
+    expect(open(), "still the same screen").toBe("when");
+    expect(body()).toContain('data-againrow="0|size" aria-expanded="true" aria-controls="bkAgainEd"');
+    expect(picker(body())).toMatch(/aria-pressed="true"><span><b>Medium<\/b>/);
+    for (const z of env.window.ACPricing.VEHICLE_SIZES) expect(picker(body())).toContain(z.upchargeCents ? `+$${z.upchargeCents / 100}` : "No extra");
+    click(env, pick("size|large"));
     expect(open()).toBe("when");
     const p = panel(body());
     for (const t of ["Large", "Full Interior", "1 Main St", "with your changes"]) expect(p).toContain(t);
+    expect(p, "folded again").not.toContain("bkAgainEd");
     expect(p, "the extra is still on").not.toContain("<b>None</b>");
+    const large = env.lookup("bkSay").textContent;
+    expect(large, "said to a screen reader").toMatch(/^Total \$/);
+    click(env, row("0|size"));
+    click(env, pick("size|small"));
+    expect(env.lookup("bkSay").textContent).not.toBe(large);
   });
 
-  it("changing the package comes back, and says which extra came off", () => {
+  it("the packages show today's catalog price and their full details, and an extra that doesn't fit comes off", () => {
     const { env, body, open } = arrive({ vs: [{ z: "medium", i: "interior", p: ["full-interior"], a: [["showroom-restoration", "std"]] }] });
-    expect(panel(body())).not.toContain("<b>None</b>");
-    click(env, { dataset: { againrow: "0|package" } });
-    click(env, { dataset: { pkg: "basic-interior", cat: "interior" } });
+    const P = env.window.ACPricing;
+    click(env, row("0|package"));
+    const list = picker(body());
+    for (const p of P.packagesFor("interior").filter((x) => !x.comingSoon && !x.requiresPriorDetail)) {
+      expect(list).toContain(`<b>${p.name}</b></span><em>$${p.priceCents / 100}`);
+    }
+    expect(list).toContain("<summary>More details</summary>");
+    expect(list, "the outside only when asked for").not.toContain("pkg|basic-exterior");
+    click(env, pick("pkg|basic-interior"));
     expect(open()).toBe("when");
     expect(panel(body())).toMatch(/Basic Interior[\s\S]*<b>None<\/b>/);
     expect(panel(body())).toContain("so we took it off");
   });
 
-  it("Back from a change keeps what they had, and so does tapping the same package", () => {
+  it("extras: only what the package can take, several at a time, and none that breaks a rule stays", () => {
+    const { env, body } = arrive({ vs: [{ z: "medium", i: "interior", p: ["basic-interior"], a: [] }] });
+    const P = env.window.ACPricing;
+    click(env, row("0|addons"));
+    const offered = [...picker(body()).matchAll(/addon\|([\w-]+)\|([\w-]+)/g)].map((m) => [m[1], m[2]]);
+    expect(offered.length).toBeGreaterThan(1);
+    const ctx = { packageIds: ["basic-interior"], addonTiers: [] };
+    for (const a of P.addonsFor("interior")) {
+      const can = P.isSelectable(a) && !P.addonBlockedReason(a, ctx);
+      expect(offered.some(([id]) => id === a.id), a.id).toBe(can);
+    }
+    expect(picker(body())).not.toContain("showroom-restoration");
+    const [first, second] = [offered[0], offered.find(([id]) => id !== offered[0][0])];
+    click(env, pick(`addon|${first.join("|")}`));
+    click(env, pick(`addon|${second.join("|")}`));
+    expect(body(), "stays open").toContain("bkAgainEd");
+    // However they were tapped, what is left is a set the server accepts.
+    const names = [first, second].map(([id]) => P.findAddon(id).name);
+    expect(picker(body()).match(/aria-pressed="true"/g)).toHaveLength(2);
+    click(env, { id: "bkAgainDone" });
+    expect(body()).not.toContain("bkAgainEd");
+    for (const n of names) expect(panel(body())).toContain(n);
+    // Forced past the list, a blocked one still can't stay.
+    click(env, row("0|addons"));
+    click(env, pick("addon|showroom-restoration|std"));
+    expect(panel(body())).toContain("so we took it off");
+  });
+
+  it("the address changes in place, and a bad one can't be closed over", () => {
     const { env, body, open } = arrive();
-    for (const leave of [{ id: "bkBack" }, { dataset: { pkg: "full-interior", cat: "interior" } }]) {
-      click(env, { dataset: { againrow: "0|package" } });
-      expect(open()).toBe("package");
+    click(env, row("0|where"));
+    expect(open()).toBe("when");
+    expect(picker(body())).toContain('id="bkL1"');
+    type(env, { dataset: { addr: "zip" } }, "45");
+    click(env, { id: "bkAgainDone" });
+    expect(body()).toContain("bkAgainEd");
+    type(env, { dataset: { addr: "zip" } }, "45202");
+    type(env, { dataset: { addr: "line1" } }, "9 Elm St");
+    click(env, { id: "bkAgainDone" });
+    expect(body()).not.toContain("bkAgainEd");
+    expect(panel(body())).toContain("9 Elm St");
+  });
+
+  it("the tab for Address and Back keep to the same screen, and changing nothing changes nothing", () => {
+    const { env, body, open } = arrive();
+    click(env, { dataset: { cksec: "where" } });
+    expect(open()).toBe("when");
+    expect(picker(body())).toContain('id="bkL1"');
+    click(env, { id: "bkBack" });
+    for (const leave of [row("0|package"), pick("pkg|full-interior"), { id: "bkBack" }]) {
+      click(env, row("0|package"));
+      expect(body()).toContain("bkAgainEd");
       click(env, leave);
       expect(open()).toBe("when");
+      expect(body()).not.toContain("bkAgainEd");
       expect(panel(body())).toContain("Same as last time");
     }
   });
 
-  it("adding the outside keeps the inside", () => {
-    const { env, body, open } = arrive();
-    click(env, { dataset: { againrow: "0|package" } });
-    click(env, { dataset: { step: "1" } });
-    click(env, { dataset: { intent: "both" } });
-    expect(open()).toBe("package");
-    click(env, { dataset: { pkg: "basic-exterior", cat: "exterior" } });
-    expect(open()).toBe("when");
+  it("adding the outside keeps the inside, and it can come off again", () => {
+    const { env, body } = arrive();
+    click(env, row("0|package"));
+    click(env, pick("both"));
+    expect(panel(body()), "nothing chosen yet, nothing changed").toContain("Same as last time");
+    click(env, pick("pkg|basic-exterior"));
     expect(panel(body())).toContain("Full Interior + Basic Exterior");
+    click(env, row("0|package"));
+    click(env, pick("drop|exterior"));
+    expect(panel(body())).toContain("<b>Full Interior</b>");
+  });
+
+  it("the time is the day, then part of day picker", async () => {
+    const { env } = arrive();
+    await settle();
+    expect(env.lookup("bkSlots").innerHTML).toContain("data-pday");
+    expect(env.lookup("bkSlots").innerHTML).not.toContain("data-slot");
+  });
+
+  it("what is sent is the picks, never a price, and the server's own total is the one they saw", async () => {
+    let cart = null;
+    const fetch = (url, init) => {
+      if (String(url).includes("send-confirmation")) cart = JSON.parse(init.body).cart;
+      return Promise.resolve({ ok: false, status: 404, json: () => Promise.resolve({}) });
+    };
+    const { env } = arrive({ fetch });
+    click(env, row("0|size"));
+    click(env, pick("size|large"));
+    pickTime(env);
+    change(env, { dataset: { consentbox: "terms" }, checked: true });
+    click(env, { dataset: { media: "no" } });
+    const seen = /class="tot"><td>Total<\/td><td>\$([\d.,]+)</.exec(env.lookup("bkBody").innerHTML)[1];
+    const real = Date.now;
+    Date.now = () => real() + 5000;
+    try { click(env, { id: "bkNext" }); await settle(); await settle(); } finally { Date.now = real; }
+    expect(cart.vehicles).toMatchObject([{ sizeId: "large", packageIds: ["full-interior"], addons: [{ addonId: "steam", tierId: "std" }] }]);
+    expect(JSON.stringify(cart)).not.toMatch(/cents|total/i);
+    const { priceFromWire } = await import("../../netlify/functions/_pricing.mjs");
+    expect(priceFromWire(cart, { nowMs: Date.now() }).totalCents).toBe(Math.round(Number(seen.replace(",", "")) * 100));
   });
 
   it("a new device asks for what is hidden, says why, then the time", () => {

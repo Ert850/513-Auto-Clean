@@ -1700,6 +1700,20 @@ button.bk-tl-s {
 #bookFunnel .bk-again .bk-recs-h { margin: 0 0 .5rem; }
 #bookFunnel .bk-again .bk-donerow { min-height: 44px; margin: 0; padding: .3rem 0; background: none; border: 0; border-top: 1px solid var(--line); border-radius: 0; }
 #bookFunnel .bk-again .bk-donerow[data-againrow] b { display: block; white-space: normal; overflow: visible; }
+/* The picker a Change opens, right under its row (againRow) */
+#bookFunnel .bk-donerow[aria-expanded="true"] em { color: var(--text); }
+#bookFunnel .bk-again-ed { padding: .1rem 0 .8rem; }
+#bookFunnel .bk-again-opt { display: flex; align-items: center; justify-content: space-between; gap: .8rem; width: 100%; min-height: 48px; margin: .4rem 0 0; padding: .45rem .85rem; font: inherit; text-align: left; color: var(--text); background: var(--paper); border: 1.5px solid var(--line); border-radius: var(--r-md); cursor: pointer; }
+@media (hover: hover) { #bookFunnel .bk-again-opt:hover { border-color: var(--red); } }
+#bookFunnel .bk-again-opt.on { border-color: var(--red); background: var(--red-ghost); }
+#bookFunnel .bk-again-opt b { display: block; font-size: .94rem; }
+#bookFunnel .bk-again-opt i { display: block; font-style: normal; font-size: .79rem; color: var(--text-soft); }
+#bookFunnel .bk-again-opt em { flex: none; font-style: normal; font-weight: 700; font-size: .92rem; }
+#bookFunnel .bk-again-h { margin: .7rem 0 0; font-size: .84rem; }
+#bookFunnel .bk-again-more { margin: 0; }
+#bookFunnel .bk-again-more summary { min-height: 32px; padding: .3rem .85rem; font-size: .77rem; }
+#bookFunnel .bk-again-ed > .linklike, #bookFunnel .bk-again-ed [role="group"] > .linklike { min-height: 44px; font-size: .84rem; }
+#bookFunnel .bk-again-done { width: 100%; min-height: 46px; margin-top: .8rem; }
 #bookFunnel .bk-again-price p { margin: 1rem 0; }
 #bookFunnel .bk-again-note { margin: .1rem 0 .55rem; font-size: .86rem; font-weight: 600; color: var(--text); }
 

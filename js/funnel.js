@@ -384,6 +384,22 @@
 
   function pkgPrice(p) { return svc(p.priceCents, p.pricePlus ? '+' : ''); }
 
+  /** What a package includes, what it doesn't, and one line on what to do about it. */
+  function pkgHow(p) {
+    var comps = P.componentsOf(p, P.CATALOG).map(function (c) { return esc(c.name); });
+    var base = p.supersetOf ? P.findPackage(p.supersetOf) : null;
+    var ins = base ? comps.slice(P.componentsOf(base, P.CATALOG).length) : comps;
+    return '<div class="bk-how-box">' +
+      '<span class="bk-how-sub">' + (base ? 'Everything in ' + esc(base.name) + ', plus' : 'Includes') + '</span>' +
+      '<ul class="bk-incl yes">' + ins.map(function (c) { return '<li>' + TICK + '<span>' + c + '</span></li>'; }).join('') + '</ul>' +
+      (p.notIncluded && p.notIncluded.length
+        ? '<span class="bk-how-sub">Not included</span><ul class="bk-incl no">' +
+          p.notIncluded.map(function (c) { return '<li>' + CROSS + '<span>' + esc(c) + '</span></li>'; }).join('') + '</ul>'
+        : '') +
+      (p.tip ? '<span class="bk-how-tip">' + tipHtml(p.tip) + '</span>' : '') +
+      '</div>';
+  }
+
   function pkgDuration(p) {
     return p.durationMaxMin
       ? fmtDur(p.durationMin) + ' to ' + fmtDur(p.durationMaxMin)
@@ -705,7 +721,9 @@
     state.ckOpen = ckNextOpen();
   }
   function ckOpenSection(id) {
-    if (!ckCanOpen(id)) return;
+    if (!ckCanOpen(id) || !closeAgain()) return;
+    // Booking the same detail: these change in place, never as a step.
+    if (state.again && state.ckDone[id] && (id === 'details' || id === 'where')) return openAgain('0|' + id);
     // Leaving a section that was done but has since been changed into
     // something that does not work: say so here, rather than folding it to
     // a line like "Test Person · 555" and finding out at Confirm.
@@ -861,6 +879,7 @@
 
   /** Continue in a section: check it, fold it, and open the next one. */
   function ckAdvance(id) {
+    if (!closeAgain()) return;
     var c = CK[ckIndex(id)];
     if (c.all) {
       var list = c.all();
@@ -895,6 +914,8 @@
             '<p class="bk-ckhint">' + INFO_IC + '<span></span></p>' +
             '<button type="button" class="bk-ckcont bk-off" data-ckcont="' + c.id + '">Continue' + CHEV_R + '</button></div>') +
           '</section>';
+      } else if (state.again && (c.id === 'details' || c.id === 'where')) {
+        html += againRow('0|' + c.id);
       } else if (state.ckDone[c.id]) {
         html += '<button type="button" class="bk-donerow" data-cksec="' + c.id + '">' +
           '<span>' + esc(ckTabOf(c.id)) + '</span><b>' + esc(c.sum()) + '</b><em>Change</em></button>';
@@ -1754,6 +1775,7 @@
   }
 
   function advance() {
+    if (!closeAgain()) return;
     // On the checkout, Continue finishes the open section; Review books.
     if (onCheckout() && ckOpenId() !== 'review') return ckAdvance(ckOpenId());
     var prob = firstProblem();
@@ -1813,6 +1835,7 @@
 
   /** Back, past anything the forward walk skipped on the way here. */
   function goBack() {
+    if (againOpen()) { var from = state.again.edit; return closeAgain() ? againFocus(from) : undefined; }
     if (againReady()) return backToAgain();
     if (!onCheckout() && state.step === 0 && state.active > 0) return backToVehicle();
     var ci = onCheckout() ? ckIndex(ckOpenId()) : -1;
@@ -2192,7 +2215,6 @@
         if (p.requiresPriorDetail) return;
 
         var on = v.packageIds.indexOf(p.id) > -1;
-        var comps = P.componentsOf(p, P.CATALOG).map(function (c) { return esc(c.name); });
         var dur = pkgDuration(p);
 
         // Not bookable yet, but still worth showing: hiding a service hides
@@ -2227,17 +2249,7 @@
         // works", inside the card. The card books; the toggle sits above it.
         // Option A (owner, November 11): what is in, what is not, and one
         // line on what to do about it.
-        var base = p.supersetOf ? P.findPackage(p.supersetOf) : null;
-        var ins = base ? comps.slice(P.componentsOf(base, P.CATALOG).length) : comps;
-        var how = '<div class="bk-how-box">' +
-          '<span class="bk-how-sub">' + (base ? 'Everything in ' + esc(base.name) + ', plus' : 'Includes') + '</span>' +
-          '<ul class="bk-incl yes">' + ins.map(function (c) { return '<li>' + TICK + '<span>' + c + '</span></li>'; }).join('') + '</ul>' +
-          (p.notIncluded && p.notIncluded.length
-            ? '<span class="bk-how-sub">Not included</span><ul class="bk-incl no">' +
-              p.notIncluded.map(function (c) { return '<li>' + CROSS + '<span>' + esc(c) + '</span></li>'; }).join('') + '</ul>'
-            : '') +
-          (p.tip ? '<span class="bk-how-tip">' + tipHtml(p.tip) + '</span>' : '') +
-          '</div>';
+        var how = pkgHow(p);
         html += '<div class="bk-pkgcard' + (on ? ' on' : '') + '">' +
           '<button type="button" class="bk-pkg" data-pkg="' + p.id + '" data-cat="' + cat + '">' +
             '<span class="bk-pkg-l">' +
@@ -6341,7 +6353,7 @@
       '[data-recall],[data-size],[data-intent],[data-pkg],[data-addon],[data-clear],[data-slot],' +
       '[data-pay],[data-delveh],[data-vehback],[data-browsepick],[data-max],[data-sort],[data-pkgfirst],' +
       '[data-kind],[data-paymethod],[data-corr],[data-coating],[data-garage],[data-step],' +
-      '[data-pday],[data-interest],[data-interest-only],[data-wkday],[data-steer],[data-wkfold],[data-ckcont],[data-cksec],[data-access],[data-extrarm],[data-againrow],' +
+      '[data-pday],[data-interest],[data-interest-only],[data-wkday],[data-steer],[data-wkfold],[data-ckcont],[data-cksec],[data-access],[data-extrarm],[data-againrow],[data-againset],#bkAgainDone,' +
       '#bkWkPrev,#bkWkNext,#bkWkNext2,#bkWkToday,#bkWkBack,#bkShowAll,#bkShowRecs,#bkFeeWhy,' +
       '#bkAddVeh,#bkNext,#bkBack,#bkClose,#bkScrim,#bkBrowse,#bkBrowseBack,' +
       '#bkPickChange,#bkShowExtras,' +
@@ -6658,10 +6670,14 @@
     if (t.dataset.ckcont) return ckAdvance(t.dataset.ckcont);
     if (t.dataset.cksec) return ckOpenSection(t.dataset.cksec);
     if (t.dataset.againrow) {
-      var row = t.dataset.againrow.split('|');
-      state.active = Number(row[0]);
-      state.again.note = '';
-      return go(indexOfStep(row[1]));
+      var same = state.again.edit === t.dataset.againrow;
+      if (!closeAgain()) return;
+      return same ? againFocus(t.dataset.againrow) : openAgain(t.dataset.againrow);
+    }
+    if (t.dataset.againset) return againSet(t.dataset.againset);
+    if (t.id === 'bkAgainDone') {
+      var doneRow = state.again.edit;
+      return closeAgain() ? againFocus(doneRow) : undefined;
     }
     if (t.dataset.wkfold) {
       if (t.dataset.wkfold === 'early') state.wkEarly = true;
@@ -6769,6 +6785,7 @@
       forgetFilled();
       // Gone from the checkout too, so it asks again.
       state.ckDone.details = state.ckDone.where = false;
+      if (state.again) state.again.edit = null;
       return render();
     }
   }
@@ -7528,6 +7545,7 @@
         '<div class="bk-total" id="bkTotal" hidden>' +
           '<span class="bk-total-amt"></span><span class="bk-total-sub"></span>' +
         '</div>' +
+        '<p class="sr-only" id="bkSay" role="status"></p>' +
         '<div class="bk-pick" id="bkPick" aria-live="polite" hidden></div>' +
         '<button type="button" class="bk-nextbtn" id="bkNext"><span>Continue</span>' +
           '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12h14M13 6l6 6-6 6"/></svg>' +
@@ -7833,27 +7851,146 @@
   function againSame() { return state.again.picks === JSON.stringify(state.vehicles); }
   /** Last time's detail in a few lines, each with its Change. */
   function againPanel(open) {
-    var line = function (attrs, label, icon, text, cta) {
-      return '<button type="button" class="bk-donerow" ' + attrs + '><span>' + label + '</span>' + icon + '<b>' + esc(text) + '</b><em>' + cta + '</em></button>';
-    };
-    var many = state.vehicles.length > 1, was = state.active, rows = '';
+    var rows = '';
     state.vehicles.forEach(function (v, i) {
-      state.active = i;
-      var extras = v.addons.map(function (a) { return (P.findAddon(a.addonId) || {}).name; }).filter(Boolean);
-      rows += line('data-againrow="' + i + '|size"', 'Vehicle' + (many ? ' ' + (i + 1) : ''), doneIcon('size'), sSize(), 'Change');
-      if (state.advice) { rows += line('data-againrow="' + i + '|intent"', 'Package', doneIcon('package'), sIntent(), 'Change'); return; }
-      rows += line('data-againrow="' + i + '|package"', 'Package', doneIcon('package'), sPackage(), 'Change') +
-        line('data-againrow="' + i + '|addons"', 'Extras', doneIcon('addons'), extras.join(', ') || 'None', extras.length ? 'Change' : 'Add');
+      rows += againRow(i + '|size') + againRow(i + '|package') + (state.advice ? '' : againRow(i + '|addons'));
     });
-    state.active = was;
-    CK.slice(0, 2).forEach(function (c) {
-      if (c.id !== open && state.ckDone[c.id]) rows += line('data-cksec="' + c.id + '"', ckTabOf(c.id), '',
-        // Name and phone: with the email too, a phone cuts it off.
-        c.id === 'details' ? [state.contact.name, prettyPhone(state.contact.phone).replace(/ /g, '\u00a0')].join(' · ') : c.sum(), 'Change');
-    });
+    ['details', 'where'].forEach(function (id) { if (id !== open && state.ckDone[id]) rows += againRow('0|' + id); });
     return '<div class="bk-again"><h3 class="bk-recs-h">' +
       esc(!againSame() ? 'Your detail, with your changes' : state.again.on ? 'Same as ' + state.again.on : 'Same as last time') + '</h3>' +
       (state.again.note ? '<p class="bk-again-note" role="status">' + esc(state.again.note) + '</p>' : '') + rows + '</div>';
+  }
+
+  /*
+   * CHANGE OPENS RIGHT THERE (Elijah, December 22: "right when you click
+   * change, you should be able to click small or large"). A row is
+   * "vehicle|what"; state.again.edit is the open one, one at a time. Nothing
+   * here has its own prices or rules: the catalog's, the same as the steps.
+   */
+  function againOpen() { return Boolean(state.again && state.again.edit && onCheckout()); }
+  function openAgain(row) {
+    state.again.edit = row;
+    state.again.both = false;
+    state.again.note = '';
+    state.active = Number(row.split('|')[0]);
+    renderKeepFocus('[data-againrow="' + row + '"]');
+  }
+  /** Folds the open picker. False when what they typed in it needs fixing. */
+  function closeAgain() {
+    if (!againOpen()) return true;
+    var what = state.again.edit.split('|')[1];
+    var bad = what === 'where' ? lLoc() : what === 'details' ? lDetails() : [];
+    if (what === 'package' && !state.advice) bad = [vPackage()].filter(Boolean);
+    if (bad.length) { showProblems(bad, ckOpenId()); return false; }
+    state.again.edit = null;
+    state.active = 0;
+    return true;
+  }
+  /** Drawn again, with the row they changed still in hand, and the new total said. */
+  function againFocus(row) {
+    renderKeepFocus('[data-againrow="' + row + '"]');
+    againSay();
+  }
+  function againSay() {
+    var say = el('bkSay');
+    if (say && !state.advice) say.textContent = 'Total ' + $(q().totalCents);
+  }
+  /** "size|small", "pkg|full-interior", "drop|exterior", "both", "addon|steam|std". */
+  function againSet(pick) {
+    var v = veh(), row = state.again.edit, x = pick.split('|');
+    var here = '[data-againset="' + pick + '"]';
+    state.again.note = '';
+    if (x[0] === 'both') { state.again.both = true; return renderKeepFocus('.bk-again-ed [data-grp-new] button'); }
+    if (x[0] === 'addon') {
+      var had = v.addons.some(function (a) { return a.addonId === x[1] && a.tierId === x[2]; });
+      v.addons = v.addons.filter(function (a) { return a.addonId !== x[1]; });
+      if (!had) v.addons.push({ addonId: x[1], tierId: x[2] });
+      pruneAgain(v);
+      renderKeepFocus(here, '[data-againrow="' + row + '"]');
+      return againSay();
+    }
+    if (x[0] === 'size') v.size = x[1];
+    else {
+      var cat = x[0] === 'drop' ? x[1] : P.findPackage(x[1]).category;
+      v.packageIds = v.packageIds.filter(function (id) { return P.findPackage(id).category !== cat; });
+      if (x[0] === 'pkg') v.packageIds.push(x[1]);
+      state.advice = false;
+      v.intent = v.packageIds.length > 1 ? 'both' : P.findPackage(v.packageIds[0]).category;
+      if (!needsCorrection(v)) v.correctionTier = null;
+      pruneAgain(v);
+      // A correction level is still to pick: it is asked right under this.
+      if (vPackage()) return renderKeepFocus('[data-corr]');
+    }
+    if (closeAgain()) againFocus(row);
+  }
+  /** One line of last time's detail, and under it the picker its Change opens. */
+  function againRow(row) {
+    var i = Number(row.split('|')[0]), what = row.split('|')[1], was = state.active;
+    state.active = i;
+    var v = veh(), on = state.again.edit === row;
+    var extras = v.addons.map(function (a) { return (P.findAddon(a.addonId) || {}).name; }).filter(Boolean).join(', ');
+    var text = what === 'size' ? sSize() : what === 'package' ? (state.advice ? sIntent() : sPackage()) : what === 'addons' ? extras || 'None'
+      // Name and phone: with the email too, a phone cuts it off.
+      : what === 'details' ? [state.contact.name, prettyPhone(state.contact.phone).replace(/ /g, '\u00a0').replace(/-/g, '-\u2060')].join(' · ') : CK[ckIndex(what)].sum();
+    var label = what === 'size' ? 'Vehicle' + (state.vehicles.length > 1 ? ' ' + (i + 1) : '') : what === 'package' ? 'Package' : what === 'addons' ? 'Extras' : ckTabOf(what);
+    var html = '<button type="button" class="bk-donerow" data-againrow="' + row + '" aria-expanded="' + on + '"' + (on ? ' aria-controls="bkAgainEd"' : '') + '>' +
+      '<span>' + label + '</span>' + (ckIndex(what) < 0 ? doneIcon(what) : '') + '<b>' + esc(text) + '</b><em>' + (on ? 'Close' : what === 'addons' && !extras ? 'Add' : 'Change') + '</em></button>';
+    if (on) {
+      html += '<div class="bk-again-ed" id="bkAgainEd">' +
+        (what === 'size' ? againSizes(v) : what === 'package' ? againPackages(v) : what === 'addons' ? againExtras(v) : CK[ckIndex(what)].render()) +
+        // One tap picks a size or a package. These take more than one, so they say when they are done.
+        (what === 'size' || (what === 'package' && !needsCorrection(v)) ? '' : '<button type="button" class="btn btn-ink bk-again-done" id="bkAgainDone">Done</button>') + '</div>';
+    }
+    state.active = was;
+    return html;
+  }
+  function againOpt(pick, on, name, sub, price) {
+    return '<button type="button" class="bk-again-opt' + (on ? ' on' : '') + '" data-againset="' + pick + '" aria-pressed="' + on + '">' +
+      '<span><b>' + esc(name) + '</b>' + (sub ? '<i>' + esc(sub) + '</i>' : '') + '</span><em>' + price + '</em></button>';
+  }
+  function againMore(html) {
+    return '<details class="bk-how bk-again-more"><summary>More details</summary><div class="bk-how-body">' + html + '</div></details>';
+  }
+  function againSizes(v) {
+    return P.VEHICLE_SIZES.map(function (z) {
+      return againOpt('size|' + z.id, v.size === z.id, z.label, z.examples, z.upchargeCents ? '+' + $(z.upchargeCents) : 'No extra');
+    }).join('');
+  }
+  function againPackages(v) {
+    var has = function (cat) { return v.packageIds.some(function (id) { return P.findPackage(id).category === cat; }); };
+    var all = state.advice || state.again.both, html = '', off = null;
+    ['interior', 'exterior'].forEach(function (cat) {
+      if (!all && !has(cat)) { off = cat; return; }
+      html += '<div role="group" aria-label="' + (cat === 'interior' ? 'Interior' : 'Exterior') + '"' + (has(cat) ? '' : ' data-grp-new') + '>' +
+        '<h4 class="bk-again-h">' + (cat === 'interior' ? 'Interior' : 'Exterior') + '</h4>';
+      P.packagesFor(cat).forEach(function (p) {
+        var on = v.packageIds.indexOf(p.id) > -1;
+        if (p.comingSoon || (p.requiresPriorDetail && !on)) return;
+        html += againOpt('pkg|' + p.id, on, p.name, '', pkgPrice(p)) + againMore(pkgHow(p));
+      });
+      if (v.packageIds.length > 1) html += '<button type="button" class="linklike" data-againset="drop|' + cat + '">Take off the ' + cat + '</button>';
+      html += '</div>';
+    });
+    if (needsCorrection(v)) html += rCorrection(v);
+    if (off) html += '<button type="button" class="linklike" data-againset="both">Add an ' + off + ' package (' + $(RULES.comboDiscountCents) + ' off for both)</button>';
+    return html;
+  }
+  /** Only what this package can take, so nothing here has to say no. */
+  function againExtras(v) {
+    var ctx = { packageIds: v.packageIds, addonTiers: v.addons.map(function (a) { return { addonId: a.addonId, tierId: a.tierId }; }) };
+    var html = '';
+    (v.intent === 'both' ? ['interior', 'exterior'] : [v.intent]).forEach(function (side) {
+      P.addonsFor(side).forEach(function (a) {
+        if (!P.isSelectable(a) || P.addonBlockedReason(a, ctx)) return;
+        var tiers = a.tiers.filter(function (t) { return t.priceCents !== null; });
+        html += tiers.map(function (t) {
+          var on = v.addons.some(function (y) { return y.addonId === a.id && y.tierId === t.id; });
+          return againOpt('addon|' + a.id + '|' + t.id, on, a.name, tiers.length > 1 ? t.label : '', svc(P.tierPriceFor(t, v.packageIds), t.asterisk ? '*' : ''));
+        }).join('') + againMore('<p>' + esc(a.description) + '</p>' + (a.note ? '<p>' + esc(a.note) + '</p>' : '') +
+          tiers.filter(function (t) { return t.asterisk; }).slice(0, 1).map(function (t) { return '<p>*' + esc(t.asterisk) + '</p>'; }).join(''));
+      });
+    });
+    return html || '<p class="bk-note">Nothing more to add to this package.</p>';
   }
   /** Over "Your details": why it asks on a new device, or how to clear a remembered one. */
   function againNote() {
@@ -8532,6 +8669,7 @@
     // phone keyboard.
     host.addEventListener('submit', function (e) {
       e.preventDefault();
+      if (againOpen()) return goBack();
       // Go on a phone keyboard submits the form. It has to mean what Enter
       // means: the next box if there is one, the next page if there is not.
       // Calling advance() straight off meant typing a name and pressing Go
@@ -8632,6 +8770,7 @@
 
       if (t.tagName !== 'INPUT' || t.type === 'checkbox' || t.type === 'radio') return;
       e.preventDefault();
+      if (againOpen()) return goBack();
 
       // Next box if there is one, next page if there is not. Checking
       // step().valid() FIRST was backwards: a half-filled step is exactly
@@ -8669,6 +8808,7 @@
       // Escape backs out of the leaving panel before it backs out of the
       // booking, so the key that means "undo" never destroys anything.
       if (state.leaving) { state.leaving = false; return renderLeave(); }
+      if (againOpen()) return goBack();
       requestClose();
     });
 

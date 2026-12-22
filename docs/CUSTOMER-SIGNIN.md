@@ -17,7 +17,8 @@ They can't change or cancel here. The page tells them to text or call.
 Elijah, December 22: "It should be super simple. No friction at all." It is the ordinary booking form (`js/funnel.js` `startAgain`), not a second one, opened with last time's picks.
 
 - **On a remembered device** it lands on the time, under one summary, "Same as last time", with a Change beside the vehicle, package, extras, contact and address. Five taps in all: the button, a time, the terms, the recording question, Confirm. The last three share one screen.
-- **A change** opens just that question and comes straight back with everything else kept. An extra that doesn't go with the new package comes off, and the summary says so.
+- **A change opens right there** (`againRow`, December 22), never a step back: Change beside the vehicle, package, extras, contact or address unfolds its choices under that line, one at a time. A tap on a size or package picks it and folds; extras and the address have Done. Names, prices and "More details" come from the catalog (`pkgHow`, shared with the package cards), and the total moves at once. Only extras the package can take are listed, and one that stops fitting comes off, with a line saying so. Back, Escape and Continue close an open one first; a wrong address can't be closed over.
+- **The time** is the main form's day, then part of day picker.
 - **On a new device** it asks for the name, phone and address first, and says why. The address has to come before the time: the times offered depend on the drive.
 - **The price** is never carried over as a price. The form works it out from today's catalog, and the server again when they confirm. The review says what it was last time if it is different.
 - **Not carried over:** discount codes, notes, and every yes (terms, recording, texts, offers). A saved draft is left where it is.
