@@ -20,7 +20,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { checkExperimentPages, experimentsForPage } from "./experiments.mjs";
+import { abState, checkExperimentPages, experimentsForPage } from "./experiments.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const TEMPLATE = path.join(root, "js/config.template.js");
@@ -88,7 +88,8 @@ if (/\{\{[A-Z0-9_]+\}\}/.test(out)) {
 // The A/B tests (config/experiments.json), checked here so a mistake fails the
 // build. JSON is valid JavaScript, and the ids and version names are limited
 // to letters, digits and dashes, so nothing in it can end the statement.
-const experiments = experimentsForPage();
+const testState = await abState();
+const experiments = experimentsForPage(undefined, { state: testState, preview: process.env.CONTEXT === "deploy-preview" });
 // And every page's test markup against the file.
 checkExperimentPages(
   experiments,
@@ -125,7 +126,7 @@ const { parseDetailers } = await import("../../netlify/functions/_pricing.mjs");
     process.exit(1);
   }
 }
-const outWithTests = out + "\nwindow.AC_EXPERIMENTS = " + JSON.stringify(experiments) + ";\n";
+const outWithTests = out + "\nwindow.AC_EXPERIMENTS = " + JSON.stringify(experiments) + ";\nwindow.AC_EXPERIMENTS_REV = " + Number(testState?.rev ?? 0) + ";\n";
 
 fs.writeFileSync(OUT, outWithTests);
 

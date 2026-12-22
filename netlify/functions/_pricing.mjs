@@ -4231,6 +4231,167 @@ function bookingsFor(events, email, { nowMs }) {
   return { upcoming, past };
 }
 
+// ../config/experiments.json
+var experiments_default = {
+  _read_me: [
+    "A/B tests. How to run and read one: docs/AB-TESTING.md.",
+    "Each visitor in a test is given one version at random, on their first view, and keeps it on later visits (stored in their browser). Nothing is stored for anyone outside a test.",
+    "id: short, lower case, letters, digits and dashes (it goes into analytics, so never rename a running test).",
+    'status: "off" (everyone sees the first version, nothing recorded), "running" (split and recorded), "ended" (everyone sees the winner, nothing recorded).',
+    'versions: name -> share, e.g. {"no-code": 50, "code": 50}. The FIRST is the control: what people outside the test see.',
+    'sources (optional): only visitors who arrived through these addresses join, e.g. ["golf"] for 513autoclean.com/golf. Leave it out for everyone.',
+    'status "queued" (Elijah, December 22, 2026): the site runs these by itself, one at a time, in this order. Each night it checks the running one; when a version has clearly won it goes to everyone and the next test starts. A test marked "running" by hand comes first: the queue waits for it to end.',
+    "auto: the rules for queued tests. enabled false stops them all. minVisitors: visitors each version needs. minWeeks, maxWeeks: the shortest and longest a test runs. sure: how certain a winner must be (0.95 is 95%). lean: how certain at the last week; under it the first version stays.",
+    "labels (optional): what each version is called on the owner's results screen.",
+    'winner: the version everyone gets once status is "ended".',
+    'On a page, an element shown for one version only: <p data-exp="golf-code:code">...</p>. In code: window.AC_EXP("golf-code") returns the version.',
+    "Which version a booking saw is printed in the booking email and the calendar event, so bookings can be counted even when the visitor declined analytics.",
+    "A mistake in this file fails the build."
+  ],
+  auto: {
+    enabled: true,
+    minVisitors: 150,
+    minWeeks: 2,
+    maxWeeks: 6,
+    sure: 0.95,
+    lean: 0.8
+  },
+  experiments: [
+    {
+      id: "golf-code",
+      name: "Golf page: show the GOLF10 code, or only the student story",
+      status: "off",
+      sources: [
+        "golf"
+      ],
+      versions: {
+        "no-code": 50,
+        code: 50
+      },
+      note: "Owner, November 11, 2026: a discount may not be needed because the story sells. Start the week the golf booklets reach golfers (spring into summer 2027): the checklist is in docs/AB-TESTING.md, 'When to start the golf code test'."
+    },
+    {
+      id: "hero-headline",
+      name: "Home hero headline: Greater Cincinnati, Cincinnati, or across the 513",
+      status: "running",
+      versions: {
+        "greater-cincinnati": 34,
+        cincinnati: 33,
+        "the-513": 33
+      },
+      note: "Emmett, November 16, 2026: a first, low-stakes test to prove the A/B system end to end (split, stickiness, the version in booking emails and calendar events, GA4 and Clarity). Question: does the place in the headline change bookings per home-page visitor? Words: index.html <h1> (data-exp-words). Mockups: docs/mockups/eNov16-hero-513-mockups.png. Started November 26, 2026, when eNov14 went live (about 7:25 PM Eastern). Stop on December 24, 2026 (4 weeks): then set status ended with the winner. Expect a lean, not proof, at our traffic."
+    },
+    {
+      id: "quote-words",
+      name: 'Home: "Get a quote" or "Ask for a price"',
+      status: "queued",
+      labels: { quote: "Get a quote", price: "Ask for a price" },
+      versions: { quote: 50, price: 50 }
+    },
+    {
+      id: "home-reviews",
+      name: "Home: three reviews, or just one",
+      status: "queued",
+      labels: { three: "Three reviews", one: "One review" },
+      versions: { three: 50, one: 50 }
+    },
+    {
+      id: "book-words",
+      name: 'Home: "Book Now" or "See times & prices"',
+      status: "queued",
+      labels: { book: "Book Now", times: "See times & prices" },
+      versions: { book: 50, times: 50 }
+    }
+  ]
+};
+
+// lib/site/abTests.ts
+var AB_TESTS = experiments_default.experiments;
+var AB_AUTO = experiments_default.auto;
+var EMPTY_AB = { rev: 0, current: null, done: {}, paused: false };
+var DAY3 = 864e5;
+var manualOn = (tests) => tests.some((t) => t.status === "running");
+function nextInQueue(tests, state, auto = AB_AUTO) {
+  if (!auto.enabled || state.paused || manualOn(tests)) return null;
+  return tests.find((t) => t.status === "queued" && !state.done[t.id])?.id ?? null;
+}
+function resolveTests(tests, state, preview = false) {
+  let first = preview;
+  return tests.map((t) => {
+    if (t.status !== "queued") return t;
+    const done = state?.done[t.id];
+    if (done) return { ...t, status: "ended", winner: done.winner };
+    const on = state?.current?.id === t.id && !state.paused && !manualOn(tests);
+    if (on || first && !state?.current) {
+      first = false;
+      return { ...t, status: "running" };
+    }
+    return { ...t, status: "off" };
+  });
+}
+function chanceBest(rows) {
+  const N = 4e3;
+  const cells = rows.map(({ hits, of }) => {
+    const h = Math.min(hits, of), logs = new Float64Array(N);
+    let top = -Infinity;
+    for (let i = 0; i < N; i++) {
+      const p = (i + 0.5) / N;
+      const v = h * Math.log(p) + (of - h) * Math.log(1 - p);
+      logs[i] = v;
+      if (v > top) top = v;
+    }
+    let sum = 0;
+    for (let i = 0; i < N; i++) {
+      const v = Math.exp(logs[i] - top);
+      logs[i] = v;
+      sum += v;
+    }
+    for (let i = 0; i < N; i++) logs[i] = logs[i] / sum;
+    return logs;
+  });
+  const below = rows.map(() => 0), best = rows.map(() => 0);
+  for (let i = 0; i < N; i++) {
+    cells.forEach((c2, k) => {
+      let q = c2[i];
+      cells.forEach((d, j) => {
+        if (j !== k) q *= below[j] + d[i] / 2;
+      });
+      best[k] = best[k] + q;
+    });
+    cells.forEach((c2, k) => {
+      below[k] = below[k] + c2[i];
+    });
+  }
+  const all = best.reduce((a, b) => a + b, 0);
+  return best.map((b) => b / all);
+}
+function lopsided(test, counts) {
+  const names = Object.keys(test.versions), n = names.reduce((a, v) => a + (counts[v]?.see ?? 0), 0);
+  const share = names.reduce((a, v) => a + test.versions[v], 0);
+  if (n < 200) return false;
+  return names.some((v) => {
+    const p = test.versions[v] / share;
+    return Math.abs((counts[v]?.see ?? 0) - n * p) > 3.9 * Math.sqrt(n * p * (1 - p));
+  });
+}
+function decide(test, counts, startedAt, now, auto = AB_AUTO) {
+  const names = Object.keys(test.versions), first = names[0];
+  const days = Math.floor((now - startedAt + DAY3 / 24) / DAY3), weeks = Math.floor(days / 7);
+  if (weeks < 1 || days % 7 !== 0) return null;
+  if (lopsided(test, counts)) return { winner: first, why: "uneven" };
+  const rows = names.map((v) => ({ of: counts[v]?.see ?? 0, hits: counts[v]?.click ?? 0, leads: counts[v]?.lead ?? 0 }));
+  const last = weeks >= auto.maxWeeks;
+  if (weeks < auto.minWeeks || !last && rows.some((r) => r.of < auto.minVisitors)) return null;
+  const odds = chanceBest(rows), k = odds.indexOf(Math.max(...odds));
+  const enough = odds[k] >= (last ? auto.lean : auto.sure);
+  if (!enough) return last ? { winner: first, why: "same" } : null;
+  if (k !== 0) {
+    const [mine] = chanceBest([{ hits: rows[k].leads, of: rows[k].of }, { hits: rows[0].leads, of: rows[0].of }]);
+    if (mine < 0.1) return { winner: first, why: "bookings" };
+  }
+  return { winner: names[k], why: odds[k] >= auto.sure ? "clear" : "lean" };
+}
+
 // lib/server-entry.ts
 function priceFromWire(wire, opts = {}) {
   const rejected = [];
@@ -4363,6 +4524,8 @@ function wireNeeds(wire) {
   return needs;
 }
 export {
+  AB_AUTO,
+  AB_TESTS,
   ADDONS,
   ADVICE_DECLINE,
   ADVICE_HOLD_MIN,
@@ -4380,6 +4543,7 @@ export {
   CORRECTION_TIERS,
   DEFAULT_RULES,
   DRAFT_KEEP_DAYS,
+  EMPTY_AB,
   FOLLOWUP,
   GIFT_CARDS,
   JOBS_SYNC_DETAILER,
@@ -4417,6 +4581,7 @@ export {
   copyPatch,
   coverTable,
   coverage,
+  decide,
   dollarsToCents,
   driveTooFar,
   estimateOneWayMinutes,
@@ -4443,6 +4608,7 @@ export {
   mergeBusy,
   mileageFeeCents,
   multiDayEvents,
+  nextInQueue,
   notAJob,
   packagesFor,
   parseArrival,
@@ -4452,6 +4618,7 @@ export {
   phoneTrace,
   planMirror,
   priceFromWire,
+  resolveTests,
   saleEndedNext,
   saleOn,
   salePriceCents,

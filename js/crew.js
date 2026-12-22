@@ -82,6 +82,7 @@ window.Team = (function () {
 
   // ---- talking to the server -------------------------------------------------
   const WORDS = {
+    test_over: 'That test already ended.',
     network: 'No connection. Try again when you have signal.', slow_down: 'Too many taps at once. Wait a few seconds.', calendar_down: 'Couldn’t read the calendar just now. Try again in a minute.',
     finish_job_first: 'Finish the job you have open first.', end_break_first: 'End your break first.', clock_in_first: 'Clock in first.', start_job_first: 'Start this job first.', job_closed: 'That job is already finished.',
     jobs_left: 'There’s still a job open today.', not_paid: 'This job isn’t paid yet.', say_why: 'Add a few words first.', bad_amount: 'Check the amount.', no_job: 'That job isn’t on the calendar any more.', not_yours: 'That job isn’t on your calendar.',
@@ -555,6 +556,7 @@ window.Team = (function () {
     const set = (v, blank) => '<span>' + (v ? esc(v) : blank || 'Not set') + '</span>';
     const state = (x) => (!x.on ? 'Not connected' : x.error ? 'Having trouble. It keeps trying' : x.waiting ? 'Sending ' + x.waiting : 'Connected');
     return head('513 Auto Clean', 'Settings') + '<h2 class="sec" style="margin-top:0">Team</h2>' + (team ? '<div class="list">' + team.people.map((p) => '<button type="button" class="row" data-do="person" data-v="' + esc(p.email) + '"><span class="dot">' + initials(p.name || p.email) + '</span><div><b>' + esc(p.name || p.email) + '</b><span>' + (p.role === 'owner' ? 'Owner' : 'Detailer') + (p.status === 'active' ? '' : ', hasn’t signed in yet') + '</span>' + (p.role === 'detailer' && !p.detailerId ? '<span class="tag warn">Pick their calendar</span>' : '') + '</div>' + chev + '</button>').join('') + '<button type="button" class="row" data-do="add_person">' + icon('add', 22) + '<div><b>Add someone</b></div></button></div>' : '<div class="sk" style="height:120px"></div>') +
+      '<h2 class="sec">Website</h2><div class="list"><button type="button" class="row" data-do="tests"><div><b>Website tests</b><span>What people tap more, and what won</span></div>' + chev + '</button></div>' +
       '<h2 class="sec">Getting paid</h2><div class="list"><button type="button" class="row" data-do="settings"><div><b>Venmo</b>' + set(s.venmo && '@' + s.venmo) + '</div>' + chev + '</button><button type="button" class="row" data-do="settings"><div><b>Zelle, Cash App, PayPal</b>' + set([s.zelle && 'Zelle', s.cashapp && 'Cash App', s.paypal && 'PayPal'].filter(Boolean).join(', ')) + '</div>' + chev + '</button><button type="button" class="row" data-do="settings"><div><b>Google review link</b>' + set(s.reviewUrl && 'Set') + '</div>' + chev + '</button><a class="row" href="gift-admin.html">' + icon('gift', 22) + '<div><b>Gift cards</b><span>Look one up, resend or cancel it</span></div>' + chev + '</a></div>' +
       (k ? '<h2 class="sec">Connections</h2><div class="list"><div class="row"><div><b>Stripe cards</b><span>' + (k.card ? 'Connected' : 'Not connected') + '</span></div></div><div class="row"><div><b>GoHighLevel</b><span>' + state(k.ghl) + '</span></div></div><div class="row"><div><b>Google Drive photos</b><span>' + state(k.photos) + '</span></div></div></div>' : '') + guides() + account();
   }
@@ -748,6 +750,20 @@ window.Team = (function () {
     } },
     fix: { draw: (s) => ({ title: 'Fix ' + esc(first(s.name)) + '’s times', body: field('Clocked in', 'in', s, { type: 'datetime-local' }) + field('Clocked out', 'out', s, { type: 'datetime-local' }) + field('Why', 'reason', s, { max: 300, hint: 'Forgot to clock out' }) + '<p class="hint">The old times are kept with the shift.</p>', act: btn('Save times', 'fix_save', { cls: 'go', wait: s.wait, off: s.wait || !s.in || !s.out || !String(s.reason || '').trim() }) }) },
     settings: { tall: true, draw: (s) => ({ title: 'Getting paid', body: field('Venmo username', 'venmo', s, { raw: 1, hint: '@your-name', note: 'Your team shows a code that opens Venmo with your name and the amount filled in.' }) + field('Zelle phone or email', 'zelle', s, { raw: 1 }) + field('Cash App $cashtag', 'cashapp', s, { raw: 1 }) + field('PayPal.me name', 'paypal', s, { raw: 1 }) + field('Google review link', 'reviewUrl', s, { raw: 1, mode: 'url', hint: 'https://g.page/r/...', note: 'In your Google Business Profile, tap Ask for reviews and copy the link.' }), act: btn('Save', 'settings_save', { cls: 'go', wait: s.wait, off: s.wait }) }) },
+    tests: { tall: true, draw(s) {
+      const T = s.data, WHY = { clear: 'Clear winner', lean: 'Best of the two, not certain', same: 'No real difference, so the first one stayed', bookings: 'More taps but fewer bookings, so the first one stayed', uneven: 'The split looked wrong, so the first one stayed', owner: 'You picked it' };
+      if (!T) return { title: 'Website tests', body: s.bad ? empty('warn', 'Couldn’t load', words(s.bad)) : '<div class="sk" style="height:180px"></div>' };
+      const label = (t, v) => esc(t.labels[v] || cap(v.replace(/-/g, ' ')));
+      const rate = (n, of) => (of ? (100 * n / of).toFixed(1).replace(/\.0$/, '') + '%' : '0%');
+      const rows = (t) => '<div class="list">' + t.versions.map((v) => { const c = t.counts[v]; return '<div class="row"><div><b>' + label(t, v) + (t.winner === v ? ' <span class="tag ok">Winner</span>' : '') + '</b><span class="num">' + plural(c.see, 'visitor') + ', ' + c.click + ' tapped, ' + c.lead + ' booked or asked</span></div><span class="end num">' + rate(c.click, c.see) + '</span></div>'; }).join('') + '</div>';
+      const on = T.tests.filter((t) => t.status === 'on'), next = T.tests.filter((t) => t.status === 'next'), done = T.tests.filter((t) => t.status === 'done').reverse();
+      let b = '<p class="say" style="margin-top:4px">The site shows visitors one of two versions, counts the taps, keeps the better one and starts the next test by itself.</p>';
+      if (!T.ready) b += '<div class="note bad">' + icon('warn') + '<span>Tests can’t start yet. The build hook in Netlify (GIFT_REBUILD_HOOK) isn’t set.</span></div>';
+      b += on.map((t) => '<h2 class="sec">' + (T.paused ? 'Paused' : 'Running now') + '</h2><p class="hint">' + esc(t.name) + (t.startedAt ? '. Started ' + shortDate(t.startedAt) : '') + '.</p>' + rows(t) + (t.byHand || !t.startedAt ? '' : '<div class="chips">' + t.versions.map((v) => '<button type="button" data-do="test_pick" data-v="' + t.id + '|' + v + '">Keep ' + label(t, v) + '</button>').join('') + '</div>') + (t.byHand ? '<p class="hint">Started by hand, so the ones below wait until it’s ended.</p>' : '<p class="hint">Runs ' + T.rules.minWeeks + ' to ' + T.rules.maxWeeks + ' weeks. Early numbers jump around, so it’s best left alone.</p>')).join('');
+      if (next.length) b += '<h2 class="sec">Up next</h2><div class="list">' + next.map((t) => '<div class="row"><div><b>' + esc(t.name) + '</b></div></div>').join('') + '</div>';
+      if (done.length) b += '<h2 class="sec">Finished</h2>' + done.map((t) => '<p class="hint">' + esc(t.name) + '. ' + (WHY[t.why] || 'Ended by hand') + '.</p>' + (t.counts ? rows(t) : '<div class="list"><div class="row"><div><b>' + label(t, t.winner) + ' <span class="tag ok">Winner</span></b></div></div></div>')).join('');
+      return { title: 'Website tests', body: b, act: btn(T.paused ? 'Start tests again' : 'Pause all tests', 'tests_pause', { wait: s.wait, off: s.wait, cls: T.paused ? 'go' : '' }) };
+    } },
     person: { draw(s) {
       const p = team && team.people.find((x) => x.email === s.email); if (!p) return null;
       const self = p.email === me.email;
@@ -925,6 +941,12 @@ window.Team = (function () {
     async csv(v) { const r = await call({ action: 'export', what: v, day: weekData.start }); if (r.error) return toast(words(r), true); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + r.csv], { type: 'text/csv' })); a.download = r.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); },
     settings() { openSheet('settings', Object.assign({}, O && O.settings)); },
     async settings_save() { const s = topSheet(); s.wait = true; drawSheet(s); const r = await call({ action: 'settings_save', venmo: s.venmo, cashapp: s.cashapp, paypal: s.paypal, zelle: s.zelle, reviewUrl: s.reviewUrl }); s.wait = false; if (r.error) { toast(words(r), true); return drawSheet(s); } over.settings = r.settings; close(1, () => { toast('Saved'); refresh(); }); },
+    async tests() { const s = openSheet('tests'); const r = await host.api({ action: 'tests' }); if (r.error) s.bad = r; else s.data = r; if (topSheet() === s) drawSheet(s); },
+    async tests_pause() { const s = topSheet(); s.wait = true; drawSheet(s); const r = await host.api({ action: 'tests_pause', paused: !s.data.paused }); s.wait = false; if (r.error) toast(words(r), true); else { s.data = r; toast(r.paused ? 'Tests paused' : 'Tests are on'); } drawSheet(s); },
+    test_pick(v) {
+      const base = topSheet(), [id, winner] = v.split('|'), t = base.data.tests.find((x) => x.id === id), n = esc(t.labels[winner] || winner);
+      openSheet('sure', { title: 'Keep ' + n + '?', text: 'This test ends, everyone sees this version, and the next test starts. The site updates in a few minutes.', button: 'Keep ' + n, yes: async (s) => { const r = await host.api({ action: 'tests_end', id, winner }); if (r.error) { s.wait = false; drawSheet(s); return toast(words(r), true); } base.data = r; close(1, () => { drawSheet(base); toast('Saved'); }); } });
+    },
     person(v) { openSheet('person', { email: v }); },
     add_person() { openSheet('add', { role: 'detailer' }); },
     role(v) { const s = topSheet(); s.role = v; drawSheet(s); },

@@ -293,3 +293,4 @@ export { cincinnatiDay, CHECKOUT_METHODS, coverTable, coverage, dollarsToCents, 
 export { VEHICLE_SIZES } from "./catalog/seed.js";
 export { AD_TERMS_COVER, OFFERS } from "./catalog/offers.js";
 export { SIGNIN, bookingsFor, cleanEmail } from "./booking/myBookings.js";
+export { AB_AUTO, AB_TESTS, EMPTY_AB, decide, nextInQueue, resolveTests } from "./site/abTests.js";

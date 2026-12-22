@@ -79,6 +79,10 @@
 [functions."gift-rebuild"]
   schedule = "15 5 * * *"
 
+# The website tests: has the running one got a winner? (docs/AB-TESTING.md)
+[functions."ab-nightly"]
+  schedule = "40 8 * * *"
+
 # ---------------------------------------------------------------------------
 # Lighthouse, on every build
 # ---------------------------------------------------------------------------
@@ -170,6 +174,11 @@
   status = 200
 
 # Friendlier URLs for the API.
+[[redirects]]
+  from = "/api/ab"
+  to = "/.netlify/functions/ab"
+  status = 200
+
 [[redirects]]
   from = "/api/reviews"
   to = "/.netlify/functions/reviews"

@@ -107,6 +107,7 @@
     given[id] = v;
     pending.push([id, v]);
     flushTests();
+    countSee(id);
     return v;
   };
 
@@ -205,8 +206,45 @@
     showTestElements();
   });
 
-  /** Record an event. Does nothing unless analytics is loaded. */
+  /*
+   * The site's own count of each running test, so it can pick a winner by
+   * itself: how many people saw a version, tapped to book, call or ask, and
+   * booked or sent a question. Once each per visitor. What is sent is the
+   * test, the version and one of those three words, to our own site: no name,
+   * no id. Off for browsers driven by a program.
+   */
+  var COUNT_KEY = 'ac-ab', toSend = [], sendTimer = null;
+  function counted() { try { return JSON.parse(localStorage.getItem(COUNT_KEY) || '{}') || {}; } catch (e) { return {}; } }
+  function sendCounts() {
+    clearTimeout(sendTimer);
+    sendTimer = null;
+    if (!toSend.length) return;
+    var body = JSON.stringify({ e: toSend.splice(0, 12) });
+    try {
+      if (!navigator.sendBeacon || !navigator.sendBeacon('/api/ab', body)) fetch('/api/ab', { method: 'POST', body: body, keepalive: true }).catch(function () {});
+    } catch (e) { /* counting must never break the page */ }
+  }
+  function count(id, kind) {
+    if (typeof navigator === 'undefined' || navigator.webdriver) return;
+    var v = visitorTests()[id], all = counted(), had = all[id] || '';
+    if (!v || had.indexOf(kind.charAt(0)) > -1 || (kind !== 'see' && had.indexOf('s') < 0)) return;
+    all[id] = had + kind.charAt(0);
+    try { localStorage.setItem(COUNT_KEY, JSON.stringify(all)); } catch (e) { return; }
+    toSend.push([id, v, kind]);
+    if (kind === 'see') { if (!sendTimer) sendTimer = setTimeout(sendCounts, 1500); } else sendCounts();
+  }
+  function countAll(kind) { Object.keys(visitorTests()).forEach(function (id) { count(id, kind); }); }
+  function countSee(id) { count(id, 'see'); }
+  var STEPS_TAKEN = { booking_open: 'click', question_sent: 'lead', booking_complete: 'lead', booking_request: 'lead' };
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[href]');
+    if (a && /^(tel|sms|mailto):|^#(quote|get-quote)$|(^|\/)book(\.html)?([?#]|$)/.test(a.getAttribute('href'))) countAll('click');
+  }, true);
+  if (window.addEventListener) window.addEventListener('pagehide', sendCounts);
+
+  /** Record an event. Goes to Google and Clarity only if analytics is loaded. */
   window.AC_TRACK = function (name, params) {
+    if (STEPS_TAKEN[name]) countAll(STEPS_TAKEN[name]);
     if (!loaded) return;
     try {
       var p = params || {};

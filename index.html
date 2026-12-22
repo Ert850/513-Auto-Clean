@@ -54,9 +54,9 @@
      analytics.js loads nothing until the visitor accepts the banner. It is
      not deferred, so an A/B test's words are in place before the first paint
      (docs/AB-TESTING.md); its own work waits until the page is parsed. -->
-<script src="js/config.js?v=0b4537e4e4"></script>
+<script src="js/config.js?v=060e016ff2"></script>
 <script src="js/vendors.js?v=22f2d19191"></script>
-<script src="js/analytics.js?v=83e41fc031"></script>
+<script src="js/analytics.js?v=3d3b1617f7"></script>
 <!-- CHROME:HEAD:END -->
 <!-- book.css styles the booking modal, which is not open when the page first
      paints, so it is linked at the end of the body rather than blocking the
@@ -670,8 +670,8 @@
   <div class="wrap">
     <h2 id="svcPickH">What does your car need?</h2>
     <div class="svc-pick-grid pk-two">
-      <a class="pk" href="interior-car-detailing-cincinnati.html" aria-label="Interior: A clean leather back seat after an interior detail"><img src="images/ba-audi-seat-after-760.webp" alt="" loading="lazy" decoding="async" /><span class="pk-l">Interior <i aria-hidden="true">&rarr;</i></span></a>
-      <a class="pk" href="car-stain-odor-treatment-cincinnati.html" aria-label="Spills and Stains: A trunk mat with leaves and a dried spill before, and after the clean"><span class="pk-split"><img src="images/ba-camry-trunk-before-760.webp" alt="" loading="lazy" decoding="async" /><img src="images/ba-camry-trunk-after-760.webp" alt="" loading="lazy" decoding="async" /></span><span class="pk-l">Spills and Stains <i aria-hidden="true">&rarr;</i></span></a>
+      <a class="pk" href="book.html" data-book-intent="interior" aria-label="Interior: A clean leather back seat after an interior detail"><img src="images/ba-audi-seat-after-760.webp" alt="" loading="lazy" decoding="async" /><span class="pk-l">Interior <i aria-hidden="true">&rarr;</i></span></a>
+      <a class="pk" href="book.html" data-book-addon="stain" aria-label="Spills and Stains: A trunk mat with leaves and a dried spill before, and after the clean"><span class="pk-split"><img src="images/ba-camry-trunk-before-760.webp" alt="" loading="lazy" decoding="async" /><img src="images/ba-camry-trunk-after-760.webp" alt="" loading="lazy" decoding="async" /></span><span class="pk-l">Spills and Stains <i aria-hidden="true">&rarr;</i></span></a>
     </div>
   </div>
 </section>

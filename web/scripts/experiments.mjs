@@ -9,8 +9,19 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { resolveTests } from "../../netlify/functions/_pricing.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+
+function checkAuto(a, bad) {
+  const whole = (k, lo, hi) => { if (!Number.isInteger(a[k]) || a[k] < lo || a[k] > hi) bad("auto", `${k} must be a whole number from ${lo} to ${hi}`); };
+  if (typeof a.enabled !== "boolean") bad("auto", "enabled must be true or false");
+  whole("minVisitors", 50, 100000);
+  whole("minWeeks", 1, 26);
+  whole("maxWeeks", a.minWeeks, 52);
+  for (const k of ["sure", "lean"]) if (!(a[k] > 0.5 && a[k] < 1)) bad("auto", `${k} must be between 0.5 and 1, like 0.95`);
+  if (a.lean > a.sure) bad("auto", "lean can't be more than sure");
+}
 
 /** Throws with a message naming the test and the field. */
 export function checkExperiments(input) {
@@ -18,10 +29,11 @@ export function checkExperiments(input) {
     throw new Error(`config/experiments.json: ${where}: ${what}`);
   };
   if (!input || typeof input !== "object" || Array.isArray(input)) bad("the file", "is not a JSON object");
-  for (const k of Object.keys(input)) if (!["_read_me", "experiments"].includes(k)) bad("the file", `unknown key "${k}" (use experiments)`);
+  for (const k of Object.keys(input)) if (!["_read_me", "auto", "experiments"].includes(k)) bad("the file", `unknown key "${k}" (use auto, experiments)`);
+  if (input.auto !== undefined) checkAuto(input.auto, bad);
   const list = input.experiments;
   if (!Array.isArray(list)) bad("experiments", "must be a list (it can be empty: [])");
-  const known = ["id", "name", "status", "sources", "versions", "winner", "note"];
+  const known = ["id", "name", "status", "sources", "versions", "labels", "winner", "note"];
   const ids = new Set();
   return list.map((x, i) => {
     if (!x || typeof x !== "object" || Array.isArray(x)) bad(`test ${i + 1}`, "must be an object");
@@ -33,7 +45,8 @@ export function checkExperiments(input) {
     if (ids.has(id)) bad(where, "this id is used twice");
     ids.add(id);
     for (const k of Object.keys(x)) if (!known.includes(k)) bad(where, `unknown field "${k}" (use ${known.join(", ")})`);
-    if (!["off", "running", "ended"].includes(x.status)) bad(where, 'status must be "off", "running" or "ended"');
+    if (!["off", "queued", "running", "ended"].includes(x.status)) bad(where, 'status must be "off", "queued", "running" or "ended"');
+    if (x.status === "queued" && !input.auto) bad(where, "a queued test needs the auto rules at the top of the file");
     const v = x.versions;
     if (!v || typeof v !== "object" || Array.isArray(v)) bad(where, 'versions must look like {"a": 50, "b": 50}');
     const versions = Object.entries(v);
@@ -43,6 +56,9 @@ export function checkExperiments(input) {
       // data-exp-words names the test, so a version called "words" would read the test id as its HTML.
       if (name === "words") bad(where, 'a version can\'t be called "words"');
       if (!Number.isInteger(share) || share < 1) bad(where, `version "${name}": its share must be a whole number, 1 or more`);
+    }
+    for (const [name, label] of Object.entries(x.labels ?? {})) {
+      if (!(name in v) || typeof label !== "string" || !label.trim()) bad(where, `labels: "${name}" must be one of its versions, with words`);
     }
     if (x.sources !== undefined) {
       if (!Array.isArray(x.sources) || !x.sources.length || x.sources.some((s) => typeof s !== "string" || !s.trim())) {
@@ -62,8 +78,27 @@ export function checkExperiments(input) {
 }
 
 /** What the page gets: every test, without names or notes. */
-export function experimentsForPage(file = path.join(root, "config/experiments.json")) {
-  return checkExperiments(JSON.parse(fs.readFileSync(file, "utf8")));
+export function experimentsForPage(file = path.join(root, "config/experiments.json"), { state = null, preview = false } = {}) {
+  const list = checkExperiments(JSON.parse(fs.readFileSync(file, "utf8")));
+  return resolveTests(list, state, preview);
+}
+
+/**
+ * Where the self-running tests are, from the live site (netlify/functions/ab.mjs).
+ * Only the live build asks. No answer: queued tests show their first version and
+ * record nothing until the nightly check rebuilds.
+ */
+export async function abState(env = process.env) {
+  if (env.CONTEXT !== "production" || !env.URL) return null;
+  for (let i = 0; i < 3; i++) {
+    try {
+      const r = await fetch(`${env.URL}/api/ab`, { signal: AbortSignal.timeout(8000) });
+      if (r.status === 404) return null; // the first build with this feature
+      if (r.ok) return await r.json();
+    } catch { /* try again */ }
+  }
+  console.warn("  A/B tests: the site didn't say which test is on. Queued tests wait for tonight's check.");
+  return null;
 }
 
 /**

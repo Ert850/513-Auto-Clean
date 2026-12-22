@@ -1,3 +1,5 @@
+import { AB_STORE, abView, changeState, countAll, endTest, loadState, rebuild } from "./_ab.mjs";
+import { AB_TESTS } from "./_pricing.mjs";
 import { changeBlob, openStore } from "./_store.mjs";
 import {
   PRE_AUTH_COOKIE, PRE_AUTH_MINUTES, ROLES, SESSION_COOKIE, SESSION_DAYS,
@@ -127,6 +129,20 @@ export async function handle(event) {
     return (await sendMail(env.RESEND_API_KEY, env.RESEND_FROM || "513 Auto Clean <onboarding@resend.dev>", email, msg)) === "ok";
   };
   const list = () => Object.entries(people).map(([e, x]) => publicPerson(e, x, owner)).sort((a, b) => a.name.localeCompare(b.name));
+
+  // The website tests (docs/AB-TESTING.md): see them, end one by hand, pause them all.
+  if (["tests", "tests_end", "tests_pause"].includes(action)) {
+    const ab = openStore(AB_STORE, { live: event.live });
+    if (action === "tests_end") {
+      const s = await loadState(ab), t = AB_TESTS.find((x) => x.id === p.id);
+      if (!t || s.current?.id !== t.id || !(p.winner in t.versions)) return json(409, { error: "test_over" });
+      await endTest(ab, t.id, { winner: p.winner, why: "owner" }, await countAll(ab, t), Date.now());
+    }
+    if (action === "tests_pause") await changeState(ab, (s) => ({ ...s, paused: p.paused === true, rev: s.rev + 1 }));
+    // Only the live site is ever rebuilt from here, never by a preview.
+    if (action !== "tests" && event.live) await rebuild("website test").catch(() => false);
+    return json(200, await abView(ab, { preview: !event.live }));
+  }
 
   if (action === "list") return json(200, { people: list(), calendars: detailerIds(env) });
 
