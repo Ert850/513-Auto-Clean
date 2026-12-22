@@ -96,3 +96,11 @@ Everything is phones only unless it says otherwise. No heading, price, term, fee
 ## The home page's first screen, back as it was (December 22, latest)
 
 Elijah on the first-screen card: "Keep it as it was". Both lines under the headline, the three buttons and their spacing are what they were at be8d432, on phones and laptops, with the exterior switch on or off. This replaces what sections 2 and 3 and the round-two table say about that screen. Two things stay: the social icons are off the phone top bar (part of the footer change), and the team line is not repeated by the photos.
+
+## Elijah's answers on round two (December 22)
+
+- **Approved as shown:** the text above the home packages, the home booking section, the footer and top bar (so the social icons stay off the phone top bar), Services, and the service area page.
+- **Put back as it was:** the home page's first screen (above).
+- **Not answered yet:** gift cards, Meet the Team, Contact.
+
+Emmett's approval is still needed before any of it goes live.
