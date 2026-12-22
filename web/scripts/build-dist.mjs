@@ -24,6 +24,7 @@ import { llmsTxt } from "./llms-txt.mjs";
 import { SEED_CATALOG, businessPhone, hoursText } from "../../netlify/functions/_pricing.mjs";
 import { routeDist } from "./book-links.mjs";
 import { distPages, isPreviewBuild, unreviewedPairs } from "./locations.mjs";
+import { signinPages } from "./signin.mjs";
 import { GIFT_TOOL_PAGES, giftPages, loadGiftCards } from "./gift-cards.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -59,6 +60,8 @@ const FILES = [
   // the card's own page and Elijah's lookup page, which stay either way.
   ...giftPages(),
   ...GIFT_TOOL_PAGES,
+  // Customer sign-in, while config/signin.json has it on.
+  ...signinPages(),
 ];
 const DIRS = ["js", "data"];
 

@@ -17,6 +17,7 @@
  */
 import { DEFAULT_RULES } from "../pricing/rules.js";
 import { GIFT_CARDS } from "../catalog/giftCards.js";
+import signin from "../../../config/signin.json" with { type: "json" };
 
 /** How long a booking the visitor chose to keep stays in their browser. The form and the privacy policy both read this. */
 export const DRAFT_KEEP_DAYS = 14;
@@ -224,6 +225,14 @@ export const CAPABILITIES: Capability[] = [
     // true once a card has been sold.
     live: GIFT_CARDS.checkout.enabled,
     blockedBy: "config/gift-cards.json checkout.enabled false",
+  },
+  {
+    id: "customerSignIn",
+    what: "Signing in by an emailed link to see your bookings, and remembering details on a device",
+    // Follows config/signin.json, so the page, the tick box and the privacy
+    // policy switch together (docs/CUSTOMER-SIGNIN.md).
+    live: signin.enabled,
+    blockedBy: "config/signin.json enabled false, and SIGNIN_SECRET in Netlify",
   },
 ];
 

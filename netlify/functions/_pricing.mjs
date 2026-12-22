@@ -2809,6 +2809,25 @@ function giftOffer(value, nowMs, cfg = GIFT_CARDS) {
   return { ok: true, valueCents, payCents: Math.round(valueCents * (100 - percentOff) / 100), percentOff };
 }
 
+// ../config/signin.json
+var signin_default = {
+  _read_me: [
+    "Customer sign-in and 'Remember my details on this device' (docs/CUSTOMER-SIGNIN.md).",
+    "enabled: false means no page, no links, no tick box, and the functions answer 404. true also needs SIGNIN_SECRET in Netlify (32 or more characters) and a new privacy policy date (docs/CUSTOMER-SIGNIN.md, Turning it on).",
+    "linkMinutes: how long an emailed link works. sessionDays: how long someone stays signed in. pastMonths: how far back past bookings show. rememberDays: how long a device keeps someone's details after their last booking.",
+    "perEmailPerDay, perIpPerDay, perDay: sign-in links asked for per address, per connection, and on the whole site.",
+    "A mistake in this file fails the build."
+  ],
+  enabled: false,
+  linkMinutes: 15,
+  sessionDays: 30,
+  pastMonths: 24,
+  rememberDays: 180,
+  perEmailPerDay: 5,
+  perIpPerDay: 15,
+  perDay: 200
+};
+
 // lib/site/capabilities.ts
 var DRAFT_KEEP_DAYS = 14;
 var CAPABILITIES = [
@@ -3005,6 +3024,14 @@ var CAPABILITIES = [
     // true once a card has been sold.
     live: GIFT_CARDS.checkout.enabled,
     blockedBy: "config/gift-cards.json checkout.enabled false"
+  },
+  {
+    id: "customerSignIn",
+    what: "Signing in by an emailed link to see your bookings, and remembering details on a device",
+    // Follows config/signin.json, so the page, the tick box and the privacy
+    // policy switch together (docs/CUSTOMER-SIGNIN.md).
+    live: signin_default.enabled,
+    blockedBy: "config/signin.json enabled false, and SIGNIN_SECRET in Netlify"
   }
 ];
 var PROCESSORS = [
@@ -3807,10 +3834,10 @@ function greetingName(typed) {
   return new RegExp("^\\p{L}[\\p{L}\\p{M}'\\u2019-]{0,19}$", "u").test(first) ? first : "";
 }
 function finishLink(resume, { email, name, site, nowMs = Date.now() }) {
-  const plain = { url: `${site}/book`, packageName: "" };
+  const plain2 = { url: `${site}/book`, packageName: "" };
   const frag = /#q=([A-Za-z0-9_-]+)$/.exec(String(resume ?? "").slice(0, 8e3));
   const got = frag ? decodeQuote(frag[1], nowMs) : null;
-  if (!got?.ok || !got.payload) return plain;
+  if (!got?.ok || !got.payload) return plain2;
   const p = got.payload;
   const vs = [];
   for (const v of p.vs.slice(0, 6)) {
@@ -3829,7 +3856,7 @@ function finishLink(resume, { email, name, site, nowMs = Date.now() }) {
     });
   }
   const first = vs[0]?.p?.[0];
-  if (!first) return plain;
+  if (!first) return plain2;
   const promo = typeof p.pc === "string" ? findPromo(p.pc).promo : null;
   return {
     url: quoteUrl({
@@ -3933,6 +3960,97 @@ var BY_ZIP = Object.fromEntries(
 );
 function zipGeo(zip) {
   return BY_ZIP[(zip || "").trim().slice(0, 5)] ?? null;
+}
+
+// lib/booking/myBookings.ts
+var NUMBERS = ["linkMinutes", "sessionDays", "pastMonths", "rememberDays", "perEmailPerDay", "perIpPerDay", "perDay"];
+function readSignin(from) {
+  if (typeof from.enabled !== "boolean") throw new Error("config/signin.json: enabled: must be true or false");
+  const out = { enabled: from.enabled };
+  for (const f of NUMBERS) {
+    const v = from[f];
+    if (typeof v !== "number" || !Number.isInteger(v) || v < 1) throw new Error(`config/signin.json: ${f}: must be a whole number, 1 or more`);
+    out[f] = v;
+  }
+  return out;
+}
+var SIGNIN = readSignin(signin_default);
+function cleanEmail(typed) {
+  const e = typeof typed === "string" ? typed.trim().toLowerCase() : "";
+  return e.length <= 254 && /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]{2,}$/.test(e) ? e : "";
+}
+var plain = (s) => String(s ?? "").replace(/<br\s*\/?>|<\/(p|div|li)>/gi, "\n").replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&");
+function bookedEmail(e) {
+  const who = plain(e.description).split("\n").find((l) => l.startsWith("WHO "));
+  return cleanEmail(who?.trim().split(/\s+/).pop());
+}
+var extraIds = /* @__PURE__ */ new Map();
+for (const a of ADDONS) {
+  for (const t of a.tiers) extraIds.set(a.tiers.length > 1 ? `${a.name}, ${t.label}` : a.name, [a.id, t.id]);
+}
+function vehiclesOf(lines) {
+  const shown = [];
+  const picks = [];
+  let inside = false;
+  for (const line of lines) {
+    if (/^VEHICLE \d+/.test(line)) {
+      const label = /\[([^\]]+)\]\s*$/.exec(line)?.[1];
+      const size = VEHICLE_SIZES.find((s) => s.label === label);
+      shown.push({ size: size?.label ?? "", packages: [], extras: [] });
+      picks.push(size ? { z: size.id } : {});
+      inside = true;
+    } else if (!line.startsWith("  ")) {
+      inside = false;
+    } else if (inside) {
+      const v = shown[shown.length - 1];
+      const p = picks[picks.length - 1];
+      const text = line.trim();
+      if (text.startsWith("+ ")) {
+        const ids = extraIds.get(text.slice(2));
+        if (ids) {
+          v.extras.push(text.slice(2));
+          (p.a ??= []).push(ids);
+        }
+        continue;
+      }
+      for (const name of text.split(" + ")) {
+        const pkg = SEED_CATALOG.packages.find((x) => x.name === name);
+        if (!pkg) continue;
+        v.packages.push(name);
+        if (!pkg.comingSoon) (p.p ??= []).push(pkg.id);
+      }
+    }
+  }
+  for (const p of picks) {
+    const sides = new Set((p.p ?? []).map((id) => SEED_CATALOG.packages.find((x) => x.id === id).category));
+    if (sides.size > 1) p.i = "both";
+    else if (sides.has("interior")) p.i = "interior";
+    else if (sides.has("exterior")) p.i = "exterior";
+  }
+  return { shown, picks: picks.filter((p) => p.p?.length) };
+}
+function bookingsFor(events, email, { nowMs, site }) {
+  const me = cleanEmail(email);
+  const upcoming = [];
+  const past = [];
+  if (!me) return { upcoming, past };
+  for (const e of events) {
+    const startMs = Date.parse(e.start?.dateTime ?? "");
+    if (!Number.isFinite(startMs) || !isJob(e) || /^cancel/i.test(String(e.summary ?? "").trim()) || bookedEmail(e) !== me) continue;
+    const text = plain(e.description);
+    const { shown, picks } = vehiclesOf(text.split("\n"));
+    const endMs = Date.parse(e.end?.dateTime ?? "") || startMs;
+    (endMs > nowMs ? upcoming : past).push({
+      startMs,
+      requested: endMs > nowMs && /^SHORT NOTICE/.test(String(e.summary ?? "")),
+      vehicles: shown,
+      total: /^\s*TOTAL:\s*(\$[\d,]+(?:\.\d\d)?)/m.exec(text)?.[1] ?? "",
+      again: picks.length ? quoteUrl({ v: QUOTE_VERSION, ts: Math.floor(nowMs / 1e3), vs: picks, ct: ["", "", me] }, `${site}/book`) : `${site}/book`
+    });
+  }
+  upcoming.sort((a, b) => a.startMs - b.startMs);
+  past.sort((a, b) => b.startMs - a.startMs);
+  return { upcoming, past };
 }
 
 // lib/server-entry.ts
@@ -4090,12 +4208,14 @@ export {
   REPO_PHONE,
   SCHEDULING,
   SEED_CATALOG,
+  SIGNIN,
   SIZE_WORDS,
   VEHICLE_SIZES,
   addonIcon,
   addonsFor,
   arrivalQuery,
   blockFeeAt,
+  bookingsFor,
   businessPhone,
   canDo,
   cancellationLadder,
@@ -4103,6 +4223,7 @@ export {
   checkMasterCalendar,
   checkRange,
   cincinnatiDay,
+  cleanEmail,
   colorFor,
   componentsOf,
   copyFor,

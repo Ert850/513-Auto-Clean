@@ -96,6 +96,8 @@
       // True when this session was restored from a saved draft, so the page
       // can say so rather than silently remembering a stranger's answers.
       resumed: false,
+      // True when this device filled in their details (fillRemembered).
+      remembered: false,
       notes: '',
       // "Help me decide". No package, no price, no time: a request for a
       // recommendation that travels down the same funnel as everything else,
@@ -1866,7 +1868,7 @@
     // Another vehicle on this booking: they have told us who they are.
     if (state.active > 0) return rSize();
     var c = state.contact;
-    return '<div class="bk-row2 bk-start">' +
+    return rememberedNote() + '<div class="bk-row2 bk-start">' +
       '<div class="bk-field"><label for="bkStartName">Your name</label>' +
       '<input type="text" id="bkStartName" name="name" data-c="name" value="' + esc(c.name) + '" autocomplete="name" maxlength="80" data-focus /></div>' +
       '<div class="bk-field"><label for="bkStartEmail">Email</label>' +
@@ -2966,6 +2968,8 @@
    * twice.
    */
   function applyQuote(payload) {
+    // The link says who this is for: this device's details go back in only if they match.
+    if (state.remembered) forgetFilled();
     var vs = payload.vs || [];
     state.vehicles = vs.map(function (raw, i) {
       var v = newVehicle();
@@ -3012,6 +3016,7 @@
     if (payload.pc) state.promoCode = payload.pc;
     if (payload.in) state.interest = payload.in.slice();
     if (payload.nt) state.notes = payload.nt;
+    fillRemembered();
   }
 
   /** Copy the link, with a spoken confirmation rather than a silent success. */
@@ -6571,7 +6576,7 @@
       '#bkWkPrev,#bkWkNext,#bkWkNext2,#bkWkToday,#bkWkBack,#bkShowAll,#bkShowRecs,#bkFeeWhy,' +
       '#bkAddVeh,#bkNext,#bkBack,#bkClose,#bkScrim,#bkBrowse,#bkBrowseBack,' +
       '#bkAskMode,#bkAskMode2,#bkSlotMode,#bkFlexOpen,#bkPickChange,#bkShowExtras,' +
-      '#bkLeaveStay,#bkLeaveKeep,#bkLeaveAsk,#bkLeaveDrop,#bkFresh,' +
+      '#bkLeaveStay,#bkLeaveKeep,#bkLeaveAsk,#bkLeaveDrop,#bkFresh,#bkForget,' +
       '#bkDoneClose,#bkDoneAsk,#bkDoneCopy,#bkDoneAgain,#bkPrepSend,[data-media],' +
       '#bkPromoApply,#bkPromoClear,' +
       '#bkQClear,#bkReset'
@@ -7012,6 +7017,11 @@
     // Cancelling is a clear no: no follow-up for this booking.
     if (t.id === 'bkLeaveDrop') { clearDraft(); state.noFollowUp = true; forgetCaptured(); return close(); }
     if (t.id === 'bkFresh') { clearDraft(); reset(); return render(); }
+    if (t.id === 'bkForget') {
+      forgetRemembered();
+      forgetFilled();
+      return render();
+    }
   }
 
   /** Drop add-ons whose requirement no longer holds after a package change. */
@@ -7027,6 +7037,11 @@
 
   function onChange(e) {
     var t = e.target;
+    if (t.id === 'bkRemember') {
+      if (!t.checked) forgetRemembered();
+      else if (!saveRemembered()) { t.checked = false; toast('This browser won\u2019t let us save your details.'); }
+      return;
+    }
     if (t.id === 'bkNoLoc') { state.noGoodLocation = t.checked; return render(); }
     // In place: nothing on this screen changes, only the times offered next.
     if (t.id === 'bkCovered') { state.covered = t.checked; state.checkedSlot = null; return; }
@@ -7638,6 +7653,10 @@
       esc(longWhen(Date.now(), true).replace(/^[A-Za-z]+, /, '')) +
       '</span>';
 
+    // Asked before: kept up to date with what they just booked with.
+    var remembers = Boolean(loadRemembered());
+    if (remembers) saveRemembered();
+
     el('bkBody').innerHTML =
       '<div class="bk-done"><div class="bk-done-ic">' +
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6L9 17l-5-5"/></svg></div>' +
@@ -7671,6 +7690,11 @@
               longWhen(state.slot) +
               '</b>' : '') + '. Your total is <b>' + $(quote.totalCents) + '</b>' + travelWord(quote) + '.') +
       '</p>' +
+
+      (P.isLive('customerSignIn')
+        ? '<label class="bk-remember"><input type="checkbox" id="bkRemember"' + (remembers ? ' checked' : '') + ' />' +
+          '<span><b>Remember my details on this device</b><i>Your name, phone, email and address, so booking again is faster.</i></span></label>'
+        : '') +
 
       (state.advice ? '' : prepBlock()) +
 
@@ -7884,6 +7908,62 @@
   }
 
   /**
+   * "Remember my details on this device" (config/signin.json,
+   * docs/CUSTOMER-SIGNIN.md): who they are and where, only after they tick
+   * the box on Done. Stays in this browser; no picks, no notes, no answers to
+   * the consent questions.
+   */
+  var REMEMBER_KEY = 'ac-details-v1';
+  function saveRemembered() {
+    var c = state.contact, a = state.address;
+    try {
+      localStorage.setItem(REMEMBER_KEY, JSON.stringify({
+        at: Date.now(),
+        contact: { name: c.name, phone: c.phone, email: c.email },
+        address: { line1: a.line1, city: a.city, region: a.region, zip: a.zip }
+      }));
+      return true;
+    } catch (e) { return false; }
+  }
+  function forgetRemembered() {
+    try { localStorage.removeItem(REMEMBER_KEY); } catch (e) { /* nothing to do */ }
+  }
+  function loadRemembered() {
+    if (!P.isLive('customerSignIn')) return null;
+    try {
+      var d = JSON.parse(localStorage.getItem(REMEMBER_KEY));
+      if (!d || !d.contact || !d.address) return null;
+      if (Date.now() - (d.at || 0) > P.SIGNIN.rememberDays * 86400000) { forgetRemembered(); return null; }
+      return d;
+    } catch (e) { return null; }
+  }
+  /** Into the empty boxes only, and never into someone else's booking. */
+  function fillRemembered() {
+    var d = loadRemembered();
+    if (!d) return;
+    var same = function (x) { return String(x || '').trim().toLowerCase(); };
+    var c = state.contact, a = state.address;
+    if (c.email && same(c.email) !== same(d.contact.email)) return;
+    if (!c.email && (c.name || c.phone)) return;
+    ['name', 'phone', 'email'].forEach(function (k) { if (!c[k]) c[k] = String(d.contact[k] || ''); });
+    if (!a.line1 && !a.city && !a.zip) {
+      ['line1', 'city', 'region', 'zip'].forEach(function (k) { a[k] = String(d.address[k] || a[k] || ''); });
+    }
+    state.remembered = true;
+  }
+  /** Take what this device filled in back out of the form. */
+  function forgetFilled() {
+    state.remembered = false;
+    state.contact = { name: '', phone: '', email: '' };
+    state.address = { line1: '', city: '', region: 'OH', zip: '' };
+  }
+  function rememberedNote() {
+    return state.remembered
+      ? '<p class="bk-resumed">Your details are filled in from last time. <button type="button" id="bkForget">Forget my details</button></p>'
+      : '';
+  }
+
+  /**
    * Is there enough here to be worth asking about?
    *
    * Someone who opened the funnel and closed it again has lost nothing, and
@@ -7897,8 +7977,9 @@
       (v && (v.size || v.packageIds.length || v.addons.length)) ||
       state.vehicles.length > 1 ||
       state.slot ||
-      state.address.line1 || state.address.zip ||
-      state.contact.name || state.contact.phone
+      // Details this device filled in are not work they would lose.
+      (!state.remembered && (state.address.line1 || state.address.zip ||
+      state.contact.name || state.contact.phone))
     );
   }
 
@@ -7998,6 +8079,7 @@
         reset();
       }
     }
+    if (!state.resumed) fillRemembered();
 
     host.hidden = false;
     document.body.classList.add('bk-open');

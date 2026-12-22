@@ -1419,3 +1419,58 @@ describe("what the form reports when someone leaves (December 21)", () => {
     expect(await all()).toMatchObject([{ noEmail: true }]);
   });
 });
+
+describe("remember my details on this device (config/signin.json)", () => {
+  const KEY = "ac-details-v1";
+  const ADA = { name: "Ada", phone: "5135551212", email: "ada@example.com" };
+  const HOME = { line1: "1 Main St", city: "Cincinnati", region: "OH", zip: "45220" };
+  const device = ({ on = true, saved } = {}) => {
+    const kept = new Map(saved ? [[KEY, JSON.stringify(saved)]] : []);
+    const env = loadFunnel();
+    Object.assign(env.window.localStorage, { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v), removeItem: (k) => kept.delete(k) });
+    const P = env.window.ACPricing, was = P.isLive;
+    P.isLive = (id) => (id === "customerSignIn" ? on : was(id));
+    return { env, kept, body: () => env.lookup("bkBody").innerHTML };
+  };
+  const saved = (days = 0) => ({ at: Date.now() - days * 86_400_000, contact: ADA, address: HOME });
+
+  it("fills the form in, says so, and closes without asking", () => {
+    const { env, body } = device({ saved: saved() });
+    env.window.ACFunnel.open();
+    expect(body()).toContain('value="ada@example.com"');
+    expect(body()).toContain("Forget my details");
+    click(env, { id: "bkClose" });
+    expect(env.lookup("bookFunnel").hidden, "nothing they would lose").toBe(true);
+  });
+
+  it("does nothing while switched off, or once it is too old", () => {
+    const off = device({ on: false, saved: saved() });
+    off.env.window.ACFunnel.open();
+    expect(off.body()).not.toContain("ada@example.com");
+    const old = device({ saved: saved(181) });
+    old.env.window.ACFunnel.open();
+    expect(old.body()).not.toContain("ada@example.com");
+    expect(old.kept.size).toBe(0);
+  });
+
+  it("Forget my details empties the form and the device", () => {
+    const { env, kept, body } = device({ saved: saved() });
+    env.window.ACFunnel.open();
+    click(env, { id: "bkForget" });
+    expect(kept.size).toBe(0);
+    expect(body()).not.toContain("ada@example.com");
+  });
+
+  it("keeps who and where when ticked, nothing else, and drops it when unticked", () => {
+    const { env, kept } = device();
+    env.window.ACFunnel.open();
+    startDetails(env);
+    expect(kept.has(KEY)).toBe(false);
+    change(env, { id: "bkRemember", checked: true });
+    const got = JSON.parse(kept.get(KEY));
+    expect(Object.keys(got).sort()).toEqual(["address", "at", "contact"]);
+    expect(got.contact).toEqual({ name: "Ada", phone: "", email: "ada@example.com" });
+    change(env, { id: "bkRemember", checked: false });
+    expect(kept.has(KEY)).toBe(false);
+  });
+});

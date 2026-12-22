@@ -54,6 +54,8 @@ export function asRequest(handle) {
       queryStringParameters: Object.fromEntries(url.searchParams),
       body: req.method === "GET" || req.method === "HEAD" ? null : await req.text(),
       live: isLiveHost(host) && (!deploy || deploy === "production"),
+      // Work that carries on after the reply has gone (docs.netlify.com/build/functions/api).
+      waitUntil: context.waitUntil?.bind(context),
     });
     return new Response(r.body || null, { status: r.statusCode, headers: r.headers });
   };

@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Your Bookings | 513 Auto Clean</title>
+<meta name="robots" content="noindex" />
+<!-- Private: shows a customer their bookings, so no analytics or recordings here (js/analytics.js). -->
+<meta name="ac-private" content="1" />
+<meta name="referrer" content="no-referrer" />
+<meta name="theme-color" content="#0b0e13" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0e13'/%3E%3Ctext x='32' y='42' font-family='Arial' font-weight='800' font-size='24' fill='%23ff3b3b' text-anchor='middle'%3E513%3C/text%3E%3C/svg%3E" />
+<link rel="apple-touch-icon" href="images/apple-touch-icon.png" />
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet" href="styles.css?v=714945a8b5" />
+<!-- CHROME:HEAD:START -->
+
+<!-- CHROME:HEAD:END -->
+</head>
+<body>
+<a class="skip-link" href="#my-bookings">Skip to content</a>
+
+<!-- CHROME:HEADER:START -->
+
+<!-- CHROME:HEADER:END -->
+
+<span id="top"></span>
+
+<main>
+<!-- ============ YOUR BOOKINGS ============
+     Customer sign-in (docs/CUSTOMER-SIGNIN.md). Published, and linked, only
+     while config/signin.json has it on. js/mybookings.js shows one of the four
+     parts below. The CHROME regions are filled by the build when it is on. -->
+<section class="mb-page" id="my-bookings" data-clarity-mask="true">
+  <div class="wrap">
+    <div class="section-head">
+      <span class="eyebrow">513 Auto Clean</span>
+      <h1>Your bookings</h1>
+    </div>
+    <p class="mb-err" id="mbErr" role="alert" hidden></p>
+    <p class="mb-note" id="mbLoading">Loading&hellip;</p>
+
+    <form class="mb-card" id="mbAsk" novalidate hidden>
+      <p class="mb-lead">Type the email you booked with. We&rsquo;ll send you a link to sign in, no password needed.</p>
+      <div class="field">
+        <label for="mbEmail">Email</label>
+        <input id="mbEmail" type="email" inputmode="email" autocomplete="email" maxlength="254" required />
+      </div>
+      <button type="submit" class="btn btn-primary btn-block">Email me a link</button>
+    </form>
+
+    <div class="mb-card" id="mbSent" tabindex="-1" hidden>
+      <h2>Check your email</h2>
+      <p>If <b id="mbSentTo"></b> has booked with us, a link is on its way. It works once, for <span id="mbMinutes"></span> minutes.</p>
+      <p class="mb-note">Nothing after a few minutes? Check your spam folder, or try the other email you may have used.</p>
+      <button type="button" class="btn btn-ghost btn-block" id="mbAgain">Use a different email</button>
+    </div>
+
+    <div class="mb-card" id="mbOpen" hidden>
+      <p class="mb-lead">Your link is ready.</p>
+      <button type="button" class="btn btn-primary btn-block" id="mbGo">Show my bookings</button>
+    </div>
+
+    <div id="mbIn" hidden>
+      <p class="mb-who">Signed in as <b id="mbWho"></b> <button type="button" class="linklike" id="mbOut">Sign out</button></p>
+      <div id="mbList"></div>
+      <p class="mb-note">Need to change or cancel? Call or text <a href="tel:+15132792915">(513) 279-2915</a>. A booking you don&rsquo;t see here may be under another email.</p>
+    </div>
+  </div>
+</section>
+</main>
+
+<!-- CHROME:FOOTER:START -->
+
+<!-- CHROME:FOOTER:END -->
+
+<!-- CHROME:SCRIPTS:START -->
+
+<!-- CHROME:SCRIPTS:END -->
+<script src="js/mybookings.js" defer></script>
+</body>
+</html>

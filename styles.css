@@ -2092,3 +2092,25 @@ html.nav-burger:has(.mobile-bar.show) .gift-note.in { opacity: 0; transform: tra
 .gca-more { display: grid; gap: .5rem; }
 .gca-danger { color: var(--red-deep); }
 .gca-log { margin: 0; padding-left: 1.1rem; color: var(--text-soft); font-size: .92rem; }
+
+/* Your bookings (my-bookings.html; config/signin.json) */
+.mb-page .wrap > * { max-width: 34rem; }
+.mb-card { background: var(--paper-2); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 1.3rem 1.3rem 1.2rem; box-shadow: var(--shadow-sm); }
+.mb-card h2 { font-size: 1.3rem; margin: 0 0 .5rem; }
+.mb-card p { margin: 0 0 .9rem; }
+.mb-card b, .mb-who b { overflow-wrap: anywhere; }
+.mb-card .field { margin-bottom: .9rem; }
+.mb-note { color: var(--text-soft); font-size: .92rem; }
+.mb-note a { color: var(--red-deep); font-weight: 700; }
+.mb-err { color: var(--red-deep); font-weight: 600; margin: 0 0 .9rem; }
+.mb-who { color: var(--text-soft); margin: 0 0 .4rem; }
+.mb-who .linklike { min-height: 44px; margin-left: .4rem; }
+#mbList h2 { font-size: 1.25rem; margin: 1.2rem 0 .6rem; }
+#mbList + .mb-note { margin-top: 1.4rem; }
+.mb-job { background: #fff; border: 1px solid var(--line); border-radius: var(--r-lg); padding: 1rem 1.1rem; margin: 0 0 .8rem; }
+.mb-job h3 { font-size: 1.08rem; margin: 0 0 .35rem; }
+.mb-job p { margin: 0 0 .25rem; }
+.mb-req { font-weight: 600; }
+.mb-extras { color: var(--text-soft); font-size: .92rem; }
+.mb-foot { display: flex; align-items: center; justify-content: space-between; gap: .8rem; margin-top: .7rem; }
+.mb-total { font-weight: 800; }
