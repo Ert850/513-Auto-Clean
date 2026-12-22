@@ -37,7 +37,7 @@ export function barLabel(q: Pick<Quote, "lines" | "promoCode">): string | null {
 /** The fee on the quote in words, "rush fee" or "late start fee", from its own line; null without one. */
 function feeName(q: Pick<Quote, "lines">): string | null {
   const l = q.lines.find((x) => x.kind === "surcharge");
-  return l ? l.label.replace(/\s*\(.*\)\s*$/, "").toLowerCase() : null;
+  return l ? l.label.replace(/\s*\([^)]*\)|,.*$/g, "").toLowerCase() : null;
 }
 
 /**
