@@ -2091,3 +2091,20 @@ html.nav-burger:has(.mobile-bar.show) .gift-note.in { opacity: 0; transform: tra
 .gca-more { display: grid; gap: .5rem; }
 .gca-danger { color: var(--red-deep); }
 .gca-log { margin: 0; padding-left: 1.1rem; color: var(--text-soft); font-size: .92rem; }
+/* Team portal (admin.html): reuses the gift card tool's .gca layout. */
+.adm .gca-msg { margin: 0 0 .6rem; }
+.adm-google { min-height: 44px; margin: .8rem 0; }
+.adm-steps { margin: .4rem 0; padding-left: 1.2rem; }
+.adm-steps li { margin: .3rem 0; }
+.adm-qr { width: 14rem; max-width: 100%; margin: .6rem 0; background: #fff; border: 1px solid var(--line); border-radius: var(--r-sm); }
+.adm-qr svg { display: block; width: 100%; height: auto; }
+.adm-who { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; font-weight: 600; }
+.adm-link { background: none; border: 0; padding: 0; font: inherit; font-size: .9rem; color: var(--text-soft); text-decoration: underline; cursor: pointer; }
+.adm-people { list-style: none; margin: 0; padding: 0; }
+.adm-people li { display: flex; justify-content: space-between; align-items: center; gap: .8rem; padding: .7rem 0; border-bottom: 1px solid var(--line); }
+.adm-people li > div:first-child { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.adm-acts { display: flex; flex-direction: column; align-items: flex-end; gap: .3rem; flex: none; }
+.adm-roles { border: 0; padding: 0; margin: 0 0 .6rem; }
+.adm-roles legend { font-weight: 600; margin-bottom: .3rem; }
+.field.adm-roles label { display: inline-flex; align-items: center; gap: .4rem; margin-right: 1.2rem; font-weight: 500; }
+.field.adm-roles input { width: auto; padding: 0; border: 0; background: none; accent-color: var(--red); }
