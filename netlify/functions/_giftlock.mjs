@@ -8,9 +8,9 @@ import { changeBlob } from "./_store.mjs";
  * here, and it keeps each amount taken by its request id, so a try whose
  * answer was lost is never taken twice.
  *
- * gift/<payment id>: { until, by, used: {requestId: cents}, pending: {id, cents} }
+ * gift/<payment id>: { until, by, used: {requestId: cents}, pending: {id, cents, at} }
  */
-const HOLD_MS = 30_000, WAIT_MS = 8_000;
+const HOLD_MS = 30_000, WAIT_MS = 8_000, SURE_MS = 40_000;
 export class CardBusy extends Error { constructor() { super("card busy"); this.code = "busy"; } }
 
 export async function withCard(store, piId, retrieve, fn) {
@@ -28,6 +28,8 @@ export async function withCard(store, piId, retrieve, fn) {
     // A try that stopped halfway: Stripe says whether it went through.
     if (book.pending) {
       if (pi.metadata.gift_last_req === book.pending.id) book.used[book.pending.id] = book.pending.cents;
+      // Too soon to say it never will: Stripe may still be working on it.
+      else if (Date.now() - book.pending.at < SURE_MS) throw new CardBusy();
       book.pending = null;
       await write();
     }
@@ -35,9 +37,14 @@ export async function withCard(store, piId, retrieve, fn) {
       used: (id) => book.used[id],
       /** Takes the amount off with `take`, written down before and after. */
       async spend(id, cents, take) {
-        book.pending = { id, cents };
+        book.pending = { id, cents, at: Date.now() };
         await write();
-        const r = await take();
+        let r;
+        try { r = await take(); } catch (e) {
+          // A plain no from Stripe means nothing was taken. No answer means nobody knows yet.
+          if (e?.statusCode >= 400 && e.statusCode < 500) { book.pending = null; await write(); }
+          throw e;
+        }
         book.used[id] = cents; book.pending = null;
         await write();
         return r;

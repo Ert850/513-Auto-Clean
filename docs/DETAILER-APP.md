@@ -33,7 +33,7 @@ One number: what the customer gave. Up to the job's price is the job, the rest i
 | Cash, Zelle, Apple Cash, check, other | Marked by hand. |
 
 - **A card code closed too early still counts.** `_cards.mjs` asks Stripe whenever the job is read, and `crew-sync` every 10 minutes. Once the job is paid another way, a code still open is closed so nobody pays twice.
-- **One change to a gift card at a time.** The app and the gift card page both go through `_giftlock.mjs`, which remembers each amount taken by its request, so a try sent again is never taken twice.
+- **One change to a gift card at a time.** The app and the gift card page both go through `_giftlock.mjs`, which remembers each amount taken by its request, so a try sent again is never taken twice. While Stripe hasn't said whether a deduction went through, no card code is made and no second gift card is taken for that job (the app says to try again in a few seconds).
 - **Tips** show under whoever worked the job, in the week the money came in.
 
 Refunds happen in Stripe. A payment marked by hand can be undone; the record of it stays.

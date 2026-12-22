@@ -105,13 +105,13 @@ export async function handle(event) {
     const read = () => stripe.paymentIntents.retrieve(hit.pi.id);
     if (p.action === "lookup") return json(200, { card: view(await read()) });
     if (!REQUEST_ID.test(p.requestId || "")) return json(400, { error: "bad_request_id" });
-    return await withCard(openStore("gift-locks", { live: event.live }), hit.pi.id, read, async (pi) => {
+    return await withCard(openStore("gift-locks", { live: event.live }), hit.pi.id, read, async (pi, book) => {
     const card = cardFromMeta(pi.metadata);
     const day = cincinnatiDay(Date.now());
     const note = typeof p.note === "string" ? p.note.replace(/[;\u0000-\u001f]+/g, " ").trim().slice(0, 60) : "";
 
     // Already done (the answer to the first try was lost): say so, change nothing.
-    if (pi.metadata.gift_last_req === p.requestId) return json(200, { card: view(pi), repeated: true });
+    if (pi.metadata.gift_last_req === p.requestId || book.used(p.requestId)) return json(200, { card: view(pi), repeated: true });
     // No Stripe idempotency key: Stripe would replay a failed answer for 24
     // hours (validation pass 2). gift_last_req above stops a change twice.
     const req = { gift_last_req: p.requestId };
@@ -122,7 +122,7 @@ export async function handle(event) {
       if (card.status !== "active") return json(409, { error: "not_active", card: view(pi) });
       if (isExpired(card, day)) return json(409, { error: "expired", card: view(pi) });
       if (amount > card.balanceCents) return json(409, { error: "too_much", card: view(pi) });
-      const updated = await takeOff(stripe, pi, { amountCents: amount, note, requestId: p.requestId, day });
+      const updated = await book.spend(p.requestId, amount, () => takeOff(stripe, pi, { amountCents: amount, note, requestId: p.requestId, day }));
       return json(200, { card: view(updated) });
     }
 

@@ -87,6 +87,7 @@ window.Team = (function () {
     jobs_left: 'There’s still a job open today.', not_paid: 'This job isn’t paid yet.', say_why: 'Add a few words first.', bad_amount: 'Check the amount.', no_job: 'That job isn’t on the calendar any more.', not_yours: 'That job isn’t on your calendar.',
     fill_all: 'Fill in every box.', bad_photo: 'That photo couldn’t be read.', too_many_photos: 'This job already has 40 photos.', bad_times: 'Check those times. The end has to be after the start, and not in the future.',
     bad_handle: 'That username has a character it can’t have.', bad_review_link: 'Use the review link from your Google profile. It starts with https://g.page or https://search.google.com.', no_stripe: 'Card payments aren’t switched on yet.', stripe_payment: 'A card payment can only be refunded in Stripe.',
+    busy: 'Still checking the last payment. Try again in a few seconds.',
     bad_code: 'That doesn’t look like a gift card code.', card_not_found: 'No gift card with that code.', card_not_active: 'That card is used up, expired or cancelled.', card_too_low: 'There isn’t that much left on the card.', no_gift: 'Gift cards aren’t set up yet.',
     already_on_list: 'That address is already on the team.', not_yourself: 'You can’t do that to your own account.', too_big: 'That’s too big to send.'
   };
@@ -888,7 +889,7 @@ window.Team = (function () {
     async gift_use() {
       const s = topSheet(), take = Math.min(s.card.balanceCents, job(s.ref).money.due); s.wait = true; s.giftId = s.giftId || newId(); drawSheet(s);
       const r = await call({ action: 'gift_use', ref: s.ref, code: s.code, amount: plain(take), id: s.giftId }); s.wait = false;
-      if (r.error) toast(words(r), true); else { keep({ body: {} }, r); s.done = { total: take, amount: take, tip: 0 }; s.way = 'card'; s.giftId = null; s.moved = true; buzz(); }
+      if (r.error) { toast(words(r), true); refresh(); } else { keep({ body: {} }, r); s.done = { total: take, amount: take, tip: 0 }; s.way = 'card'; s.giftId = null; s.moved = true; buzz(); }
       draw();
     },
     review(v) { reviewed[v] = true; openSheet('review'); },

@@ -1,6 +1,6 @@
 import { changeBlob, openStore } from "./_store.mjs";
 import { settle } from "./_cards.mjs";
-import { money } from "./_crew.mjs";
+import { money, workDone } from "./_crew.mjs";
 import { ghlOn, queueSync, syncOne } from "./_sync.mjs";
 import { photosOn } from "./_photostore.mjs";
 
@@ -19,8 +19,7 @@ export async function run(env = process.env, now = Date.now()) {
       if (!had) continue;
       const rec = await settle({ store, giftStore, env, rec: had, now });
       if (rec === had && !(had.cards || []).some((c) => !c.end) && !(had.giftWait || []).length) await store.delete(b.key);
-      const last = had.job?.part ? Object.values(rec.parts || {}).at(-1) : rec;
-      if (rec.payments.length > had.payments.length && /done$/.test(last?.outcome || "") && money(rec.job, rec).due === 0) await queueSync(store, changeBlob, env, { ...rec.job, id: rec.ref.slice(rec.ref.indexOf(":") + 1) }, { stage: "paid" }, now);
+      if (rec.payments.length > had.payments.length && workDone(rec) && money(rec.job, rec).due === 0) await queueSync(store, changeBlob, env, { ...rec.job, id: rec.ref.slice(rec.ref.indexOf(":") + 1) }, { stage: "paid" }, now);
     } catch (e) { console.error("crew card", String(e?.message || e).slice(0, 120)); }
   }
   if (!ghlOn(env) && !photosOn(env)) return 0;

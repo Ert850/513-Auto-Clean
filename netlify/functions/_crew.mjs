@@ -168,6 +168,12 @@ export function joinDays(jobs, all) {
   });
 }
 
+/** Finished for good: on a longer job, once its last day is. */
+export function workDone(rec) {
+  const end = rec?.job?.part ? Object.values(rec.parts || {}).find((x) => x.part?.[0] === x.part?.[1]) : rec;
+  return /done$/.test(end?.outcome || "");
+}
+
 export const validRef = (r) => /^[a-z0-9-]{1,40}:[A-Za-z0-9_-]{4,300}$/.test(String(r || ""));
 
 // ---- money -------------------------------------------------------------------

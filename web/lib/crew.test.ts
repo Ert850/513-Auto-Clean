@@ -33,6 +33,8 @@ vi.mock("@netlify/blobs", () => ({
 }));
 const sessions: Record<string, any> = {};
 let giftPi: any = null;
+const giftPis: Record<string, any> = {}; // more than one card at once
+let loseAnswer = false; // Stripe does it, but its answer never comes back
 vi.mock("stripe", () => ({
   default: class {
     checkout = { sessions: {
@@ -41,9 +43,9 @@ vi.mock("stripe", () => ({
       expire: async (id: string) => { sessions[id].status = "expired"; return sessions[id]; },
     } };
     paymentIntents = {
-      search: async ({ query }: any) => ({ data: giftPi && query.includes(giftPi.metadata.gift_code_hash) ? [giftPi] : [] }),
-      retrieve: async () => structuredClone(giftPi),
-      update: async (_: string, o: any) => { Object.assign(giftPi.metadata, o.metadata); return giftPi; },
+      search: async ({ query }: any) => ({ data: Object.values(giftPis).some((x) => query.includes(x.metadata.gift_code_hash)) ? Object.values(giftPis).filter((x) => query.includes(x.metadata.gift_code_hash)) : giftPi && query.includes(giftPi.metadata.gift_code_hash) ? [giftPi] : [] }),
+      retrieve: async (id: string) => structuredClone(giftPis[id] || giftPi),
+      update: async (id: string, o: any) => { const pi = giftPis[id] || giftPi; Object.assign(pi.metadata, o.metadata); if (loseAnswer) { loseAnswer = false; throw new Error("timeout"); } return structuredClone(pi); },
     };
   },
 }));
@@ -65,7 +67,8 @@ beforeEach(async () => {
   vi.useFakeTimers({ now: NOON, toFake: ["Date"] });
   blob.clear(); resetRateLimits(); calDown = false; mails = []; beforeWrite = null;
   for (const k of Object.keys(sessions)) delete sessions[k];
-  giftPi = null;
+  giftPi = null; loseAnswer = false;
+  for (const k of Object.keys(giftPis)) delete giftPis[k];
   ghl = { down: false, contact: true, calls: [], moves: [], cards: [{ id: "o1", name: "Pat Example", pipelineStageId: "s-Booked" }] };
   drive = { down: false, folders: [], files: [] };
   for (const k of ["GHL_PRIVATE_TOKEN", "GHL_LOCATION_ID", "DRIVE_CLIENT_ID", "DRIVE_CLIENT_SECRET", "DRIVE_REFRESH_TOKEN"]) delete process.env[k];
@@ -638,5 +641,119 @@ describe("one gift card, two phones", () => {
     const again = await Promise.all([use("a"), use("b")]);
     expect(again.filter((r: any) => r.status === 200)).toHaveLength(1);
     expect(giftPi.metadata.gift_balance_cents).toBe("0");
+  });
+});
+
+describe("what the second review found (December 22)", () => {
+  const D2 = "kris:evtday2x", D3 = "kris:evtday3x", DAY = 24 * 60;
+  const run = async () => (await import("../../netlify/functions/crew-sync.mjs")).run(process.env, Date.now());
+  const over = (n: number, gap = 1) => {
+    const one: any = ev("job1", "2027-01-12T15:00:00Z");
+    one.extendedProperties = { private: { bookingKey: "bk1" } };
+    one.description += `\n\nDAYS\n  Day 1 of ${n}. This job runs over ${n} days in a row; each day is its own event, and only this one carries the total.`;
+    const at = (x: any, i: number) => ({ dateTime: new Date(Date.parse(x.dateTime) + i * gap * DAY * MIN).toISOString() });
+    events[CAL.kris] = [one, ...Array.from({ length: n - 1 }, (_, k) => ({ id: `evtday${k + 2}x`, status: "confirmed", summary: `Day ${k + 2} of ${n}, Full Interior, Pat Example`, description: `Day ${k + 2} of ${n}`, location: one.location, start: at(one.start, k + 1), end: at(one.end, k + 1), extendedProperties: { private: { bookingKey: `bk1:day${k + 2}` } } }))];
+  };
+  const dayOne = async () => { await kris({ action: "clock_in" }); await kris({ action: "job_start", ref: J1 }); await kris({ action: "job_complete", ref: J1 }); expect((await kris({ action: "clock_out" })).status).toBe(200); };
+  const gift = async (id: string, balance: number) => {
+    process.env.GIFT_CODE_SECRET = "g".repeat(40);
+    const G = await import("../../netlify/functions/_giftcards.mjs");
+    const code = G.codeFor(id, G.giftSecret()!);
+    giftPis[id] = { id, metadata: { kind: "giftcard", gift_code_hash: G.codeHash(code, G.giftSecret()!), gift_status: "active", gift_value_cents: String(balance), gift_balance_cents: String(balance), gift_last4: code.slice(-4), gift_expires: "" } };
+    return { code, left: () => giftPis[id].metadata.gift_balance_cents };
+  };
+  const working = async () => { await kris({ action: "clock_in" }); await kris({ action: "job_start", ref: J1 }); };
+  const use = (code: string, amount: string, id = "a".repeat(16)) => kris({ action: "gift_use", ref: J1, code, amount, id });
+  const paid = (session: string) => Object.assign(sessions[session], { payment_status: "paid", status: "complete" });
+
+  it("finishes a later day whose first day was deleted", async () => {
+    over(2); await dayOne();
+    later(DAY); await kris({ action: "clock_in" }); await kris({ action: "job_start", ref: D2 });
+    events[CAL.kris]!.shift();
+    expect((await kris({ action: "day" })).jobs.find((j: any) => j.ref === D2)).toMatchObject({ name: "Pat Example", money: { due: 23500 } });
+    expect((await boss({ action: "overview" })).status).toBe(200);
+    expect((await kris({ action: "pay", ref: D2, method: "cash", amount: "235" })).status).toBe(200);
+    expect((await kris({ action: "job_complete", ref: D2 })).status).toBe(200);
+    expect((await kris({ action: "clock_out" })).status).toBe(200);
+  });
+  it("knows the price when the later day was moved more than a week on", async () => {
+    over(2, 9); await dayOne();
+    later(9 * DAY); await kris({ action: "clock_in" });
+    expect((await kris({ action: "day" })).jobs[0]).toMatchObject({ ref: D2, root: J1, money: { due: 23500 } });
+    await kris({ action: "job_start", ref: D2 }); await kris({ action: "pay", ref: D2, method: "cash", amount: "235" });
+    expect((await kris({ action: "job_complete", ref: D2 })).status).toBe(200);
+    expect((await kris({ action: "clock_out" })).status).toBe(200);
+  });
+  it("lets them clock out when the earlier days can't be read", async () => {
+    over(2); await dayOne();
+    later(DAY); await kris({ action: "clock_in" }); await kris({ action: "job_start", ref: D2 }); await kris({ action: "pay", ref: D2, method: "cash", amount: "235" }); await kris({ action: "job_complete", ref: D2 });
+    const real = fetch;
+    vi.stubGlobal("fetch", async (u: any, i?: any) => (Date.parse(new URL(String(u)).searchParams.get("timeMin") || "2099-01-01") < dayStart(dayOf(Date.now())) ? new Response("{}", { status: 500 }) : real(u, i)));
+    expect((await kris({ action: "clock_out" })).status).toBe(200);
+  });
+  it("moves a three-day job to Completed and Paid only after day 3", async () => {
+    Object.assign(process.env, { GHL_PRIVATE_TOKEN: "t", GHL_LOCATION_ID: "loc" });
+    over(3); await dayOne();
+    later(DAY); await kris({ action: "clock_in" }); await kris({ action: "job_start", ref: D2 });
+    paid((await kris({ action: "card_start", ref: D2, amount: "235" })).session);
+    await kris({ action: "job_complete", ref: D2 }); await run(); await boss({ action: "overview" }); await kris({ action: "clock_out" });
+    expect(ghl.moves).not.toContain("Completed"); expect(ghl.moves).not.toContain("Paid");
+    later(DAY); await kris({ action: "clock_in" }); await kris({ action: "job_start", ref: D3 });
+    expect((await kris({ action: "job_complete", ref: D3 })).status).toBe(200);
+    expect(ghl.moves.at(-1)).toBe("Paid");
+  });
+  it("closes a card code still up when a gift card covers the job", async () => {
+    const g = await gift("pi_giftA", 50000); await working();
+    const { session } = await kris({ action: "card_start", ref: J1, amount: "235" });
+    expect((await use(g.code, "235")).job.money.due).toBe(0);
+    expect(sessions[session].status).toBe("expired");
+  });
+  it("keeps the first gift card's money when a second card is tried after a lost answer", async () => {
+    const a = await gift("pi_giftA", 5000), b = await gift("pi_giftB", 50000); await working();
+    loseAnswer = true;
+    expect((await use(a.code, "50")).status).toBe(502);
+    expect((await use(b.code, "235")).error).toBe("bad_amount"); // only $185 is due by now
+    expect((await use(b.code, "185")).job.money).toMatchObject({ paid: 23500, due: 0 });
+    expect((await use(a.code, "50")).status).toBe(200); // sent again: nothing more is taken
+    expect([a.left(), b.left()]).toEqual(["0", "31500"]);
+    expect((await kris({ action: "day" })).jobs[0].payments).toHaveLength(2);
+  });
+  it("counts a gift card whose answer was lost before making a card code", async () => {
+    const g = await gift("pi_giftA", 50000); await working();
+    loseAnswer = true; await use(g.code, "235");
+    const r = await kris({ action: "card_start", ref: J1, amount: "235" });
+    expect(r).toMatchObject({ paid: true, job: { money: { paid: 23500, due: 0 } } });
+    expect(Object.keys(sessions)).toHaveLength(0);
+  });
+  it("makes no card code while a gift card try is still unknown", async () => {
+    const g = await gift("pi_giftA", 50000); await working();
+    const pi = giftPis.pi_giftA, before = structuredClone(pi.metadata);
+    loseAnswer = true; await use(g.code, "235");
+    pi.metadata = before; // Stripe hasn't got to it yet
+    expect((await kris({ action: "card_start", ref: J1, amount: "235" })).error).toBe("busy");
+    later(2); // it never went through
+    expect((await kris({ action: "card_start", ref: J1, amount: "235" })).url).toBeTruthy();
+  });
+  it("never takes twice on the owner's gift card page when another change came in between", async () => {
+    const g = await gift("pi_giftA", 20000); await working();
+    process.env.GIFT_ADMIN_KEY = "k".repeat(20);
+    const ga: any = (await import("../../netlify/functions/gift-admin.mjs")).handle;
+    const redeem = () => ga({ httpMethod: "POST", headers: {}, body: JSON.stringify({ key: "k".repeat(20), action: "redeem", code: g.code, amountCents: 5000, requestId: "req-12345678" }) });
+    expect((await redeem()).statusCode).toBe(200);
+    await use(g.code, "30");
+    expect(JSON.parse((await redeem()).body)).toMatchObject({ repeated: true });
+    expect(g.left()).toBe("12000");
+  });
+  it("takes an undo made offline as well as the payment", async () => {
+    const { shift } = await kris({ action: "clock_in" }); await kris({ action: "job_start", ref: J1 });
+    later(60); const at = Date.now(); later(60);
+    await boss({ action: "shift_fix", person: shift.person, id: shift.id, in: shift.in, out: Date.now(), reason: "x" });
+    expect((await kris({ action: "pay", ref: J1, method: "cash", amount: "235", id: "b".repeat(16), at })).status).toBe(200);
+    expect((await kris({ action: "pay_void", ref: J1, id: "b".repeat(16), at: at + 5000 })).job.money.due).toBe(23500);
+  });
+  it("doesn't call a clock-in late when only its answer was lost", async () => {
+    const t = { action: "clock_in", id: "c".repeat(16), at: Date.now() };
+    await kris(t); later(20); expect((await kris(t)).shift.in).toBe(t.at);
+    expect((await boss({ action: "overview" })).reports).toHaveLength(0);
   });
 });

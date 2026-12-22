@@ -11,9 +11,10 @@ import { withCard } from "./_giftlock.mjs";
 export const stripeFor = (env) => new Stripe(env.STRIPE_SECRET_KEY, { maxNetworkRetries: 1, timeout: 9000 });
 const log = (e) => console.error("crew card", String(e?.type || e?.message || e).slice(0, 120));
 
-/** `rec` brought up to date. `cancel` also closes a code that's still open. */
-export async function settle({ store, giftStore, env, rec, cancel = false, now = Date.now() }) {
-  const cards = (rec?.cards || []).filter((c) => !c.end), gifts = (rec?.giftWait || []).filter((g) => now - g.at > 45_000);
+/** `rec` brought up to date. `cancel` also closes a code that's still open; `all` also asks about a gift card used seconds ago. */
+export async function settle({ store, giftStore, env, rec, cancel = false, all = false, now = Date.now() }) {
+  const old = (g) => now - g.at > 45_000;
+  const cards = (rec?.cards || []).filter((c) => !c.end), gifts = (rec?.giftWait || []).filter((g) => all || old(g));
   if (!(cards.length || gifts.length) || !env.STRIPE_SECRET_KEY) return rec;
   const stripe = stripeFor(env);
   const ends = (await Promise.all(cards.map(async (c) => {
@@ -25,7 +26,7 @@ export async function settle({ store, giftStore, env, rec, cancel = false, now =
   }))).filter(Boolean);
   const took = (await Promise.all(gifts.map(async (g) => {
     try { return { g, cents: await withCard(giftStore, g.pi, () => stripe.paymentIntents.retrieve(g.pi), async (pi, book) => book.used(g.req)) }; } catch (e) { log(e); return null; }
-  }))).filter(Boolean);
+  }))).filter((x) => x && (x.cents || old(x.g))); // a new one with no answer yet stays waiting
   if (!ends.length && !took.length) return rec;
   const next = await changeBlob(store, `job/${rec.ref}`, (r) => {
     for (const { cs, end } of ends) {

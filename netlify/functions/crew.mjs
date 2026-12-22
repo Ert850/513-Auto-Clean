@@ -13,7 +13,7 @@ import { withCard } from "./_giftlock.mjs";
 import { queueSync, syncOne, syncState } from "./_sync.mjs";
 import {
   METHODS, Refused, addDays, cents, clean, clockIn, clockOut, closeJob, csv, dayOf, dayStart, endBreak,
-  jobFromEvent, joinDays, lastTime, money, onBreak, openJob, shiftMinutes, startBreak, startJob, validRef, weekOf,
+  jobFromEvent, joinDays, workDone, lastTime, money, onBreak, openJob, shiftMinutes, startBreak, startJob, validRef, weekOf,
 } from "./_crew.mjs";
 
 /**
@@ -27,6 +27,7 @@ import {
  * Records live in the Blobs store `crew` (previews have their own copy):
  *   current/<person>            the open shift, or null
  *   shift/<day>/<person>/<id>   a finished one
+ *   later/<ref>                 a later day of a longer job, as it was when it was started
  *   job/<ref>                   payments, tips, photos, notes, how it ended
  *   photo/<ref>/<id>            {mime, data}
  *   cards/<ref>                 a payment in Stripe still to hear about (_cards.mjs)
@@ -75,7 +76,7 @@ async function jobsBetween(cals, fromMs, toMs) {
   const lost = joined.filter((j) => j.part?.[0] > 1 && !j.root);
   if (!lost.length) return { ok, jobs: joined };
   const earlier = await Promise.all([...new Set(lost.map((j) => j.cal))].map(async (cal) => {
-    const r = await listWindow(cals.find((c) => c.cal === cal).calendarId, fromMs - 7 * 86_400_000, fromMs, { signal: signal() });
+    const r = await listWindow(cals.find((c) => c.cal === cal).calendarId, fromMs - 14 * 86_400_000, fromMs, { signal: signal() });
     ok &&= r.ok;
     return r.ok ? r.events.map((e) => jobFromEvent(e, cal)).filter(Boolean) : [];
   }));
@@ -149,8 +150,14 @@ async function act({ p, env, event, people, owner, me, store, giftStore }) {
   const lastDay = (job) => !job.part || job.part[0] === job.part[1];
   const day = (job, r) => (job.root ? r?.parts?.[job.ref] : r) || {};
   /** Tells GoHighLevel once the work is done, which on a longer job is its last day. */
-  const doneNews = async (job, rec) => { if (lastDay(job) && /done$/.test(day(job, rec).outcome || "")) await passOn(job, { stage: paidUp(job, rec) ? "paid" : "completed" }); };
+  const doneNews = async (job, rec) => { if (workDone(rec)) await passOn(job, { stage: paidUp(job, rec) ? "paid" : "completed" }); };
 
+  /** A later day whose first day can't be found (deleted, moved, calendar trouble) is what it was when it was started. */
+  const whole = async (job) => {
+    if (!(job.part?.[0] > 1) || job.root) return job;
+    const was = await store.get(`later/${job.ref}`, { type: "json" });
+    return was ? { ...was, startMs: job.startMs, endMs: job.endMs, day: job.day } : job;
+  };
   /** The job, straight from a calendar this person may read. */
   const jobFor = async (ref) => {
     if (!validRef(ref)) throw new Refused("no_job");
@@ -163,9 +170,11 @@ async function act({ p, env, event, people, owner, me, store, giftStore }) {
     if (job) {
       const w = await listWindow(c.calendarId, job.startMs - 14 * 86_400_000, job.startMs, { signal: signal() });
       if (!w.ok) throw new Refused("calendar_down");
-      return joinDays([job], w.events.map((e) => jobFromEvent(e, cal)).filter(Boolean))[0];
+      return whole(joinDays([job], w.events.map((e) => jobFromEvent(e, cal)).filter(Boolean))[0]);
     }
     // Taken off the calendar after it was started: the record still holds it.
+    const later = await store.get(`later/${ref}`, { type: "json" });
+    if (later) return { ...later, gone: true };
     const rec = await store.get(`job/${ref}`, { type: "json" });
     if (rec?.job) return { ...rec.job, gone: true };
     throw new Refused(r.status === 404 || r.status === 410 || r.ok ? "no_job" : "calendar_down");
@@ -175,7 +184,7 @@ async function act({ p, env, event, people, owner, me, store, giftStore }) {
   const saveJob = (job, fn) => changeBlob(store, `job/${job.root || job.ref}`, (rec) => {
     const next = rec || { ref: job.root || job.ref, payments: [], photos: [], status: "open" };
     if (!job.gone && (!job.root || !next.job)) next.job = { ...kept(job), ref: next.ref };
-    fn(next, job.root ? ((next.parts ||= {})[job.ref] ||= { status: "open" }) : next);
+    fn(next, job.root ? ((next.parts ||= {})[job.ref] ||= { status: "open", part: job.part }) : next);
     return next;
   });
   /** A detailer changes a job only while it's their open one. The owner, any time. */
@@ -183,8 +192,14 @@ async function act({ p, env, event, people, owner, me, store, giftStore }) {
     if (isOwner) return;
     if (openJob(await store.get(cur, { type: "json" }))?.ref !== ref) throw new Refused("start_job_first");
   };
+  /** The same, but what was done while the job was open still counts if the shift was ended before it got here. */
+  const mustHaveBeenOpen = async (ref) => {
+    const then = tapped > now - LATE_DAYS * 86_400_000 && tapped <= now;
+    if (then && (await doneShifts()).some((x) => x.jobs.some((j) => j.ref === ref && j.start <= tapped && tapped <= (j.end || x.out)))) return;
+    await mustBeOpen(ref);
+  };
   const view = (job, rec) => ({ ...job, status: day(job, rec).status || "open", outcome: day(job, rec).outcome || "", photos: rec?.photos || [], note: rec?.note || "", payments: rec?.payments || [], money: money(job, rec) });
-  const withRecords = (jobs) => Promise.all(jobs.map(async (j) => view(j, await settled(j))));
+  const withRecords = (jobs) => Promise.all(jobs.map(async (x) => { const j = await whole(x); return view(j, await settled(j)); }));
   /** The record with every Stripe payment on it that has gone through by now. */
   const settled = async (job, o = {}) => {
     const had = await record(job), rec = await settle({ store, giftStore, env, rec: had, now, ...o });
@@ -250,7 +265,8 @@ async function act({ p, env, event, people, owner, me, store, giftStore }) {
 
     // ---- the clock ----
     case "clock_in": {
-      await openShift();
+      const open = await openShift();
+      if (sentBefore(open)) return { shift: open }; // already here in good time, only the answer was lost
       const past = await doneShifts();
       if (past.some(sentBefore)) return { shift: await store.get(cur, { type: "json" }) };
       const before = Math.max(0, ...past.map((x) => x.out || 0));
@@ -269,7 +285,7 @@ async function act({ p, env, event, people, owner, me, store, giftStore }) {
       const shift = await clock((x, t) => startJob(x, p.ref, t));
       await saveJob(job, (r, d) => { d.startedAt ||= when; d.by = me.name || me.email; (r.workers ||= {})[me.key] = me.name || me.email; });
       // So this day can still be closed if it's taken off the calendar.
-      if (job.root) await store.setJSON(`job/${job.ref}`, { ref: job.ref, job: kept(job) });
+      if (job.root) await store.setJSON(`later/${job.ref}`, kept(job));
       await passOn(job, { stage: "in progress" });
       return { shift };
     }
@@ -329,9 +345,7 @@ async function act({ p, env, event, people, owner, me, store, giftStore }) {
 
     // ---- money ----
     case "pay": {
-      // Money taken while the job was open still counts if the shift was ended before it got here.
-      const wasOpen = async () => (await doneShifts()).some((x) => x.jobs.some((j) => j.ref === p.ref && j.start <= tapped && tapped <= (j.end || x.out)));
-      if (!(tapped > now - LATE_DAYS * 86_400_000 && tapped <= now && await wasOpen())) await mustBeOpen(p.ref);
+      await mustHaveBeenOpen(p.ref);
       const job = await jobFor(p.ref);
       const amountCents = cents(p.amount), tipCents = cents(p.tip);
       if (!Object.hasOwn(METHODS, p.method) || p.method === "card" || p.method === "gift") throw new Refused("pick_method");
@@ -349,7 +363,7 @@ async function act({ p, env, event, people, owner, me, store, giftStore }) {
       return { job: view(job, rec) };
     }
     case "pay_void": {
-      await mustBeOpen(p.ref);
+      await mustHaveBeenOpen(p.ref);
       const job = await jobFor(p.ref);
       const rec = await saveJob(job, (r) => {
         const x = r.payments.find((y) => y.id === p.id);
@@ -360,7 +374,7 @@ async function act({ p, env, event, people, owner, me, store, giftStore }) {
       return { job: view(job, rec) };
     }
     case "set_total": {
-      await mustBeOpen(p.ref);
+      await mustHaveBeenOpen(p.ref);
       const job = await jobFor(p.ref);
       const total = cents(p.total);
       if (!total) throw new Refused("bad_amount");
@@ -375,8 +389,9 @@ async function act({ p, env, event, people, owner, me, store, giftStore }) {
       const amountCents = cents(p.amount), tipCents = cents(p.tip);
       if (amountCents === null || tipCents === null || amountCents + tipCents < 50) throw new Refused("bad_amount");
       // One live code at a time, so nobody can pay twice. If the last one was paid after all, that's the answer.
-      const had = await record(job), rec = await settled(job, { cancel: true });
+      const had = await record(job), rec = await settled(job, { cancel: true, all: true });
       if ((rec?.payments.length || 0) > (had?.payments.length || 0)) return { paid: true, job: view(job, rec) };
+      if (rec?.giftWait?.length) throw new Refused("busy");
       const { due } = money(job, rec);
       if (due !== null && amountCents > due) throw new Refused("bad_amount");
       const line = (name, c) => ({ quantity: 1, price_data: { currency: "usd", unit_amount: c, product_data: { name } } });
@@ -391,6 +406,7 @@ async function act({ p, env, event, people, owner, me, store, giftStore }) {
       });
       await store.setJSON(`cards/${job.root || job.ref}`, { at: now });
       await saveJob(job, (r) => { (r.cards ||= []).push({ id: session.id, at: now, by: me.name || me.email }); });
+      await store.setJSON(`cards/${job.root || job.ref}`, { at: now }); // again: crew-sync may have cleared it in between
       return { url: session.url, session: session.id };
     }
     case "card_check": {
@@ -422,8 +438,13 @@ async function act({ p, env, event, people, owner, me, store, giftStore }) {
         usable(card);
         return { card: { balanceCents: card.balanceCents, last4: pi.metadata.gift_last4 || "" } };
       }
-      const id = tapId(), root = job.root || job.ref;
+      const root = job.root || job.ref;
+      // One payment per try and card: the same try with another card is another payment.
+      const id = personKey(`${tapId()}:${hit.pi.id}`).slice(0, 16);
       const amountCents = cents(p.amount);
+      // Another card's deduction that hasn't been heard from yet changes what's due.
+      const known = await settled(job, { all: true });
+      if (known?.giftWait?.some((x) => x.id !== id)) throw new Refused("busy");
       const g = { id, pi: hit.pi.id, req: `crew_${id}_${personKey(root).slice(0, 12)}`, last4: hit.pi.metadata?.gift_last4 || "", at: now, by: me.name || me.email };
       // Written down first, so a deduction whose answer is lost still finds its way onto the job (_cards.mjs).
       let sent = false;
@@ -432,11 +453,12 @@ async function act({ p, env, event, people, owner, me, store, giftStore }) {
         const same = r.payments.find((x) => x.id === id);
         sent = same?.method === "gift";
         if (sent) return;
-        if (same) throw new Refused("bad_amount"); // that id is another payment's
+        if (same || (goodId(p.id) && r.payments.some((x) => x.id === p.id))) throw new Refused("bad_amount"); // that id is another payment's
         const { due } = money(job, r);
         if (!amountCents || (due !== null && amountCents > due)) throw new Refused("bad_amount");
         if (!r.giftWait?.some((x) => x.id === id)) (r.giftWait ||= []).push(g);
       });
+      await store.setJSON(`cards/${root}`, { at: now }); // again: crew-sync may have cleared it in between
       if (sent) return { job: view(job, noted) };
       const forget = () => saveJob(job, (r) => giftDone(r, g, 0));
       const took = await withCard(giftStore, g.pi, () => stripe.paymentIntents.retrieve(g.pi), async (pi, book) => {
@@ -448,8 +470,9 @@ async function act({ p, env, event, people, owner, me, store, giftStore }) {
         return amountCents;
       }).catch(async (e) => { if (e instanceof Refused) await forget(); throw e; });
       const rec = await saveJob(job, (r) => giftDone(r, g, took));
-      if (paidUp(job, rec)) await doneNews(job, rec);
-      return { job: view(job, rec) };
+      if (!paidUp(job, rec)) return { job: view(job, rec) };
+      await doneNews(job, rec);
+      return { job: view(job, await settled(job, { cancel: true })) };
     }
 
     // ---- notes, photos, reports, miles ----
