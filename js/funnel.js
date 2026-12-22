@@ -2692,6 +2692,11 @@
     if (!root) return;
     var box = root.querySelector('.bk-travel-slot');
     if (box) box.outerHTML = travelLine();
+    // Measured with the review already open: the table must say what the bar says.
+    if (onReview() && !state.advice) {
+      var table = root.querySelector('.bk-review');
+      if (table) table.innerHTML = lineTable(q());
+    }
     revealTravel();
   }
 

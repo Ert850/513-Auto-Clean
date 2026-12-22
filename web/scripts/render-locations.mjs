@@ -17,7 +17,7 @@
 import { pairPics, carouselHero } from "./split-hero.mjs";
 import fs from "node:fs";
 import path from "node:path";
-import { root, loadLocations, loadServices, pageFile, overlap, contained, typedNumbers, configWords, mainText, placeNames, normalWords, reviewFromArea } from "./locations.mjs";
+import { root, loadLocations, loadServices, pageFile, overlap, contained, typedNumbers, configWords, mainText, placeNames, normalWords, reviewFromArea, jobInTown } from "./locations.mjs";
 import { findPackage, findAddon, zipGeo } from "../../netlify/functions/_pricing.mjs";
 import { STATES, stateOf, stateGuides } from "./page-links.mjs";
 
@@ -89,10 +89,10 @@ for (const loc of locs) {
   // Things only this page has: its own paragraph and FAQ always; local jobs and reviews once Elijah's data is in.
   if (loc.status !== "draft") {
     // R1: evidence only this page has. A job counts when its town is one
-    // this page names (by town, not ZIP: Elijah, December 22) and a person checked its photos (plates, faces, house numbers).
+    // this page is for (areaServed; by town, not ZIP: Elijah, December 22) and a person checked its photos (plates, faces, house numbers).
     need((loc.localJobs ?? []).length >= 2, loc, "a published page needs at least 2 local jobs with photos");
     for (const j of loc.localJobs ?? []) {
-      need(reviewFromArea(loc, j.town), loc, `localJobs "${j.pair}": its town (town, "${j.town}") must be one this page names`);
+      need(jobInTown(loc, j.town), loc, `localJobs "${j.pair}": its town (town, "${j.town}") must be one this page is for (areaServed)`);
       need(j.reviewed === true, loc, `localJobs "${j.pair}": photos not marked reviewed (reviewed: true, after a person checks them)`);
     }
     need((loc.reviews ?? []).length >= 1, loc, "a published page needs at least 1 review from this area");

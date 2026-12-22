@@ -24,8 +24,6 @@ import {
   COATING_EXPLAINER,
   CORRECTION_TIERS,
   DEFAULT_RULES,
-  HOURS,
-  hoursText,
   SEED_CATALOG,
   componentsOf,
   findPackage,
@@ -603,7 +601,7 @@ for (const f of PAGES) fs.writeFileSync(path.join(root, f), pages[f]);
     <div class="svc-pick-grid">
 ${cards.join("\n")}
     </div>
-    <p class="svc-pick-more">Available 7 days a week, 6 AM to midnight</p>
+    <p class="svc-pick-more">Available 7 days a week</p>
   </div>
 </section>`;
   let html = read("index.html");
@@ -614,34 +612,6 @@ ${cards.join("\n")}
   if (i < 0 || j < 0) throw new Error("render-site: HOME:SERVICES markers not found in index.html");
   html = html.slice(0, i + start.length) + body + "\n" + html.slice(j);
   fs.writeFileSync(path.join(root, "index.html"), html);
-}
-
-/* ---------------- opening hours, from config/business.json ---------------- */
-
-// "7 days a week, 7 AM to 10 PM" was typed into four places while the hidden
-// business data said 06:00 to 22:00 (A2P plan T4, November 12). The words and
-// the data now both come from the setting. The footer gets them through the
-// header and footer partials ({{hours}}); these are the hand-written lines.
-{
-  const T = "(?:\\d{1,2}(?::\\d\\d)? (?:AM|PM)|noon|midnight)";
-  const words = new RegExp(`(7 days a week, |7 days/week · )${T} to ${T}`, "g");
-  const HOURS_STAMPS = [
-    // [file, pattern, replacement, matches expected (the footer counts too)]
-    // the hero, the service buttons, the footer, and the copied Contact section when it's on (config/contact-form.json onHomePage)
-    ["index.html", words, `$1${hoursText()}`, loadContactForm().onHomePage ? 4 : 3],
-    ["contact.html", words, `$1${hoursText()}`, 2],
-    ["index.html", /("opens": ")[\d:]+(", "closes": ")[\d:]+(")/g, `$1${HOURS.opens}$2${HOURS.closes}$3`, 1],
-  ];
-  const files = {};
-  for (const [f, re, to, expected] of HOURS_STAMPS) {
-    const before = files[f] ?? read(f);
-    const hits = (before.match(re) || []).length;
-    if (hits !== expected) {
-      throw new Error(`render-site: ${f} matched ${re} ${hits} times, expected ${expected}. Reworded? Update HOURS_STAMPS.`);
-    }
-    files[f] = before.replace(re, to);
-  }
-  for (const [f, html] of Object.entries(files)) fs.writeFileSync(path.join(root, f), html);
 }
 
 const count =

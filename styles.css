@@ -789,6 +789,7 @@ main > .areas:first-child .section-head { margin-bottom: 18px; }
 .faq-item summary .q-ic svg { width: 15px; height: 15px; }
 .faq-item[open] summary .q-ic { transform: rotate(45deg); background: var(--red); color: #ffffff; }
 .faq-item .faq-a { padding: 0 1.4rem 1.3rem; color: var(--text-soft); font-size: 1rem; }
+.faq-a a{color:var(--red);text-decoration:underline;text-underline-offset:2px}
 
 /* ============================================================
    CONTACT / QUOTE FORM

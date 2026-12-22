@@ -22,7 +22,7 @@
 <link rel="manifest" href="manifest.webmanifest" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link rel="stylesheet" href="styles.css?v=714945a8b5" />
+<link rel="stylesheet" href="styles.css?v=82eac56e83" />
 <!-- CHROME:HEAD:START -->
 <!-- Public configuration and third party loaders live in js/, not inline,
      so the Content-Security-Policy can forbid inline scripts outright.
@@ -58,6 +58,22 @@
     },
     {
       "@type": "Question",
+      "name": "What does steam help with?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Steam generally helps with grease and built-up grime. The idea is that the heat softens it, so it wipes away more easily. It's a help, not a guarantee. The National Park Service describes steam softening heavy dirt in its guide to cleaning buildings."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "What does ozone help with?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Ozone tends to help with smells that stay after the car is clean, like smoke. The idea is that the gas reacts with what's causing the smell. How much it helps depends on the smell, and we clean the source first. The EPA says ozone can reduce odors in spaces with nobody in them, at levels that aren't considered safe to breathe."
+      }
+    },
+    {
+      "@type": "Question",
       "name": "How long does a detail take?",
       "acceptedAnswer": {
         "@type": "Answer",
@@ -69,7 +85,15 @@
       "name": "What do you need from me on the day?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Just a place to park the vehicle and access where possible. We handle the rest. If water or power access is a question, mention it when booking and we'll sort it out, it's rarely an issue."
+        "text": "Just a place to park the vehicle and access where possible. We handle the rest."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can you detail my car without my water or power?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes, any detail. We bring everything we need. If you have an outdoor tap or outlet we could use, tell us when you book, but it's optional."
       }
     },
     {
@@ -86,6 +110,14 @@
       "acceptedAnswer": {
         "@type": "Answer",
         "text": "Then it's not done. If anything's off after we leave, reach out and we'll come back and make it right. That's the deal."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Are you insured?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes. We carry general liability insurance."
       }
     }
   ]
@@ -196,12 +228,24 @@
         <div class="faq-a">Yes, we treat all three, lifting as much as the fabric and the stain allow. Full Interior details are built for deeper cleanup, and we offer pet hair removal, steam treatment, and ozone odor resets as add-ons for tougher jobs, each priced on the Services page. Tell us what you're dealing with and we'll set the right expectations up front.</div>
       </details>
       <details class="faq-item reveal">
+        <summary>What does steam help with? <span class="q-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg></span></summary>
+        <div class="faq-a">Steam generally helps with grease and built-up grime. The idea is that the heat softens it, so it wipes away more easily. It's a help, not a guarantee. <a href="https://www.nps.gov/orgs/1739/upload/preservation-brief-01-cleaning-masonry.pdf" target="_blank" rel="noopener">The National Park Service describes steam softening heavy dirt in its guide to cleaning buildings.</a></div>
+      </details>
+      <details class="faq-item reveal">
+        <summary>What does ozone help with? <span class="q-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg></span></summary>
+        <div class="faq-a">Ozone tends to help with smells that stay after the car is clean, like smoke. The idea is that the gas reacts with what's causing the smell. How much it helps depends on the smell, and we clean the source first. <a href="https://www.epa.gov/indoor-air-quality-iaq/what-are-ionizers-and-other-ozone-generating-air-cleaners" target="_blank" rel="noopener">The EPA says ozone can reduce odors in spaces with nobody in them, at levels that aren't considered safe to breathe.</a></div>
+      </details>
+      <details class="faq-item reveal">
         <summary>How long does a detail take? <span class="q-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg></span></summary>
         <div class="faq-a">Express details run about 1.25 hours, basic details around 2 hours, and full details about 4 hours, depending on the size and condition of the vehicle. We'll give you a time estimate when we book.</div>
       </details>
       <details class="faq-item reveal">
         <summary>What do you need from me on the day? <span class="q-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg></span></summary>
-        <div class="faq-a">Just a place to park the vehicle and access where possible. We handle the rest. If water or power access is a question, mention it when booking and we'll sort it out, it's rarely an issue.</div>
+        <div class="faq-a">Just a place to park the vehicle and access where possible. We handle the rest.</div>
+      </details>
+      <details class="faq-item reveal">
+        <summary>Can you detail my car without my water or power? <span class="q-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg></span></summary>
+        <div class="faq-a">Yes, any detail. We bring everything we need. If you have an outdoor tap or outlet we could use, tell us when you book, but it's optional.</div>
       </details>
       <details class="faq-item reveal">
         <summary>How much does it cost, and how do I pay? <span class="q-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg></span></summary>
@@ -210,6 +254,10 @@
       <details class="faq-item reveal">
         <summary>What if I'm not happy with the result? <span class="q-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg></span></summary>
         <div class="faq-a">Then it's not done. If anything's off after we leave, reach out and we'll come back and make it right. That's the deal.</div>
+      </details>
+      <details class="faq-item reveal">
+        <summary>Are you insured? <span class="q-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg></span></summary>
+        <div class="faq-a">Yes. We carry general liability insurance.</div>
       </details>
     </div>
   </div>
@@ -258,7 +306,7 @@
         <ul class="f-contact">
           <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.9.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg> <a href="tel:+15132792915">(513) 279-2915</a></li>
           <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 7l-10 6L2 7"/></svg> <a href="mailto:513autoclean@gmail.com">513autoclean@gmail.com</a></li>
-          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l3 2"/></svg> 7 days/week · 6 AM to midnight</li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l3 2"/></svg> 7 days a week</li>
         </ul>
         <a class="btn btn-primary" href="book.html" style="margin-top:.4rem">Book Now</a>
       </div>
@@ -287,8 +335,8 @@
 <link rel="stylesheet" href="book.css?v=c514be7a84" />
 <!-- Deferred, so they run in this order: the pricing bundle before the
      booking form and before any page script that prices (travel.js). -->
-<script src="js/pricing.bundle.js?v=106fa8da4a" defer></script>
-<script src="js/funnel.js?v=9de9cfb3ec" defer></script>
+<script src="js/pricing.bundle.js?v=6e0e18d5f6" defer></script>
+<script src="js/funnel.js?v=9e40966ed9" defer></script>
 <script src="script.js?v=d82d46f98a" defer></script>
 <!-- CHROME:SCRIPTS:END -->
 </body>

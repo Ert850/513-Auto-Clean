@@ -21,7 +21,7 @@ import { stampPhone } from "./phone-stamp.mjs";
 import { slimHtml } from "./slim-html.mjs";
 import { applyCleanUrls, checkDist } from "./site-urls.mjs";
 import { llmsTxt } from "./llms-txt.mjs";
-import { SEED_CATALOG, businessPhone, hoursText } from "../../netlify/functions/_pricing.mjs";
+import { SEED_CATALOG, businessPhone } from "../../netlify/functions/_pricing.mjs";
 import { routeDist } from "./book-links.mjs";
 import { distPages, isPreviewBuild, unreviewedPairs } from "./locations.mjs";
 import { GIFT_TOOL_PAGES, giftPages, loadGiftCards } from "./gift-cards.mjs";
@@ -169,7 +169,6 @@ fs.writeFileSync(path.join(dist, "llms.txt"), llmsTxt({
   dist,
   catalog: SEED_CATALOG,
   phone: businessPhone().display, // reads BUSINESS_PHONE itself; the stamp below then checks no old number is left
-  hours: hoursText(),
 }));
 
 // The published phone number: BUSINESS_PHONE in Netlify, swapped into every

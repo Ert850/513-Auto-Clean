@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 // @ts-expect-error plain ESM build script
-import { loadLocations, loadServices, pageFile, localWords, overlap, contained, typedNumbers, configWords, mainText, publishedPages, generatedPages, distPages, isPreviewBuild, unreviewedPairs, reviewFromArea } from "../../scripts/locations.mjs";
+import { loadLocations, loadServices, pageFile, localWords, overlap, contained, typedNumbers, configWords, mainText, publishedPages, generatedPages, distPages, isPreviewBuild, unreviewedPairs, reviewFromArea, jobInTown } from "../../scripts/locations.mjs";
 // @ts-expect-error plain ESM build script
 import { CHROME_PAGES } from "../../scripts/chrome.mjs";
 
@@ -90,6 +90,12 @@ describe("SEO build checks (docs/SEO-COMPLIANCE.md, November 15)", () => {
     for (const env of [{ CONTEXT: "production" }, {}, { CONTEXT: "something-new" }]) for (const d of drafts) expect(distPages(env), d).not.toContain(d);
     for (const env of [{ CONTEXT: "deploy-preview" }, { CONTEXT: "branch-deploy" }, { PREVIEW_BUILD: "1" }]) for (const d of drafts) expect(distPages(env), d).toContain(d);
     expect(read("web/scripts/build-dist.mjs")).toContain("...distPages(),");
+  });
+
+  it("R1: a job counts by town, never by ZIP or a next-door town (Elijah, December 22)", () => {
+    const ih = loadLocations().find((l: { slug: string }) => l.slug === "mobile-detailing-indian-hill-madeira-oh");
+    for (const a of ["Indian Hill, OH", "Madeira", "madeira, OH"]) expect(jobInTown(ih, a), a).toBe(true);
+    for (const a of ["Montgomery", "Blue Ash, OH", "Symmes Township", "South Kenwood", "45242", "45243", ""]) expect(jobInTown(ih, a), a).toBe(false);
   });
 
   it("R1: a review counts for a page only from a town it names, never just Cincinnati (validation cycle 3)", () => {

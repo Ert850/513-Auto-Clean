@@ -29,7 +29,7 @@
   "howH2": "How it works",
   "steps": [
     "Pick your package and vehicle size online. You see the full price, travel and tax included, before you book.",
-    "We show up at your home or work with our own supplies and equipment. An outdoor outlet helps if you have one.",
+    "We show up at your home or work with our own supplies and equipment. An outdoor tap or outlet helps if you have one.",
     "We work through the car top to bottom: vacuum and blowout, then scrubbing, surfaces, mats and the small details.",
     "You look it over, then pay on site."
   ],
@@ -48,7 +48,7 @@
     },
     {
       "q": "Do you need my water or power?",
-      "a": "No. We bring what we need. An outdoor outlet helps if you have one."
+      "a": "No. We can do any detail without them, and we bring everything we need. An outdoor tap or outlet helps if you have one."
     },
     {
       "q": "Do I need to be home?",

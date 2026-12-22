@@ -100,3 +100,13 @@ Asked by Elijah (owner) on December 21. Preview first; he approves the merge.
 - **Full Interior + Steam** carries the "Most thorough package" tag.
 - **Meet the Team:** the heading and three check marks he approved.
 - **Area drafts:** Indian Hill and Madeira approved with one line changed. West Price Hill reworded, not approved yet. Both stay drafts.
+
+## Claims, hours and the late travel price (December 22, third round)
+
+- **No hours:** every page, the footer and `llms.txt` say "7 days a week". `openingHoursSpecification` is gone from the home page's hidden data and `hours` from `config/business.json`; no other hours were put in. Bookable times didn't change.
+- **Steam and ozone:** no more "kills bacteria", "sanitized", "leaves nothing behind" or "dries in minutes" in the catalog, price list or service drafts. Each says what it generally helps with and the idea behind it. The FAQ has one answer for each, linking to the National Park Service (steam softening heavy dirt) and the EPA (ozone, including that it isn't safe to breathe at those levels).
+- **"Sealed and aired out after"** is off the ozone wording until Elijah confirms how the team runs it.
+- **FAQ:** "Are you insured?" and "Can you detail my car without my water or power?" (yes, any detail; a tap or outlet is optional).
+- **Bug fixed, every booking:** if the drive was measured after the review opened, the bar showed the new total and the table kept the old one. `repaintTravel()` in `js/funnel.js` now redraws the table too (the same fix as `elijah-customer-signin`, without the rest of that commit).
+- **Area pages:** a job counts only from a town in the page's `areaServed` (`jobInTown()`), not from its neighborhood list or ZIP.
+- **To test:** FAQ, Services (both "How it works" texts), the footer and Contact at 375 and 1440.

@@ -126,13 +126,15 @@ function makeDom() {
   return { window, document, lookup };
 }
 
-function loadFunnel(hash = "", config = null) {
+function loadFunnel(hash = "", config = null, before = null) {
   const { window, document, lookup } = makeDom();
   window.location.hash = hash;
   // js/config.js is not loaded here, so the funnel sees no keys at all, which
   // is exactly the state the live site is in today. Pass a config to render
   // the screen a customer will see once Stripe is wired in.
   if (config) window.AC_CONFIG = config;
+  // For what the form reads as the page loads.
+  if (before) before(window);
   const run = (rel) => {
     const code = fs.readFileSync(path.join(ROOT, rel), "utf8");
     new Function(
@@ -1106,6 +1108,42 @@ describe("what the screen says about money and time", () => {
  * map library, a dozen map tiles and two blocking stylesheets. Every one of
  * those is easy to put back by accident, so each is pinned here.
  */
+describe("the review's total is the bar's total", () => {
+  it("redraws the table when the drive is measured after the review opened", async () => {
+    // The lookup answers only when the test says so: a slow connection.
+    const waiting = [];
+    const env = loadFunnel("", null, (window) => {
+      window.fetch = (url) => String(url).startsWith("/api/travel")
+        ? new Promise((done) => waiting.push(() => done({ ok: true, json: () => Promise.resolve({ minutes: 60, miles: 50, outboundMin: 60, returnMin: 60 }) })))
+        : Promise.resolve({ ok: false, json: () => Promise.resolve({}) });
+    });
+    env.window.ACFunnel.open();
+    startDetails(env);
+    click(env, { dataset: { size: "medium" } });
+    click(env, { dataset: { intent: "interior" } });
+    click(env, { dataset: { pkg: "full-interior", cat: "interior" } });
+    click(env, { id: "bkNext" });
+    toTime(env);
+    click(env, { dataset: { slot: String(Date.now() + 6 * 86_400_000) } });
+    click(env, { id: "bkNext" });
+    const total = (html) => /class="tot"><td>Total<\/td><td>(\$[\d.,]+)</.exec(html)?.[1];
+    const before = total(agreeToReview(env));
+    expect(before, "on the review").toBeTruthy();
+
+    const table = { innerHTML: "" };
+    const host = env.lookup("bookFunnel"), find = host.querySelector;
+    host.querySelector = (sel) => (sel === ".bk-review" ? table : find(sel));
+    const bar = { textContent: "" };
+    const box = env.lookup("bkTotal"), findIn = box.querySelector;
+    box.querySelector = (sel) => (sel === ".bk-total-amt" ? bar : findIn(sel));
+    waiting.forEach((go) => go());
+    await new Promise((r) => setTimeout(r, 20));
+
+    expect(bar.textContent, "the drive changed the price").not.toBe(before);
+    expect(total(table.innerHTML)).toBe(bar.textContent);
+  });
+});
+
 describe("the first screen owes nothing to the rest of the page", () => {
   const html = () => fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
   const head = () => html().slice(0, html().indexOf("</head>"));

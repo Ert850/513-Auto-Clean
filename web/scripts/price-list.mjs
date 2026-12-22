@@ -11,10 +11,10 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const m = await import(path.join(root, "netlify/functions/_pricing.mjs"));
+const m = await import(pathToFileURL(path.join(root, "netlify/functions/_pricing.mjs")).href);
 const R = m.DEFAULT_RULES;
 const usd = (c) => "$" + (c / 100).toLocaleString("en-US", { maximumFractionDigits: 0 });
 const hrs = (min) => (min % 60 ? `${Math.floor(min / 60)} h ${min % 60} min` : `${min / 60} h`).replace(/^0 h /, "");
@@ -94,7 +94,7 @@ const spot = [
   ["Single stains on seats or carpet", "stain", "Stain treatment, surface or deep"],
   ["Smoke, mildew or lingering odors", "ozone", "Ozone Odor Reset"],
   ["Pet hair", "pet-hair", "Pet Hair Removal"],
-  ["Germs and allergens (sanitizing)", "steam", "Full Vehicle Steam Treatment"],
+  ["Grease and built-up grime", "steam", "Full Vehicle Steam Treatment"],
   ["Under the front seats", "seat-removal", "Seat Removal"],
 ];
 out(`| Problem | Treated with | Add-on price |`);
