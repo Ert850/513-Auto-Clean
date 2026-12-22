@@ -54,6 +54,7 @@ function makeDom() {
       get firstChild() { return kids[0] ?? null; },
       setAttribute() {}, getAttribute() { return null; },
       removeAttribute() {}, hasAttribute() { return false; },
+      insertAdjacentHTML(_at, h) { el._html += h; },
       appendChild(c) { kids.push(c); c.parentNode = el; return c; },
       insertBefore(c) { kids.unshift(c); c.parentNode = el; return c; },
       removeChild(c) { const i = kids.indexOf(c); if (i > -1) kids.splice(i, 1); return c; },
@@ -102,7 +103,8 @@ function makeDom() {
       return m ? lookup(m[1]) : null;
     },
     querySelectorAll: () => [],
-    addEventListener() {}, removeEventListener() {},
+    _on: {},
+    addEventListener(type, fn) { (document._on[type] = document._on[type] || []).push(fn); }, removeEventListener() {},
     execCommand: () => true,
   };
 
@@ -126,9 +128,18 @@ function makeDom() {
   return { window, document, lookup };
 }
 
-function loadFunnel(hash = "", config = null, before = null) {
+/** `page.session` is the tab's sessionStorage, shared by the pages of one visit; `page.search` the address's query. */
+function loadFunnel(hash = "", config = null, page = {}) {
   const { window, document, lookup } = makeDom();
   window.location.hash = hash;
+  window.location.search = page.search || "";
+  // A page that answers fetches gets to answer them: the "no answer in time" timers wait.
+  if (page.fetch) {
+    window.fetch = page.fetch;
+    window.setTimeout = (fn, ms) => { if (!(ms >= 4000)) fn(); return 0; };
+  }
+  if (page.local) window.localStorage = page.local;
+  if (page.sizeCard) document.querySelectorAll = (sel) => (sel === "[data-bk-sizestep]" ? [page.sizeCard(document)] : []);
   // js/config.js is not loaded here, so the funnel sees no keys at all, which
   // is exactly the state the live site is in today. Pass a config to render
   // the screen a customer will see once Stripe is wired in.
@@ -136,19 +147,20 @@ function loadFunnel(hash = "", config = null, before = null) {
   const run = (rel) => {
     const code = fs.readFileSync(path.join(ROOT, rel), "utf8");
     new Function(
-      "window", "document", "location", "navigator", "localStorage", "fetch", "setTimeout", "clearTimeout", "btoa", "atob", "console",
+      "window", "document", "location", "navigator", "localStorage", "fetch", "setTimeout", "clearTimeout", "btoa", "atob", "console", "sessionStorage",
       code,
     )(
       window, document, window.location, window.navigator, window.localStorage, window.fetch,
       window.setTimeout, window.clearTimeout,
       (s) => Buffer.from(s, "binary").toString("base64"),
       (s) => Buffer.from(s, "base64").toString("binary"),
-      window.console,
+      window.console, page.session,
     );
   };
   run("js/pricing.bundle.js");
+  if (page.patch) window.ACPricing = page.patch(window.ACPricing);
   // For what the form reads as the page loads.
-  if (before) before(window);
+  if (page.before) page.before(window);
   run("js/funnel.js");
   return { window, document, lookup };
 }
@@ -200,13 +212,27 @@ function click(env, attrs) {
   );
 }
 
-/** Typing into a field, through the funnel's own input handler. */
+/** The calendar read and the paint after it settle on microtasks. */
+async function settle() {
+  await new Promise((r) => setTimeout(r, 0));
+  await new Promise((r) => setTimeout(r, 0));
+}
+/** The first day offered, then its first open part. Returns the start picked. */
+async function pickPart(env) {
+  await settle();
+  click(env, { dataset: { pday: /data-pday="(\d+)"/.exec(env.lookup("bkSlots").innerHTML)[1] } });
+  const ms = /data-slot="(\d+)" data-via="part"/.exec(env.lookup("bkSlots").innerHTML)[1];
+  click(env, { dataset: { slot: ms, via: "part" } });
+  return Number(ms);
+}
+
 /** The first screen asks name and email above the sizes (owner, December 21). */
 function startDetails(env) {
   type(env, { dataset: { c: "name" } }, "Ada");
   type(env, { dataset: { c: "email" } }, "ada@example.com");
 }
 
+/** Typing into a field, through the funnel's own input handler. */
 function type(env, attrs, value) {
   const target = {
     id: attrs.id || "",
@@ -438,18 +464,10 @@ describe("the booking funnel opens", () => {
     expect(body, "the real picker, not the when-suits form").toContain("bkSlots");
     expect(body, "and it says how much time is being held").toMatch(/holding <b>\d+ hours<\/b>/);
 
-    // loadSlots resolves on a microtask; let the promises settle.
-    await new Promise((r) => setTimeout(r, 0));
-    await new Promise((r) => setTimeout(r, 0));
-
+    await pickPart(fresh);
     const slots = fresh.lookup("bkSlots").innerHTML;
-    expect(slots, "no real start times on the advice path").toContain("data-slot");
-    expect(slots, "the painter fell back to the inquiry panel").not.toContain("bk-noslots");
-
-    const ms = /data-slot="(\d+)"/.exec(slots)[1];
-    click(fresh, { dataset: { slot: ms } });
-    // This stub's closest() matches the day timeline, where a tap only
-    // selects (owner, November 12); Continue in the bar moves on.
+    expect(slots, "the pick is shown back").toContain("We arrive between");
+    expect(slots, "nothing is priced yet").toContain("Priced once we agree on a package");
     click(fresh, { id: "bkNext" });
 
     // Round 15: picking a time on the checkout selects it and moves down the
@@ -669,16 +687,12 @@ describe("the booking funnel opens", () => {
 
     const slots = fresh.lookup("bkSlots").innerHTML;
 
-    expect(slots, "the painter crashed and fell back to the inquiry panel")
-      .not.toContain("bk-noslots");
-    // Our recommended times: up to three one-tap choices, each with an end
-    // time, and the whole week behind one button.
-    expect(slots).toContain("Our recommended times");
-    expect(slots, "no times to choose from").toContain('data-go="1"');
-    expect(slots, "each shows its finish").toMatch(/\d(am|pm) to \d/);
-    expect(slots, "the rest of the week is one tap away").toContain("bkShowAll");
-    expect(slots, "and so is the way out").toContain("bkAskMode2");
-    expect(slots, "the rush box is gone; rush days are marked on the calendar").not.toContain("bkPrio");
+    // A day, then a part of it (owner, December 22). No clock times yet.
+    expect(slots, "the painter crashed").not.toContain("bk-noslots");
+    expect(slots).toContain("Pick a day");
+    expect(slots, "no days to choose from").toContain("data-pday");
+    expect(slots, "no clock times by default").not.toContain("data-slot");
+    expect(slots, "the rest is one small link away").toContain('id="bkShowAll">See more times');
 
     click(fresh, { id: "bkShowAll" });
     await new Promise((r) => setTimeout(r, 0));
@@ -697,7 +711,8 @@ describe("the booking funnel opens", () => {
     const rowsN = (week.match(/class="bk-tl-s (std|fee)/g) || []).length;
     const said = (week.match(/class="bk-tl-s [^"]*"[^>]*><span class="bk-px[^"]*">[^<]*(Standard price| fee)</g) || []).length;
     if (rowsN > 1) expect(said, "every row repeats its price").toBeLessThan(rowsN);
-    expect(week, "and a way back to the three").toContain("bkShowRecs");
+    expect(week, "and a way back to the short list").toContain("bkShowRecs");
+    expect(week, "still nothing that works: a person").toContain('href="sms:+15132792915"');
   });
 
   it("actually loads the payment SDKs it checks for", () => {
@@ -1283,93 +1298,268 @@ describe("the closed mobile menu is out of reach", () => {
   });
 });
 
-/**
- * Choosing a time when the calendar is the wrong question.
- *
- * The escape hatch existed, collapsed, at the foot of a list that can run to
- * twenty days. Somebody who cannot find a time that works does not scroll to
- * the bottom looking for a way out; they close the tab. It is a mode switch
- * at the top of the step now, on every path.
- */
-describe("help me choose a time", () => {
-  const timeStep = (env) => {
-    env.window.ACFunnel.open();
+/** Build a small car's Basic Interior and go to the time section. */
+function timeStep(env) {
+  env.window.ACFunnel.open();
+  startDetails(env);
+  click(env, { dataset: { size: "small" } });
+  click(env, { dataset: { intent: "interior" } });
+  click(env, { dataset: { pkg: "basic-interior", cat: "interior" } });
+  click(env, { id: "bkNext" });
+  toTime(env);
+  expect(env.lookup("bkTitle").textContent).toBe("Checkout");
+  return env;
+}
+
+describe("a day, then morning, afternoon or evening (owner, December 22)", () => {
+  const TZ = "America/New_York";
+  /**
+   * The free starts as the two calendars would give them, in place of the
+   * calendar read. Which start a part stands for, and who gets the job, is
+   * day-parts.test.ts; this is what the customer sees.
+   */
+  const withOpenings = (kris, owner, fetch) => {
+    const box = { kris, owner };
+    const env = loadFunnel("", null, {
+      fetch,
+      patch: (P) => ({ ...P, pickerDays: (o) => P.pickerDays({ ...o, members: [{ id: "kris", starts: box.kris }, { id: "owner", starts: box.owner }] }) }),
+    });
+    return { env, box };
+  };
+  const slots = (env) => env.lookup("bkSlots").innerHTML;
+  const P0 = loadFunnel().window.ACPricing;
+  /** The first Tuesday at least four days out, `hour` o'clock in Cincinnati. */
+  const tue = (hour, addDays = 0) => {
+    const name = (ms) => new Intl.DateTimeFormat("en-US", { timeZone: TZ, weekday: "short" }).format(ms);
+    let d = P0.localDayStart(Date.now() + 4 * 86_400_000, TZ) + 12 * 3_600_000;
+    while (name(d) !== "Tue") d += 86_400_000;
+    return P0.localDayStart(d + addDays * 86_400_000, TZ) + hour * 3_600_000;
+  };
+  const dayOf = (ms) => P0.localDayStart(ms, TZ);
+
+  it("only Kris's days, with the parts Kris can't do grayed, even where Elijah is free", async () => {
+    const { env } = withOpenings([tue(18)], [tue(10), tue(13), tue(10, 1), tue(18)]);
+    timeStep(env); await settle();
+    expect(slots(env).match(/data-pday="\d+"/g)).toEqual([`data-pday="${dayOf(tue(18))}"`]);
+    click(env, { dataset: { pday: String(dayOf(tue(18))) } });
+    expect(slots(env)).toContain("disabled><b>Morning</b><span>Not open");
+    expect(slots(env)).toContain("disabled><b>Afternoon</b><span>Not open");
+    expect(slots(env)).toContain(`data-slot="${tue(18)}" data-via="part"`);
+    expect(slots(env), "no clock times").not.toContain(String(tue(10)));
+  });
+
+  it("shows the arrival window and the whole price before anything is confirmed", async () => {
+    const { env } = withOpenings([tue(13)], []);
+    timeStep(env); await settle();
+    expect(env.lookup("bkNext").hidden, "nothing to continue with yet").toBe(true);
+    click(env, { dataset: { pday: String(dayOf(tue(13))) } });
+    click(env, { dataset: { slot: String(tue(13)), via: "part" } });
+    expect(slots(env)).toMatch(/We arrive between 1 and 2pm/);
+    expect(slots(env)).toMatch(/<strong>\$[\d,.]+<\/strong> in total/);
+    expect(env.lookup("bkNext").hidden).toBe(false);
+  });
+
+  it("nobody free: no days, and a person to call or text", async () => {
+    const { env } = withOpenings([], []);
+    timeStep(env); await settle();
+    expect(slots(env)).not.toContain("data-pday");
+    expect(slots(env)).toContain('href="tel:+15132792915"');
+    expect(slots(env)).toContain('href="sms:+15132792915"');
+    expect(slots(env)).toContain("bkShowAll");
+  });
+
+  it("taken between choosing and confirming: the next opening is offered, not a dead end", async () => {
+    const { env, box } = withOpenings([tue(13), tue(13, 1)], [], (url) => Promise.resolve(String(url).includes("send-confirmation")
+      ? { ok: false, status: 409, json: () => Promise.resolve({}) }
+      : { ok: false, status: 500, json: () => Promise.resolve({}) }));
+    timeStep(env); await settle();
+    click(env, { dataset: { pday: String(dayOf(tue(13))) } });
+    click(env, { dataset: { slot: String(tue(13)), via: "part" } });
+    click(env, { id: "bkNext" });
+    await settle();
+    expect(agreeToReview(env)).toContain("bkPromo");
+    // Someone else books it while the review is read.
+    box.kris = [tue(13, 1)];
+    const now = Date.now;
+    Date.now = () => now() + 2000; // past the double-tap hold
+    try { click(env, { id: "bkNext" }); for (let i = 0; i < 5; i++) await settle(); } finally { Date.now = now; }
+    expect(slots(env), "the next opening is already picked").toMatch(new RegExp(`class="bk-dp-b on" data-slot="${tue(13, 1)}"`));
+    expect(slots(env)).toMatch(/We arrive between 1 and 2pm/);
+    expect(env.lookup("bkTitle").textContent, "nothing was booked").toBe("Checkout");
+  });
+
+  it("the old \"tell us when suits\" way out is gone", () => {
+    const src = fs.readFileSync(path.join(ROOT, "js/funnel.js"), "utf8");
+    for (const gone of ["Flexible on the time", "Not sure when, either", "data-prefday", "bkAskMode"]) expect(src).not.toContain(gone);
+  });
+});
+
+describe("booking remembers everything they tapped this visit (owner, December 22)", () => {
+  const store = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; };
+  /** A tap on a page's own link or button (the form still closed). */
+  const tapPage = (env, attrs) => {
+    const node = { getAttribute: (k) => attrs[k] ?? null, hasAttribute: (k) => k in attrs };
+    // Closed until a tap opens it, as booking's own markup has it.
+    env.lookup("bookFunnel").hidden = true;
+    const target = { closest: (sel) => (Object.keys(attrs).some((k) => k !== "href" && String(sel).includes("[" + k + "]")) ? node : null) };
+    (env.document._on.click || []).forEach((fn) => fn({ target, preventDefault() {} }));
+  };
+  const body = (env) => env.lookup("bkBody").innerHTML;
+  const picked = (env) => (/data-recall><span>You picked<\/span><b>([^<]*)<\/b><em>Change/.exec(body(env)) || [])[1];
+  const bookNow = (session, search) => { const env = loadFunnel("", null, { session, search }); env.window.ACFunnel.open(); return env; };
+
+  // Home, Services and the area pages' package buttons, the home picture
+  // cards and the coming-soon card: all of them are the same three links.
+  for (const [page, attrs, line] of [
+    ["a package button (home, Services, area pages)", { "data-book-package": "full-interior", href: "/book?package=full-interior" }, "Full Interior"],
+    ["a home picture card", { "data-book-intent": "exterior", href: "/book?intent=exterior" }, "Exterior"],
+    ["an area page's Book Now, when nothing is chosen", { "data-book-package": "full-steam-interior", "data-book-general": "", href: "/book?package=full-steam-interior" }, "Full Interior + Steam"],
+  ]) {
+    it(page + " is set when booking opens, on that page and any later one", () => {
+      const session = store();
+      tapPage(loadFunnel("", null, { session }), attrs);
+      expect(picked(bookNow(session, attrs.href.slice(5)))).toBe(line);
+      expect(picked(bookNow(session)), "a general Book Now later").toBe(line);
+    });
+  }
+
+  it("a link from outside the site (no tap here) still sets it, once", () => {
+    const session = store();
+    const env = bookNow(session, "?package=full-interior");
+    expect(picked(env)).toBe("Full Interior");
+    startDetails(env);
+    click(env, { dataset: { recall: "" } });
+    click(env, { dataset: { pkg: "basic-interior", cat: "interior" } });
+    expect(picked(bookNow(session, "?package=full-interior")), "a reload keeps the change").toBe("Basic Interior");
+  });
+
+  it("a general Book Now on an area page never replaces their own choice", () => {
+    const session = store();
+    tapPage(loadFunnel("", null, { session }), { "data-book-package": "basic-exterior", href: "/book?package=basic-exterior" });
+    tapPage(loadFunnel("", null, { session }), { "data-book-package": "full-steam-interior", "data-book-general": "", href: "/book?package=full-steam-interior" });
+    expect(picked(bookNow(session, "?package=full-steam-interior"))).toBe("Basic Exterior");
+  });
+
+  it("the last package tapped wins, and the size and extras that still fit stay", () => {
+    const session = store();
+    const env = bookNow(session);
+    startDetails(env);
+    click(env, { dataset: { size: "medium" } });
+    click(env, { dataset: { intent: "interior" } });
+    click(env, { dataset: { pkg: "basic-interior", cat: "interior" } });
+    click(env, { dataset: { addon: "pet-hair", tier: env.window.ACPricing.findAddon("pet-hair").tiers[0].id } });
+    env.window.ACFunnel.close();
+    expect(picked(bookNow(session))).toMatch(/^Medium, Basic Interior, /);
+    tapPage(loadFunnel("", null, { session }), { "data-book-package": "full-interior", href: "/book?package=full-interior" });
+    expect(picked(bookNow(session, "?package=full-interior"))).toMatch(/^Medium, Full Interior, /);
+    tapPage(loadFunnel("", null, { session }), { "data-book-package": "basic-exterior", href: "/book?package=basic-exterior" });
+    expect(picked(bookNow(session)), "an interior extra does not follow to an exterior").toBe("Medium, Basic Exterior");
+  });
+
+  it("size, package and extras known: name and email, then straight to checkout", () => {
+    const session = store();
+    const env = bookNow(session);
     startDetails(env);
     click(env, { dataset: { size: "small" } });
     click(env, { dataset: { intent: "interior" } });
     click(env, { dataset: { pkg: "basic-interior", cat: "interior" } });
     click(env, { id: "bkNext" });
-    toTime(env);
     expect(env.lookup("bkTitle").textContent).toBe("Checkout");
-    return env;
-  };
-  const settle = async () => {
-    await new Promise((r) => setTimeout(r, 0));
-    await new Promise((r) => setTimeout(r, 0));
-  };
 
-  it("offers it with the recommended times, before the full calendar", async () => {
-    const env = timeStep(loadFunnel());
-    await settle();
-    const slots = env.lookup("bkSlots").innerHTML;
-    const offer = slots.indexOf("bkAskMode2");
-    expect(offer, "the way out is beside our recommended times").toBeGreaterThan(-1);
-    expect(slots, "the full calendar is not drawn yet").not.toContain("bk-wk-strip");
+    const again = bookNow(session);
+    expect(picked(again)).toBe("Small, Basic Interior");
+    expect(body(again), "the size is not asked again").not.toContain('data-size="');
+    expect(body(again), "name and email are, they were never kept").toContain('id="bkStartName" name="name" data-c="name" value=""');
+    expect(again.lookup("bkNext").hidden).toBe(false);
+    startDetails(again);
+    click(again, { id: "bkNext" });
+    expect(again.lookup("bkTitle").textContent, "no service, package or extras screens").toBe("Checkout");
   });
 
-  it("swaps the calendar for the picker, and back", async () => {
-    const env = timeStep(loadFunnel());
-    await settle();
-
-    click(env, { id: "bkAskMode2" });
-    const ask = env.lookup("bkBody").innerHTML;
-    expect(ask, "the picker should be here").toContain("data-prefday");
-    expect(ask, "and the calendar gone, so there is one question on screen")
-      .not.toContain('id="bkSlots"');
-    expect(ask, "and a way back").toContain("bkSlotMode");
-
-    click(env, { id: "bkSlotMode" });
-    const back = env.lookup("bkBody").innerHTML;
-    expect(back).toContain('id="bkSlots"');
-    expect(back, "one picker in the document at a time, or one of them lies")
-      .not.toContain("data-prefday");
+  it("Change unfolds the answers, each with its own Change", () => {
+    const session = store();
+    tapPage(loadFunnel("", null, { session }), { "data-book-package": "full-interior", href: "/book?package=full-interior" });
+    const env = bookNow(session);
+    click(env, { dataset: { recall: "" } });
+    expect(picked(env)).toBeUndefined();
+    for (const i of [0, 1, 2]) expect(body(env)).toContain(`class="bk-donerow" data-step="${i}"`);
   });
 
-  it("says plainly that a chosen day is not a booking", () => {
-    const env = timeStep(loadFunnel());
-    click(env, { id: "bkAskMode2" });
-    const ask = env.lookup("bkBody").innerHTML;
-    // The worst outcome on this screen is a reader who believes a request is
-    // a confirmed appointment.
-    expect(ask).toContain("This is not a booking");
+  it("a second vehicle comes back too, and a half-chosen one is finished, not booked blank", () => {
+    const session = store();
+    session.setItem("ac-picks", JSON.stringify({ at: Date.now(), extrasSeen: true, vehicles: [
+      { size: "small", intent: "interior", packageIds: ["basic-interior"], addons: [] },
+      { size: "large", intent: "exterior", packageIds: ["basic-exterior"], addons: [] },
+    ] }));
+    expect(picked(bookNow(session))).toBe("Small, Basic Interior · Large, Basic Exterior");
+    session.setItem("ac-picks", JSON.stringify({ at: Date.now(), extrasSeen: true, vehicles: [
+      { size: "small", intent: "interior", packageIds: ["basic-interior"], addons: [] },
+      { size: "large", intent: null, packageIds: [], addons: [] },
+    ] }));
+    const env = bookNow(session);
+    startDetails(env);
+    click(env, { id: "bkNext" });
+    expect(env.lookup("bkTitle").textContent).toBe("Vehicle 2");
+    expect(body(env)).toContain('data-intent="exterior"');
   });
 
-  it("nudges it harder for somebody who already said they are not sure", () => {
-    const plain = timeStep(loadFunnel()).lookup("bkBody").innerHTML;
-    expect(plain, "everybody else gets the short link, not the big box").not.toContain("bk-timeswitch");
-
-    const fresh = loadFunnel();
-    fresh.window.ACFunnel.open();
-    startDetails(fresh);
-    click(fresh, { dataset: { size: "small" } });
-    click(fresh, { dataset: { intent: "advice" } });
-    toTime(fresh);
-    const advice = fresh.lookup("bkBody").innerHTML;
-    expect(advice, "they have already told us they cannot choose").toContain("bk-timeswitch nudge");
-    expect(advice).toContain("Not sure when, either?");
+  it("a promo code copied from a page is on the booking", () => {
+    const session = store();
+    tapPage(loadFunnel("", null, { session }), { "data-copy-code": "golf10" });
+    expect(JSON.parse(session.getItem("ac-picks")).promoCode).toBe("GOLF10");
+    tapPage(loadFunnel("", null, { session }), { "data-book-package": "full-interior", href: "/book?package=full-interior" });
+    const env = bookNow(session);
+    expect(JSON.parse(session.getItem("ac-picks")).promoCode).toBe("GOLF10");
+    const live = Boolean(env.window.ACPricing.findPromo("GOLF10").promo);
+    expect(picked(env)).toBe(live ? "Full Interior · Code GOLF10" : "Full Interior");
   });
 
-  it("keeps a picked day as a request, never as a slot", () => {
+  it("the booking page shows the line and Continue instead of asking the size again", () => {
+    const session = store();
+    const page = () => {
+      let node;
+      const env = loadFunnel("", null, { session, sizeCard: (d) => (node ??= d.createElement("div")) });
+      return { env, node };
+    };
+    expect(page().node.innerHTML, "nothing picked yet: the size cards").toContain('data-size="small"');
+    session.setItem("ac-picks", JSON.stringify({ at: Date.now(), vehicles: [{ size: "small", intent: "interior", packageIds: ["full-interior"], addons: [] }] }));
+    const html = page().node.innerHTML;
+    expect(html).toContain("<b>Small, Full Interior</b>");
+    expect(html).toContain("data-recallgo");
+    expect(html).not.toContain("data-size=");
+  });
+
+  it("holds no name, contact detail, address or typed description", () => {
+    const session = store();
+    timeStep(loadFunnel("", null, { session }));
+    const kept = session.getItem("ac-picks");
+    expect(kept).toContain("basic-interior");
+    expect(kept).not.toMatch(/Ada|5135551212|ada@|Main St|45220|label/);
+  });
+
+  it("a discarded quote is forgotten, and so is a finished one", () => {
+    const session = store();
+    const env = timeStep(loadFunnel("", null, { session }));
+    click(env, { id: "bkLeaveDrop" });
+    expect(session.getItem("ac-picks")).toBeNull();
     const src = fs.readFileSync(path.join(ROOT, "js/funnel.js"), "utf8");
-    const at = src.indexOf("if (t.dataset.prefday !== undefined");
-    expect(at).toBeGreaterThan(-1);
-    const handler = src.slice(at, at + 700);
-    expect(handler, "a preference and a fixed slot are different answers").toContain("state.slot = null");
+    expect(src.slice(src.indexOf("function done(quote)"), src.indexOf("function done(quote)") + 160)).toContain("forgetPicks()");
+  });
 
-    // And isInquiry() is what turns that into "we will come back with a
-    // time", which is what keeps payment and the calendar write off it.
-    const inq = src.slice(src.indexOf("function isInquiry()"), src.indexOf("function isInquiry()") + 260);
-    expect(inq).toContain("!state.slot");
+  it("a newer tap beats an older kept booking, which keeps the rest", () => {
+    const session = store(), local = store();
+    const first = loadFunnel("", null, { session, local });
+    timeStep(first);
+    click(first, { id: "bkLeaveKeep" });
+    const now = Date.now;
+    Date.now = () => now() + 60_000;
+    try {
+      tapPage(loadFunnel("", null, { session, local }), { "data-book-package": "full-interior", href: "/book?package=full-interior" });
+      const env = loadFunnel("", null, { session, local });
+      env.window.ACFunnel.open();
+      expect(env.lookup("bkTitle").textContent, "still where they left off").toBe("Checkout");
+      expect(env.lookup("bkNav").innerHTML).toContain("Full Interior");
+    } finally { Date.now = now; }
   });
 });
 
@@ -1488,18 +1678,12 @@ describe("Book same detail (docs/CUSTOMER-SIGNIN.md)", () => {
     if (remembered) local.set("ac-details-v1", JSON.stringify({ at: Date.now(), contact: ADA, address: HOME }));
     if (draft) local.set("ac-booking-draft-v2", JSON.stringify({ v: 1, at: Date.now(), state: draft }));
     const store = (m) => ({ getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: (k) => m.delete(k) });
-    const was = globalThis.sessionStorage;
-    Object.defineProperty(globalThis, "sessionStorage", { value: store(kept), configurable: true, writable: true });
-    try {
-      const env = loadFunnel("", null, (window) => {
-        Object.assign(window.localStorage, store(local));
-        const P = window.ACPricing, isLive = P.isLive;
-        P.isLive = (id) => (id === "customerSignIn" ? live : isLive(id));
-      });
-      return { env, kept, local, body: () => env.lookup("bkBody").innerHTML, open: () => sectionOpen(env) };
-    } finally {
-      Object.defineProperty(globalThis, "sessionStorage", { value: was, configurable: true, writable: true });
-    }
+    const env = loadFunnel("", null, { session: store(kept), before: (window) => {
+      Object.assign(window.localStorage, store(local));
+      const P = window.ACPricing, isLive = P.isLive;
+      P.isLive = (id) => (id === "customerSignIn" ? live : isLive(id));
+    } });
+    return { env, kept, local, body: () => env.lookup("bkBody").innerHTML, open: () => sectionOpen(env) };
   };
   const sectionOpen = (env) => /data-sec="(\w+)"/.exec(env.lookup("bkBody").innerHTML)?.[1];
   const panel = (html) => html.split('class="bk-again"')[1]?.split("<section")[0] ?? "";
@@ -1513,7 +1697,8 @@ describe("Book same detail (docs/CUSTOMER-SIGNIN.md)", () => {
     for (const t of ["Same as last time", "Full Interior", "1 Main St, Cincinnati", "Ada"]) expect(p).toContain(t);
     for (const row of ["0|size", "0|package", "0|addons"]) expect(p).toContain(`data-againrow="${row}"`);
     expect(p).toContain('data-cksec="where"');
-    expect(kept.size, "read once and deleted").toBe(0);
+    expect(kept.has("ac-again"), "read once and deleted").toBe(false);
+    expect([...kept.values()].join(), "nothing personal stays in the tab").not.toMatch(/Ada|ada@|Main St/);
     expect(env.window.location.hash + env.window.location.href, "nothing in the address").toBe("");
   });
 

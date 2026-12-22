@@ -1,5 +1,6 @@
 import type { BookingWindowRules, SurchargeRules } from "./rules.js";
-import { localDayStart } from "../time/zone.js";
+import { localDayStart, localWeekday } from "../time/zone.js";
+import { SCHEDULING } from "../availability/scheduling.js";
 
 export interface SurchargeContext {
   /**
@@ -22,6 +23,13 @@ export interface SurchargeContext {
    * replaces the clock rule; null or absent, the clock rule stands.
    */
   blockFeeBp?: number | null;
+  /** A start on one of config/scheduling.json weekendDays (isWeekendStart). */
+  weekend?: boolean;
+}
+
+/** Does the Friday to Sunday fee look at this start? Paint correction only starts on weekends, so it is left out. */
+export function isWeekendStart(slotMs: number, correction: boolean): boolean {
+  return !correction && SCHEDULING.weekendDays.includes(localWeekday(slotMs, "America/New_York"));
 }
 
 /** Convenience for building a context from a wall clock. */
@@ -75,6 +83,21 @@ export function computeSurcharge(ctx: SurchargeContext, r: SurchargeRules): Surc
  */
 export function applySurchargeCents(baseCents: number, appliedBp: number): number {
   return Math.round((baseCents * appliedBp) / 10_000);
+}
+
+/**
+ * What the time adds to the bill. The Friday to Sunday fee and the early or
+ * late fee never stack: it is priced both ways and the customer pays the
+ * larger. The rush fee is about notice, so it is in both.
+ */
+export function surchargeCharge(
+  baseCents: number, ctx: SurchargeContext, r: SurchargeRules,
+): { cents: number; weekend: boolean; bd: SurchargeBreakdown } {
+  const bd = computeSurcharge(ctx, r);
+  const cents = applySurchargeCents(baseCents, bd.appliedBp);
+  if (!ctx.weekend || !r.weekendCents || baseCents <= 0) return { cents, weekend: false, bd };
+  const withWeekend = applySurchargeCents(baseCents, bd.priorityBp) + r.weekendCents;
+  return withWeekend > cents ? { cents: withWeekend, weekend: true, bd } : { cents, weekend: false, bd };
 }
 
 /**

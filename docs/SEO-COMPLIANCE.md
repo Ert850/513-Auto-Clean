@@ -40,7 +40,7 @@ Google's [2015 doorway update](https://developers.google.com/search/blog/2015/03
 Proposed data: one `config/cities/<slug>.json` per page (settings live in config, per `CLAUDE.md`), rendered by a generator into `locations/<slug>/index.html`. The build fails if any rule below fails.
 
 **R1. Evidence first: a page does not publish without at least 5 items that exist only on it,** made of:
-- at least 2 real local jobs with before and after photos, each tagged with a job ZIP inside that page's ZIP list (from the reviewed Drive "03 Website" pipeline; Imperion asks for 3 to 4, which is the target, 2 is the floor);
+- at least 2 real local jobs with before and after photos, each tagged with its town, one that page names (by town, not ZIP, since December 22: part of Indian Hill shares 45242 with other towns) (from the reviewed Drive "03 Website" pipeline; Imperion asks for 3 to 4, which is the target, 2 is the floor);
 - at least 1 real Google review from a customer in that area, quoted unedited with first name and town, linked to the profile (if none yet, the page waits);
 - the local paragraph (R3);
 - the ZIP and neighborhood list (R4);
