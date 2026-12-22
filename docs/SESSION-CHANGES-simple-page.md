@@ -43,3 +43,12 @@ Asked by Elijah (owner) on December 22. A local draft: nothing is live until Eli
 - **Not touched:** the headline and its test (`hero-headline`, until December 24), every heading, the reviews, the packages and prices, the footer's area links, the title, description and structured data. Changing the lines around the headline would muddy the test, so don't merge this before it ends.
 
 **Test on the preview:** the home page at 320, 390 and 1440 px: Book Now goes to `/book`, View Services to `/services`, Contact Us to `/contact`. The gift card note still shows during the sale.
+
+## 4. The booking page's first step, on phones
+
+- **Why:** on `/book` a tall car photo and the area and contact lists came before "How big is your vehicle?", so the first question was off the first screen (about 1,030 px down at 390 px wide; now about 460).
+- **What:** under 720 px the photo is a strip with the location pill on it. The areas, phone and email moved under the size question and the texts boxes (`.bp-more`), so tablets get that order too. Nothing was removed. From 1000 px the page is pixel for pixel the same (compared at 1440). If a 9:16 video is set later, it keeps its tall slot.
+- **Not touched:** the booking form itself, the texts and offers boxes and their wording.
+- At 320 px, "Medium" no longer runs over its card's edge.
+
+**Test on the preview:** `/book` on a phone: pick a size, the form opens. Tick the texts box first: the form's box is ticked too.

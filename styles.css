@@ -1783,11 +1783,14 @@ main > .bookpage:first-child { padding-block: clamp(16px, 2.2vw, 30px); }
   .bp-grid { grid-template-columns: 17rem minmax(0, 1fr); align-items: center; gap: 1.8rem; max-width: 1120px; margin-inline: auto; }
   .bp-video { width: 100%; }
   .bp-rating { display: none; }
-  .bp-card { grid-template-columns: 14rem minmax(0, 1fr); align-items: start; gap: 1.6rem; }
+  .bp-card { grid-template-columns: 14rem minmax(0, 1fr); grid-template-rows: auto 1fr; align-items: start; gap: 0 1.6rem; }
+  .bp-right { grid-area: 1 / 2 / span 2; }
   .bp-areas { flex-direction: column; align-items: flex-start; }
 }
-/* Phones: the video, the rating, then one big Book Now held at the bottom,
-   in place of the usual Contact / Book Now bar. */
+/* Phones: the photo as a strip (a video keeps its 9:16 slot), the rating, the
+   size question, then the areas and contact lines (Elijah, December 22: the
+   tall photo pushed the first question off the screen). One big Book Now held
+   at the bottom, in place of the usual Contact / Book Now bar. */
 @media (max-width: 719.98px) {
   .page-book .mobile-bar { display: none !important; }
   .bp-cta {
@@ -1796,7 +1799,16 @@ main > .bookpage:first-child { padding-block: clamp(16px, 2.2vw, 30px); }
     background: linear-gradient(rgba(11,14,19,0), rgba(11,14,19,.55));
   }
   .bp-cta .btn { text-transform: uppercase; letter-spacing: .04em; }
-  .bp-loc { justify-self: start; }
+  .bp-loc { grid-area: 1 / 1; z-index: 1; place-self: start; margin: .7rem; }
+  .bp-video { grid-area: 1 / 1; }
+  .bp-video:has(picture) { width: 100%; aspect-ratio: 5 / 2; }
+  .bp-lead { margin-bottom: 0; }
+}
+
+/* "Medium" ran over its card's edge on a 320 px screen. */
+@media (max-width: 359.98px) {
+  .bp-step { padding-inline: .5rem; }
+  .bp-step .bk-pic b { font-size: .95rem; }
 }
 
 /* ============ City pages (config/locations/, web/templates/location.html) ============
