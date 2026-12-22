@@ -104,3 +104,10 @@ Elijah on the first-screen card: "Keep it as it was". Both lines under the headl
 - **Not answered yet:** gift cards, Meet the Team, Contact.
 
 Emmett's approval is still needed before any of it goes live.
+
+## Newer answers on round two (December 22, latest)
+
+- **Gift cards:** "Keep it as it was". The page is what it was at be8d432.
+- **Meet the Team:** as it was (photo, badge, six reviews at a time), except the bottom: one main Book Now with "Ask a Question" as a link under it on phones, which Elijah kept.
+- **Phone top bar, every page:** the four icons are back at the top right (Instagram, Facebook, Yelp, Google reviews). This replaces the earlier yes to taking them off. They look the same; each one's tap area now fills the bar's height and the space beside it. The shorter footer stays.
+- **Still not answered:** Contact.

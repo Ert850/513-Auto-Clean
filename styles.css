@@ -165,6 +165,14 @@ section { padding-block: clamp(40px, 5vw, 72px); position: relative; }
 .topbar .tb-phone svg { width: 14px; height: 14px; color: var(--red-bright); }
 .topbar .tb-socials { display: flex; gap: 1rem; }
 .topbar .tb-socials svg { width: 15px; height: 15px; }
+/* Phones: the icons look the same, but each one's tap area fills the bar's
+   height and the gap beside it (Elijah, December 22: easy to tap). */
+@media (max-width: 559.98px) {
+  .topbar .tb-socials { align-self: stretch; }
+  .topbar .tb-socials a { position: relative; display: block; align-self: center; }
+  .topbar .tb-socials a::after { content: ""; position: absolute; left: -.5rem; right: -.5rem; top: 50%; height: 40px; transform: translateY(-50%); }
+  .topbar .tb-socials a:last-child::after { right: -1.2rem; }
+}
 .tb-hide { display: none; }
 
 /* ============================================================
@@ -521,16 +529,8 @@ section { padding-block: clamp(40px, 5vw, 72px); position: relative; }
 .promise { display: flex; gap: .7rem; align-items: flex-start; font-weight: 600; color: var(--text); }
 .promise svg { width: 22px; height: 22px; color: var(--red-deep); flex-shrink: 0; margin-top: .1rem; }
 .about-cta { display: flex; flex-wrap: wrap; gap: .7rem; }
-/* Phones (Elijah, December 22): a shorter photo, so the heading is on the
-   first screen, and one main button. js/reviews.js shows three reviews at a time. */
+/* Phones: one main button (Elijah kept this part of the simpler page, December 22). */
 @media (max-width: 559.98px) {
-  .about-grid { gap: 3.2rem; }
-  .about-photo .frame { aspect-ratio: 1 / 1; }
-  .about-photo .frame img { object-position: top; }
-  .about-photo .sig { right: .7rem; bottom: -2.2rem; padding: .5rem .8rem; }
-  .about-photo .sig .ico { display: none; }
-  .about-photo .sig b { font-size: .9rem; }
-  .about-photo .sig span { font-size: .75rem; }
   .about-cta { flex-direction: column; }
   .about-cta .btn { justify-content: center; }
   .about-cta .btn-ink { background: var(--red); border-color: var(--red); font-size: 1.1rem; }
@@ -926,7 +926,6 @@ main > .areas:first-child .section-head { margin-bottom: 18px; }
 /* Phones: the two link lists side by side, about 400 px less footer (Elijah,
    December 22). Every link stays. */
 @media (max-width: 559.98px) {
-  .topbar .tb-socials { display: none; } /* the same links are in the footer */
   .footer { padding-top: 36px; }
   .footer-grid { grid-template-columns: 1fr 1fr; gap: 1.8rem 1.2rem; margin-bottom: 1.8rem; }
   .footer-grid > :first-child, .footer-grid > :last-child { grid-column: 1 / -1; }
@@ -2060,22 +2059,6 @@ html.nav-burger:has(.mobile-bar.show) .gift-note.in { opacity: 0; transform: tra
 .gc-tier .gc-face-value { font-size: clamp(2.8rem, 27cqi, 5rem); margin-top: .7rem; }
 .gc-tier .gc-face + h2 + .svc-foot { margin-top: 1rem; container-type: inline-size; }
 .gc-tier [data-gc-buy] { padding: .8rem 1rem; }
-/* Phones: the four cards two by two, so every amount is on the first screen
-   (Elijah, December 22). */
-@media (max-width: 559.98px) {
-  .gc-tiers { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem; }
-  .gc-tiers .gc-tier { padding: .6rem; }
-  .gc-tier .gc-face { padding: .8rem .7rem; }
-  .gc-tier .gc-face-label { display: none; }
-  .gc-tier .gc-face-brand { font-size: .78rem; gap: .35rem; white-space: nowrap; }
-  .gc-tier .gc-face-value { font-size: 2.4rem; }
-  .gc-tier .gc-face + h2 + .svc-foot { margin-top: .6rem; }
-  .gc-tier [data-gc-buy] { padding: .6rem .4rem; }
-  .gc-tier .gc-buy-line { flex-wrap: wrap; justify-content: center; gap: .1rem .4rem; }
-  .gc-tier .gc-buy-for { flex: 0 0 100%; font-size: .85rem; }
-  .gc-steps li { padding-block: .8rem; }
-}
-@media (max-width: 359.98px) { .gc-tier .gc-face-mark { display: none; } }
 .gc-buy-line { display: inline-flex; align-items: baseline; gap: .5rem; }
 .gc-buy-for { font-size: clamp(1rem, 6cqi, 1.2rem); font-weight: 600; }
 .gc-buy-was { font-size: clamp(1.05rem, 6.6cqi, 1.3rem); font-weight: 600; color: var(--text-soft); text-decoration: line-through; text-decoration-color: var(--red); text-decoration-thickness: 2px; }
