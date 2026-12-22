@@ -228,6 +228,11 @@
   status = 200
 
 [[redirects]]
+  from = "/api/crew"
+  to = "/.netlify/functions/crew"
+  status = 200
+
+[[redirects]]
   from = "/api/gift-send"
   to = "/.netlify/functions/gift-send"
   status = 200

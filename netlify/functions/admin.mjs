@@ -1,7 +1,7 @@
-import { connectLambda, getStore } from "@netlify/blobs";
+import { openStore } from "./_store.mjs";
 import {
   PRE_AUTH_COOKIE, PRE_AUTH_MINUTES, ROLES, SESSION_COOKIE, SESSION_DAYS,
-  checkTotp, cleanName, cookieHeader, inviteEmail, isEmail, newTotpSecret, normEmail, otpauthUri,
+  checkTotp, cleanName, detailerIds, newSessionVersion, sessionPerson, teamRequest, cookieHeader, inviteEmail, isEmail, newTotpSecret, normEmail, otpauthUri,
   publicPerson, readCookie, readToken, seal, signToken, unseal, verifyGoogle, withOwner,
 } from "./_admin.mjs";
 import { requestHost, siteUrl } from "./_giftcards.mjs";
@@ -40,7 +40,8 @@ async function loadPeople(store, owner) {
   return withOwner((await store.get(KEY, { type: "json" })) || {}, owner);
 }
 
-export async function handler(event) {
+/** Tests call this; Netlify calls the default export at the bottom (_store.mjs says why). */
+export async function handle(event) {
   const env = process.env;
   const secret = env.ADMIN_SESSION_SECRET || "";
   const owner = normEmail(env.ADMIN_OWNER_EMAIL);
@@ -53,8 +54,7 @@ export async function handler(event) {
   const action = p?.action;
   if (action === "config") return json(200, { clientId: env.GOOGLE_CLIENT_ID });
 
-  connectLambda(event);
-  const store = getStore({ name: STORE, consistency: "strong" });
+  const store = openStore(STORE, { live: event.live });
   let people = await loadPeople(store, owner);
   const save = () => store.setJSON(KEY, people);
 
@@ -93,9 +93,9 @@ export async function handler(event) {
       return json(401, { error: person.lockUntil > Date.now() ? "locked" : "wrong_code" });
     }
     delete person.fails; delete person.lockUntil;
-    if (pre.stage === "enroll") { person.totp = person.pending; delete person.pending; person.activeAt = new Date().toISOString(); }
+    if (pre.stage === "enroll") { person.totp = person.pending; delete person.pending; person.sv = newSessionVersion(); person.activeAt = new Date().toISOString(); }
     await save();
-    const session = signToken({ email: pre.email, exp: Date.now() + SESSION_DAYS * 86_400_000 }, secret);
+    const session = signToken({ email: pre.email, sv: person.sv || "", exp: Date.now() + SESSION_DAYS * 86_400_000 }, secret);
     return json(200, { ok: true, me: publicPerson(pre.email, person, owner) },
       [cookieHeader(SESSION_COOKIE, session, SESSION_DAYS * 86_400), cookieHeader(PRE_AUTH_COOKIE, "", 0)]);
   }
@@ -103,9 +103,9 @@ export async function handler(event) {
   if (action === "logout") return json(200, { ok: true }, [cookieHeader(SESSION_COOKIE, "", 0)]);
 
   // ---- everything below needs a session from someone still on the list ----
-  const s = readToken(readCookie(event, SESSION_COOKIE), secret);
-  const me = s && people[s.email];
-  if (!me || !me.totp) return json(401, { error: "signed_out" }, [cookieHeader(SESSION_COOKIE, "", 0)]);
+  const s = sessionPerson(event, people, secret);
+  const me = s?.person;
+  if (!me) return json(401, { error: "signed_out" }, [cookieHeader(SESSION_COOKIE, "", 0)]);
   if (action === "me") return json(200, { me: publicPerson(s.email, me, owner) });
   if (me.role !== "owner") return json(403, { error: "owner_only" });
 
@@ -117,7 +117,7 @@ export async function handler(event) {
   };
   const list = () => Object.entries(people).map(([e, x]) => publicPerson(e, x, owner)).sort((a, b) => a.name.localeCompare(b.name));
 
-  if (action === "list") return json(200, { people: list() });
+  if (action === "list") return json(200, { people: list(), calendars: detailerIds(env) });
 
   if (action === "invite") {
     const email = normEmail(p.email);
@@ -125,7 +125,7 @@ export async function handler(event) {
     const role = ROLES.includes(p.role) ? p.role : "";
     if (!name || !isEmail(email) || !role) return json(400, { error: "fill_all" });
     if (people[email]) return json(409, { error: "already_on_list" });
-    people[email] = { name, role, invitedAt: new Date().toISOString(), invitedBy: s.email };
+    people[email] = { name, role, ...(detailerIds(env).includes(p.detailerId) ? { detailerId: p.detailerId } : {}), invitedAt: new Date().toISOString(), invitedBy: s.email };
     await save();
     return json(200, { ok: true, emailed: await invite(email, people[email]), people: list() });
   }
@@ -133,11 +133,21 @@ export async function handler(event) {
   const target = normEmail(p.email);
   if (!people[target]) return json(404, { error: "not_found" });
   if (target === owner && action === "remove") return json(400, { error: "owner_fixed" });
-  if (target === s.email && action !== "resend") return json(400, { error: "not_yourself" });
+  if (target === s.email && action !== "resend" && action !== "calendar") return json(400, { error: "not_yourself" });
 
   if (action === "resend") return json(200, { ok: true, emailed: await invite(target, people[target]), people: list() });
   if (action === "remove") { delete people[target]; await save(); return json(200, { ok: true, people: list() }); }
-  if (action === "reset") { delete people[target].totp; delete people[target].pending; await save(); return json(200, { ok: true, people: list() }); }
+  if (action === "reset") { delete people[target].totp; delete people[target].pending; delete people[target].sv; await save(); return json(200, { ok: true, people: list() }); }
+
+  // Whose bookings calendar this person's jobs come from (an id in DETAILERS).
+  if (action === "calendar") {
+    if (p.detailerId && !detailerIds(env).includes(p.detailerId)) return json(400, { error: "no_calendar" });
+    if (p.detailerId) people[target].detailerId = p.detailerId; else delete people[target].detailerId;
+    await save();
+    return json(200, { ok: true, people: list() });
+  }
 
   return json(400, { error: "unknown_action" });
 }
+
+export default teamRequest(handle);

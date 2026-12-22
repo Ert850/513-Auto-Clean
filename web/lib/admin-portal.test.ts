@@ -90,7 +90,7 @@ describe("sign-in and the team list", () => {
       }
       throw new Error("unexpected fetch " + url);
     });
-    ({ handler } = await import("../../netlify/functions/admin.mjs"));
+    ({ handle: handler } = await import("../../netlify/functions/admin.mjs"));
   });
   afterEach(() => vi.unstubAllGlobals());
 
@@ -194,4 +194,20 @@ describe("sign-in and the team list", () => {
     expect((await owner({ action: "list" })).people).toHaveLength(2);
   });
 
+  it("doesn't let a cookie from before a code reset back in once the code is set up again", async () => {
+    const owner = browser(); await signUp(owner, "owner");
+    await owner({ action: "invite", name: "Kris", email: "kris@gmail.com", role: "detailer" });
+    const lostPhone = browser(); await signUp(lostPhone, "kris");
+    expect((await lostPhone({ action: "me" })).status).toBe(200);
+    await owner({ action: "reset", email: "kris@gmail.com" });
+    const newPhone = browser(); await signUp(newPhone, "kris");
+    expect((await newPhone({ action: "me" })).status).toBe(200);
+    expect((await lostPhone({ action: "me" })).status).toBe(401);
+  });
+  it("sets both cookies through the real web address, and refuses another site", async () => {
+    const { default: serve } = await import("../../netlify/functions/admin.mjs");
+    const post = (h = {}) => serve(new Request("https://www.513autoclean.com/api/admin", { method: "POST", headers: h, body: JSON.stringify({ action: "logout" }) }), {});
+    expect((await post()).headers.getSetCookie()).toHaveLength(1);
+    expect((await post({ "sec-fetch-site": "cross-site" })).status).toBe(403);
+  });
 });

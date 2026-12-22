@@ -1,4 +1,6 @@
 import crypto from "node:crypto";
+import { parseDetailers } from "./_pricing.mjs";
+import { asRequest } from "./_store.mjs";
 
 /**
  * The team portal's building blocks (/admin, docs/ADMIN-PORTAL.md):
@@ -172,7 +174,7 @@ export function withOwner(people, ownerEmail) {
 }
 
 export function publicPerson(email, p, ownerEmail = "") {
-  return { email, name: p.name || "", role: p.role, status: p.totp ? "active" : "invited", invitedAt: p.invitedAt || "", fixed: email === normEmail(ownerEmail) };
+  return { email, name: p.name || "", role: p.role, detailerId: p.detailerId || "", status: p.totp ? "active" : "invited", invitedAt: p.invitedAt || "", fixed: email === normEmail(ownerEmail) };
 }
 
 export function inviteEmail({ name, inviter, role, link }) {
@@ -189,5 +191,47 @@ export function inviteEmail({ name, inviter, role, link }) {
 </ol>
 <p>After that, signing in is your Google account plus the 6-digit code, and it remembers you for ${SESSION_DAYS} days.</p>
 <p>Questions? Just reply to this email.</p>`,
+  };
+}
+
+// ---- who is signed in -------------------------------------------------------
+
+/**
+ * A new one each time someone sets up their authenticator, and carried in
+ * their cookie. Without it, a cookie from before "Reset code" worked again as
+ * soon as the person set their code up (a lost phone stayed signed in).
+ */
+export const newSessionVersion = () => crypto.randomBytes(9).toString("base64url");
+
+/** `{ email, person }` for a session cookie that still counts, else null. */
+export function sessionPerson(event, people, secret) {
+  const s = readToken(readCookie(event, SESSION_COOKIE), secret);
+  const person = s && Object.hasOwn(people, s.email) ? people[s.email] : null;
+  if (!person?.totp || (person.sv || "") !== (s.sv || "")) return null;
+  return { email: s.email, person };
+}
+
+/** The ids in the DETAILERS setting that have a bookings calendar. */
+export function detailerIds(env = process.env) {
+  return parseDetailers(env.DETAILERS).crew.filter((d) => !d.owner && d.bookingsCalendarId).map((d) => d.id);
+}
+
+/**
+ * The default export for a team function. Like asRequest, and it keeps each
+ * Set-Cookie on its own line. A POST that says it came from another site is
+ * refused before anything runs.
+ */
+export function teamRequest(handle) {
+  return async (req, context) => {
+    const site = req.headers.get("sec-fetch-site");
+    if (site && site !== "same-origin" && site !== "none") return new Response('{"error":"wrong_site"}', { status: 403 });
+    let cookies = [];
+    const res = await asRequest(async (event) => {
+      const r = await handle(event);
+      cookies = r.multiValueHeaders?.["Set-Cookie"] || [];
+      return r;
+    })(req, context);
+    for (const c of cookies) res.headers.append("Set-Cookie", c);
+    return res;
   };
 }

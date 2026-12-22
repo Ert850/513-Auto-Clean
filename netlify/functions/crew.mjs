@@ -1,0 +1,445 @@
+import crypto from "node:crypto";
+import Stripe from "stripe";
+import { sessionPerson, teamRequest, withOwner, normEmail } from "./_admin.mjs";
+import { bookedCalendarId, gcalConfigured, gcalRequest } from "./_gcal.mjs";
+import { listWindow } from "./_mastercal.mjs";
+import { parseDetailers } from "./_pricing.mjs";
+import { requestHost, siteUrl } from "./_giftcards.mjs";
+import { sendMail } from "./_giftmail.mjs";
+import { limited } from "./_ratelimit.mjs";
+import { openStore } from "./_store.mjs";
+import {
+  METHODS, Refused, addDays, cents, clean, clockIn, clockOut, closeJob, csv, dayOf, dayStart, endBreak,
+  jobFromEvent, money, onBreak, openJob, shiftMinutes, startBreak, startJob, validRef, weekOf,
+} from "./_crew.mjs";
+
+/**
+ * The working day behind /admin (docs/DETAILER-APP.md): jobs, the clock,
+ * payments, tips, photos, miles and reports. One POST endpoint, one action
+ * per request, behind the same sign-in as admin.mjs.
+ *
+ * A detailer reaches their own calendar's jobs only. The one thing they see
+ * from anyone else's is the history of the customer on a job of theirs.
+ *
+ * Records live in the Blobs store `crew` (previews have their own copy):
+ *   current/<person>            the open shift, or null
+ *   shift/<day>/<person>/<id>   a finished one
+ *   job/<ref>                   payments, tips, photos, notes, how it ended
+ *   photo/<ref>/<id>            {mime, data}
+ *   miles/<day>/<person>/<id>, report/<day>/<id>, settings
+ */
+const json = (status, body) => ({
+  statusCode: status,
+  headers: { "Content-Type": "application/json", "Cache-Control": "no-store", "X-Robots-Tag": "noindex" },
+  body: JSON.stringify(body),
+});
+const newId = () => crypto.randomBytes(8).toString("hex");
+const personKey = (email) => crypto.createHash("sha256").update(email).digest("hex").slice(0, 24);
+const MAX_PHOTOS = 40;
+const MAX_PHOTO_BYTES = 2_500_000;
+const REPORTS = { damage: "Damage", injury: "Injury", time: "Time correction", other: "Something else" };
+
+/**
+ * Read, change, write, and start again if someone else wrote in between, so
+ * two taps or two phones can't lose each other's change.
+ */
+async function change(store, key, fn) {
+  for (let i = 0; i < 6; i++) {
+    const have = await store.getWithMetadata(key, { type: "json" });
+    const next = await fn(have ? have.data : null);
+    const r = await store.setJSON(key, next, have ? { onlyIfMatch: have.etag } : { onlyIfNew: true });
+    if (r?.modified !== false) return next;
+  }
+  throw new Refused("busy");
+}
+
+async function readAll(store, prefix) {
+  const { blobs } = await store.list({ prefix });
+  const out = [];
+  for (let i = 0; i < blobs.length; i += 20) {
+    out.push(...await Promise.all(blobs.slice(i, i + 20).map(async (b) => ({ key: b.key, data: await store.get(b.key, { type: "json" }) }))));
+  }
+  return out.filter((x) => x.data);
+}
+
+/** Every bookings calendar: the owner's, then each detailer's. */
+function calendars(env) {
+  const list = [{ cal: "owner", name: "Elijah", calendarId: bookedCalendarId() }];
+  for (const d of parseDetailers(env.DETAILERS).crew) {
+    if (!d.owner && d.bookingsCalendarId && !list.some((c) => c.calendarId === d.bookingsCalendarId)) list.push({ cal: d.id, name: d.name, calendarId: d.bookingsCalendarId });
+  }
+  return list;
+}
+
+const signal = () => AbortSignal.timeout(7000);
+
+async function jobsBetween(cals, fromMs, toMs) {
+  const reads = await Promise.all(cals.map(async (c) => ({ c, r: await listWindow(c.calendarId, fromMs, toMs, { signal: signal() }) })));
+  const jobs = reads.flatMap(({ c, r }) => (r.ok ? r.events.map((e) => jobFromEvent(e, c.cal)).filter((j) => j && j.startMs >= fromMs) : []));
+  jobs.sort((a, b) => a.startMs - b.startMs);
+  return { ok: gcalConfigured() && reads.every((x) => x.r.ok), jobs };
+}
+
+export async function handle(event) {
+  const env = process.env;
+  const secret = env.ADMIN_SESSION_SECRET || "";
+  const owner = normEmail(env.ADMIN_OWNER_EMAIL);
+  if (!env.GOOGLE_CLIENT_ID || secret.length < 32 || !owner) return json(503, { error: "unconfigured" });
+  if (event?.httpMethod !== "POST") return json(405, { error: "POST only" });
+  if (limited(event, "crew", 120)) return json(429, { error: "slow_down" });
+  if ((event.body || "").length > 4_500_000) return json(413, { error: "too_big" });
+  let p;
+  try { p = JSON.parse(event.body || "{}"); } catch { return json(400, { error: "bad_json" }); }
+
+  const people = withOwner(await openStore("admin-team", { live: event.live }).get("people", { type: "json" }), owner);
+  const s = sessionPerson(event, people, secret);
+  if (!s) return json(401, { error: "signed_out" });
+  try {
+    return json(200, await act({ p: p || {}, env, event, people, owner, me: { ...s.person, email: s.email, key: personKey(s.email) }, store: openStore("crew", { live: event.live }) }));
+  } catch (e) {
+    if (e instanceof Refused) return json(e.code === "owner_only" || e.code === "not_yours" ? 403 : 409, { error: e.code, ...e.extra });
+    console.error("crew", p?.action, String(e?.message || e).slice(0, 200));
+    return json(502, { error: "failed" });
+  }
+}
+
+async function act({ p, env, event, people, owner, me, store }) {
+  const now = Date.now();
+  const today = dayOf(now);
+  const isOwner = me.role === "owner";
+  const cals = calendars(env);
+  const mine = isOwner ? cals : cals.filter((c) => c.cal !== "owner" && c.cal === me.detailerId);
+  // The jobs that hold up this person's clock-out: their own calendar's.
+  const own = cals.filter((c) => c.cal === (me.detailerId || (isOwner ? "owner" : "")));
+  const cur = `current/${me.key}`;
+  const ownerOnly = () => { if (!isOwner) throw new Refused("owner_only"); };
+  const settings = async () => (await store.get("settings", { type: "json" })) || {};
+  const record = (ref) => store.get(`job/${ref}`, { type: "json" });
+
+  /** The job, straight from a calendar this person may read. */
+  const jobFor = async (ref) => {
+    if (!validRef(ref)) throw new Refused("no_job");
+    const [cal, id] = [ref.slice(0, ref.indexOf(":")), ref.slice(ref.indexOf(":") + 1)];
+    const c = mine.find((x) => x.cal === cal);
+    if (!c) throw new Refused("not_yours");
+    const r = await gcalRequest("GET", c.calendarId, `/${encodeURIComponent(id)}`, { signal: signal() });
+    const job = r.ok ? jobFromEvent(r.data, cal) : null;
+    if (job) return job;
+    // Taken off the calendar after it was started: the record still holds it.
+    const rec = await record(ref);
+    if (rec?.job) return { ...rec.job, gone: true };
+    throw new Refused(r.status === 404 || r.status === 410 || r.ok ? "no_job" : "calendar_down");
+  };
+  const saveJob = (job, fn) => change(store, `job/${job.ref}`, (rec) => {
+    const next = rec || { ref: job.ref, payments: [], photos: [], status: "open" };
+    if (!job.gone) next.job = { ref: job.ref, cal: job.cal, title: job.title, name: job.name, phone: job.phone, address: job.address, day: job.day, startMs: job.startMs, endMs: job.endMs, totalCents: job.totalCents, paidOnline: job.paidOnline, vehicles: job.vehicles, price: [], arrival: [], notes: "" };
+    fn(next);
+    return next;
+  });
+  /** A detailer changes a job only while it's their open one. The owner, any time. */
+  const mustBeOpen = async (ref) => {
+    if (isOwner) return;
+    if (openJob(await store.get(cur, { type: "json" }))?.ref !== ref) throw new Refused("start_job_first");
+  };
+  const view = (job, rec) => ({ ...job, status: rec?.status || "open", outcome: rec?.outcome || "", photos: rec?.photos || [], note: rec?.note || "", payments: rec?.payments || [], money: money(job, rec) });
+  const withRecords = (jobs) => Promise.all(jobs.map(async (j) => view(j, await record(j.ref))));
+  const tellOwner = async (subject, lines) => {
+    if (!env.RESEND_API_KEY) return false;
+    const esc = (x) => String(x).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+    return (await sendMail(env.RESEND_API_KEY, env.RESEND_FROM || "513 Auto Clean <onboarding@resend.dev>", owner, { subject, html: lines.map((l) => `<p>${esc(l)}</p>`).join("") })) === "ok";
+  };
+  const report = async (type, words, job = null) => {
+    const r = { id: newId(), type, words, at: now, by: me.name || me.email, person: me.key, ref: job?.ref || "", job: job ? `${job.name}, ${job.day}` : "", done: false };
+    await store.setJSON(`report/${today}/${r.id}`, r);
+    r.emailed = await tellOwner(`${REPORTS[type] || "Report"} from ${r.by}`, [r.job, words].filter(Boolean)).catch(() => false);
+    return r;
+  };
+  const finishShift = async (shift) => {
+    // Saved before the clock is cleared: if the second write fails, the next try saves the same one again.
+    await store.setJSON(`shift/${shift.day}/${me.key}/${shift.id}`, { ...shift, name: me.name || me.email });
+    await change(store, cur, () => null);
+  };
+
+  switch (p.action) {
+    // ---- what the page opens with ----
+    case "day": {
+      const [{ ok, jobs }, shift, set] = await Promise.all([jobsBetween(own, dayStart(today), dayStart(today, 8)), store.get(cur, { type: "json" }), settings()]);
+      const seen = await withRecords(jobs);
+      const open = openJob(shift);
+      if (open && !seen.some((j) => j.ref === open.ref)) seen.unshift(view(await jobFor(open.ref), await record(open.ref)));
+      return { now, today, calendar: ok, linked: own.length > 0, shift, onBreak: onBreak(shift), openJob: open?.ref || "", jobs: seen, methods: METHODS,
+        pay: { venmo: set.venmo || "", zelle: set.zelle || "", cashapp: set.cashapp || "", paypal: set.paypal || "", card: Boolean(env.STRIPE_SECRET_KEY) }, reviewUrl: set.reviewUrl || "" };
+    }
+    case "history": {
+      const job = await jobFor(p.ref);
+      if (!job.phone) return { jobs: [] };
+      // Every calendar, but only this customer's phone number, and only what helps with the car.
+      const { ok, jobs } = await jobsBetween(cals, now - 2 * 365 * 86_400_000, job.startMs);
+      const same = jobs.filter((j) => j.phone === job.phone && j.ref !== job.ref).reverse().slice(0, 12);
+      return { ok, jobs: await Promise.all(same.map(async (j) => {
+        const rec = await record(j.ref);
+        return { day: j.day, title: j.title, by: cals.find((c) => c.cal === j.cal)?.name || "", vehicles: j.vehicles, note: rec?.note || "", address: j.address };
+      })) };
+    }
+
+    // ---- the clock ----
+    case "clock_in": return { shift: await change(store, cur, (x) => clockIn(x, { id: newId(), now, person: me.key })) };
+    case "break_start": return { shift: await change(store, cur, (x) => startBreak(x, now)) };
+    case "break_end": return { shift: await change(store, cur, (x) => endBreak(x, now)) };
+    case "job_start": {
+      const job = await jobFor(p.ref);
+      if ((await record(p.ref))?.status === "closed") throw new Refused("job_closed");
+      const shift = await change(store, cur, (x) => startJob(x, p.ref, now));
+      await saveJob(job, (r) => { r.startedAt ||= now; r.by = me.name || me.email; });
+      return { shift };
+    }
+    case "job_complete": {
+      const job = await jobFor(p.ref);
+      const shift = await store.get(cur, { type: "json" });
+      closeJob(structuredClone(shift), p.ref, now, "done"); // refuses before anything is written
+      const why = clean(p.unpaidReason, 300);
+      await saveJob(job, (r) => {
+        if (r.status === "closed") return;
+        const m = money(job, r);
+        if (m.due !== 0 && !(m.due === null && m.paid > 0) && !why) throw new Refused("not_paid", { due: m.due });
+        Object.assign(r, { status: "closed", outcome: "done", closedAt: now, unpaidReason: why });
+        if (p.note !== undefined) r.note = clean(p.note, 1000);
+      });
+      const next = await change(store, cur, (x) => closeJob(x, p.ref, now, "done"));
+      if (why) await report("other", `Marked complete without full payment: ${why}`, job);
+      return { shift: next };
+    }
+    case "job_cant": {
+      const why = clean(p.reason, 500);
+      if (!why) throw new Refused("say_why");
+      const job = await jobFor(p.ref);
+      const shift = await store.get(cur, { type: "json" });
+      if (!shift) throw new Refused("clock_in_first");
+      const open = openJob(shift);
+      if (open?.ref === p.ref) closeJob(structuredClone(shift), p.ref, now, "cant");
+      const before = await record(p.ref);
+      if (before?.status !== "closed") {
+        await saveJob(job, (r) => Object.assign(r, { status: "closed", outcome: "cant", closedAt: now, cantReason: why, by: me.name || me.email }));
+        await report("other", `Couldn't finish this job: ${why}`, job);
+      }
+      return { shift: open?.ref === p.ref ? await change(store, cur, (x) => closeJob(x, p.ref, now, "cant")) : shift };
+    }
+    case "clock_out": {
+      const shift = await store.get(cur, { type: "json" });
+      if (!shift) throw new Refused("clock_in_first");
+      const { ok, jobs } = await jobsBetween(own, dayStart(shift.day), dayStart(shift.day, 1));
+      const left = (await withRecords(jobs)).filter((j) => j.status !== "closed");
+      const done = clockOut(shift, left, now);
+      // A calendar that can't be read never keeps someone on the clock. The owner sees it wasn't checked.
+      if (!ok && own.length) done.unchecked = true;
+      await finishShift(done);
+      return { shift: null, finished: { ...done, minutes: shiftMinutes(done) } };
+    }
+
+    // ---- money ----
+    case "pay": {
+      await mustBeOpen(p.ref);
+      const job = await jobFor(p.ref);
+      const amountCents = cents(p.amount), tipCents = cents(p.tip);
+      if (!Object.hasOwn(METHODS, p.method) || p.method === "card") throw new Refused("pick_method");
+      if (amountCents === null || tipCents === null || amountCents + tipCents <= 0) throw new Refused("bad_amount");
+      const id = /^[a-z0-9-]{8,40}$/i.test(p.id || "") ? p.id : newId();
+      const rec = await saveJob(job, (r) => {
+        if (r.payments.some((x) => x.id === id)) return; // the same tap twice
+        r.payments.push({ id, method: p.method, amountCents, tipCents, note: clean(p.note, 200), at: now, by: me.name || me.email, proof: "by hand" });
+      });
+      return { job: view(job, rec) };
+    }
+    case "pay_void": {
+      await mustBeOpen(p.ref);
+      const job = await jobFor(p.ref);
+      const rec = await saveJob(job, (r) => {
+        const x = r.payments.find((y) => y.id === p.id);
+        if (!x) throw new Refused("no_payment");
+        if (x.proof === "stripe") throw new Refused("stripe_payment");
+        x.void ||= { at: now, by: me.name || me.email };
+      });
+      return { job: view(job, rec) };
+    }
+    case "set_total": {
+      await mustBeOpen(p.ref);
+      const job = await jobFor(p.ref);
+      const total = cents(p.total);
+      if (!total) throw new Refused("bad_amount");
+      if (!isOwner && job.totalCents !== null) throw new Refused("owner_only");
+      const rec = await saveJob(job, (r) => { (r.totals ||= []).push({ total, at: now, by: me.name || me.email }); r.totalCents = total; });
+      return { job: view(job, rec) };
+    }
+    case "card_start": {
+      await mustBeOpen(p.ref);
+      if (!env.STRIPE_SECRET_KEY) throw new Refused("no_stripe");
+      const job = await jobFor(p.ref);
+      const amountCents = cents(p.amount), tipCents = cents(p.tip);
+      if (amountCents === null || tipCents === null || amountCents + tipCents < 50) throw new Refused("bad_amount");
+      const line = (name, c) => ({ quantity: 1, price_data: { currency: "usd", unit_amount: c, product_data: { name } } });
+      const base = siteUrl(env, requestHost(event));
+      const session = await new Stripe(env.STRIPE_SECRET_KEY, { maxNetworkRetries: 1, timeout: 9000 }).checkout.sessions.create({
+        mode: "payment",
+        line_items: [amountCents && line("513 Auto Clean detail", amountCents), tipCents && line("Tip", tipCents)].filter(Boolean),
+        metadata: { kind: "onsite", job: job.ref.slice(0, 500), amountCents, tipCents },
+        payment_intent_data: { metadata: { kind: "onsite", job: job.ref.slice(0, 500), amountCents, tipCents } },
+        success_url: `${base}/`,
+        expires_at: Math.floor(now / 1000) + 31 * 60,
+      });
+      await saveJob(job, (r) => { (r.cards ||= []).push({ id: session.id, at: now }); });
+      return { url: session.url, session: session.id };
+    }
+    case "card_check": {
+      const job = await jobFor(p.ref);
+      const rec = await record(p.ref);
+      // Only a session this job started, so one payment can't be claimed on two jobs.
+      if (!rec?.cards?.some((c) => c.id === p.session)) throw new Refused("no_payment");
+      const cs = await new Stripe(env.STRIPE_SECRET_KEY, { maxNetworkRetries: 1, timeout: 9000 }).checkout.sessions.retrieve(p.session);
+      if (cs.payment_status !== "paid") return { paid: false, expired: cs.status === "expired" };
+      const next = await saveJob(job, (r) => {
+        if (r.payments.some((x) => x.id === cs.id)) return;
+        const tipCents = Number(cs.metadata?.tipCents) || 0;
+        r.payments.push({ id: cs.id, method: "card", amountCents: cs.amount_total - tipCents, tipCents, note: "", at: now, by: me.name || me.email, proof: "stripe" });
+      });
+      return { paid: true, job: view(job, next) };
+    }
+
+    // ---- notes, photos, reports, miles ----
+    case "note": {
+      const job = await jobFor(p.ref);
+      return { job: view(job, await saveJob(job, (r) => { r.note = clean(p.note, 1000); })) };
+    }
+    case "photo_add": {
+      const job = await jobFor(p.ref);
+      const kind = ["before", "after", "damage"].includes(p.kind) ? p.kind : "before";
+      const buf = Buffer.from(String(p.data || ""), "base64");
+      if (buf.length < 200 || buf.length > MAX_PHOTO_BYTES || buf[0] !== 0xff || buf[1] !== 0xd8) throw new Refused("bad_photo");
+      if (((await record(p.ref))?.photos || []).length >= MAX_PHOTOS) throw new Refused("too_many_photos");
+      const id = newId();
+      await store.setJSON(`photo/${job.ref}/${id}`, { mime: "image/jpeg", data: buf.toString("base64") });
+      return { job: view(job, await saveJob(job, (r) => { r.photos.push({ id, kind, at: now, by: me.name || me.email }); })) };
+    }
+    case "photo": {
+      const job = await jobFor(p.ref);
+      if (!/^[a-f0-9]{16}$/.test(p.id || "")) throw new Refused("no_photo");
+      const x = await store.get(`photo/${job.ref}/${p.id}`, { type: "json" });
+      if (!x) throw new Refused("no_photo");
+      return x;
+    }
+    case "report": {
+      const words = clean(p.words, 1500);
+      if (!words || !Object.hasOwn(REPORTS, p.type)) throw new Refused("say_why");
+      const r = await report(p.type, words, p.ref ? await jobFor(p.ref) : null);
+      return { ok: true, emailed: r.emailed };
+    }
+    case "miles_add": {
+      const miles = Number(p.miles);
+      const from = clean(p.from, 160), to = clean(p.to, 160), purpose = clean(p.purpose, 200);
+      const day = /^\d{4}-\d\d-\d\d$/.test(p.day || "") && p.day <= today && p.day >= addDays(today, -31) ? p.day : today;
+      if (!(miles > 0 && miles <= 500) || !from || !to || !purpose) throw new Refused("fill_all");
+      const id = newId();
+      await store.setJSON(`miles/${day}/${me.key}/${id}`, { id, day, name: me.name || me.email, person: me.key, from, to, purpose, miles: Math.round(miles * 10) / 10, at: now });
+      return { ok: true };
+    }
+    case "week": {
+      const start = weekOf(/^\d{4}-\d\d-\d\d$/.test(p.day || "") ? p.day : today);
+      const w = await week(store, start, isOwner ? null : me.key, isOwner ? null : await store.get(cur, { type: "json" }));
+      return { start, end: addDays(start, 6), ...w, ...(isOwner ? {} : { payments: undefined }) };
+    }
+
+    // ---- the owner ----
+    case "overview": {
+      ownerOnly();
+      const [{ ok, jobs }, set, reports] = await Promise.all([jobsBetween(cals, dayStart(today), dayStart(today, 8)), settings(), readAll(store, "report/")]);
+      const team = await Promise.all(Object.entries(people).map(async ([email, x]) => {
+        const shift = await store.get(`current/${personKey(email)}`, { type: "json" });
+        return { key: personKey(email), name: x.name || email, role: x.role, shift, onBreak: onBreak(shift), minutes: shift ? shiftMinutes(shift, now) : null };
+      }));
+      const list = (await withRecords(jobs)).map((j) => ({ ...j, who: cals.find((c) => c.cal === j.cal)?.name || "" }));
+      return { now, today, calendar: ok, team, jobs: list, settings: set, reports: reports.map((r) => r.data).filter((r) => !r.done).sort((a, b) => b.at - a.at).slice(0, 50) };
+    }
+    case "report_done": {
+      ownerOnly();
+      const hit = (await store.list({ prefix: "report/" })).blobs.find((b) => b.key.endsWith(`/${p.id}`));
+      if (!hit || !/^[a-f0-9]{16}$/.test(p.id || "")) throw new Refused("not_found");
+      await change(store, hit.key, (r) => ({ ...r, done: true, doneAt: now }));
+      return { ok: true };
+    }
+    case "job_close": {
+      ownerOnly();
+      const job = await jobFor(p.ref);
+      const why = clean(p.reason, 300);
+      if (!why) throw new Refused("say_why");
+      return { job: view(job, await saveJob(job, (r) => { if (r.status !== "closed") Object.assign(r, { status: "closed", outcome: "owner", closedAt: now, cantReason: why, by: me.name }); })) };
+    }
+    /** Fix someone's times, or end a shift they left open. The old times stay in `edits`. */
+    case "shift_fix": {
+      ownerOnly();
+      const why = clean(p.reason, 300);
+      const inMs = Number(p.in), outMs = Number(p.out);
+      if (!why) throw new Refused("say_why");
+      if (!(inMs > 0 && outMs > inMs && outMs - inMs <= 24 * 3600_000 && outMs <= now + 60_000)) throw new Refused("bad_times");
+      if (!/^[a-f0-9]{24}$/.test(p.person || "") || !/^[a-f0-9]{16}$/.test(p.id || "")) throw new Refused("not_found");
+      const fix = (x) => {
+        const edits = [...(x.edits || []), { in: x.in, out: x.out || null, by: me.name || me.email, at: now, why }];
+        const inside = (l) => l.map((b) => ({ ...b, start: Math.min(Math.max(b.start, inMs), outMs), end: Math.min(Math.max(b.end || outMs, inMs), outMs) }));
+        return { ...x, in: inMs, out: outMs, breaks: inside(x.breaks), jobs: x.jobs.map((j) => ({ ...j, end: j.end || outMs })), edits };
+      };
+      const live = await store.get(`current/${p.person}`, { type: "json" });
+      if (live?.id === p.id) {
+        const who = Object.entries(people).find(([e]) => personKey(e) === p.person)?.[1];
+        await store.setJSON(`shift/${live.day}/${p.person}/${live.id}`, { ...fix(live), name: who?.name || "" });
+        await change(store, `current/${p.person}`, (x) => (x?.id === p.id ? null : x));
+        return { ok: true };
+      }
+      const key = `shift/${p.day}/${p.person}/${p.id}`;
+      if (!/^\d{4}-\d\d-\d\d$/.test(p.day || "") || !(await store.get(key, { type: "json" }))) throw new Refused("not_found");
+      await change(store, key, fix);
+      return { ok: true };
+    }
+    case "settings_save": {
+      ownerOnly();
+      const set = {};
+      const handle = (v) => clean(v, 80).replace(/^[@$]/, "");
+      for (const k of ["venmo", "cashapp", "paypal"]) { set[k] = handle(p[k]); if (set[k] && !/^[\w.-]{1,60}$/.test(set[k])) throw new Refused("bad_handle", { field: k }); }
+      set.zelle = clean(p.zelle, 80);
+      set.reviewUrl = clean(p.reviewUrl, 400);
+      if (set.reviewUrl) {
+        let u; try { u = new URL(set.reviewUrl); } catch { throw new Refused("bad_review_link"); }
+        if (u.protocol !== "https:" || !/(^|\.)(google\.com|g\.page|goo\.gl)$/.test(u.hostname)) throw new Refused("bad_review_link");
+      }
+      await store.setJSON("settings", set);
+      return { ok: true, settings: set };
+    }
+    case "export": {
+      ownerOnly();
+      const start = weekOf(/^\d{4}-\d\d-\d\d$/.test(p.day || "") ? p.day : today);
+      const w = await week(store, start, null);
+      const t = (ms) => (ms ? new Date(ms).toLocaleString("en-US", { timeZone: "America/New_York" }) : "");
+      const d = (c) => (c / 100).toFixed(2);
+      const rows = {
+        hours: [["Date", "Person", "In", "Out", "On the clock (hours)", "Breaks (minutes)", "Jobs", "Edited"], ...w.shifts.map((x) => [x.day, x.name, t(x.in), t(x.out), (x.minutes.total / 60).toFixed(2), x.minutes.breaks, x.jobs.length, x.edits?.length ? "yes" : ""])],
+        payments: [["Date", "Customer", "Job", "Method", "Job amount", "Tip", "Taken by", "Checked by"], ...w.payments.map((x) => [dayOf(x.at), x.customer, x.title, METHODS[x.method], d(x.amountCents), d(x.tipCents), x.by, x.proof])],
+        miles: [["Date", "Person", "From", "To", "Purpose", "Miles"], ...w.miles.map((x) => [x.day, x.name, x.from, x.to, x.purpose, x.miles])],
+      };
+      if (!Object.hasOwn(rows, p.what)) throw new Refused("not_found");
+      return { name: `${p.what}-${start}.csv`, csv: csv(rows[p.what]) };
+    }
+    default: throw new Refused("unknown_action");
+  }
+}
+
+/** A workweek's shifts, miles, tips and payments: everyone's, or one person's. */
+async function week(store, start, person, current = null) {
+  const days = [0, 1, 2, 3, 4, 5, 6].map((n) => addDays(start, n));
+  const under = (kind) => Promise.all(days.map((d) => readAll(store, person ? `${kind}/${d}/${person}/` : `${kind}/${d}/`))).then((x) => x.flat().map((y) => y.data));
+  const [shifts, miles, jobs] = await Promise.all([under("shift"), under("miles"), readAll(store, "job/")]);
+  const from = dayStart(start), to = dayStart(start, 7);
+  const refs = person ? new Set([...shifts, current].flatMap((s) => (s?.jobs || []).map((j) => j.ref))) : null;
+  const payments = jobs.map((x) => x.data).filter((r) => !refs || refs.has(r.ref))
+    .flatMap((r) => (r.payments || []).filter((x) => !x.void && x.at >= from && x.at < to).map((x) => ({ ...x, customer: r.job?.name || "", title: r.job?.title || "", ref: r.ref })))
+    .sort((a, b) => a.at - b.at);
+  return { shifts: shifts.map((x) => ({ ...x, minutes: shiftMinutes(x) })).sort((a, b) => a.in - b.in), miles, payments, tipsCents: payments.reduce((n, x) => n + x.tipCents, 0) };
+}
+
+export default teamRequest(handle);
