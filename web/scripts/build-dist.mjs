@@ -61,6 +61,8 @@ const FILES = [
   // the card's own page and Elijah's lookup page, which stay either way.
   ...giftPages(),
   ...GIFT_TOOL_PAGES,
+  // The team portal (docs/ADMIN-PORTAL.md): noindex, never linked.
+  "admin.html",
 ];
 const DIRS = ["js", "data"];
 

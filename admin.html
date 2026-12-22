@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Team Portal | 513 Auto Clean</title>
+<meta name="robots" content="noindex, nofollow" />
+<meta name="referrer" content="no-referrer" />
+<meta name="ac-private" content="1" />
+<meta name="theme-color" content="#0b0e13" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0e13'/%3E%3Ctext x='32' y='42' font-family='Arial' font-weight='800' font-size='24' fill='%23ff3b3b' text-anchor='middle'%3E513%3C/text%3E%3C/svg%3E" />
+<link rel="stylesheet" href="styles.css?v=b3c490c670" />
+</head>
+<body>
+<!-- The team portal (docs/ADMIN-PORTAL.md): Google sign-in, then a 6-digit
+     code from an authenticator app. Only people on the approved list get in;
+     the owner adds people from the Team section. noindex, never linked, no
+     analytics and no booking form on it. -->
+<main class="gca adm">
+  <h1>Team portal</h1>
+  <p class="gca-msg" id="admMsg" role="status"></p>
+
+  <div class="adm-step" id="admLoading"><p class="gca-note">Loading...</p></div>
+
+  <div class="adm-step" id="admSignin" hidden>
+    <p>Sign in with the Gmail address you were invited with.</p>
+    <div id="admGoogle" class="adm-google"></div>
+  </div>
+
+  <div class="adm-step" id="admEnroll" hidden>
+    <h2>Set up your sign-in code</h2>
+    <ol class="adm-steps">
+      <li>Open an authenticator app on your phone: <b>Google Authenticator</b>, <b>Microsoft Authenticator</b>, <b>Duo Mobile</b> or any other. All are free on the App Store and Google Play.</li>
+      <li>In the app, add an account (usually <b>+</b>) and scan this QR code:</li>
+    </ol>
+    <div class="adm-qr" id="admQr"></div>
+    <p class="gca-note">On this phone already? Choose to enter a key by hand and type: <code id="admKey"></code></p>
+    <ol class="adm-steps" start="3"><li>Type the 6-digit code the app now shows for 513 Auto Clean.</li></ol>
+  </div>
+
+  <form class="adm-step" id="admCode" hidden autocomplete="off">
+    <div class="field">
+      <label for="admCodeIn" id="admCodeLabel">6-digit code from your authenticator app</label>
+      <input id="admCodeIn" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" required />
+    </div>
+    <button class="btn btn-primary btn-block" type="submit">Continue</button>
+  </form>
+
+  <div class="adm-step" id="admHome" hidden>
+    <p class="adm-who"><span id="admWho"></span> <button type="button" class="adm-link" id="admOut">Sign out</button></p>
+
+    <div class="gca-card" id="admTools" hidden>
+      <h2>Tools</h2>
+      <a class="btn btn-ghost btn-block" href="gift-admin.html">Gift card lookup</a>
+    </div>
+
+    <div class="gca-card" id="admDetailer" hidden>
+      <h2>Coming next</h2>
+      <p class="gca-note">Your jobs, clock-in and the how-to guides will show here.</p>
+    </div>
+
+    <div class="gca-card" id="admTeam" hidden>
+      <h2>Team</h2>
+      <ul class="adm-people" id="admPeople"></ul>
+
+      <form id="admAdd" autocomplete="off">
+        <h2>Add a person</h2>
+        <div class="field">
+          <label for="admName">Name</label>
+          <input id="admName" maxlength="60" required />
+        </div>
+        <div class="field">
+          <label for="admEmail">Gmail address</label>
+          <input id="admEmail" type="email" inputmode="email" autocapitalize="off" spellcheck="false" required />
+        </div>
+        <fieldset class="field adm-roles">
+          <legend>Role</legend>
+          <label><input type="radio" name="admRole" value="detailer" checked /> Detailer</label>
+          <label><input type="radio" name="admRole" value="owner" /> Owner</label>
+        </fieldset>
+        <p class="gca-note">They get an email with the link and three setup steps. Owners see the team list and every tool; detailers see their own page.</p>
+        <button class="btn btn-primary btn-block" type="submit">Add and send invite</button>
+      </form>
+    </div>
+  </div>
+</main>
+<script src="js/qrcode.js?v=d3d6cf683d" defer></script>
+<script src="js/admin.js?v=f8f91b8946" defer></script>
+</body>
+</html>
