@@ -105,7 +105,7 @@ Asked by Elijah (owner) on December 21. Preview first; he approves the merge.
 
 - **No hours:** every page, the footer and `llms.txt` say "7 days a week". `openingHoursSpecification` is gone from the home page's hidden data and `hours` from `config/business.json`; no other hours were put in. Bookable times didn't change.
 - **Steam and ozone:** no more "kills bacteria", "sanitized", "leaves nothing behind" or "dries in minutes" in the catalog, price list or service drafts. Each says what it generally helps with and the idea behind it. The FAQ has one answer for each, linking to the National Park Service (steam softening heavy dirt) and the EPA (ozone, including that it isn't safe to breathe at those levels).
-- **"Sealed and aired out after"** is off the ozone wording until Elijah confirms how the team runs it.
+- **"Sealed and aired out after"** is off the ozone wording. (Settled in the sixth round, below.)
 - **FAQ:** "Are you insured?" and "Can you detail my car without my water or power?" (yes, any detail; a tap or outlet is optional).
 - **Bug fixed, every booking:** if the drive was measured after the review opened, the bar showed the new total and the table kept the old one. `repaintTravel()` in `js/funnel.js` now redraws the table too (the same fix as `elijah-customer-signin`, without the rest of that commit).
 - **Area pages:** a job counts only from a town in the page's `areaServed` (`jobInTown()`), not from its neighborhood list or ZIP.
@@ -132,7 +132,7 @@ Asked by Elijah (owner) on December 21. Preview first; he approves the merge.
   - "the heat kills bacteria on contact" is "the heat kills many of the bacteria it reaches".
   - "everything dries in minutes" is "most surfaces dry quickly".
   - Ozone "can oxidize odor molecules and smoke residue" and reaches "the vents and headliner". "Leaves nothing behind" is gone, and the vehicle is "closed up" while it runs, not "sealed".
-- **Still open:** "aired out afterwards" stays until Elijah confirms how the team runs the ozone machine.
+- **Airing out:** Elijah confirmed the team does it "every time", so "aired out afterwards" stays and the ozone text adds "Nobody is in the car while the ozone runs, and we air it out before you get back in."
 - **Terms, section 7:** a new paragraph says what "steam clean or sanitize" means and what isn't promised. It is approved word for word, and `terms.test.ts` holds it. The version stays 2026-12-22 because nothing with that date is live yet; the lock was rerun.
 - The same word swaps are on `elijah-ad-offers`, without the terms note.
 - **To test:** Services, both "How it works" texts, and terms section 7, at 375 and 1440.
