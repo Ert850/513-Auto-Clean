@@ -298,7 +298,7 @@ window.Team = (function () {
   }
   function tick() {
     document.querySelectorAll('[data-since]').forEach((e) => { e.textContent = span(now() - Number(e.dataset.since) - Number(e.dataset.less || 0)); });
-    document.querySelectorAll('[data-meter]').forEach((e) => { const [s, l] = e.dataset.meter.split(',').map(Number); e.style.transform = 'scaleX(' + Math.min(1, Math.max(.02, (now() - s) / l)) + ')'; });
+    document.querySelectorAll('[data-meter]').forEach((e) => { const [s, l] = e.dataset.meter.split(',').map(Number); const at = 'scaleX(' + Math.min(1, Math.max(.02, (now() - s) / l)) + ')'; if (!e.style.transform) { e.style.transition = 'none'; e.style.transform = at; void e.offsetWidth; e.style.transition = ''; } else e.style.transform = at; });
   }
   const since = (ms, less) => '<span class="num" data-since="' + ms + '" data-less="' + (less || 0) + '">' + span(now() - ms - (less || 0)) + '</span>';
 
@@ -306,9 +306,9 @@ window.Team = (function () {
   function toast(text, bad) {
     const t = $('toast');
     t.innerHTML = icon(bad ? 'warn' : 'ok') + '<span>' + esc(text) + '</span>';
-    t.className = 'toast on' + (bad ? ' bad' : '');
+    t.className = 'toast on' + (bad ? ' bad' : ' good');
     clearTimeout(toasting);
-    toasting = setTimeout(() => { t.className = 'toast' + (bad ? ' bad' : ''); }, bad ? 5200 : 2600);
+    toasting = setTimeout(() => { t.className = 'toast' + (bad ? ' bad' : ' good'); }, bad ? 5200 : 2600);
   }
 
   // ---- pieces ----------------------------------------------------------------
@@ -359,7 +359,7 @@ window.Team = (function () {
     const s = active && D.shift.jobs.find((x) => x.ref === j.ref && !x.end);
     const plan = Math.max(1800000, j.endMs - j.startMs);
     const rest = s ? D.shift.breaks.filter((b) => (b.end || now()) > s.start).reduce((n, b) => n + (b.end || now()) - Math.max(b.start, s.start), 0) : 0;
-    return '<div class="card job' + (active ? ' live' : '') + '"><p class="at"><span>' + (active ? 'Working now' : 'Arrive about ' + clockTime(j.startMs)) + '</span><span>' + (active ? 'Booked ' + clockTime(j.startMs) : span(plan) + ' job') + '</span></p>' +
+    return '<div class="card job' + (active ? ' live' : '') + '"><p class="at"><span>' + (active ? (resting() ? 'On a break' : 'Working now') : 'Arrive about ' + clockTime(j.startMs)) + '</span><span>' + (active ? 'Booked ' + clockTime(j.startMs) : span(plan) + ' job') + '</span></p>' +
       '<h2>' + esc(j.name) + '</h2>' + (j.part ? '<p class="place"><b>Day ' + j.part[0] + ' of ' + j.part[1] + '</b></p>' : '') + (j.address ? '<p class="place">' + esc(j.address).replace(/,\s*/, '<br>') + '</p>' : '') + contact(j) +
       (s ? '<p class="clock"><b>' + (now() - s.start < 60000 ? 'Just started' : since(s.start, rest) + ' on this job') + '</b><span>Planned ' + span(plan) + '</span></p><div class="meter"><i data-meter="' + (s.start + rest) + ',' + plan + '"></i></div>' : '') + '</div>';
   }
@@ -505,7 +505,7 @@ window.Team = (function () {
     const names = Object.keys(by);
     return (names.length ? '<h2 class="sec">People</h2><div class="list">' + names.map((n) => '<div class="row"><span class="dot">' + initials(n) + '</span><div><b>' + esc(n) + '</b><span>' + usd(by[n].t) + ' in tips</span></div><span class="end num">' + span(by[n].m * 60000) + '</span></div>').join('') + '</div>' : '') +
       (w.payments.length ? '<h2 class="sec">How they paid</h2><div class="list">' + Object.keys(ways).sort((a, b) => ways[b] - ways[a]).map((k) => '<div class="row"><div><b>' + esc(cap(method(k))) + '</b></div><span class="end num">' + usd(ways[k]) + '</span></div>').join('') + '</div>' : '') +
-      '<h2 class="sec">Clock</h2>' + (w.shifts.length ? '<div class="list">' + w.shifts.map(shiftRow).join('') + '</div>' : empty('today', 'No shifts this week', 'Finished shifts show up here.')) +
+      '<h2 class="sec">Clock</h2>' + (w.shifts.length ? '<div class="list">' + w.shifts.map(shiftRow).join('') + '</div>' : empty('today', 'No finished shifts yet', 'Each one shows up here once they clock out.')) +
       '<h2 class="sec">Spreadsheets</h2><div class="csvs">' + btn('Hours', 'csv', { v: 'hours' }) + btn('Payments', 'csv', { v: 'payments' }) + btn('Miles', 'csv', { v: 'miles' }) + '</div>';
   }
   const TAPS = { clock_in: 'Clock in', clock_out: 'Clock out', break_start: 'Start a break', break_end: 'End a break', job_start: 'Start the job', job_complete: 'Complete the job', job_cant: 'Can’t finish', pay_void: 'Undo a payment', set_total: 'Set the price', photo_add: 'A photo', note: 'A note', miles_add: 'A drive', report: 'A message to the owner' };
@@ -583,6 +583,7 @@ window.Team = (function () {
     s.node.innerHTML = '<header></header><div class="in"></div><div class="act"></div>';
     $('sheets').append(s.shade, s.node);
     sheets.push(s);
+    if ($('toast').classList.contains('good')) $('toast').classList.remove('on');
     history.pushState({ sheet: sheets.length, run: RUN }, '');
     $('team').inert = true;
     sheets.slice(0, -1).forEach((x) => { x.node.inert = true; x.node.classList.add('under'); });
