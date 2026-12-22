@@ -342,6 +342,13 @@ section { padding-block: clamp(40px, 5vw, 72px); position: relative; }
   .svc-pick .pk { aspect-ratio: 1 / 1; }
 }
 
+/* Two buttons (config/home-services.json showExterior false): side by side at every width. */
+.svc-pick-grid.pk-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 820px) { .svc-pick .pk-two .pk { aspect-ratio: 5 / 2; } }
+.svc-addons-more { margin: 1.1rem 0 0; text-align: center; }
+/* No tabs above the cards: room for the Most Popular tag on the middle one. */
+@media (min-width: 720px) { body > #services .section-head:has(+ .svc-panel) { margin-bottom: 44px; } }
+
 /* Google reviews badge */
 .g-badge {
   display: inline-flex; align-items: center; gap: 1.05rem; margin-top: .75rem;

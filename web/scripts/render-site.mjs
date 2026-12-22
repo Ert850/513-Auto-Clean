@@ -202,7 +202,7 @@ ${p.featured || p.tag ? `          <span class="svc-tag">${p.featured ? "Most Po
         </article>`;
 }
 
-function servicesHtml({ fold = false, level = 3 } = {}) {
+function servicesHtml({ fold = false, level = 3, exterior = true } = {}) {
   const panel = (cat) => {
     const cards = packagesFor(cat)
       // Maintenance is returning-customer pricing and is not offered publicly.
@@ -217,13 +217,11 @@ ${cards}
   };
 
   return `${panel("interior")}
-
-${panel("exterior")}
-
+${exterior ? `\n${panel("exterior")}\n` : ""}
     <div class="svc-note reveal">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
-      <div class="svc-offers">
-        <p>Booking interior <em>and</em> exterior together? Take <strong>${money(DEFAULT_RULES.comboDiscountCents)} off automatically${fold ? "." : " when you book together."}</strong></p>
+      <div class="svc-offers">${exterior ? `
+        <p>Booking interior <em>and</em> exterior together? Take <strong>${money(DEFAULT_RULES.comboDiscountCents)} off automatically${fold ? "." : " when you book together."}</strong></p>` : ""}
         <p>More than one vehicle? <strong>Each one after the first is ${DEFAULT_RULES.additionalVehicleSeparateVisitBp / 100}-${DEFAULT_RULES.additionalVehicleDiscountBp / 100}% off.</strong></p>
       </div>${
         // services.html: the banner ends the first screen, so it says where
@@ -366,10 +364,15 @@ function splice(file, html, name, body, { inline = false } = {}) {
   return html.slice(0, i + start.length) + wrapped + html.slice(j);
 }
 
+// The home page's exterior switch (config/home-services.json showExterior).
+const homeCfg = JSON.parse(read("config/home-services.json"));
+if (typeof homeCfg.showExterior !== "boolean") throw new Error("config/home-services.json: showExterior must be true or false");
+const homeExterior = homeCfg.showExterior;
+
 const pages = Object.fromEntries(PAGES.map((f) => [f, read(f)]));
 // The full cards on both: the home page shows them as it always has, and
 // services.html carries them above the add-ons.
-pages["index.html"] = splice("index.html", pages["index.html"], "SERVICES", servicesHtml());
+pages["index.html"] = splice("index.html", pages["index.html"], "SERVICES", servicesHtml({ exterior: homeExterior }));
 pages["services.html"] = splice("services.html", pages["services.html"], "SERVICES", servicesHtml({ fold: true, level: 2 }));
 pages["index.html"] = splice("index.html", pages["index.html"], "OFFERS", offersHtml());
 pages["services.html"] = splice("services.html", pages["services.html"], "ADDONS", addonsHtml());
@@ -585,7 +588,13 @@ for (const f of PAGES) fs.writeFileSync(path.join(root, f), pages[f]);
     if (ba && !(JSON.parse(read("data/gallery.json")).pairs ?? []).some((p) => p.slug === ba[1])) bad(`"${src}" is from "${ba[1]}", which isn't a pair in data/gallery.json`);
     return src;
   };
-  const cards = cfg.buttons.map((b, i) => {
+  const isExterior = (b) => {
+    const k = b.book ?? {};
+    return k.intent === "exterior" || findPackage(k.package ?? k.interest)?.category === "exterior";
+  };
+  const shown = cfg.buttons.filter((b) => homeExterior || !isExterior(b));
+  if (!shown.length) bad("showExterior false leaves no buttons");
+  const cards = shown.map((b, i) => {
     const where = `buttons[${i}]`;
     if (typeof b.label !== "string" || !b.label) bad(`${where}.label is missing`);
     if (typeof b.alt !== "string" || !b.alt) bad(`${where}.alt is missing`);
@@ -609,19 +618,34 @@ for (const f of PAGES) fs.writeFileSync(path.join(root, f), pages[f]);
   const body = `<section class="svc-pick" aria-labelledby="svcPickH">
   <div class="wrap">
     <h2 id="svcPickH">${esc(cfg.title)}</h2>
-    <div class="svc-pick-grid">
+    <div class="svc-pick-grid${cards.length === 2 ? " pk-two" : ""}">
 ${cards.join("\n")}
     </div>
     <p class="svc-pick-more">Available 7 days a week, 6 AM to midnight</p>
   </div>
 </section>`;
+  const line = cfg.heroLine?.[homeExterior ? "withExterior" : "interiorOnly"];
+  if (typeof line !== "string" || !line) bad("heroLine needs withExterior and interiorOnly");
   let html = read("index.html");
-  const start = "<!-- HOME:SERVICES:START -->\n";
-  const end = "<!-- HOME:SERVICES:END -->";
-  const i = html.indexOf(start);
-  const j = html.indexOf(end);
-  if (i < 0 || j < 0) throw new Error("render-site: HOME:SERVICES markers not found in index.html");
-  html = html.slice(0, i + start.length) + body + "\n" + html.slice(j);
+  for (const [name, part] of [
+    ["SERVICES", body + "\n"],
+    ["HEROLINE", `      <p class="hero-sub hero-sub2 reveal" data-d="2">${esc(line)}</p>\n`],
+    // One panel needs no tabs. The add-ons link that sat beside them goes under the packages.
+    ["TABS", homeExterior ? read("web/partials/home-tabs.html").replace(/\r\n/g, "\n").replace(/^<!--.*-->\n/, "") : ""],
+    ["ADDONS", homeExterior ? "" : '    <p class="svc-addons-more"><a class="btn btn-ghost" href="services.html#addons">See all add-ons</a></p>\n'],
+  ]) {
+    const start = `<!-- HOME:${name}:START -->\n`;
+    const end = `<!-- HOME:${name}:END -->`;
+    const i = html.indexOf(start);
+    const j = html.indexOf(end);
+    if (i < 0 || j < 0) throw new Error(`render-site: HOME:${name} markers not found in index.html`);
+    html = html.slice(0, i + start.length) + part + html.slice(j);
+  }
+  // Photos of exterior work only (every service they show is an exterior add-on or package) are left out by js/gallery.js.
+  const outside = new Set([...addonsFor("exterior"), ...packagesFor("exterior")].map((x) => x.id));
+  const skip = homeExterior ? [] : JSON.parse(read("data/gallery.json")).pairs
+    .filter((p) => p.services?.length && p.services.every((id) => outside.has(id))).map((p) => p.slug);
+  html = html.replace(/(<div class="ba-track" id="baGrid")(?: data-skip="[^"]*")?/, `$1${skip.length ? ` data-skip="${skip.join(" ")}"` : ""}`);
   fs.writeFileSync(path.join(root, "index.html"), html);
 }
 

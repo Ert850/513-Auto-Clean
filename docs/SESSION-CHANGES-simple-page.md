@@ -11,3 +11,22 @@ Asked by Elijah (owner) on December 22. A local draft: nothing is live until Eli
 - **Photo:** the `back-seat-toys` after photo, approved by Elijah December 21. It goes live with the gallery change this branch starts from, so this page can't go live before that one.
 
 **Test on the preview:** open `/ig` on a phone. Each button goes where it says; Text opens a message to the business number. Book from it on the TEST calendar: the email's SOURCE says `instagram / social / bio`.
+
+## 2. A switch for exteriors on the home page (off)
+
+- **Why:** Elijah, December 22: too cold for exteriors, probably back in March; "register interest" doesn't need to show.
+- **The switch:** `config/home-services.json` `showExterior`, `false` now. Set it to `true` and rebuild, and the home page comes back exactly as it was (`home-services.test.ts` renders both positions). No setting existed: the booking form's own cold pause (`coldPause`) works from the weather forecast and doesn't touch pages.
+- **Off hides, on the home page only:** the Exterior and Paint Correction buttons, the Interior/Exterior tabs, the exterior packages with Register interest, the interior and exterior offer, the headlight photos, and "inside and out" under the headline. "See all add-ons" moves under the packages.
+- **Not touched:** the title, description, headline test, and the data search engines read. Exterior packages are still in the home page's structured data while the page no longer shows them. That's Emmett's call.
+
+**Exteriors still offered elsewhere (not changed):**
+
+| Where | What it says | Suggestion |
+|---|---|---|
+| `faq.html` price answer | "Packages start at" the cheapest package, which is an exterior wash | Fix first: say the cheapest interior price while exteriors are off |
+| `services.html` | Exterior tab, all four cards, Register interest, the interior and exterior offer | Keep the cards for search; add one line saying exteriors are back in spring |
+| Booking form | Exterior and "both" choices, Register interest on paint correction. It already says when it's too cold in the days it can see | Leave it, or give it the same switch in the booking work |
+| `lp-golf.html`, `lp-prestige.html` | An "Exterior detail" section each | Leave: printed for 2027 |
+| `gift-cards.html` | Exterior packages in the "what it covers" list | Leave: a card is good for years |
+
+**Test on the preview:** the home page on a phone and a laptop: two service buttons, no tabs, three interior packages, no exterior wording. Then `true` on a preview build: all back.
