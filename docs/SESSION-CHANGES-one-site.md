@@ -70,3 +70,7 @@ Everything unmerged, joined: booking (#20), team app (#21, with #18), service pa
 - **Crew guides:** most of the "not written down yet" lines are filled in from Elijah's answers. What's left is marked in the guide.
 
 **To test:** one door window alone is stopped with the $100 message, two go through; the comparison on a phone; the fleet page's quote button.
+
+## Handover check (December 23, 2026)
+
+- "Copy my booking link" on the last booking screen turned into "Copy quote link" after copying. It keeps its own words now (`js/funnel.js`).

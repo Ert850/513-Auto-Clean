@@ -3376,9 +3376,12 @@
   /** Copy the link, with a spoken confirmation rather than a silent success. */
   function copyQuoteLink(btn) {
     var url = P.quoteUrl(quotePayload(), location.origin + location.pathname);
+    // The same button is "Copy quote link" or "Copy my booking link".
+    var label = btn.getAttribute('data-label') || btn.textContent;
+    btn.setAttribute('data-label', label);
     var say = function (msg) {
       btn.textContent = msg;
-      setTimeout(function () { btn.textContent = 'Copy quote link'; }, 2600);
+      setTimeout(function () { btn.textContent = label; }, 2600);
     };
 
     if (navigator.clipboard && navigator.clipboard.writeText) {
