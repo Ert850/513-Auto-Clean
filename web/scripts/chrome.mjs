@@ -31,10 +31,10 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-import { generatedPages, loadLocations, loadServices } from "./locations.mjs";
+import { generatedPages, isPreviewBuild, loadAreas, loadLocations, loadServices } from "./locations.mjs";
 import { CERT_PAGE, giftPages, giftTopLink, loadGiftCards, viewAt } from "./gift-cards.mjs";
 import { signinFooterLink, signinMenuLink, signinPages } from "./signin.mjs";
-import { footerDetailing, footerCities } from "./page-links.mjs";
+import { footerDetailing, footerCities, footerAreas, serviceMenu, areaMenu } from "./page-links.mjs";
 // The city and service pages (config/locations/, config/services/) join automatically.
 export const CHROME_PAGES = ["index.html", "services.html", "about.html", "service-area.html", "faq.html", "contact.html", "lp-golf.html", "lp-prestige.html", "booking.html", ...generatedPages(), ...giftPages(), CERT_PAGE, ...signinPages()];
 const PARTS = ["HEAD", "HEADER", "FOOTER", "SCRIPTS"];
@@ -59,6 +59,9 @@ export function valuesFor(page, html) {
     // Published service and city pages, linked from every page (page-links.mjs).
     detailing: footerDetailing(loadServices()),
     cityguides: footerCities(loadLocations()),
+    arealinks: footerAreas(loadAreas()),
+    servicemenu: serviceMenu(loadServices(), isPreviewBuild()),
+    areamenu: areaMenu(loadAreas(), loadLocations()),
     // In the top bar, not the header: in the header it took the room of two
     // links (owner's pick, November 13, docs/mockups/a2p-decision-4-*).
     // Gift cards, while config/gift-cards.json has them on (gift-cards.mjs).

@@ -36,13 +36,26 @@
       "source": "2026-08-23 Full Interior, IMG_0537 and IMG_0552"
     },
     {
+      "slug": "grey-back-floor",
+      "caption": "Back floor",
+      "altBefore": "Before: grass and grit on the back floor mat",
+      "altAfter": "After: the same back floor, cleaned",
+      "services": [],
+      "interiorWork": true,
+      "video": null,
+      "widths": [
+        420,
+        760
+      ],
+      "source": "The approved pair 67 in data/work.json, recut 4:3 (Elijah, December 22). Package not confirmed, so the caption names none."
+    },
+    {
       "slug": "infiniti-floor",
       "caption": "Back floor, Basic Interior",
       "altBefore": "Before: food, wrappers and crumbs on the back floor mat",
       "altAfter": "After: back floor mat and carpet cleared and cleaned",
-      "services": [
-        "basic-interior"
-      ],
+      "mainGallery": false,
+      "services": [],
       "video": null,
       "widths": [
         420,

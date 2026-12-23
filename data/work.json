@@ -5,15 +5,41 @@
     "Check each for plates, faces, papers, belongings, house fronts and door stickers, and strip the photo's location, first. This repo is public: a photo goes in only after Elijah has said yes to it.",
     "reviewed: true once Elijah has seen it. Until then only preview builds show it.",
     "group: which filter it's under.",
+    "stainsOnly: true keeps a pair off the interior wall: it belongs to the stains page.",
     "wide: true for a 4:3 photo (560x420 and 1200x900). It shows in the picker, not on the wall."
   ],
   "groups": {
     "seats": "Seats",
     "floors": "Floors and mats",
     "trunks": "Trunks",
-    "console": "Dash and console"
+    "console": "Dash and console",
+    "doors": "Doors and glass"
   },
   "pairs": [
+    {
+      "id": "119",
+      "group": "floors",
+      "alt": "A muddy driver floor mat",
+      "reviewed": true
+    },
+    {
+      "id": "122",
+      "group": "floors",
+      "alt": "Sand on a back floor",
+      "reviewed": true
+    },
+    {
+      "id": "120",
+      "group": "floors",
+      "alt": "Leaves and grit on a driver floor",
+      "reviewed": true
+    },
+    {
+      "id": "121",
+      "group": "floors",
+      "alt": "Crumbs on a back floor",
+      "reviewed": true
+    },
     {
       "id": "01",
       "group": "floors",
@@ -82,7 +108,7 @@
     },
     {
       "id": "23",
-      "group": "console",
+      "group": "doors",
       "alt": "Smears on the inside glass",
       "reviewed": true
     },
@@ -276,6 +302,105 @@
       "alt": "A brown stain on a gray cloth seat",
       "wide": true,
       "reviewed": true
+    },
+    {
+      "id": "106",
+      "group": "seats",
+      "alt": "A dark mark on a white head rest",
+      "reviewed": true,
+      "stainsOnly": true
+    },
+    {
+      "id": "107",
+      "group": "trunks",
+      "alt": "Debris and ground-in dirt on a cargo floor",
+      "wide": true,
+      "reviewed": true
+    },
+    {
+      "id": "108",
+      "group": "floors",
+      "alt": "Debris on the floor under a rear seat",
+      "wide": true,
+      "reviewed": true
+    },
+    {
+      "id": "109",
+      "group": "floors",
+      "alt": "Dirt on a back floor mat",
+      "reviewed": true
+    },
+    {
+      "id": "110",
+      "group": "floors",
+      "alt": "Leaves on a back floor mat",
+      "reviewed": true
+    },
+    {
+      "id": "111",
+      "group": "floors",
+      "alt": "Straw and grit on a driver floor",
+      "reviewed": true
+    },
+    {
+      "id": "112",
+      "group": "trunks",
+      "alt": "Loose floor mats piled in a cargo liner",
+      "reviewed": true,
+      "wide": true
+    },
+    {
+      "id": "113",
+      "group": "floors",
+      "alt": "Wrappers and litter on a back floor",
+      "reviewed": true
+    },
+    {
+      "id": "114",
+      "group": "console",
+      "alt": "Dust and grit around a center console",
+      "reviewed": true
+    },
+    {
+      "id": "115",
+      "group": "seats",
+      "alt": "Mold on a front seat",
+      "reviewed": true,
+      "stainsOnly": true
+    },
+    {
+      "id": "116",
+      "group": "seats",
+      "alt": "Mold on a front seat, seen from the side",
+      "reviewed": true,
+      "wide": true,
+      "stainsOnly": true
+    },
+    {
+      "id": "117",
+      "group": "floors",
+      "alt": "Dog hair on a back floor",
+      "reviewed": true
+    },
+    {
+      "id": "118",
+      "group": "floors",
+      "alt": "Dog hair in back floor carpet",
+      "reviewed": true
+    },
+    {
+      "id": "123",
+      "group": "seats",
+      "alt": "A water stain on a front seat",
+      "reviewed": true,
+      "stainsOnly": true
+    },
+    {
+      "id": "124",
+      "group": "seats",
+      "alt": "Marks on a cloth and leather seat",
+      "reviewed": true,
+      "stainsOnly": true
     }
   ]
 }

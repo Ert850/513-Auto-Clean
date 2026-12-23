@@ -21,7 +21,7 @@ const WORDS = {
   "int-blowout": "Blowout and vacuum: seats, carpet, trunk", "int-surfaces": "Surfaces wiped down", "int-grime": "Visible grime taken off",
   "int-mats-clean": "Mats cleaned", "int-engrained": "Ground-in dirt worked out of the carpet", "int-shampoo": "Seats and carpet scrubbed",
   "int-minor-stains": "Minor stains treated", "int-mats-dress": "Mats washed and dressed", "int-leather": "Leather conditioned",
-  "int-glass": "Inside glass cleaned", "int-jams": "Door jambs cleaned", "int-crevice": "Every crevice brushed out",
+  "int-glass": "Inside glass cleaned", "int-jams": "Door jambs cleaned", "int-console": "Glove box and center console cleaned", "int-crevice": "Every crevice brushed out",
   "int-steam-full": "Whole cabin steam cleaned", "int-light-extract": "Light stain extraction",
 };
 

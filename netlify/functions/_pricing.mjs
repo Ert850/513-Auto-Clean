@@ -29,6 +29,8 @@ var COMPONENTS = [
   c("int-leather", "Condition leather", "interior", 30),
   c("int-glass", "Clean glass", "interior", 15),
   c("int-jams", "Clean door jambs", "interior", 15),
+  // Part of the surface and crevice time (Elijah, December 22).
+  c("int-console", "Clean glove box and center console", "interior", 0),
   c("int-crevice", "Brush detail crevices", "interior", 45),
   /* ---- interior: showroom ---- */
   c("int-steam-full", "Full upholstery and applicable trim steam treatment", "interior", 60),
@@ -65,6 +67,7 @@ var FULL_INT_IDS = [
   "int-leather",
   "int-glass",
   "int-jams",
+  "int-console",
   "int-crevice"
 ];
 var BASIC_EXT_IDS = [
@@ -116,7 +119,7 @@ var PACKAGES = [
     name: "Full Interior",
     category: "interior",
     tagline: "A deep, top to bottom detail that makes it feel new again.",
-    note: "Everything in Basic, then the deep work: engrained particles pulled out of the carpet, upholstery scrubbed, minor stains treated and reduced, mats washed and dressed, leather conditioned, glass and door jambs cleaned, and every crevice brush detailed. It does NOT guarantee a stain comes out completely, steam clean the whole vehicle, or remove the seats to get underneath them. Most engrained fibers and pet hair come out at this level, but the truly stubborn ones woven deep into the carpet backing need the individual fiber lifting in Showroom Ready Restoration. Deep set stains want the Stain Treatment extra and lingering smells want the Ozone Odor Reset.",
+    note: "Everything in Basic, then the deep work: engrained particles pulled out of the carpet, upholstery scrubbed, minor stains treated and reduced, mats washed and dressed, leather conditioned, glass and door jambs cleaned, glove box and center console cleaned, and every crevice brush detailed. It does NOT guarantee a stain comes out completely, steam clean the whole vehicle, or remove the seats to get underneath them. Most engrained fibers and pet hair come out at this level, but the truly stubborn ones woven deep into the carpet backing need the individual fiber lifting in Showroom Ready Restoration. Deep set stains want the Stain Treatment extra and lingering smells want the Ozone Odor Reset.",
     notIncluded: ["Every set-in stain gone completely: some only fade", "Steam cleaning the whole vehicle", "Taking the seats out to clean underneath"],
     tip: "Deep stains or smells? Add a Stain Treatment or the Ozone Odor Reset. The most stubborn pet hair needs Showroom Ready Restoration.",
     priceCents: 23500,
@@ -456,7 +459,10 @@ var ADDONS = [
   {
     id: "headlight",
     name: "Headlight Restoration",
-    scope: "exterior",
+    // An add-on to an interior all year (Elijah, December 22, the Google words:
+    // "You can add it to an exterior or an interior").
+    scope: "interior",
+    alsoOn: "exterior",
     icon: "headlight",
     description: "Yellowing sanded off, clarity polished back, then ceramic coated.",
     note: "Headlights yellow because UV breaks down the factory coating on the outside of the plastic. Polishing alone buffs the haze off but leaves the plastic bare, so it clouds again within months. Sanding takes the damaged layer off properly, progressively finer grits bring the clarity back, and a ceramic coating replaces the UV protection that failed in the first place.",
@@ -803,7 +809,7 @@ var ad_offers_default = {
       active: false,
       lead: "A straightforward interior clean at your home or work.",
       includes: ["int-blowout", "int-mats-clean", "int-surfaces"],
-      photo: "infiniti-floor"
+      photo: "audi-seat"
     },
     {
       id: "full-interior",
@@ -3075,12 +3081,13 @@ var gift_cards_default = {
 var season_default = {
   _read_me: [
     'THE EXTERIOR SWITCH, for the whole site and the booking form (Elijah, December 22: exterior "should not show until it is warm enough in spring").',
-    `showExterior false: no exterior packages, extras, tabs, prices, inside-and-out offer or buttons on any page or in the booking form, and pages in config/services with "season": "exterior" (exterior detailing, headlights) aren't built at all, previews included.`,
+    `showExterior false: no exterior packages, extras, tabs, prices, inside-and-out offer or buttons on any page or in the booking form, and pages in config/services with "season": "exterior" (exterior detailing) aren't built at all, previews included.`,
     "showExterior true: all of it comes back. Nothing switches it by date.",
     "Between <!-- EXTERIOR:START --> and <!-- EXTERIOR:END --> in a page: left out of the built site while it is false.",
     "It hides, it doesn't ban: the server still takes an exterior booking (a tab opened earlier), and the weather rules still decide when one can happen.",
     "Paint correction, scratches and coatings are separate: they show nowhere while the catalog marks them comingSoon or unavailable, whatever this says.",
-    "Glass water spots are not exterior here: we take those all year."
+    "Glass water spots are not exterior here: we take those all year.",
+    "Headlights are an interior add-on all year (Elijah, December 22)."
   ],
   showExterior: false
 };
@@ -3096,7 +3103,8 @@ function offeredPackages(category, exterior = SHOW_EXTERIOR) {
   return packagesFor(category).filter((p) => isOffered(p, exterior));
 }
 function offeredAddons(scope, exterior = SHOW_EXTERIOR) {
-  return addonsFor(scope).filter((a) => isOffered(a, exterior));
+  const also = ADDONS.filter((a) => a.alsoOn === scope);
+  return [...addonsFor(scope), ...also].filter((a) => isOffered(a, exterior));
 }
 
 // lib/catalog/giftCards.ts
@@ -4797,6 +4805,7 @@ export {
   STAIN_NEXT,
   STAIN_VISIT,
   VEHICLE_SIZES,
+  ZIP_RANGES,
   addonIcon,
   addonsFor,
   adviceMinutes,
@@ -4845,6 +4854,7 @@ export {
   localDayStart,
   localMinutesOfDay,
   longDate,
+  lookupZip,
   masterCopy,
   masterDescription,
   masterTitle,

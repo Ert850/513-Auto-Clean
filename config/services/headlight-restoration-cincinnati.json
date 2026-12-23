@@ -1,13 +1,12 @@
 {
   "_read_me": "Service page (draft, December 22). The price and time come from the catalog. One before/after so far; publish needs 2+.",
   "status": "draft",
-  "season": "exterior",
   "slug": "headlight-restoration-cincinnati",
   "name": "Headlight Restoration",
   "explains": { "addon": "headlight", "link": "How headlight restoration works" },
   "serviceType": "Headlight restoration",
   "title": "Headlight Restoration in Cincinnati | 513 Auto Clean",
-  "meta": "Yellow or foggy headlights sanded, polished and ceramic coated at your home or work in Cincinnati. Both headlights for {addon:headlight} with an exterior detail.",
+  "meta": "Yellow or foggy headlights sanded, polished and ceramic coated at your home or work in Cincinnati. Both headlights for {addon:headlight}, added to an interior.",
   "eyebrow": "Yellow, foggy headlights",
   "h1": "Headlight restoration in Cincinnati",
   "sub": "We sand off the yellowed layer, polish the plastic clear and coat it, all while your car sits in the driveway.",
@@ -21,8 +20,6 @@
     "We add a ceramic coating, because sanding leaves the plastic with no protection from the sun."
   ],
   "honest": "this works on the outside of the lens. Cracks, or moisture trapped inside the light, need a repair or a new headlight.",
-  "addonsH2": "What it adds to your detail",
-  "addons": ["headlight"],
   "faq": [
     {
       "q": "Why do headlights turn yellow?",
@@ -34,7 +31,7 @@
     },
     {
       "q": "Can I book only headlights?",
-      "a": "Online it's an extra on a detail. Our smallest visit is {minimum}, so most people add it to a wash or an interior."
+      "a": "Online it's an extra on an interior detail: {addon:headlight} for both. Our smallest visit is {minimum}."
     }
   ],
   "proofServices": ["headlight"]

@@ -16,7 +16,7 @@
  * steps or 3 questions, and a published page with fewer than 2 photo pairs.
  */
 import { carouselHero } from "./split-hero.mjs";
-import { workLooks, workWall } from "./work-wall.mjs";
+import { workLooks, workWall, workPairs } from "./work-wall.mjs";
 import { compareTable } from "./compare.mjs";
 import { quoteBlock, quoteButton } from "./quote.mjs";
 import fs from "node:fs";
@@ -38,7 +38,11 @@ const problems = [];
 const need = (cond, p, msg) => { if (!cond) problems.push(`${p.file}: ${msg}`); };
 
 // {price:<package>} and {addon:<id>} in the words, filled from the catalog.
-function priced(text, where) {
+function priced(text, where, page) {
+  // {visit:low|high} and {rate:hour|off}: figures that live in the page's own settings.
+  const own = { "visit:low": page?.visit && `$${page.visit.lowDollars}`, "visit:high": page?.visit && `$${page.visit.highDollars}`, "visit:off": page?.visit && `${page.visit.discountPercent}%`,
+    "rate:hour": page?.rate && `$${page.rate.hourlyDollars}`, "rate:off": page?.rate && `${page.rate.multiVehiclePercentOff}%` };
+  text = String(text).replace(/\{((?:visit|rate):[a-z]+)\}/g, (m, k) => { if (!own[k]) throw new Error(`render-services: ${where}: no setting for ${m}`); return own[k]; });
   return String(text).replace(/\{minimum\}/g, money(DEFAULT_RULES.minBookingCents)).replace(/\{(price|addon):([a-z0-9-]+)\}/g, (m, kind, id) => {
     const cents = kind === "price" ? findPackage(id)?.priceCents : findAddon(id)?.tiers?.[0]?.priceCents;
     if (typeof cents !== "number") throw new Error(`render-services: ${where}: no ${kind} "${id}"`);
@@ -49,9 +53,10 @@ function priced(text, where) {
 const typed = pages.flatMap((p) => configWords(p).flatMap((t) => typedNumbers(t).map((n) => `${p.file}: "${n}" is typed; say it from a setting ({price:...}, {addon:...}) or leave it out`)));
 problems.push(...typed);
 for (const p of pages) {
-  for (const k of ["title", "meta", "sub", "honest"]) if (p[k]) p[k] = priced(p[k], `${p.file} ${k}`);
-  p.steps = (p.steps ?? []).map((s) => priced(s, p.file));
-  p.faq = (p.faq ?? []).map((q) => ({ q: priced(q.q, p.file), a: priced(q.a, p.file) }));
+  for (const k of ["title", "meta", "sub", "honest"]) if (p[k]) p[k] = priced(p[k], `${p.file} ${k}`, p);
+  p.steps = (p.steps ?? []).map((s) => priced(s, p.file, p));
+  p.faq = (p.faq ?? []).map((q) => ({ q: priced(q.q, p.file, p), a: priced(q.a, p.file, p) }));
+  if (p.visit) for (const k of ["line", "packagesLine"]) p.visit[k] = priced(p.visit[k], p.file, p);
 }
 const proofOf = (p) => (p.proofPairs ?? gallery.filter((g) => (g.services ?? []).some((s) => (p.proofServices ?? []).includes(s))).map((g) => g.slug))
   .map((slug) => gallery.find((g) => g.slug === slug)).filter(Boolean).slice(0, p.proofMax ?? 4);
@@ -61,7 +66,7 @@ for (const p of pages) {
   for (const k of ["name", "title", "meta", "h1", "sub"]) need(typeof p[k] === "string" && p[k].trim(), p, `${k} is missing`);
   need(p.title.length <= 60, p, `title is ${p.title.length} characters (max 60)`);
   need(p.meta.length <= 155, p, `meta is ${p.meta.length} characters (max 155)`);
-  for (const id of p.packages ?? []) need(findPackage(id), p, `no package "${id}"`);
+  for (const id of [...(p.packages ?? []), ...(p.visit?.packages ?? [])]) need(findPackage(id), p, `no package "${id}"`);
   for (const id of [...(p.addons ?? []), ...(p.prices ?? [])]) need(findAddon(id), p, `no add-on "${id}"`);
   const bk = Object.entries(p.book ?? {});
   need(bk.length === 1 && ["package", "addon", "intent"].includes(bk[0][0]) && arrivalQuery(bk[0][0], bk[0][1]), p, 'book must be one of "package", "addon" or "intent", with something that can be booked today');
@@ -72,9 +77,15 @@ for (const p of pages) {
   // Every before/after on the page is work of this page's service (Emmett,
   // November 15: "Stains before and after" showed an interior reset).
   need(Array.isArray(p.proofServices) && p.proofServices.length, p, "proofServices must list the gallery service tags this page shows");
-  const ofService = (slug) => (gallery.find((g) => g.slug === slug)?.services ?? []).some((s) => (p.proofServices ?? []).includes(s));
+  // "interiorWork": an interior job whose package nobody has confirmed. A page may
+  // name it, on interior pages only; its caption names no package.
+  const ofService = (slug) => {
+    const g = gallery.find((x) => x.slug === slug);
+    if (g?.interiorWork) return (p.proofServices ?? []).includes("full-interior");
+    return (g?.services ?? []).some((s) => (p.proofServices ?? []).includes(s));
+  };
   for (const slug of [...(p.proofPairs ?? []), ...(p.hero?.pair ? [p.hero.pair] : [])]) need(ofService(slug), p, `"${slug}" isn't tagged with ${(p.proofServices ?? []).join(" or ")} in data/gallery.json`);
-  if (live(p)) need(proofOf(p).length >= 2, p, "a published page needs at least 2 before/after pairs of this service");
+  if (live(p)) need(proofOf(p).length >= 2 || (p.looks ?? []).length >= 2, p, "a published page needs at least 2 before/after pairs of this service");
 }
 if (problems.length) throw new Error("render-services:\n  " + problems.join("\n  "));
 
@@ -93,7 +104,10 @@ for (const p of pages) {
   const first = p.hero?.pair ? gallery.find((g) => g.slug === p.hero.pair) : null;
   const shown = [...(first ? [first] : []), ...proofOf(p).filter((g) => g !== first)];
   // No before/after of this work yet: one photo of the finished work instead.
-  const hero = shown.length ? carouselHero(shown)
+  // "hero.work": one approved before and after from data/work.json, side by side.
+  const work = p.hero?.work && workPairs(isPreviewBuild()).pairs.find((x) => x.id === p.hero.work);
+  const hero = work ? `      <figure class="loc-hero-pic svp-hero-work">${["before", "after"].map((s) => `<span><img src="images/work-${work.id}-${s}-900.webp" alt="${s === "before" ? "Before" : "After"}: ${esc(work.alt)}" width="900" height="675" fetchpriority="high" decoding="async" /><b>${s === "before" ? "Before" : "After"}</b></span>`).join("")}</figure>`
+    : shown.length ? carouselHero(shown)
     : p.hero?.image ? `      <figure class="loc-hero-pic"><img src="${esc(p.hero.image)}" alt="${esc(p.hero.alt)}" width="960" height="720" fetchpriority="high" decoding="async" /></figure>` : "";
 
   const levels = (p.packages ?? []).length ? `
@@ -136,6 +150,26 @@ ${p.prices.map((id) => {
 </section>
 ` : "";
 
+
+  // A visit booked for one job (stains): the usual range, what we ask, and the
+  // interiors that can go with it. No discount figure: none is set yet.
+  const v = p.visit;
+  const visit = v ? `
+<section class="svp-levels svp-visit" id="stain-price">
+  <div class="wrap">
+    <h2>${esc(v.h2)}</h2>
+    <p class="svp-visit-price">${esc(v.line)}</p>
+    <h3>${esc(v.askH)}</h3>
+    <ul class="svp-ask">${v.ask.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>
+    <div class="loc-cta"><a class="btn btn-primary btn-lg" href="#get-quote" data-quote-link>${esc(v.button)}</a><a class="btn btn-ghost btn-lg" href="book.html"${ctaAttrs}>Book Now</a></div>
+    <h2 class="svp-more-h">${esc(v.packagesH2)}</h2>
+    <p>${esc(v.packagesLine)}</p>
+    <div class="svp-levels-grid svp-prices">
+${v.packages.map((id) => { const k = findPackage(id); return `      <article class="svp-level"><h3>${esc(k.name)}</h3><p class="svp-price"><b>from ${money(k.priceCents)}</b> <span>before the discount</span></p><p class="svp-tag">${esc(k.tagline)}</p><a class="btn btn-ghost btn-block" href="book.html" data-book-package="${esc(k.id)}">Book ${esc(k.name)}</a></article>`; }).join("\n")}
+    </div>
+  </div>
+</section>
+` : "";
 
   const addonLine = (id) => {
     const a = findAddon(id);
@@ -180,14 +214,19 @@ ${p.prices.map((id) => {
           ${quoteButton()}`,
     FINAL_BTN: p.quoteFirst ? `<a class="btn btn-primary btn-lg" href="#get-quote" data-quote-link>Get a quote</a>` : `<a class="btn btn-primary btn-lg" href="book.html"${ctaAttrs}>Book Now</a>`,
     QUOTE: quoteBlock(p.name, { known: true }),
-    HERO: hero, LEVELS: levels,
+    HERO: hero, LEVELS: visit || levels,
     LOOKS: workLooks(p, ctaAttrs, isPreviewBuild()), WALL: workWall(p, isPreviewBuild()),
     HOW_H2: esc(p.howH2 ?? "How it works"),
     STEPS: p.steps.map((s) => `        <li>${esc(s)}</li>`).join("\n"),
-    HONEST: p.honest ? `      <p class="svp-honest"><b>Straight answer:</b> ${esc(p.honest)}</p>` : "",
-    ADDONS_H2: esc(p.addonsH2 ?? "Add to it"),
-    ADDONS: (p.addons ?? []).map(addonLine).join("\n"),
-    SIZES: p.prices ? `The same price on any size of vehicle. Our smallest visit is ${money(DEFAULT_RULES.minBookingCents)}. You see your exact total, with travel and tax, before you book.` : `Prices are for a small car. ${esc(sizes)}. You see your exact total, with travel and tax, before you book.`,
+    HONEST: p.honest ? p.honestSmall ? `      <p class="svp-sizes">* ${esc(p.honest)}</p>` : `      <p class="svp-honest"><b>Straight answer:</b> ${esc(p.honest)}</p>` : "",
+    // No add-ons on a page sold as its own visit (stains).
+    ADDSIDE: (p.addons ?? []).length ? `    <aside class="loc-what" aria-labelledby="svpAddH">
+      <h2 id="svpAddH">${esc(p.addonsH2 ?? "Add to it")}</h2>
+      <ul class="loc-points">
+${p.addons.map(addonLine).join("\n")}
+      </ul>
+      <p class="svp-sizes">${p.prices ? `The same price on any size of vehicle. Our smallest visit is ${money(DEFAULT_RULES.minBookingCents)}. You see your exact total, with travel and tax, before you book.` : `Prices are for a small car. ${esc(sizes)}. You see your exact total, with travel and tax, before you book.`}</p>
+    </aside>` : "",
     FAQ_H2: esc(p.faqH2 ?? "Common questions"),
     FAQ: p.faq.map((q) => `    <details class="loc-q"><summary>${esc(q.q)}</summary><p>${esc(q.a)}</p></details>`).join("\n"),
     WHERE: `    <p class="svp-where">We come to you anywhere in our <a href="service-area.html">service area</a>${cities.length ? `, including ${cities.map((c) => `<a href="${pageFile(c)}">${esc(c.name)}</a>`).join(", ")}` : ""}.</p>`,

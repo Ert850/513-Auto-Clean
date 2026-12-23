@@ -24,14 +24,22 @@
          end and in the same order, into More. script.js does the fitting. -->
     <div class="nav-mid">
       <nav class="nav-links" aria-label="Primary">
-        <a href="services.html">Services</a>
-        <a href="service-area.html">Areas</a>
+        <a href="services.html" data-menu="dropServices">Services</a>
+        <a href="service-area.html" data-menu="dropAreas">Areas</a>
         <a href="about.html#reviews">Reviews</a>{{giftnav}}
       </nav>
       <div class="nav-more" id="navMore" hidden>
         <button type="button" id="navMoreBtn" aria-expanded="false" aria-controls="navMoreMenu">More<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
         <div class="nav-more-menu" id="navMoreMenu" hidden></div>
       </div>
+    </div>
+    <!-- Services and Areas open into their pages (Elijah, December 22). Without
+         JavaScript the two words are plain links. script.js opens these. -->
+    <div class="nav-drop" id="dropServices" hidden>
+{{servicemenu}}
+    </div>
+    <div class="nav-drop" id="dropAreas" hidden>
+{{areamenu}}
     </div>
     <div class="nav-cta">
       <a class="btn btn-ghost" href="tel:+15132792915">
@@ -54,8 +62,12 @@
     <span class="brand"><img class="mark-img" src="images/logo-mark.png" alt="" width="40" height="40" /><span class="b-name" style="color:#fff">513 Auto Clean</span></span>
     <button class="mm-close" id="mmClose" aria-label="Close menu">&times;</button>
   </div>
-  <a class="mm-link" href="services.html">Services</a>
-  <a class="mm-link" href="service-area.html">Areas</a>
+  <details class="mm-sub"><summary class="mm-link">Services</summary>
+{{servicemenu}}
+  </details>
+  <details class="mm-sub"><summary class="mm-link">Areas</summary>
+{{areamenu}}
+  </details>
   <a class="mm-link" href="about.html#reviews">Reviews</a>{{giftmenu}}{{bookingsmenu}}
   <div class="mm-cta">
     <a class="btn btn-primary btn-block" href="{{book}}">Book Now</a>

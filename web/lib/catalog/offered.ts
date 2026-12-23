@@ -6,7 +6,7 @@
  * working. Pages and the booking form list only what passes `isOffered`.
  */
 import raw from "../../../config/season.json" with { type: "json" };
-import { addonsFor, isSelectable, type Addon, type AddonScope } from "./addons.js";
+import { ADDONS, addonsFor, isSelectable, type Addon, type AddonScope } from "./addons.js";
 import { packagesFor } from "./seed.js";
 import type { Package } from "./types.js";
 
@@ -26,5 +26,7 @@ export function offeredPackages(category: "interior" | "exterior", exterior: boo
 }
 
 export function offeredAddons(scope: AddonScope, exterior: boolean = SHOW_EXTERIOR): Addon[] {
-  return addonsFor(scope).filter((a) => isOffered(a, exterior));
+  // An add-on that also goes on the other kind of detail ("alsoOn") joins that list too.
+  const also = ADDONS.filter((a) => a.alsoOn === scope);
+  return [...addonsFor(scope), ...also].filter((a) => isOffered(a, exterior));
 }

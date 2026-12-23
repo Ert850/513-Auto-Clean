@@ -1,12 +1,13 @@
 {
   "_read_me": [
     "THE EXTERIOR SWITCH, for the whole site and the booking form (Elijah, December 22: exterior \"should not show until it is warm enough in spring\").",
-    "showExterior false: no exterior packages, extras, tabs, prices, inside-and-out offer or buttons on any page or in the booking form, and pages in config/services with \"season\": \"exterior\" (exterior detailing, headlights) aren't built at all, previews included.",
+    "showExterior false: no exterior packages, extras, tabs, prices, inside-and-out offer or buttons on any page or in the booking form, and pages in config/services with \"season\": \"exterior\" (exterior detailing) aren't built at all, previews included.",
     "showExterior true: all of it comes back. Nothing switches it by date.",
     "Between <!-- EXTERIOR:START --> and <!-- EXTERIOR:END --> in a page: left out of the built site while it is false.",
     "It hides, it doesn't ban: the server still takes an exterior booking (a tab opened earlier), and the weather rules still decide when one can happen.",
     "Paint correction, scratches and coatings are separate: they show nowhere while the catalog marks them comingSoon or unavailable, whatever this says.",
-    "Glass water spots are not exterior here: we take those all year."
+    "Glass water spots are not exterior here: we take those all year.",
+    "Headlights are an interior add-on all year (Elijah, December 22)."
   ],
   "showExterior": false
 }

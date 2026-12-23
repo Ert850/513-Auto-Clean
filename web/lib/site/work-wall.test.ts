@@ -29,7 +29,8 @@ describe("what's offered (config/season.json)", () => {
   it("hides exterior work until spring, and keeps glass and interiors", () => {
     expect(isOffered(findPackage("full-exterior")!, false)).toBe(false);
     expect(isOffered(findPackage("full-interior")!, false)).toBe(true);
-    expect(isOffered(findAddon("headlight")!, false)).toBe(false);
+    // An interior add-on all year (Elijah, December 22).
+    expect(isOffered(findAddon("headlight")!, false)).toBe(true);
     expect(isOffered(findAddon("glass-windshield")!, false)).toBe(true);
   });
   it("brings exterior back with the switch, but not what we can't do yet", () => {
