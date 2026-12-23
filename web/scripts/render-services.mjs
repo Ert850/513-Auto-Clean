@@ -40,7 +40,7 @@ const need = (cond, p, msg) => { if (!cond) problems.push(`${p.file}: ${msg}`); 
 // {price:<package>} and {addon:<id>} in the words, filled from the catalog.
 function priced(text, where, page) {
   // {visit:low|high} and {rate:hour|off}: figures that live in the page's own settings.
-  const own = { "visit:low": page?.visit && `$${page.visit.lowDollars}`, "visit:high": page?.visit && `$${page.visit.highDollars}`,
+  const own = { "visit:low": page?.visit && `$${page.visit.lowDollars}`, "visit:high": page?.visit && `$${page.visit.highDollars}`, "visit:off": page?.visit && `${page.visit.discountPercent}%`,
     "rate:hour": page?.rate && `$${page.rate.hourlyDollars}`, "rate:off": page?.rate && `${page.rate.multiVehiclePercentOff}%` };
   text = String(text).replace(/\{((?:visit|rate):[a-z]+)\}/g, (m, k) => { if (!own[k]) throw new Error(`render-services: ${where}: no setting for ${m}`); return own[k]; });
   return String(text).replace(/\{minimum\}/g, money(DEFAULT_RULES.minBookingCents)).replace(/\{(price|addon):([a-z0-9-]+)\}/g, (m, kind, id) => {
@@ -56,7 +56,7 @@ for (const p of pages) {
   for (const k of ["title", "meta", "sub", "honest"]) if (p[k]) p[k] = priced(p[k], `${p.file} ${k}`, p);
   p.steps = (p.steps ?? []).map((s) => priced(s, p.file, p));
   p.faq = (p.faq ?? []).map((q) => ({ q: priced(q.q, p.file, p), a: priced(q.a, p.file, p) }));
-  if (p.visit) p.visit.line = priced(p.visit.line, p.file, p);
+  if (p.visit) for (const k of ["line", "packagesLine"]) p.visit[k] = priced(p.visit[k], p.file, p);
 }
 const proofOf = (p) => (p.proofPairs ?? gallery.filter((g) => (g.services ?? []).some((s) => (p.proofServices ?? []).includes(s))).map((g) => g.slug))
   .map((slug) => gallery.find((g) => g.slug === slug)).filter(Boolean).slice(0, p.proofMax ?? 4);
@@ -77,7 +77,13 @@ for (const p of pages) {
   // Every before/after on the page is work of this page's service (Emmett,
   // November 15: "Stains before and after" showed an interior reset).
   need(Array.isArray(p.proofServices) && p.proofServices.length, p, "proofServices must list the gallery service tags this page shows");
-  const ofService = (slug) => (gallery.find((g) => g.slug === slug)?.services ?? []).some((s) => (p.proofServices ?? []).includes(s));
+  // "interiorWork": an interior job whose package nobody has confirmed. A page may
+  // name it, on interior pages only; its caption names no package.
+  const ofService = (slug) => {
+    const g = gallery.find((x) => x.slug === slug);
+    if (g?.interiorWork) return (p.proofServices ?? []).includes("full-interior");
+    return (g?.services ?? []).some((s) => (p.proofServices ?? []).includes(s));
+  };
   for (const slug of [...(p.proofPairs ?? []), ...(p.hero?.pair ? [p.hero.pair] : [])]) need(ofService(slug), p, `"${slug}" isn't tagged with ${(p.proofServices ?? []).join(" or ")} in data/gallery.json`);
   if (live(p)) need(proofOf(p).length >= 2 || (p.looks ?? []).length >= 2, p, "a published page needs at least 2 before/after pairs of this service");
 }

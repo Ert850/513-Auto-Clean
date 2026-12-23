@@ -40,7 +40,7 @@
     },
     {
       "q": "Can I add a detail to my stain work?",
-      "a": "Yes, and we provide a discount. Ask for a Basic or Full Interior when we price your stain."
+      "a": "Yes, and you get {visit:off} off the interior. Ask for a Basic or Full Interior when we price your stain."
     }
   ],
   "proofServices": [
@@ -113,6 +113,7 @@
   "visit": {
     "lowDollars": 125,
     "highDollars": 250,
+    "discountPercent": 20,
     "h2": "What a stain visit costs",
     "line": "Usually {visit:low} to {visit:high}. You get your own price before we start.",
     "askH": "Tell us this, so we can price yours",
@@ -125,7 +126,7 @@
     ],
     "button": "Get my stain price",
     "packagesH2": "Get the rest of your vehicle touched up while we are here",
-    "packagesLine": "Add a Basic or Full Interior to your stain visit at a discount. Ask for it when we price your stain.",
+    "packagesLine": "Add a Basic or Full Interior to your stain visit at {visit:off} off. Ask for it when we price your stain.",
     "packages": [
       "basic-interior",
       "full-interior"
