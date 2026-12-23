@@ -1165,6 +1165,13 @@
               ]
             },
             {
+              "text": "Clean the glove box and center console.",
+              "src": "catalog",
+              "covers": [
+                "int-console"
+              ]
+            },
+            {
               "text": "Glass: spray in side to side strips, wipe with the glass towel, then dry with the waffle weave towel. For screens, spray lightly and wipe one way. Flip or change towels when they streak.",
               "src": "answers-2026-12"
             }
@@ -1427,6 +1434,13 @@
               "src": "catalog",
               "covers": [
                 "int-glass"
+              ]
+            },
+            {
+              "text": "Clean the glove box and center console.",
+              "src": "catalog",
+              "covers": [
+                "int-console"
               ]
             },
             {

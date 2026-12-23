@@ -41,6 +41,8 @@ export interface Addon {
   id: string;
   name: string;
   scope: AddonScope;
+  /** Also offered with this kind of detail, besides `scope` (offered.ts). */
+  alsoOn?: AddonScope;
   /**
    * Kept to roughly one line, around 60 to 70 characters. The add-on cards
    * sit in a grid, and a description three times the length of its neighbour
@@ -308,7 +310,10 @@ export const ADDONS: Addon[] = [
   {
     id: "headlight",
     name: "Headlight Restoration",
-    scope: "exterior",
+    // An add-on to an interior all year (Elijah, December 22, the Google words:
+    // "You can add it to an exterior or an interior").
+    scope: "interior",
+    alsoOn: "exterior",
     icon: "headlight",
     description: "Yellowing sanded off, clarity polished back, then ceramic coated.",
     note:
