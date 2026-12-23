@@ -34,3 +34,15 @@ Elijah tried the test copy and sent notes. Branch `elijah-one-site-booking`.
 - **"My vehicles need separate times" now does what it says.** It used to charge the drive twice and still take one time for both cars. Now each car gets its own time, its own fee and its own calendar event, all with the same detailer.
 - **On the server:** `laterSlots` on the booking. Every time is checked before any is written, so nobody ends up with half a booking. The total is on the first event only, and the others are titled "Day 2 of 2", which the Accounting sheet and the team app already read as one booking.
 - **Not offered** for paint correction, Help me decide, an ad page, or a car that needs more than a day on its own.
+
+## Changing a booking
+
+Elijah: let them change it themselves, but it waits for the owner, so 100 submissions can't break anything.
+
+- **Where:** "Something needs changing" on the booking form's last screen, and "Change my time" on each upcoming booking in My bookings (which is still off, `config/signin.json`). Same form for both, `web/lib/booking/changeForm.ts`: a day, a time, and an optional note.
+- **The times** are the free ones on that detailer's own calendars, read by the server, with the booking's present time not counted against it. From 24 hours out to 6 weeks.
+- **It's a request.** `booking-change.mjs` writes one small record per booking and nothing else. The newest replaces the last. The old time stays held, and the page says "Waiting for us to confirm".
+- **Limits:** 5 requests a day per booking, 12 calls a minute per connection, and one email a day to the owner per booking. The test sends 100: at most 5 kept, one open, one email, no calendar write.
+- **The owner answers in the team app**, Business, Needs you. Yes reads the calendar again, then moves the one event, keeping its length. It refuses if the time was taken since, the booking was moved by hand, or the customer asked for something newer. The customer gets one email with the answer.
+- **Only the time moves.** Services and prices don't change by themselves: a customer types those in the note and the owner handles them. The price isn't worked out again for a weekend, early or late start.
+- **Still a message to us instead:** bookings under 24 hours away, over several days, with a time per vehicle, or that are only a request so far.

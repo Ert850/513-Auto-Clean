@@ -7199,7 +7199,7 @@
       return;
     }
     if (t.id === 'bkPrepSend') return sendPrep(false);
-    if (t.id === 'bkDoneAsk') return amendBooking();
+    if (t.id === 'bkDoneAsk') return changeBooking();
     if (t.id === 'bkDoneCopy') return copyQuoteLink(t);
     if (t.id === 'bkDoneAgain') {
       // Same person, same address, same day if they picked one. Only the
@@ -7929,6 +7929,7 @@
       '<button type="button" class="bk-next-steps" id="bkSteps">What happens next</button>' +
       '<div class="bk-steps" id="bkStepsBody" hidden>' + nextSteps() + '</div>' +
 
+      '<div id="bkChange" hidden></div>' +
       '<div class="bk-done-acts">' +
         '<button type="button" class="bk-done-fix" id="bkDoneAsk">Something needs changing</button>' +
         '<button type="button" class="bk-done-copy" id="bkDoneCopy">Copy my booking link</button>' +
@@ -7959,6 +7960,19 @@
    * Elijah reads the change next to what it changes rather than hunting for
    * the original.
    */
+  function changeBooking() {
+    var box = el('bkChange');
+    // One booked time can be changed right here. Anything else (a request, a
+    // time per vehicle, days in a row) goes to a person with the booking attached.
+    if (!box || !state.slot || isInquiry() || state.unconfirmed || otherVisits().length || shortNotice(state.slot)) return amendBooking();
+    el('bkDoneAsk').hidden = true;
+    box.hidden = false;
+    P.changeForm(box, {
+      who: { key: bookingKey(), phone: state.contact.phone, slot: state.slot, detailer: detailerParam() },
+      startMs: state.slot, open: true, help: amendBooking
+    });
+  }
+
   function amendBooking() {
     var lines = draftSummary();
     var url = P.quoteUrl(quotePayload(), location.origin + location.pathname);

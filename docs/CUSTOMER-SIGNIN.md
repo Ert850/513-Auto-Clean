@@ -10,7 +10,11 @@ After signing in: their upcoming and past bookings, each with the day and time, 
 
 **Rule: nothing the booking confirmation email didn't already send to that address.** People mistype emails. If someone books with a stranger's address, that stranger can sign in and see the booking, so the street address, phone, name, vehicle label and notes never leave the server. For the same reason a rebooking on a new device asks for the address and phone again. On a device the customer chose to remember, the form fills them in.
 
-They can't change or cancel here. The page tells them to text or call.
+They can ask for another time here (**Change my time**, below). To cancel, the page tells them to text or call.
+
+## Change my time
+
+A request, never a change: `docs/SESSION-CHANGES-booking-round2.md`, "Changing a booking". The booking keeps its time until the owner says yes in the team app.
 
 ## Book same detail
 
@@ -83,7 +87,7 @@ One line per event: `[signin] link=sent|unknown|limited|unread|failed`, `[signin
 |---|---|
 | Guessing or changing a link or cookie | 256 random bits and a signature, compared in constant time |
 | Using a link twice, or an old one | One conditional write, a signed expiry |
-| Reading another customer's bookings | The email comes only from the session. No request can name an email or a booking |
+| Reading another customer's bookings | The email comes only from the session. No request can name an email. A change names a booking by an id that only works for a booking under the session's own email |
 | Finding out who is a customer | Same reply and timing |
 | Flooding an inbox | Only addresses that booked get mail, 5 a day |
 | Another site acting as the customer | `SameSite=Strict` and the `Origin` check |

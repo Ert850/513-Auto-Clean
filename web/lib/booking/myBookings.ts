@@ -8,6 +8,8 @@
  */
 import raw from "../../../config/signin.json" with { type: "json" };
 import { isJob, type GEvent } from "../availability/masterCalendar.js";
+import { LONGEST_DAY, fitsOneDay } from "../availability/multiDay.js";
+import { SCHEDULING } from "../availability/scheduling.js";
 import { ADDONS, glassOnly } from "../catalog/addons.js";
 import { SEED_CATALOG, VEHICLE_SIZES } from "../catalog/seed.js";
 import type { QuoteVehicle } from "./quoteLink.js";
@@ -35,6 +37,10 @@ export function cleanEmail(typed: unknown): string {
 
 export interface MyVehicle { size: string; packages: string[]; extras: string[] }
 export interface MyBooking {
+  /** What a change request names it by (_changes.mjs), when the caller gives them. */
+  id?: string;
+  /** Its time can be changed on the site (changeFacts). */
+  canChange?: boolean;
   startMs: number;
   /** Not accepted by a detailer yet (short notice). */
   requested: boolean;
@@ -120,8 +126,25 @@ function vehiclesOf(lines: string[]): { shown: MyVehicle[]; picks: QuoteVehicle[
 const hadPromo = (lines: string[]) =>
   lines.some((l) => /^ {2}.+: -\$/.test(l) && !/^ {2}(Interior \+ exterior discount|Vehicle \d+, )/.test(l));
 
+/**
+ * What finding this booking another time needs to know, or null when that
+ * takes a person: it is soon or over, more than one event (days in a row, a
+ * time per vehicle), or longer than a day.
+ */
+export function changeFacts(e: GEvent, nowMs: number): { startMs: number; minutes: number; hasExterior: boolean; correction: boolean } | null {
+  const startMs = Date.parse(e.start?.dateTime ?? "");
+  const minutes = (Date.parse(e.end?.dateTime ?? "") - startMs) / 60_000;
+  const title = String(e.summary ?? "").trim();
+  if (!(minutes > 0 && fitsOneDay(minutes, LONGEST_DAY, 0, 0)) || !(startMs - nowMs >= SCHEDULING.shortNoticeHours * 3_600_000)) return null;
+  if (!isJob(e) || e.status === "cancelled" || /^cancel/i.test(title)) return null;
+  const text = plain(e.description);
+  if (/\bDay \d+ of \d+\b/.test(title) || /^\s*Day 1 of \d+\. This job runs/m.test(text)) return null;
+  const { picks } = vehiclesOf(text.split("\n"));
+  return { startMs, minutes, hasExterior: !picks.length || picks.some((p) => p.i !== "interior"), correction: /correction/i.test(text) };
+}
+
 /** This address's bookings among these events: upcoming soonest first, past newest first. */
-export function bookingsFor(events: GEvent[], email: string, { nowMs }: { nowMs: number }) {
+export function bookingsFor(events: GEvent[], email: string, { nowMs, idOf }: { nowMs: number; idOf?: (e: GEvent) => string }) {
   const me = cleanEmail(email);
   const upcoming: MyBooking[] = [];
   const past: MyBooking[] = [];
@@ -139,6 +162,7 @@ export function bookingsFor(events: GEvent[], email: string, { nowMs }: { nowMs:
       vehicles: shown,
       total: /^\s*TOTAL:\s*(\$[\d,]+(?:\.\d\d)?)/m.exec(text)?.[1] ?? "",
       again: { vs: picks, gone, promo: hadPromo(lines) },
+      ...(idOf && endMs > nowMs ? { id: idOf(e), canChange: changeFacts(e, nowMs) !== null } : {}),
     });
   }
   upcoming.sort((a, b) => a.startMs - b.startMs);

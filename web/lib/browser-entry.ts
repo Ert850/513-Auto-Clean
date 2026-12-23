@@ -92,6 +92,7 @@ import {
 } from "./availability/multiDay.js";
 import { checkRange, slotStillFree } from "./availability/stillFree.js";
 import { localDayStart } from "./time/zone.js";
+import { changeForm } from "./booking/changeForm.js";
 import { SCHEDULING } from "./availability/scheduling.js";
 import { findPromo, normalisePromo, promoDiscountCents, promoMessage } from "./pricing/promos.js";
 import { addonIcon } from "./catalog/icons.js";
@@ -169,6 +170,7 @@ const api = {
   planDays,
   checkRange,
   slotStillFree,
+  changeForm,
   localDayStart,
   SCHEDULING,
   localMinutesOfDay,

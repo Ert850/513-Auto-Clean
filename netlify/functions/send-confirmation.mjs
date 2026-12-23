@@ -79,7 +79,7 @@ function text(v, max) {
 const ACCESS = { yes: "yes", no: "no", unsure: "not sure" };
 
 /** "Monday, November 16 at 10am": the booking form's clock style (review, November 13: emails said "10:00 AM"). */
-function whenLabel(slot) {
+export function whenLabel(slot) {
   if (!slot) return null;
   const day = new Date(slot).toLocaleDateString("en-US", {
     timeZone: "America/New_York", weekday: "long", month: "long", day: "numeric",

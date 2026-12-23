@@ -83,6 +83,10 @@
       if (latest) foot.className += ' mb-latest';
     }
     c.appendChild(foot);
+    if (b.id && b.canChange) {
+      var change = c.appendChild(el('div'));
+      P.changeForm(change, { who: { id: b.id }, startMs: b.startMs, change: b.change, help: function () { location.href = 'sms:+15132792915'; } });
+    }
     return c;
   }
   function draw(d) {

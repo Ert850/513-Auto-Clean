@@ -12,7 +12,7 @@
  * job they do, so a request cannot pick a calendar or claim a waiver.
  * Anything else is the owner.
  */
-import { parseDetailers, waivesFeeAt, canDo, busyCalendars, wireNeeds, loadWindow, blockFeeAt, localMinutesOfDay, DEFAULT_RULES, checkRange, slotStillFree } from "./_pricing.mjs";
+import { parseDetailers, waivesFeeAt, canDo, busyCalendars, wireNeeds, loadWindow, blockFeeAt, localMinutesOfDay, DEFAULT_RULES, checkRange, freeStarts, slotStillFree } from "./_pricing.mjs";
 import { readPersonal } from "./personal-busy.mjs";
 
 /*
@@ -134,14 +134,8 @@ function calendarKey(env = process.env) {
  * a zero-minute retry let a real clash through).
  */
 export async function slotStatus(detailer, job, env = process.env, plainDrive = null) {
-  const apiKey = calendarKey(env);
-  const busyOnly = String(env.GOOGLE_BUSY_ONLY_CALENDAR_IDS || "").split(",").map((x) => x.trim()).filter(Boolean);
-  const cfg = detailer
-    ? { calendarId: detailer.availabilityCalendarId, busyOnlyIds: busyCalendars(detailer), apiKey }
-    : { calendarId: env.GOOGLE_CALENDAR_ID || OWNER_CALENDAR, extraCalendarIds: [env.GOOGLE_OWNER_AVAILABILITY_ID || OWNER_AVAILABILITY], busyOnlyIds: busyOnly, apiKey };
-  // The arrival window of whoever has the time, as the form uses it.
-  const who = detailer ?? parseDetailers(env.DETAILERS).crew.find((x) => x.owner);
-  job = { ...job, arrivalWindowMin: who?.arrivalWindowMin };
+  const cfg = calendarsFor(detailer, env), { apiKey } = cfg;
+  job = { ...job, arrivalWindowMin: arrivalWindow(detailer, env) };
   const range = checkRange(job);
   if (!apiKey || !cfg.calendarId || !range) return { status: "unconfigured" };
   try {
@@ -167,6 +161,46 @@ export async function slotStatus(detailer, job, env = process.env, plainDrive = 
   } catch (e) {
     console.error("still free", String(e).slice(0, 200));
     return { status: "unread" };
+  }
+}
+
+/** The calendars whoever has the time is read from, as the form reads them. */
+function calendarsFor(detailer, env) {
+  const apiKey = calendarKey(env);
+  const busyOnly = String(env.GOOGLE_BUSY_ONLY_CALENDAR_IDS || "").split(",").map((x) => x.trim()).filter(Boolean);
+  return detailer
+    ? { calendarId: detailer.availabilityCalendarId, busyOnlyIds: busyCalendars(detailer), apiKey }
+    : { calendarId: env.GOOGLE_CALENDAR_ID || OWNER_CALENDAR, extraCalendarIds: [env.GOOGLE_OWNER_AVAILABILITY_ID || OWNER_AVAILABILITY], busyOnlyIds: busyOnly, apiKey };
+}
+/** The arrival window of whoever has the time, as the form uses it. */
+const arrivalWindow = (detailer, env) => (detailer ?? parseDetailers(env.DETAILERS).crew.find((x) => x.owner))?.arrivalWindowMin;
+
+/** Busy times with one stretch taken out: a booking being moved mustn't stand in its own way. */
+function without(busy, own) {
+  if (!own) return busy;
+  return busy.flatMap((b) => (b.end <= own.start || b.start >= own.end ? [b]
+    : [{ ...b, end: own.start }, { ...b, start: own.end }].filter((x) => x.end > x.start)));
+}
+
+/**
+ * Every start this job could move to between two times, or null when a
+ * calendar couldn't be read. `job.own` is the time it holds now. `late` is
+ * filled as in slotStillFree.
+ */
+export async function openTimes(detailer, job, range, late, env = process.env) {
+  const cfg = calendarsFor(detailer, env);
+  if (!cfg.apiKey || !cfg.calendarId) return null;
+  try {
+    const [win, personal] = await Promise.all([
+      inTime(loadWindow(cfg, range.from, range.to), 7000),
+      detailer ? { body: { busy: [] } } : inTime(readPersonal()).catch(() => ({ error: "timeout" })),
+    ]);
+    if (personal.error && personal.error !== "unconfigured") return null;
+    const busy = without([...(win.busy || []), ...(personal.body?.busy || [])], job.own);
+    return freeStarts({ ...job, arrivalWindowMin: arrivalWindow(detailer, env) }, { open: win.open, busy }, range, late);
+  } catch (e) {
+    console.error("open times", String(e).slice(0, 200));
+    return null;
   }
 }
 

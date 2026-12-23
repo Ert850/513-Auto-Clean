@@ -76,10 +76,24 @@ export function slotStillFree(
     });
     return { free, lateMin: 0 };
   }
-  const buffer = travelBufferMin(job.driveMin);
   const late = new Map<number, number>();
-  const slots = computeSlots({
-    lateBy: late,
+  const slots = freeStarts(job, win, range, late);
+  // To the minute, not the millisecond: the grid is rebuilt from a different
+  // `now` and need not land on the same instant.
+  const hit = slots.find((ms) => Math.abs(ms - job.slotMs) < 60_000);
+  return { free: hit !== undefined, lateMin: hit !== undefined ? late.get(hit) ?? 0 : 0 };
+}
+
+/** Every free start in the stretch, for a job that fits one day: the check above, and the times a change can ask for (_changes.mjs). */
+export function freeStarts(
+  job: Omit<StillFreeJob, "slotMs">,
+  win: { open: Interval[]; busy: Interval[] },
+  range: { from: number; to: number },
+  late?: Map<number, number>,
+): number[] {
+  const buffer = travelBufferMin(job.driveMin);
+  return computeSlots({
+    ...(late ? { lateBy: late } : {}),
     openBlocks: win.open,
     busy: win.busy,
     serviceDurationMin: job.serviceMin,
@@ -101,8 +115,4 @@ export function slotStillFree(
         }
       : {}),
   });
-  // To the minute, not the millisecond: the grid is rebuilt from a different
-  // `now` and need not land on the same instant.
-  const hit = slots.find((ms) => Math.abs(ms - job.slotMs) < 60_000);
-  return { free: hit !== undefined, lateMin: hit !== undefined ? late.get(hit) ?? 0 : 0 };
 }

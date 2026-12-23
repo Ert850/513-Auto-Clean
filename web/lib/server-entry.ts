@@ -271,7 +271,8 @@ export function wireNeeds(wire: WireCart): string[] {
 export { mileageFeeCents } from "./pricing/mileage.js";
 export { CAPABILITIES, DRAFT_KEEP_DAYS, copyFor, isLive, liveProcessors } from "./site/capabilities.js";
 export { LONG_JOB_STARTS, multiDayEvents } from "./availability/multiDay.js";
-export { checkRange, slotStillFree } from "./availability/stillFree.js";
+export { localDayStart } from "./time/zone.js";
+export { checkRange, freeStarts, slotStillFree } from "./availability/stillFree.js";
 export { SCHEDULING } from "./availability/scheduling.js";
 export { MASTER_CALENDAR, checkMasterCalendar, masterCopy, masterTitle, masterDescription, cancelledPatch, isCancelledCopy, sameCopy, planMirror, keyOf, splitSourceId, sourceIdOf, colorFor, notAJob, isJob, titleDetailer, copyPatch, JOBS_SYNC_SKIP_TITLE, JOBS_SYNC_OFFICE, JOBS_SYNC_DETAILER, CANCELLED_PREFIX } from "./availability/masterCalendar.js";
 export { REPO_PHONE, businessPhone, parsePhone, phoneTrace, swapPhone } from "./site/business.js";
@@ -303,5 +304,5 @@ export { cincinnatiDay, CHECKOUT_METHODS, coverTable, coverage, dollarsToCents, 
 export { VEHICLE_SIZES } from "./catalog/seed.js";
 export { isOffered, offeredAddons, offeredPackages, SHOW_EXTERIOR } from "./catalog/offered.js";
 export { AD_TERMS_COVER, OFFERS } from "./catalog/offers.js";
-export { SIGNIN, bookingsFor, cleanEmail } from "./booking/myBookings.js";
+export { SIGNIN, bookedEmail, bookingsFor, changeFacts, cleanEmail } from "./booking/myBookings.js";
 export { AB_AUTO, AB_TESTS, EMPTY_AB, decide, isHeld, keepClock, nextInQueue, resolveTests } from "./site/abTests.js";
