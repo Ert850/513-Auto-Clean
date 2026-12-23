@@ -46,13 +46,13 @@ export function workLooks(page, ctaAttrs, preview) {
 <section class="wk-look" aria-labelledby="wkLookH">
   <div class="wrap">
     <h2 id="wkLookH">${esc(page.looksH2 ?? "What does yours look like?")}</h2>
-    <p class="wk-sub">Tap the closest one to see a car like it once we were done.</p>
+    <p class="wk-sub">${esc(page.looksSub ?? "Tap the closest one to see a car like it once we were done.")}</p>
     <div class="wk-tiles wk-n${looks.length}" role="tablist" aria-label="Pick the closest one">
 ${looks.map((l, i) => `      <button type="button" role="tab" class="wk-tile" id="wkT${i}" aria-controls="wkP${i}" aria-selected="${i === 0}"${i ? ' tabindex="-1"' : ""}><img src="images/work-${l.p.id}-before-420.webp" alt="" width="420" height="560" loading="lazy" decoding="async" /><span>${esc(l.label)}</span></button>`).join("\n")}
     </div>
 ${looks.map((l, i) => `    <div class="wk-panel${l.p.wide ? " wk-wide" : ""}" id="wkP${i}" role="tabpanel" aria-labelledby="wkT${i}"${i ? " hidden" : ""}>
       <div class="wk-pair"><figure>${pic(l.p, "before", true)}<figcaption>Before</figcaption></figure><figure>${pic(l.p, "after", true)}<figcaption>After</figcaption></figure></div>
-      <div class="wk-say"><h3>${esc(l.label)}</h3><p>${esc(l.text)}</p><a class="btn btn-primary" href="book.html"${ctaAttrs}>Book Now</a><a class="wk-call" href="tel:+15132792915">Or call (513) 279-2915</a></div>
+      <div class="wk-say"><h3>${esc(l.label)}</h3><p>${esc(l.text)}</p>${l.note ? `<p class="wk-note">* ${esc(l.note)}</p>` : ""}<a class="btn btn-primary" href="book.html"${ctaAttrs}>Book Now</a><a class="wk-call" href="tel:+15132792915">Or call (513) 279-2915</a></div>
     </div>`).join("\n")}
   </div>
 </section>
@@ -62,10 +62,10 @@ ${looks.map((l, i) => `    <div class="wk-panel${l.p.wide ? " wk-wide" : ""}" id
 export function workWall(page, preview) {
   if (!page.wall) return "";
   const { groups, pairs: shown } = workPairs(preview);
-  const all = shown.filter((p) => !p.wide);
+  const all = shown.filter((p) => !p.wide && !p.stainsOnly);
   const pairs = page.wall.groups ? all.filter((p) => page.wall.groups.includes(p.group) || page.wall.also?.includes(p.id)) : all;
   if (pairs.length < 6) return "";
-  const used = Object.keys(groups).filter((g) => pairs.filter((p) => p.group === g).length > 2);
+  const used = Object.keys(groups).filter((g) => pairs.some((p) => p.group === g));
   const chips = used.length > 1 ? `
     <div class="wk-chips" role="group" aria-label="Show"><button type="button" aria-pressed="true" data-wk="">All</button>${used.map((g) => `<button type="button" aria-pressed="false" data-wk="${g}">${esc(groups[g])}</button>`).join("")}</div>` : "";
   return `

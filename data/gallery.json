@@ -40,9 +40,8 @@
       "caption": "Back floor, Basic Interior",
       "altBefore": "Before: food, wrappers and crumbs on the back floor mat",
       "altAfter": "After: back floor mat and carpet cleared and cleaned",
-      "services": [
-        "basic-interior"
-      ],
+      "mainGallery": false,
+      "services": [],
       "video": null,
       "widths": [
         420,
