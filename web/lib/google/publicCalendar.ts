@@ -46,6 +46,17 @@ export const BEST_PREFIX = "BEST";
 export const BLOCK_PREFIX = "DNS";
 
 /**
+ * A day off in plain words does what DNS does. People type "Not working" or
+ * "Vacation" as an all-day event, Google makes it Free, and the OPEN hours
+ * under it stayed for sale (December 22). Any other Free event still blocks
+ * nothing.
+ */
+const DAY_OFF = /\b(?:not (?:working|available)|unavailable|(?:day|days|time) off|off work|out of (?:town|office|the office)|no (?:work|jobs|bookings))\b|^(?:off|closed|vacation|pto)(?: today| all day)?$/i;
+function blocksAlways(summary: string): boolean {
+  return titleIs(summary, BLOCK_PREFIX) || DAY_OFF.test(summary.trim());
+}
+
+/**
  * An event's start or end. An all-day event gives a bare date, which
  * new Date() reads as midnight UTC: 7pm the evening before in Cincinnati,
  * so an all-day "Vacation" left its own evening bookable and blocked the
@@ -367,7 +378,7 @@ export function resolveWindow(
   // Best start times mark a time; they never take it away, Busy or Free.
   const best = [...new Set(events.filter((e) => isBest(e) && !e.allDay && e.start >= fromMs && e.start < toMs).map((e) => e.start))]
     .sort((a, b) => a - b);
-  const usable = events.filter((e) => (!e.transparent || titleIs(e.summary, BLOCK_PREFIX)) && !isBest(e));
+  const usable = events.filter((e) => (!e.transparent || blocksAlways(e.summary)) && !isBest(e));
   // OPEN blocks count whatever their Busy/Free setting. An OPEN event set to
   // Free used to be dropped with the other Free events, silently taking
   // those hours away (found by the calendar setup walkthrough, November 10).

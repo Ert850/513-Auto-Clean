@@ -623,7 +623,8 @@ async function writeCalendar({ contact, cart, priced, extras, payInFull, key, ki
     if (!why) return { ok: false, reason: "taken", taken: true };
     return { ok: false, reason: `this time is already taken (${why}). Nothing was put on the calendar: offer them another time` };
   }
-  const unchecked = st.status === "unread"
+  // Not read at all (no key set) is no more a free time than a failed read.
+  const unchecked = st.status !== "free"
     ? "the calendar could not be read just before it was written, so it was not checked against the other jobs"
     : "";
   // Built after the re-check, so the end uses the lateness it just found: the

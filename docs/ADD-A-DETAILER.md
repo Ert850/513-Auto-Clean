@@ -83,6 +83,8 @@ Site configuration, then Environment variables, then Add a variable:
   - Days can go in front: `"Tue-Sat 18:00-19:00"`.
   - Several ranges are split by `;`, for example `"Sun,Mon 08:00-09:30; Tue-Sat 18:00-19:00"`.
   - The rush fee still applies. Leave it out for no waiver.
+- **`alsoBusy`** (optional): another calendar ID, or a list, that is only read for busy times and never written to. It needs the same "See only free/busy" sharing. The test copy uses it (`docs/TEST-SITE-SETUP.md`); the live site doesn't need it.
+- **A day off:** put a **Busy** event on their bookings calendar, any title. On their availability calendar, `DNS`, "Not working", "Day off", "Off", "Vacation", "Unavailable" or "Closed" blocks even when Google marks it Free.
 - **No daily cap.** The hours you set on each availability calendar decide how many jobs fit. For example, OPEN 6pm to midnight Wednesday to Saturday, plus all day Sunday and Monday, gives roughly your 3 / 3 / 1 pattern on its own.
 
 Save, then Trigger deploy.

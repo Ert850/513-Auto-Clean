@@ -56,7 +56,7 @@ import {
 import { addWeeks, buildWeek, daySuggestions, dayOpenShare, lastRowForSlots, stretchStarts, timelineRange, TIME_RECOMMENDATION_RULES, weekStartOf, weekFromToday } from "./availability/week.js";
 import { moreTimes, nextOpening, pickerDays } from "./availability/dayTimes.js";
 import { coldPause, parseGridpoint, WEATHER_RULES, weatherVerdict } from "./availability/weather.js";
-import { assignStarts, canDo, parseDetailers, waivesFeeAt } from "./availability/crew.js";
+import { assignStarts, busyCalendars, canDo, parseDetailers, waivesFeeAt } from "./availability/crew.js";
 import { componentsOf } from "./catalog/types.js";
 import { mileageFeeCents } from "./pricing/mileage.js";
 import { LEGAL } from "./site/legal.js";
@@ -188,6 +188,7 @@ const api = {
   coldPause,
   parseDetailers,
   canDo,
+  busyCalendars,
   assignStarts,
   waivesFeeAt,
   blockFeeAt,

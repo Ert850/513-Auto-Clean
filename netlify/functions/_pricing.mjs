@@ -2656,6 +2656,7 @@ var OWNER = {
   does: ["*"],
   availabilityCalendarId: "",
   bookingsCalendarId: "",
+  alsoBusyIds: [],
   owner: true,
   noFeeStarts: null,
   arrivalWindowMin: ARRIVAL_WINDOW_MIN
@@ -2741,6 +2742,8 @@ function parseDetailers(raw) {
     const does = parseDoes(e["does"]);
     const noFeeStarts = e["noFeeStarts"] === void 0 ? null : parseRanges(e["noFeeStarts"]);
     if (e["noFeeStarts"] !== void 0 && !noFeeStarts) problems.push(`${name}: noFeeStarts should look like "18:00-19:00" or "Tue-Sat 18:00-19:00"`);
+    const also = (Array.isArray(e["alsoBusy"]) ? e["alsoBusy"] : [e["alsoBusy"] ?? ""]).map((x) => String(x ?? "").trim()).filter(Boolean);
+    if (also.some((x) => !CAL_ID.test(x))) problems.push(`${name}: alsoBusy should be a calendar id, or a list of them`);
     seen.add(id);
     crew.push({
       id,
@@ -2748,6 +2751,7 @@ function parseDetailers(raw) {
       does,
       availabilityCalendarId: availability,
       bookingsCalendarId: bookings,
+      alsoBusyIds: also.filter((x) => CAL_ID.test(x)),
       owner: false,
       noFeeStarts,
       arrivalWindowMin: windowOf(e, name, problems)
@@ -2767,6 +2771,9 @@ function parseDoes(raw) {
   const list = (Array.isArray(raw) ? raw : [raw ?? "all"]).map((w) => String(w ?? "").trim().toLowerCase()).filter(Boolean);
   return !list.length || list.includes("all") ? ["*"] : [...new Set(list)];
 }
+function busyCalendars(d) {
+  return [d.bookingsCalendarId, ...d.alsoBusyIds].filter(Boolean);
+}
 function canDo(d, needs) {
   return d.does.includes("*") || needs.every((n) => d.does.includes(n));
 }
@@ -2776,6 +2783,10 @@ var API = "https://www.googleapis.com/calendar/v3/calendars";
 var AVAILABILITY_PREFIX = "OPEN";
 var BEST_PREFIX = "BEST";
 var BLOCK_PREFIX = "DNS";
+var DAY_OFF = /\b(?:not (?:working|available)|unavailable|(?:day|days|time) off|off work|out of (?:town|office|the office)|no (?:work|jobs|bookings))\b|^(?:off|closed|vacation|pto)(?: today| all day)?$/i;
+function blocksAlways(summary) {
+  return titleIs(summary, BLOCK_PREFIX) || DAY_OFF.test(summary.trim());
+}
 function eventTime(s) {
   const d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
   return d ? zonedToUtc(Number(d[1]), Number(d[2]), Number(d[3]), 0, 0, 0, "America/New_York") : new Date(s).getTime();
@@ -2890,7 +2901,7 @@ var DEFAULT_HOURS = {
 function resolveWindow(events, fromMs, toMs) {
   const isBest = (e) => titleIs(e.summary, BEST_PREFIX);
   const best = [...new Set(events.filter((e) => isBest(e) && !e.allDay && e.start >= fromMs && e.start < toMs).map((e) => e.start))].sort((a, b) => a - b);
-  const usable = events.filter((e) => (!e.transparent || titleIs(e.summary, BLOCK_PREFIX)) && !isBest(e));
+  const usable = events.filter((e) => (!e.transparent || blocksAlways(e.summary)) && !isBest(e));
   const openEvents = events.filter(
     (e) => !isBest(e) && titleIs(e.summary, AVAILABILITY_PREFIX)
   );
@@ -4666,6 +4677,7 @@ export {
   blockFeeAt,
   bookingsFor,
   businessPhone,
+  busyCalendars,
   canDo,
   cancelledPatch,
   checkMasterCalendar,

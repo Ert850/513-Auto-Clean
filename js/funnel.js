@@ -3380,7 +3380,7 @@
           busyOnlyIds: String(CFG.googleBusyOnlyCalendarIds || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean),
           apiKey: calendarKey()
         }
-      : { calendarId: d.availabilityCalendarId, busyOnlyIds: [d.bookingsCalendarId], apiKey: calendarKey() };
+      : { calendarId: d.availabilityCalendarId, busyOnlyIds: P.busyCalendars(d), apiKey: calendarKey() };
   }
 
   /**

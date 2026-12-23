@@ -232,7 +232,7 @@ export { MAX_BOOKING_CENTS } from "./pricing/rules.js";
 export { LEGAL, longDate } from "./site/legal.js";
 export { legalFingerprint } from "./site/legalFingerprint.js";
 export { parseIcsBusy, mergeBusy } from "./booking/ics.js";
-export { parseDetailers, waivesFeeAt, canDo } from "./availability/crew.js";
+export { parseDetailers, waivesFeeAt, canDo, busyCalendars } from "./availability/crew.js";
 export { loadWindow, blockFeeAt } from "./google/publicCalendar.js";
 export { localMinutesOfDay, ARRIVAL_WINDOW_MIN } from "./availability/slots.js";
 

@@ -33,6 +33,11 @@
  *   still arrive, which their drive may use (owner, November 11: "6pm" means
  *   arriving 6 to 7pm). 60 when left out; 0 means the drive must end by the
  *   start.
+ * - `alsoBusy` (optional): one more calendar id, or a list, that is only ever
+ *   READ for busy time, the same private way as `bookings`. For the test copy:
+ *   its `bookings` is a test calendar, so without this it can't see a day off
+ *   marked on the real one (December 22: Kris was bookable on Christmas Eve
+ *   there). Nothing is ever written to it.
  * - The owner's own entry is optional and only sets his place in the order;
  *   his calendars stay the site's existing ones. Without it he books last.
  *
@@ -52,6 +57,8 @@ export interface Detailer {
   availabilityCalendarId: string;
   /** Where this detailer's jobs are written. Empty for the owner (default calendar). */
   bookingsCalendarId: string;
+  /** More calendars read for busy time only, never written to. */
+  alsoBusyIds: string[];
   owner: boolean;
   /** Starts (minutes past midnight, inclusive) with no early or late fee. */
   noFeeStarts: FeeFree[] | null;
@@ -72,6 +79,7 @@ export const OWNER: Detailer = {
   does: ["*"],
   availabilityCalendarId: "",
   bookingsCalendarId: "",
+  alsoBusyIds: [],
   owner: true,
   noFeeStarts: null,
   arrivalWindowMin: ARRIVAL_WINDOW_MIN,
@@ -187,6 +195,8 @@ export function parseDetailers(raw: string | null | undefined): { crew: Detailer
     const does = parseDoes(e["does"]);
     const noFeeStarts = e["noFeeStarts"] === undefined ? null : parseRanges(e["noFeeStarts"]);
     if (e["noFeeStarts"] !== undefined && !noFeeStarts) problems.push(`${name}: noFeeStarts should look like "18:00-19:00" or "Tue-Sat 18:00-19:00"`);
+    const also = (Array.isArray(e["alsoBusy"]) ? e["alsoBusy"] : [e["alsoBusy"] ?? ""]).map((x) => String(x ?? "").trim()).filter(Boolean);
+    if (also.some((x) => !CAL_ID.test(x))) problems.push(`${name}: alsoBusy should be a calendar id, or a list of them`);
     seen.add(id);
     crew.push({
       id,
@@ -194,6 +204,7 @@ export function parseDetailers(raw: string | null | undefined): { crew: Detailer
       does,
       availabilityCalendarId: availability,
       bookingsCalendarId: bookings,
+      alsoBusyIds: also.filter((x) => CAL_ID.test(x)),
       owner: false,
       noFeeStarts,
       arrivalWindowMin: windowOf(e, name, problems),
@@ -219,6 +230,11 @@ function parseDoes(raw: unknown): Work[] {
     .map((w) => String(w ?? "").trim().toLowerCase())
     .filter(Boolean);
   return !list.length || list.includes("all") ? ["*"] : [...new Set(list)];
+}
+
+/** The calendars that say when a detailer is taken: the one rule for the form and the server. */
+export function busyCalendars(d: Detailer): string[] {
+  return [d.bookingsCalendarId, ...d.alsoBusyIds].filter(Boolean);
 }
 
 /** Can this detailer do every part of the job? `needs` lists the skills it takes. */
