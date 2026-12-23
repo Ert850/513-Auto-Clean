@@ -17,9 +17,12 @@
  * Pure: no I/O, no clock. The caller passes `nowMs`.
  */
 import { findAddon, findCoatingTerm, findCorrectionTier, isSelectable } from "../catalog/addons.js";
+import { THIRD_ROW_SIZE, liveOffer } from "../catalog/offers.js";
 import { LEGACY_PACKAGES, findPackage, upgradeLegacy, vehicleSize } from "../catalog/seed.js";
 import { MAX_ONE_WAY_MINUTES } from "../travel/zipRanges.js";
 import { sourceKey } from "./rush.js";
+import { belowMinimum } from "./minimum.js";
+import { STAIN_VISIT, stainAnswers, stainMinutes, type StainAnswers } from "./stainVisit.js";
 import { SCHEDULING } from "../availability/scheduling.js";
 
 /* ---------------- shapes ---------------- */
@@ -30,6 +33,8 @@ export interface WireVehicle {
   packageIds?: string[];
   addons?: { addonId: string; tierId: string }[];
   correction?: { tierId: string; coatingId: string; noGarage?: boolean };
+  /** A stain visit (stainVisit.ts): only with kind "advice", on its one vehicle. */
+  stain?: StainAnswers;
 }
 
 export interface WireAddress {
@@ -60,9 +65,18 @@ export interface WireCart {
   priority?: boolean;
   /** Separate trips, when two vehicles could not share a slot. */
   visits?: number;
+  /**
+   * The start of each vehicle after the first, when every vehicle has a time
+   * of its own. `slot` is vehicle 1's. Only with `visits` = the vehicles.
+   */
+  laterSlots?: number[];
   /** IGNORED on the server. Derived from the payment mode. */
   payInFull?: boolean;
   promoCode?: string | null;
+  /** The ad page's offer, by id (config/ad-offers.json). Its price is looked up here, never sent. */
+  offer?: string;
+  /** The one thing an ad page asks about the vehicle. Required with an offer: it decides the price. */
+  thirdRow?: boolean;
   /**
    * Where the visit arrived from, "golf" for 513autoclean.com/golf. Only the
    * rush fee rules read it (config/rush-fee.json). Anyone can type the
@@ -202,6 +216,31 @@ export interface ValidateOptions {
  */
 export const ADVICE_HOLD_MIN = 240;
 
+/**
+ * What a "help me decide" customer is told once they have a time, in Elijah's
+ * words (December 22). The last booking step, the Done screen and the
+ * confirmation email all read it through adviceNext().
+ */
+export const ADVICE_NEXT =
+  "We\u2019re looking forward to your detail. We\u2019ll give you an on-site inspection to see what your vehicle needs, and you can go forward or not, depending on what you think is the best fit for you and your family.";
+
+/** What saying no costs (Elijah, December 22: "They owe the travel fee", and yes, with sales tax). */
+export const ADVICE_DECLINE = "If you decide not to, you only pay the travel fee, plus tax.";
+
+/**
+ * The whole message. The fee sentence is left off only when the drive was
+ * measured and is free: there is no travel fee to pay then.
+ */
+export function adviceNext(travel: { measured: boolean; travelCents: number }): string {
+  return travel.measured && travel.travelCents === 0 ? ADVICE_NEXT : `${ADVICE_NEXT} ${ADVICE_DECLINE}`;
+}
+
+/** What a held time with no price holds: the stain visit's own length, else the work, and never under the block. */
+export function adviceMinutes(cart: { vehicles?: readonly WireVehicle[] }, workMin: number): number {
+  const v = cart.vehicles?.[0];
+  return v?.stain ? stainMinutes(v, ADVICE_HOLD_MIN) : Math.max(workMin || 0, ADVICE_HOLD_MIN);
+}
+
 export function validateWire(body: unknown, opts: ValidateOptions): WireValidation {
   const fail = (error: string, message: string): WireValidation => ({ ok: false, error, message });
 
@@ -324,6 +363,15 @@ export function validateWire(body: unknown, opts: ValidateOptions): WireValidati
       };
     }
 
+    if (rv["stain"] !== undefined && rv["stain"] !== null) {
+      const stain = stainAnswers(rv["stain"]);
+      if (!stain || kind !== "advice" || rawVehicles.length !== 1 || addons.length || v.correction ||
+          packageIds.length > 1 || packageIds.some((id) => !STAIN_VISIT.interiors.includes(id))) {
+        return fail("bad_stain", "The stain questions were not understood.");
+      }
+      v.stain = stain;
+    }
+
     const has = Boolean(packageIds.length || addons.length || v.correction);
     if (has) anything = true;
     bare.push(!has);
@@ -332,6 +380,8 @@ export function validateWire(body: unknown, opts: ValidateOptions): WireValidati
   // The one cart that is allowed to be empty. Everything else with nothing
   // in it is a bug or a poke at the endpoint.
   if (!anything && kind !== "advice") return fail("empty_cart", "Pick at least one service.");
+  const small = kind === "booking" ? belowMinimum(vehicles) : null;
+  if (small) return fail("below_minimum", small);
   // A vehicle with nothing on it beside one that has something still counted
   // as a second vehicle, so it took the multi-vehicle discount off the real
   // one (validation pass 1, November 16). The booking form no longer sends
@@ -351,15 +401,15 @@ export function validateWire(body: unknown, opts: ValidateOptions): WireValidati
   /* ---- slot ---- */
   let slot: number | null = null;
   const rawSlot = cart["slot"];
+  const badTime = (t: unknown) =>
+    typeof t !== "number" || !Number.isFinite(t) ? fail("bad_slot", "That time was not understood.")
+      : t <= opts.nowMs ? fail("slot_in_past", "That time has already passed. Pick another.")
+      : t > opts.nowMs + WIRE_LIMITS.maxDaysAhead * DAY ? fail("slot_too_far", "That is further ahead than we book online. Ask us.")
+      : null;
   if (rawSlot !== undefined && rawSlot !== null) {
-    if (typeof rawSlot !== "number" || !Number.isFinite(rawSlot)) {
-      return fail("bad_slot", "That time was not understood.");
-    }
-    if (rawSlot <= opts.nowMs) return fail("slot_in_past", "That time has already passed. Pick another.");
-    if (rawSlot > opts.nowMs + WIRE_LIMITS.maxDaysAhead * DAY) {
-      return fail("slot_too_far", "That is further ahead than we book online. Ask us.");
-    }
-    slot = Math.round(rawSlot);
+    const bad = badTime(rawSlot);
+    if (bad) return bad;
+    slot = Math.round(rawSlot as number);
   }
   if (kind === "inquiry" && slot !== null) {
     return fail("inquiry_has_slot", "A request cannot carry a fixed time.");
@@ -394,13 +444,51 @@ export function validateWire(body: unknown, opts: ValidateOptions): WireValidati
     }
     visits = n;
   }
+  let laterSlots: number[] | undefined;
+  const rawLater = cart["laterSlots"];
+  if (rawLater !== undefined && rawLater !== null) {
+    // Every vehicle has a time or none of them do. A vehicle left out above
+    // leaves the count wrong, so it is refused rather than booked half right.
+    if (!Array.isArray(rawLater) || !rawLater.length || kind !== "booking" || slot === null ||
+        rawLater.length !== vehicles.length - 1 || visits !== vehicles.length) {
+      return fail("bad_visits", "Separate visits were not understood.");
+    }
+    for (const t of rawLater) {
+      const bad = badTime(t);
+      if (bad) return bad;
+    }
+    laterSlots = rawLater.map((t) => Math.round(t as number));
+  }
 
   /* ---- promo ---- */
   let promoCode: string | null = null;
   if (cart["promoCode"] !== undefined && cart["promoCode"] !== null) {
     const code = str(cart["promoCode"], WIRE_LIMITS.maxPromo);
     if (code === null) return fail("bad_promo", "That promo code is too long to be one of ours.");
-    promoCode = code || null;
+    // The interior is already discounted on a stain visit: one discount, never two.
+    promoCode = vehicles[0]?.stain ? null : code || null;
+  }
+
+  /* ---- a one-offer ad page ----
+   * Only an offer that is on, and only for exactly what it sells: anything
+   * else is refused, so nobody is booked at a price they were not shown. */
+  let offer: string | undefined;
+  let thirdRow = false;
+  if (cart["offer"] !== undefined && cart["offer"] !== null) {
+    const o = liveOffer(cart["offer"]);
+    if (!o) return fail("offer_unavailable", "This offer isn't available right now.");
+    const v = vehicles[0]!;
+    // A request for a time (inquiry) is fine: nothing is charged for one.
+    if (kind === "advice" || vehicles.length !== 1 || v.packageIds?.join() !== o.packageId || v.addons?.length || v.correction) {
+      return fail("offer_mismatch", "This offer covers one vehicle and one service.");
+    }
+    offer = o.id;
+    if (typeof cart["thirdRow"] !== "boolean") return fail("offer_third_row", "Tell us whether the vehicle has a third row.");
+    // The answer sets the size, whatever size was sent.
+    thirdRow = cart["thirdRow"];
+    if (thirdRow) v.sizeId = THIRD_ROW_SIZE.id;
+    else delete v.sizeId;
+    promoCode = null;
   }
 
   /* ---- arrival source, for the rush fee rules ---- */
@@ -471,7 +559,9 @@ export function validateWire(body: unknown, opts: ValidateOptions): WireValidati
     kind,
     ...(arrivalLateMin ? { arrivalLateMin } : {}),
     ...(visits !== undefined ? { visits } : {}),
+    ...(laterSlots ? { laterSlots } : {}),
     ...(promoCode ? { promoCode } : {}),
+    ...(offer ? { offer, thirdRow } : {}),
     ...(source ? { source } : {}),
     ...(address ? { address } : {}),
     payInFull,

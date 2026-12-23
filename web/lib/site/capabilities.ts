@@ -17,6 +17,7 @@
  */
 import { DEFAULT_RULES } from "../pricing/rules.js";
 import { GIFT_CARDS } from "../catalog/giftCards.js";
+import signin from "../../../config/signin.json" with { type: "json" };
 
 /** How long a booking the visitor chose to keep stays in their browser. The form and the privacy policy both read this. */
 export const DRAFT_KEEP_DAYS = 14;
@@ -43,18 +44,16 @@ export const CAPABILITIES: Capability[] = [
      * cannot act on, is worse than one that never mentions a card: it is a
      * promise made to a customer that the site cannot keep.
      *
-     * A late cancellation is still charged. The cancellation policy has not
-     * moved and neither has the amount. What changed is the collection: we
-     * bill for it and settle it with the customer, rather than putting it
-     * through a card we are holding. The same fee is carried onto the new
-     * date when somebody reschedules, which is where most of it lands.
+     * There is no cancellation fee either (owner, December 22), so there is
+     * nothing a held card would be for. The wording this switch turns on
+     * still describes that fee: rewrite it before switching this on.
      *
      * Everything moves with this switch: the card field, the authorization
      * checkbox, Stripe named in the privacy policy's processor list, and the
      * sentences in the terms about taking a card.
      */
     live: false,
-    blockedBy: "No way to store a card while Stripe is muted",
+    blockedBy: "No way to store a card while Stripe is muted, and since December 22 there is no late cancellation fee to hold one for: its wording needs rewriting first",
   },
   {
     /*
@@ -225,6 +224,14 @@ export const CAPABILITIES: Capability[] = [
     live: GIFT_CARDS.checkout.enabled,
     blockedBy: "config/gift-cards.json checkout.enabled false",
   },
+  {
+    id: "customerSignIn",
+    what: "Signing in by an emailed link to see your bookings, and remembering details on a device",
+    // Follows config/signin.json, so the page, the tick box and the privacy
+    // policy switch together (docs/CUSTOMER-SIGNIN.md).
+    live: signin.enabled,
+    blockedBy: "config/signin.json enabled false, and SIGNIN_SECRET in Netlify",
+  },
 ];
 
 /**
@@ -268,11 +275,12 @@ export const PROCESSORS: Processor[] = [
   { name: "Our text messaging provider", does: "delivers the text messages we send you. It receives your mobile number and each message, only to deliver it, and may not use them for anything else." },
   // Named generically for the same reason (Emmett, November 27): Imperion supplies
   // the GoHighLevel account, so one provider row covers both. They see 513 All Jobs, the bookings and
-  // availability calendars and the job records sheet. Calendar events carry no
-  // texting consent (send-confirmation.mjs eventDescription), so the opt-in
-  // sentence in section 4 stays true.
-  { name: "Our customer management provider", does: "can see our booked jobs and job records, to help us run bookings, and may not use them for anything else." },
-  { name: "Resend", does: "sends our booking confirmation emails, and the emails we receive about bookings and unfinished checkouts.", capability: "automatedEmail" },
+  // availability calendars and the job records sheet. The feed
+  // (_ghl.mjs) also gives them the two consent answers, as tags: section 4's
+  // opt-in sentence has no exception for that, so settle its wording before
+  // GHL_FEED goes on (docs/GHL-SETUP.md).
+  { name: "Our customer management provider", does: "keeps our customer list, and can see our booked jobs and job records: your contact details, your bookings, and whether you said yes to texts and offers. It uses them only to help us run bookings and follow up with you, and may not use them for anything else." },
+  { name: "Resend", does: "sends our booking confirmation emails, and the emails we receive about bookings and unfinished checkouts." + (signin.enabled ? " It also sends sign-in links." : ""), capability: "automatedEmail" },
   // Named separately from the hosting row on purpose. "Netlify hosts the
   // website" does not tell a reader that a script is running in their
   // browser and reporting back, and that is the part worth knowing.
@@ -344,7 +352,7 @@ export const GATED_COPY: GatedCopy[] = [
     notYet: "Ask us and we will work out the number for you before you agree to anything.",
   },
   /*
-   * The five sentences in the terms that describe taking a card.
+   * The sentences in the terms that describe taking a card.
    *
    * They were hand written, ungated, and true only while a card was actually
    * being taken. Muting payment made every one of them a false statement in a
@@ -371,8 +379,7 @@ export const GATED_COPY: GatedCopy[] = [
       "that a last-minute cancellation is not free for the person making it. See " +
       '<a href="#cancellation">cancellation</a>.',
     notYet:
-      "Nothing is charged when you book. You pay in full once the detail is finished. See " +
-      '<a href="#cancellation">cancellation</a> for what happens if you cancel late.',
+      "Nothing is charged when you book. You pay in full once the detail is finished.",
   },
   {
     /*
@@ -405,20 +412,6 @@ export const GATED_COPY: GatedCopy[] = [
     notYet:
       "<p>We do not take card details when you book, and nothing is charged before the work is " +
       "done. We record the version of these terms you agreed to alongside your booking.</p>",
-  },
-  {
-    id: "whyACard",
-    capability: "cardOnFile",
-    live:
-      "It is also why we take card details when you book. We are not charging you up front. We " +
-      "just need a late change to cost the person making it something, rather than costing " +
-      "everyone else the slot.",
-    // Deliberately NOT a shortened copy of the live sentence. The guard in
-    // terms.test.ts checks the page does not still carry the other half, and
-    // it cannot tell them apart if one is a substring of the other.
-    notYet:
-      "Nothing is taken up front. We just need a late change to cost the person making it " +
-      "something, rather than costing everyone else the slot.",
   },
   {
     id: "refunds",

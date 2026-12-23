@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en" data-offer="{{id}}" data-phone="{{phone}}">
+<!-- GENERATED from web/templates/offer.html and config/ad-offers.json by
+     web/scripts/render-offers.mjs. Edit those, not this file. -->
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>{{name}}, {{price}} | 513 Auto Clean</title>
+<meta name="description" content="{{lead}} Pick a time, and pay after the detail." />
+<!-- Reached from an ad only: noindex, no canonical, not in the sitemap, not linked. -->
+<meta name="robots" content="noindex" />
+<meta name="theme-color" content="#0b0e13" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0e13'/%3E%3Ctext x='32' y='42' font-family='Arial' font-weight='800' font-size='24' fill='%23ff3b3b' text-anchor='middle'%3E513%3C/text%3E%3C/svg%3E" />
+<link rel="apple-touch-icon" href="images/apple-touch-icon.png" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet" href="styles.css" />
+{{head}}
+</head>
+<body class="page-lo">
+<a class="skip-link" href="#booking">Skip to booking</a>
+<!-- No menu and no link home: the page has one job. -->
+<header class="lo-top">
+  <div class="wrap">
+    <span class="brand">
+      <img class="mark-img" src="images/logo-mark.png" alt="" width="46" height="46" />
+      <span class="brand-text">
+        <span class="b-name">513 Auto Clean</span>
+        <span class="b-sub">Mobile Detailing</span>
+      </span>
+    </span>
+    <a class="lo-phone" href="tel:{{tel}}">{{phone}}</a>
+  </div>
+</header>
+
+<main>
+  <div class="wrap lo-grid">
+    <div class="lo-intro">
+      <h1>{{name}}</h1>
+      <p class="lo-lead">{{lead}}</p>
+      <p class="lo-price"><strong>{{price}}</strong>{{usual}}</p>
+      <p class="lo-for">Same price for any standard size vehicle. You pay after the detail.</p>
+    </div>
+
+    <div class="lo-card" id="booking">
+      <h2>Book your detail</h2>
+      <p class="lo-next">Your details, your address and a time. That's it.</p>
+      <!-- Opens the site's booking form at its checkout (js/funnel.js mountOffer). -->
+      <button type="button" class="btn btn-primary btn-lg btn-block" data-lo-book>Book now</button>
+      <noscript><p>Call or text <a href="tel:{{tel}}">{{phone}}</a> to book this.</p></noscript>
+      <p class="lo-adds">{{adds}}</p>
+    </div>
+
+    <div class="lo-photos">
+      <div class="lo-pair">
+        {{before}}
+        {{after}}
+      </div>
+      <p class="lo-cap">{{caption}}</p>
+    </div>
+
+    <div class="lo-more">
+      <h2>What&rsquo;s included</h2>
+      <ul class="lo-yes">
+          {{included}}
+      </ul>
+      <h2>Not included</h2>
+      <ul class="lo-no">
+          {{notincluded}}
+      </ul>
+    </div>
+  </div>
+</main>
+
+<footer class="lo-foot">
+  <div class="wrap">
+    <span>513 Auto Clean, Cincinnati, OH</span>
+    <span><a href="privacy.html" target="_blank" rel="noopener">Privacy</a> &middot; <a href="terms.html" target="_blank" rel="noopener">Terms</a><span data-analytics-choices hidden> &middot; <button type="button" class="linklike">Analytics choices</button></span></span>
+  </div>
+</footer>
+
+{{scripts}}
+</body>
+</html>

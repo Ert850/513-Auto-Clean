@@ -34,6 +34,38 @@ export interface TaxTable {
   ratesStaleAfter: number;
 }
 
+/*
+ * OHIO, from the Department of Taxation, checked December 21, 2026:
+ *  - Rates: its Sales and Use Tax Rate Map, "Effective October 2026".
+ *    dam.assets.ohio.gov/image/upload/tax.ohio.gov/tax_analysis/tax_data_series/sales_and_use/Salestaxmap.pdf
+ *  - Warren County rose from 6.75% to 7.25% on October 1, 2026 (its bulletin:
+ *    content.govdelivery.com/accounts/OHTAX/bulletins/422dcc2).
+ *  - Which county a ZIP is in: its table of post offices, ZIPs and counties.
+ *    dam.assets.ohio.gov/image/upload/tax.ohio.gov/sales_and_use/rate_changes/2024/po_rate_clean_07_24.pdf
+ *    (July 2024, the newest that could be opened; its rates are older, so
+ *    only its ZIPs and counties are used).
+ * Counties can change their rate on the first day of any quarter, so check
+ * the map in January, April, July and October, not once a year.
+ *
+ * One ZIP can cross a county line (45140, 45241, 45244, 45245, 45249 among
+ * them). The state's table names one county for each and this follows it; only
+ * the address, in the state's Finder (thefinder.tax.ohio.gov), is exact.
+ */
+export const OHIO_ZIPS: Record<string, string> = {
+  hamilton: "45001 45002 45030 45033 45041 45051 45052 45140 45174",
+  butler: "45003 45004 45011 45012 45013 45014 45015 45018 45025 45026 45042 45043 45044 45050 45055 45056 45062 45063 45064 45067 45069 45071",
+  warren: "45005 45032 45034 45036 45039 45040 45054 45065 45066 45068 45152 45162",
+  clermont: "45102 45103 45106 45108 45112 45117 45120 45122 45145 45147 45150 45153 45156 45157 45158 45160 45163 45176",
+  brown: "45101 45115 45118 45119 45121 45130 45131 45154 45167 45168 45171",
+  clinton: "45107 45113 45114 45138 45146 45148 45159 45164 45166 45169 45177",
+  highland: "45110 45123 45132 45133 45135 45142 45155 45172",
+  adams: "45105 45144",
+  preble: "45070",
+};
+const ohioZips = Object.fromEntries(
+  Object.entries(OHIO_ZIPS).flatMap(([county, zips]) => zips.split(" ").map((z) => ["raw-" + z, { county, state: "OH" as const }])),
+);
+
 /**
  * Seed table for the service area. Verified for 2026.
  * Kentucky and Indiana are flat statewide with no local add-on.
@@ -44,9 +76,14 @@ export const SEED_TAX_TABLE: TaxTable = {
   rates: [
     { county: "hamilton", state: "OH", rateBp: 780, verifiedYear: 2026 },
     { county: "butler", state: "OH", rateBp: 650, verifiedYear: 2026 },
-    { county: "warren", state: "OH", rateBp: 675, verifiedYear: 2026 },
+    { county: "warren", state: "OH", rateBp: 725, verifiedYear: 2026 }, // 6.75% until October 1, 2026
     { county: "clermont", state: "OH", rateBp: 675, verifiedYear: 2026 },
     { county: "montgomery", state: "OH", rateBp: 750, verifiedYear: 2026 },
+    { county: "brown", state: "OH", rateBp: 700, verifiedYear: 2026 },
+    { county: "clinton", state: "OH", rateBp: 725, verifiedYear: 2026 },
+    { county: "highland", state: "OH", rateBp: 725, verifiedYear: 2026 },
+    { county: "adams", state: "OH", rateBp: 725, verifiedYear: 2026 },
+    { county: "preble", state: "OH", rateBp: 725, verifiedYear: 2026 },
     // KY: 6% statewide, no local sales tax.
     { county: "kenton", state: "KY", rateBp: 600, verifiedYear: 2026 },
     { county: "campbell", state: "KY", rateBp: 600, verifiedYear: 2026 },
@@ -57,13 +94,13 @@ export const SEED_TAX_TABLE: TaxTable = {
     { county: "ripley", state: "IN", rateBp: 700, verifiedYear: 2026 },
   ],
   zipToCounty: {
-    // Hamilton County, OH
-    "451": { county: "hamilton", state: "OH" },
+    // Cincinnati, all of it Hamilton County in the state's table
     "452": { county: "hamilton", state: "OH" },
-    // Butler / Warren / Clermont, OH
+    // Every 450 and 451 ZIP in the state's table, by its own county. The two
+    // prefixes only catch a ZIP the table doesn't list.
+    ...ohioZips,
     "450": { county: "butler", state: "OH" },
-    "raw-45036": { county: "warren", state: "OH" },
-    "raw-45103": { county: "clermont", state: "OH" },
+    "451": { county: "clermont", state: "OH" },
     // Montgomery, OH
     "454": { county: "montgomery", state: "OH" },
     // N. Kentucky

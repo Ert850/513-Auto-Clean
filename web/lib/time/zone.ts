@@ -10,9 +10,22 @@
 
 const DAY_MS = 86_400_000;
 
+/**
+ * One formatter per zone and format, kept. Making one is far slower than using
+ * it, and the time picker reads the clock a few thousand times per paint
+ * (December 22: seconds per paint without this).
+ */
+const formatters = new Map<string, Intl.DateTimeFormat>();
+export function zoneFormat(key: string, locale: string, opts: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  const id = `${key}|${opts.timeZone}`;
+  let f = formatters.get(id);
+  if (!f) formatters.set(id, (f = new Intl.DateTimeFormat(locale, opts)));
+  return f;
+}
+
 /** Offset of a named zone at a given instant, in milliseconds. */
 export function zoneOffsetMs(utcMs: number, timeZone: string): number {
-  const dtf = new Intl.DateTimeFormat("en-US", {
+  const dtf = zoneFormat("offset", "en-US", {
     timeZone,
     hour12: false,
     year: "numeric",
@@ -72,7 +85,7 @@ export function zonedToUtc(
 
 /** Year, month and day as they read on a wall calendar in that zone. */
 export function localParts(ms: number, timeZone: string): { y: number; mo: number; d: number } {
-  const dtf = new Intl.DateTimeFormat("en-CA", {
+  const dtf = zoneFormat("parts", "en-CA", {
     timeZone,
     year: "numeric",
     month: "2-digit",
@@ -107,6 +120,6 @@ export function localTimeOnDay(
 
 /** 0 for Sunday, 6 for Saturday, as read in that zone. */
 export function localWeekday(ms: number, timeZone: string): number {
-  const name = new Intl.DateTimeFormat("en-US", { timeZone, weekday: "short" }).format(new Date(ms));
+  const name = zoneFormat("weekday", "en-US", { timeZone, weekday: "short" }).format(new Date(ms));
   return ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(name);
 }

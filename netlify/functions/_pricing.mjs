@@ -22,14 +22,20 @@ var COMPONENTS = [
   /* ---- interior: full ---- */
   c("int-vac-deep", "Thorough vacuum of seats, carpet and trunk", "interior", 45, false),
   c("int-engrained", "Remove engrained particles", "interior", 40),
-  c("int-shampoo", "Shampoo scrub upholstery", "interior", 60),
+  c("int-shampoo", "Scrub upholstery", "interior", 60),
+  // No time of its own: it happens during the scrub (Elijah's list, December 22).
+  c("int-minor-stains", "Treat and reduce minor stains", "interior", 0),
   c("int-mats-dress", "Wash and dress floor mats", "interior", 20),
   c("int-leather", "Condition leather", "interior", 30),
   c("int-glass", "Clean glass", "interior", 15),
   c("int-jams", "Clean door jambs", "interior", 15),
-  c("int-crevice", "Brush detail every crack and crevice", "interior", 45),
+  // Part of the surface and crevice time (Elijah, December 22).
+  c("int-console", "Clean glove box and center console", "interior", 0),
+  c("int-crevice", "Brush detail crevices", "interior", 45),
   /* ---- interior: showroom ---- */
   c("int-steam-full", "Full upholstery and applicable trim steam treatment", "interior", 60),
+  // Part of the steam hour. Set-in stains are the Deep stain treatment extra.
+  c("int-light-extract", "Light stain extraction", "interior", 0),
   c("int-fiber-removal", "Individual removal of engrained fibers in upholstery", "interior", 90),
   c("int-mat-protect", "Floor mat water resistant protection", "interior", 20),
   c("int-trim-ceramic", "Full trim ceramic sealant coating and protection", "interior", 45),
@@ -56,10 +62,12 @@ var FULL_INT_IDS = [
   "int-vac-deep",
   "int-engrained",
   "int-shampoo",
+  "int-minor-stains",
   "int-mats-dress",
   "int-leather",
   "int-glass",
   "int-jams",
+  "int-console",
   "int-crevice"
 ];
 var BASIC_EXT_IDS = [
@@ -111,14 +119,14 @@ var PACKAGES = [
     name: "Full Interior",
     category: "interior",
     tagline: "A deep, top to bottom detail that makes it feel new again.",
-    note: "Everything in Basic, then the deep work: engrained particles pulled out of the carpet, upholstery shampooed and scrubbed, mats washed and dressed, leather conditioned, glass and door jambs cleaned, and every crack and crevice brush detailed. Stain reduction is part of it. It does NOT guarantee a stain comes out completely, steam sanitize the whole vehicle, or remove the seats to get underneath them. Most engrained fibers and pet hair come out at this level, but the truly stubborn ones woven deep into the carpet backing need the individual fiber lifting in Showroom Ready Restoration. Deep set stains want the Stain Treatment extra and lingering smells want the Ozone Odor Reset.",
-    notIncluded: ["Every set-in stain gone completely: some only fade", "Steam sanitizing the whole vehicle", "Taking the seats out to clean underneath"],
+    note: "Everything in Basic, then the deep work: engrained particles pulled out of the carpet, upholstery scrubbed, minor stains treated and reduced, mats washed and dressed, leather conditioned, glass and door jambs cleaned, glove box and center console cleaned, and every crevice brush detailed. It does NOT guarantee a stain comes out completely, steam clean the whole vehicle, or remove the seats to get underneath them. Most engrained fibers and pet hair come out at this level, but the truly stubborn ones woven deep into the carpet backing need the individual fiber lifting in Showroom Ready Restoration. Deep set stains want the Stain Treatment extra and lingering smells want the Ozone Odor Reset.",
+    notIncluded: ["Every set-in stain gone completely: some only fade", "Steam cleaning the whole vehicle", "Taking the seats out to clean underneath"],
     tip: "Deep stains or smells? Add a Stain Treatment or the Ozone Odor Reset. The most stubborn pet hair needs Showroom Ready Restoration.",
     priceCents: 23500,
     durationMin: 240,
     componentIds: [...FULL_INT_IDS],
-    // "Most popular" moved to Full Interior + Steam, the lead offer (Elijah, November 12).
-    featured: false,
+    // "Most popular" is this one: it is what people book most (Elijah, December 22).
+    featured: true,
     sortOrder: 2
   },
   {
@@ -129,15 +137,17 @@ var PACKAGES = [
     slug: "full-steam-interior",
     name: "Full Interior + Steam",
     category: "interior",
-    tagline: "Our most popular detail: Full Interior with the whole cabin steam sanitized.",
-    note: "Everything in Full Interior, then the whole vehicle steamed: every safe surface sanitized and scrubbed with heat rather than chemicals, into the vents, seams and seat rails that no cloth reaches. The heat kills bacteria on contact and everything dries in minutes. It does NOT guarantee a stain comes out completely or repair damage. Deep set stains want the Stain Treatment extra and lingering smells want the Ozone Odor Reset.",
-    notIncluded: ["Every set-in stain gone completely: some only fade", "Repairing tears, burns or worn out material"],
-    tip: "Deep stains or smells? Add a Stain Treatment or the Ozone Odor Reset.",
+    tagline: "Full Interior with the whole cabin steam cleaned.",
+    note: "Everything in Full Interior, then the whole vehicle steamed: every safe surface steam cleaned and scrubbed with heat rather than chemicals, into the seams and seat rails that no cloth reaches. Light stain extraction is included, for stains near the surface. The heat kills many of the bacteria it reaches and most surfaces dry quickly. It does NOT guarantee a stain comes out completely or repair damage. Set-in stains that have soaked into the padding want the Deep stain treatment extra, and lingering smells want the Ozone Odor Reset.",
+    notIncluded: ["Every stain gone completely: stains usually improve more than with Full Interior, but some still only fade", "Repairing tears, burns or worn out material"],
+    tip: "Deep stains or smells? Add the Deep stain treatment or the Ozone Odor Reset.",
     priceCents: 31500,
     // Steam counts as an hour on top of Full here (Elijah, November 12).
     durationMin: 300,
-    componentIds: [...FULL_INT_IDS, "int-steam-full"],
-    featured: true,
+    componentIds: [...FULL_INT_IDS, "int-steam-full", "int-light-extract"],
+    featured: false,
+    // Elijah, December 22.
+    tag: "Most thorough package",
     sortOrder: 3,
     supersetOf: "full-interior"
   },
@@ -147,7 +157,7 @@ var PACKAGES = [
     slug: "express-exterior",
     name: "Express Exterior",
     category: "exterior",
-    tagline: "A clean hand wash and dry to bring back the shine.",
+    tagline: "A quick hand wash and dry.",
     note: "A rinse, hubcaps scrubbed, a gentle hand wash and a towel dry, with the windows and mirrors cleaned. It takes the surface dirt off and it is quick. It does NOT decontaminate or clay the paint, dress the tires, touch the engine bay, or leave any protection behind. The paint will still feel rough to the touch afterwards, because a wash cannot remove what is bonded to it.",
     notIncluded: ["Decontaminating or claying the paint", "Tire dressing", "The engine bay", "Any lasting protection"],
     tip: "Paint still rough to the touch? A wash cannot remove what is bonded to it. Basic or Full can.",
@@ -177,10 +187,9 @@ var PACKAGES = [
     slug: "full-exterior",
     name: "Full Exterior",
     category: "exterior",
-    tagline: "Strips what a wash cannot reach, then protects the paint underneath. Decontaminated, clayed, engine bay cleaned and finished with a ceramic wax sealant.",
-    note: "Everything in Basic, then the paint is actually decontaminated: iron and fallout dissolved chemically, a clay towel to shear off what is left, hard water spotting treated, the engine bay cleaned and protected, and a ceramic wax sealant applied so water beads and dirt struggles to stick. It does NOT correct the paint. Swirl marks, scratches and etching stay exactly as they are, and the sealant goes on over the top of them. Removing those means machine polishing, which is Paint Correction and Protection.",
+    tagline: "A deeper clean for the paint, plus the engine bay. We finish with a ceramic wax sealant.",
+    note: "Everything in Basic, then the paint is actually decontaminated: iron and fallout dissolved chemically, a clay towel to shear off what is left, hard water spotting treated, the engine bay cleaned and protected, and a ceramic wax sealant applied so water beads and dirt struggles to stick. It does NOT correct the paint. Swirl marks, scratches and etching stay exactly as they are, and the sealant goes on over the top of them.",
     notIncluded: ["Correcting swirl marks, scratches or etching"],
-    tip: "Want those gone? That takes machine polishing, which is Paint Correction and Protection.",
     priceCents: 24500,
     durationMin: 240,
     componentIds: [
@@ -205,7 +214,7 @@ var PACKAGES = [
     // Everything in Full Exterior, then a required correction or coating
     // tier on top. The base here is the Full Exterior work; the tier adds its
     // own price and hours. See CORRECTION_TIERS in ./addons.ts.
-    tagline: "Everything in Full Exterior, then the swirls come out and a real ceramic coating goes on. Pick how far to take it below.",
+    tagline: "Everything in Full Exterior, plus machine polishing and a ceramic coating.",
     note: "Everything in Full Exterior, then the paint is machine corrected and a durable ceramic coating goes on the paint, wheels, plastic trim and glass. How much correction depends on the tier you pick below. It does NOT repair physical damage. Dents, rock chips and any scratch deep enough to have gone through the clear coat cannot be polished out, because correction removes a little clear coat, it does not add any. We will tell you what will and will not come out before we start.",
     notIncluded: ["Repairing dents, rock chips or scratches through the clear coat"],
     tip: "We will tell you what will and will not come out before we start.",
@@ -215,7 +224,7 @@ var PACKAGES = [
     // Not taking these yet. Listed with a price and an explanation so people
     // can see it is coming and say they want it.
     comingSoon: true,
-    comingSoonNote: "We are building up to correction work. Register your interest and we will come to you first when it opens.",
+    comingSoonNote: "We don\u2019t offer this yet. Leave your details and we\u2019ll tell you first when we do.",
     schedulingDurationMin: 480,
     componentIds: [
       ...BASIC_EXT_IDS,
@@ -287,7 +296,7 @@ var ADDONS = [
         label: "Pet hair removal",
         priceCents: 5e3,
         durationMin: 60,
-        asterisk: "Quote may change upon inspection. Shorter, coarser fibers weave into fabric and take considerably longer to lift."
+        asterisk: "Starting price"
       }
     ]
   },
@@ -296,8 +305,8 @@ var ADDONS = [
     name: "Stain Treatment",
     scope: "interior",
     icon: "droplet",
-    description: "Two levels. Pick the one that matches what you are dealing with.",
-    note: "A stain is either sitting on the fibers or has soaked into them. Treatment breaks the bond so it can be agitated loose and wiped away, which deals with what is on the surface. The deep treatment goes further: heat and moisture draw what has soaked in back up out of the padding, and an extractor takes it away rather than pushing it deeper. That is why the deeper option costs more time, not just more product. How much of a stain lifts depends on what it is, how long it has set and the fabric, so we never promise it all comes out.",
+    description: "Breaks down stains that sit deeper than normal cleaning reaches. Two levels.",
+    note: "A stain is either sitting on the fibers or has soaked into them. Treatment breaks the bond so it can be agitated loose and wiped away, which deals with what is on the surface. The deep treatment goes further: heat and moisture draw what has soaked in back up out of the padding, and an extractor takes it away rather than pushing it deeper. That is why the deeper option costs more time, not just more product. Full Interior + Steam already includes light stain extraction; this is for the stains that need more than that. How much of a stain lifts depends on what it is, how long it has set and the fabric, so we never promise it all comes out.",
     tiers: [
       {
         id: "minor",
@@ -323,8 +332,8 @@ var ADDONS = [
     name: "Full Vehicle Steam Treatment",
     scope: "interior",
     icon: "steam",
-    description: "Every safe surface sanitized and scrubbed with a steamer.",
-    note: "Steam cleans with heat rather than chemicals. It softens grease and grime so it wipes off instead of being scrubbed at, gets into vents, seams and seat rails that no cloth reaches, and the heat kills bacteria on contact. Everything dries in minutes because there is very little water involved.",
+    description: "Every safe surface steam cleaned and scrubbed.",
+    note: "Steam cleans with heat rather than chemicals. It softens grease and grime so it wipes off instead of being scrubbed at, gets into the seams and seat rails that no cloth reaches, and the heat kills many of the bacteria it reaches. Most surfaces dry quickly because there is very little water involved.",
     // $80 with Full Interior (Full + Steam $305 at today's $225), $115 on any
     // other package (Elijah, November 13).
     tiers: [{ id: "std", label: "Full vehicle", priceCents: 11500, withPackage: { "full-interior": 8e3 }, durationMin: 90 }],
@@ -346,7 +355,7 @@ var ADDONS = [
     scope: "interior",
     icon: "restore",
     description: "Everything in Full, taken as far as an interior goes.",
-    note: "The whole cabin steamed and sanitized, engrained fibers lifted out individually rather than vacuumed at, floor mats given a water resistant treatment, and a ceramic coating on the trim and on the interior metal and paint so it stays this way. It does NOT repair damage: tears, burns, cracked trim and worn out material stay as they are. It makes everything that is there as good as it can get.",
+    note: "The whole cabin steam cleaned, engrained fibers lifted out individually rather than vacuumed at, floor mats given a water resistant treatment, and a ceramic coating on the trim and on the interior metal and paint so it stays this way. It does NOT repair damage: tears, burns, cracked trim and worn out material stay as they are. It makes everything that is there as good as it can get.",
     tiers: [
       {
         id: "std",
@@ -355,7 +364,7 @@ var ADDONS = [
         withPackage: { "full-interior": 21e3, "full-steam-interior": 13e3 },
         totalWith: "full-interior",
         durationMin: 180,
-        asterisk: "A starting price. The final price depends on the vehicle's condition, and we agree it with you before any work starts."
+        asterisk: "Starting price"
       }
     ],
     requiresAnyPackageId: ["full-interior", "full-steam-interior"],
@@ -367,8 +376,8 @@ var ADDONS = [
     name: "Ozone Odor Reset",
     scope: "interior",
     icon: "molecule",
-    description: "An ozone treatment for smells that linger, run after the source is cleaned.",
-    note: "A generator converts the oxygen in the air (O2) into ozone (O3). That extra atom is unstable, so it breaks away and oxidizes odor molecules, bacteria and smoke residue on contact. Because it works as a gas it reaches the vents, headliner and seat foam that wiping cannot. It then reverts to ordinary oxygen and leaves nothing behind. The vehicle is sealed while it runs and aired out afterwards. How much it helps depends on the smell and how long it has set in. It has to be paired with a stain treatment, or with a Full Interior or above, because ozone cannot remove what is still soaked into the fabric.",
+    description: "Ozone reaches smells other methods can't, like in the vents and headliner.",
+    note: "A generator converts the oxygen in the air (O2) into ozone (O3). That extra atom is unstable, so it breaks away and can oxidize odor molecules and smoke residue. Because it works as a gas it reaches the vents and headliner that wiping cannot. It then reverts to ordinary oxygen. The vehicle is closed up while it runs and aired out afterwards. Nobody is in the car while the ozone runs, and we air it out before you get back in. How much it helps depends on the smell and how long it has set in. It has to be paired with a stain treatment, or with a Full Interior or above, because ozone cannot remove what is still soaked into the fabric.",
     tiers: [{ id: "std", label: "Ozone treatment", priceCents: 5e3, durationMin: 60 }],
     // Ozone attacks what is left in the air and the plastics. Running it over
     // material that has not been extracted first mostly wastes the customer's
@@ -385,6 +394,38 @@ var ADDONS = [
     description: "Front seats out, the floor underneath cleaned properly, then refitted.",
     note: "The worst of an interior collects under the seats, where a vacuum wand cannot reach past the rails. The battery is disconnected first so the airbag sensors in the seat are safe to unplug, the seats come out on their bolts, and the whole floor is cleaned properly before they go back in and get torqued to spec.",
     tiers: [{ id: "std", label: "Front seats out", priceCents: 1e4, durationMin: 120 }]
+  },
+  /* ---------------- glass ---------------- */
+  // Elijah, December 22: "$50 per window (of a door), $250 for 4 windows and a
+  // [back] glass, and front glass starting at $195", taken all year. The same
+  // price on any size of vehicle (glassOnly below). Times are worked out from
+  // one past job: the $250 set held two hours.
+  // work "restoration": the owner's alone, until Elijah says otherwise.
+  {
+    id: "glass-windows",
+    name: "Glass Water Spots: Side and Back Windows",
+    scope: "glass",
+    icon: "glass",
+    description: "Hard water spots polished out of the outside of the glass by machine.",
+    note: "Old water spots etch into the glass itself, which is why no cleaner takes them off. We work the glass with a polisher, a glass pad and a very fine paste, which sands the surface smooth again. Very deep marks can stay, and we tell you before we start.",
+    work: "restoration",
+    tiers: [
+      { id: "one", label: "1 door window", priceCents: 5e3, durationMin: 30 },
+      { id: "two", label: "2 door windows", priceCents: 1e4, durationMin: 60 },
+      { id: "three", label: "3 door windows", priceCents: 15e3, durationMin: 75 },
+      { id: "four", label: "4 door windows", priceCents: 2e4, durationMin: 105 },
+      { id: "four-back", label: "4 door windows and the back glass", priceCents: 25e3, durationMin: 120 }
+    ]
+  },
+  {
+    id: "glass-windshield",
+    name: "Glass Water Spots: Windshield",
+    scope: "glass",
+    icon: "windshield",
+    description: "Hard water spots polished out of the front glass by machine.",
+    note: "The windshield is the biggest piece of glass on the car and the one you look through, so it takes the most polishing. The price goes up with how bad the spots are, and we agree it with you before we start.",
+    work: "restoration",
+    tiers: [{ id: "std", label: "Windshield", priceCents: 19500, durationMin: 90, asterisk: "Starting price" }]
   },
   /* ---------------- exterior ---------------- */
   {
@@ -411,14 +452,17 @@ var ADDONS = [
         label: "Spot correction",
         priceCents: 15e3,
         durationMin: 120,
-        asterisk: "Starting quote. It covers a handful of marks. More scratches and dings around the paint raise it, and we agree the number with you before any work starts."
+        asterisk: "Starting price"
       }
     ]
   },
   {
     id: "headlight",
     name: "Headlight Restoration",
-    scope: "exterior",
+    // An add-on to an interior all year (Elijah, December 22, the Google words:
+    // "You can add it to an exterior or an interior").
+    scope: "interior",
+    alsoOn: "exterior",
     icon: "headlight",
     description: "Yellowing sanded off, clarity polished back, then ceramic coated.",
     note: "Headlights yellow because UV breaks down the factory coating on the outside of the plastic. Polishing alone buffs the haze off but leaves the plastic bare, so it clouds again within months. Sanding takes the damaged layer off properly, progressively finer grits bring the clarity back, and a ceramic coating replaces the UV protection that failed in the first place.",
@@ -473,7 +517,7 @@ var ADDONS = [
     name: "Hard Water Spot Removal",
     scope: "exterior",
     icon: "spots",
-    description: "For etched sprinkler and well water spotting on paint and glass.",
+    description: "For etched sprinkler and well water spotting on paint. Glass is its own service.",
     note: "Hard water leaves dissolved minerals behind when it dries, and in sun those minerals etch a ring into the clear coat. Caught early a mild acid dissolves them off. Left long enough the etching is physical damage in the paint and needs polishing out, which is a correction job rather than this one.",
     includedIn: {
       packageIds: ["full-exterior", "showroom-exterior"],
@@ -591,6 +635,9 @@ function tierPriceFor(tier, packageIds = []) {
     for (const id of packageIds) if (tier.withPackage[id] !== void 0) return tier.withPackage[id];
   }
   return tier.priceCents;
+}
+function glassOnly(packageIds, addonIds) {
+  return !packageIds.length && addonIds.length > 0 && addonIds.every((id) => findAddon(id)?.scope === "glass");
 }
 function findAddon(id) {
   return ADDONS.find((a) => a.id === id);
@@ -742,10 +789,178 @@ function findCoatingTerm(id) {
   return COATING_TERMS.find((t) => t.id === id);
 }
 
+// ../config/ad-offers.json
+var ad_offers_default = {
+  _read_me: [
+    "One-offer booking pages for paid ads: one page, one service, one price. web/scripts/render-offers.mjs builds each page from web/templates/offer.html; the form, the price and the server all read this file.",
+    "active: false means OFF. The page isn't published on the live site (previews still show it) and the server refuses the offer. Set it to true and deploy to start; back to false to stop.",
+    "Each offer: id (never change it once an ad runs), page (the address: lp-full-interior is 513autoclean.com/lp-full-interior; it must start with lp-), name (what the ad calls it), package (the service it books, an id from the price list), priceDollars (the offer price; leave it out to charge the package's normal price), lead (one line under the heading), includes (which of the package's own checklist lines to show), words (optional: plainer lines to show instead of those, on this page only), notIncluded (optional: lines to show instead of the package's own not-included list), photo (a before and after pair already in the gallery).",
+    "The usual price is never typed here: it is the package's own price in the price list. An offer must cost less than that, or the build stops.",
+    "The price covers any standard size vehicle. The form asks one thing, whether it has a third row; yes adds the price list's Large size extra (the same as on the website; owner, December 22). The calendar holds the time a large one needs either way. Travel, tax and early or late times are added the same way as on any booking. There is no rush fee on an offer (owner, December 22). Promo codes, extras and second vehicles don't combine with an offer.",
+    "termsCoverPhotos: true means agreeing to the terms on an ad page also covers photos and video: that box starts ticked under See more details, and terms section 10 says so (render-legal.mjs writes it from this switch). Booking texts and marketing texts are always their own boxes and always start unticked (owner, December 22)."
+  ],
+  termsCoverPhotos: true,
+  offers: [
+    {
+      id: "standard-interior",
+      page: "lp-standard-interior",
+      name: "Standard Interior",
+      package: "basic-interior",
+      active: false,
+      lead: "A straightforward interior clean at your home or work.",
+      includes: ["int-blowout", "int-mats-clean", "int-surfaces"],
+      photo: "audi-seat"
+    },
+    {
+      id: "full-interior",
+      page: "lp-full-interior",
+      name: "Full Interior",
+      package: "full-interior",
+      priceDollars: 199,
+      active: false,
+      lead: "A full interior detail at your home or work.",
+      includes: ["int-vac-deep", "int-shampoo", "int-mats-dress", "int-glass", "int-jams", "int-crevice"],
+      words: ["Thorough vacuum", "Scrub upholstery", "Treat and reduce minor stains", "Wash mats", "Clean glass", "Clean door jambs", "Brush detail crevices"],
+      photo: "back-seat-toys"
+    },
+    {
+      id: "full-interior-steam",
+      page: "lp-full-interior-steam",
+      name: "Full Interior with Steam",
+      package: "full-steam-interior",
+      priceDollars: 299,
+      active: false,
+      lead: "A full interior detail with steam, at your home or work.",
+      includes: ["int-steam-full", "int-vac-deep", "int-shampoo", "int-mats-dress", "int-leather", "int-glass", "int-jams"],
+      words: ["Full upholstery and applicable trim steam treatment", "Thorough vacuum of seats, carpet and trunk", "Scrub upholstery", "Light stain extraction", "Wash and dress floor mats", "Condition leather", "Clean glass", "Clean door jambs"],
+      notIncluded: ["Every stain gone completely: stains usually improve more than with Full Interior, but some still only fade", "Repairing tears, burns or worn out material"],
+      photo: "audi-seat"
+    }
+  ]
+};
+
+// lib/catalog/offers.ts
+var FIELDS = ["id", "page", "name", "package", "priceDollars", "active", "lead", "includes", "words", "notIncluded", "photo"];
+function checkOffers(input) {
+  const bad = (where, what) => {
+    throw new Error(`config/ad-offers.json: ${where}: ${what}`);
+  };
+  const list = input?.offers;
+  if (!Array.isArray(list)) return bad("offers", "must be a list");
+  const ids = /* @__PURE__ */ new Set();
+  const pages = /* @__PURE__ */ new Set();
+  return list.map((entry, i) => {
+    const o = entry ?? {};
+    const where = typeof o["id"] === "string" ? o["id"] : `offer ${i + 1}`;
+    for (const k of Object.keys(o)) if (!FIELDS.includes(k)) bad(where, `unknown field "${k}" (use ${FIELDS.join(", ")})`);
+    const text = (k) => {
+      const v = o[k];
+      return typeof v === "string" && v.trim() ? v.trim() : bad(where, `needs ${k}`);
+    };
+    const id = text("id");
+    const page = text("page");
+    if (!/^[a-z0-9-]{1,40}$/.test(id)) bad(where, "id must be lowercase letters, digits and dashes");
+    if (!/^lp-[a-z0-9-]+$/.test(page)) bad(where, "page must start with lp-");
+    if (ids.has(id) || pages.has(page)) bad(where, "this id or page is listed twice");
+    ids.add(id);
+    pages.add(page);
+    if (typeof o["active"] !== "boolean") bad(where, "active must be true or false");
+    const pkg = findPackage(text("package")) ?? bad(where, `no package called "${String(o["package"])}"`);
+    if (pkg.comingSoon) bad(where, `${pkg.name} can't be booked yet`);
+    const usd = o["priceDollars"];
+    if (usd !== void 0 && !(typeof usd === "number" && usd > 0 && usd * 100 < pkg.priceCents)) {
+      bad(where, `priceDollars must be above 0 and below the usual price ($${pkg.priceCents / 100}); leave it out to charge the usual price`);
+    }
+    const includes = o["includes"];
+    if (!Array.isArray(includes) || !includes.length) return bad(where, "includes must list at least one checklist line");
+    for (const c2 of includes) if (!pkg.componentIds.includes(c2)) bad(where, `"${String(c2)}" is not part of ${pkg.name}`);
+    const lines = (k) => {
+      const v = o[k];
+      if (v === void 0) return void 0;
+      return Array.isArray(v) && v.length && v.every((t) => typeof t === "string" && t.trim()) ? v : bad(where, `${k} must be a list of lines`);
+    };
+    const words = lines("words");
+    const notIncluded = lines("notIncluded");
+    return {
+      id,
+      page,
+      name: text("name"),
+      packageId: pkg.id,
+      priceCents: usd === void 0 ? pkg.priceCents : Math.round(usd * 100),
+      extraMin: Math.max(...VEHICLE_SIZES.map((s) => s.extraMin)),
+      active: o["active"],
+      lead: text("lead"),
+      includes,
+      ...words ? { words } : {},
+      ...notIncluded ? { notIncluded } : {},
+      photo: text("photo")
+    };
+  });
+}
+var THIRD_ROW_SIZE = VEHICLE_SIZES.reduce((a, b) => b.upchargeCents > a.upchargeCents ? b : a);
+var OFFERS = checkOffers(ad_offers_default);
+var AD_TERMS_COVER = ad_offers_default.termsCoverPhotos === true;
+var liveOffer = (id) => OFFERS.find((o) => o.id === id && o.active);
+
 // lib/catalog/types.ts
 function componentsOf(pkg, catalog) {
   return pkg.componentIds.map((id) => catalog.components[id]).filter((c2) => c2 !== void 0);
 }
+
+// ../config/scheduling.json
+var scheduling_default = {
+  _read_me: [
+    "Scheduling numbers the booking form and the booking functions both read. A change goes live on the next deploy; a mistake fails the build instead of reaching customers.",
+    "minNoticeMinutes: the soonest a booking can start, counted from now (owner, November 10: an hour).",
+    "shortNoticeHours: a booking starting sooner than this is a request until a detailer accepts it, in the form, the emails and the calendar title.",
+    `arrivalWindowMinutes: how long after the start time we may arrive ("we arrive between 6 and 7pm"). A detailer's own arrivalWindow in DETAILERS overrides it for them.`,
+    "driveFallbackMinutes: the one-way drive allowed for when the drive could not be measured.",
+    "correctionWeekdays: the days paint correction may start, 0 Sunday to 6 Saturday.",
+    "bookAheadDays: how far ahead the form offers times. acceptAheadDays: how far ahead the server accepts one; keep it a little above bookAheadDays.",
+    'weekendDays: Friday to Sunday, 0 Sunday to 6 Saturday. On days only Elijah works these wait behind "See more times", and they are the days weekendFeeDollars applies to.',
+    "weekendFeeDollars: extra dollars for a start on one of weekendDays. 0 is off. On at $20 since December 22 (owner). It never stacks with the early or late fee: the customer pays the larger of the two. The rush fee is separate and still adds. Paint correction, which only starts on weekends, never pays it. The terms, the FAQ and the form's wording all read this number.",
+    "Moved here from code on November 14, 2026 (calendar fix 5), with no change in behaviour."
+  ],
+  minNoticeMinutes: 60,
+  shortNoticeHours: 24,
+  arrivalWindowMinutes: 60,
+  driveFallbackMinutes: 30,
+  correctionWeekdays: [0, 6],
+  weekendDays: [5, 6, 0],
+  weekendFeeDollars: 20,
+  bookAheadDays: 365,
+  acceptAheadDays: 400
+};
+
+// lib/availability/scheduling.ts
+function checkScheduling(input) {
+  const o = input ?? {};
+  const bad = (field, what) => {
+    throw new Error(`config/scheduling.json: ${field}: ${what}`);
+  };
+  const whole = (field, min, max) => {
+    const v = o[field];
+    return typeof v === "number" && Number.isInteger(v) && v >= min && v <= max ? v : bad(field, `must be a whole number from ${min} to ${max}`);
+  };
+  const dayList = (field) => {
+    const days = o[field];
+    return Array.isArray(days) && days.length && days.every((d) => Number.isInteger(d) && d >= 0 && d <= 6) ? [...new Set(days)].sort() : bad(field, "must be a list of days, 0 Sunday to 6 Saturday");
+  };
+  const s = {
+    minNoticeMinutes: whole("minNoticeMinutes", 0, 7 * 24 * 60),
+    shortNoticeHours: whole("shortNoticeHours", 0, 14 * 24),
+    arrivalWindowMinutes: whole("arrivalWindowMinutes", 0, 240),
+    driveFallbackMinutes: whole("driveFallbackMinutes", 0, 240),
+    correctionWeekdays: dayList("correctionWeekdays"),
+    weekendDays: dayList("weekendDays"),
+    weekendFeeDollars: whole("weekendFeeDollars", 0, 200),
+    bookAheadDays: whole("bookAheadDays", 1, 730),
+    acceptAheadDays: whole("acceptAheadDays", 1, 800)
+  };
+  if (s.acceptAheadDays < s.bookAheadDays) bad("acceptAheadDays", "must be at least bookAheadDays, or the server refuses times the form offers");
+  return s;
+}
+var SCHEDULING = checkScheduling(scheduling_default);
 
 // ../config/rush-fee.json
 var rush_fee_default = {
@@ -801,8 +1016,9 @@ var DEFAULT_RULES = {
     // +20%
     priorityBp: 2e3,
     // +20%
-    maxTotalBp: 3e3
+    maxTotalBp: 3e3,
     // 20% each, +30% when both apply
+    weekendCents: SCHEDULING.weekendFeeDollars * 100
   },
   // The rush window now comes from config/rush-fee.json (pricing/rush.ts
   // rushWindow), per booking. This is that file's default, kept here so
@@ -810,11 +1026,14 @@ var DEFAULT_RULES = {
   window: {
     minLeadDays: rush_fee_default.defaultRushDays
   },
+  minBookingCents: 1e4,
   comboDiscountCents: 2500,
   // $25 for interior and exterior together
   comboPerVehicle: true,
-  additionalVehicleDiscountBp: 1e3,
-  // 10% off everything at 2+ vehicles
+  additionalVehicleDiscountBp: 2e3,
+  // 20% off each vehicle after the first, same visit
+  additionalVehicleSeparateVisitBp: 1e3,
+  // 10% when it needs its own visit
   addonRateCents: 5e3,
   // $50/hr
   addonMinHours: 1,
@@ -828,12 +1047,12 @@ var DEFAULT_RULES = {
   // $25
   refundMidWindowBp: 5e3,
   // 50% of deposit
-  cancelMidWindowBp: 5e3,
-  // 24 to 72 hrs: half the booking
-  cancelLateWindowBp: 1e4,
-  // under 24 hrs: the whole booking
-  lateRescheduleFeeBp: 1e3,
-  // 10% per late move, FLAT, never compounding
+  cancelMidWindowBp: 0,
+  // no cancellation fee (owner, December 22)
+  cancelLateWindowBp: 0,
+  // the same
+  lateRescheduleFeeBp: 0,
+  // nor for moving one late
   rescheduleCreditDays: 30,
   shortNoticeChangeBp: 2e3,
   // 20%, same as priority booking
@@ -843,6 +1062,20 @@ var DEFAULT_RULES = {
 var MAX_BOOKING_CENTS = 75e4;
 
 // lib/pricing/tax.ts
+var OHIO_ZIPS = {
+  hamilton: "45001 45002 45030 45033 45041 45051 45052 45140 45174",
+  butler: "45003 45004 45011 45012 45013 45014 45015 45018 45025 45026 45042 45043 45044 45050 45055 45056 45062 45063 45064 45067 45069 45071",
+  warren: "45005 45032 45034 45036 45039 45040 45054 45065 45066 45068 45152 45162",
+  clermont: "45102 45103 45106 45108 45112 45117 45120 45122 45145 45147 45150 45153 45156 45157 45158 45160 45163 45176",
+  brown: "45101 45115 45118 45119 45121 45130 45131 45154 45167 45168 45171",
+  clinton: "45107 45113 45114 45138 45146 45148 45159 45164 45166 45169 45177",
+  highland: "45110 45123 45132 45133 45135 45142 45155 45172",
+  adams: "45105 45144",
+  preble: "45070"
+};
+var ohioZips = Object.fromEntries(
+  Object.entries(OHIO_ZIPS).flatMap(([county, zips]) => zips.split(" ").map((z) => ["raw-" + z, { county, state: "OH" }]))
+);
 var SEED_TAX_TABLE = {
   ratesStaleAfter: 2026,
   fallbackRateBp: 780,
@@ -850,9 +1083,15 @@ var SEED_TAX_TABLE = {
   rates: [
     { county: "hamilton", state: "OH", rateBp: 780, verifiedYear: 2026 },
     { county: "butler", state: "OH", rateBp: 650, verifiedYear: 2026 },
-    { county: "warren", state: "OH", rateBp: 675, verifiedYear: 2026 },
+    { county: "warren", state: "OH", rateBp: 725, verifiedYear: 2026 },
+    // 6.75% until October 1, 2026
     { county: "clermont", state: "OH", rateBp: 675, verifiedYear: 2026 },
     { county: "montgomery", state: "OH", rateBp: 750, verifiedYear: 2026 },
+    { county: "brown", state: "OH", rateBp: 700, verifiedYear: 2026 },
+    { county: "clinton", state: "OH", rateBp: 725, verifiedYear: 2026 },
+    { county: "highland", state: "OH", rateBp: 725, verifiedYear: 2026 },
+    { county: "adams", state: "OH", rateBp: 725, verifiedYear: 2026 },
+    { county: "preble", state: "OH", rateBp: 725, verifiedYear: 2026 },
     // KY: 6% statewide, no local sales tax.
     { county: "kenton", state: "KY", rateBp: 600, verifiedYear: 2026 },
     { county: "campbell", state: "KY", rateBp: 600, verifiedYear: 2026 },
@@ -863,13 +1102,13 @@ var SEED_TAX_TABLE = {
     { county: "ripley", state: "IN", rateBp: 700, verifiedYear: 2026 }
   ],
   zipToCounty: {
-    // Hamilton County, OH
-    "451": { county: "hamilton", state: "OH" },
+    // Cincinnati, all of it Hamilton County in the state's table
     "452": { county: "hamilton", state: "OH" },
-    // Butler / Warren / Clermont, OH
+    // Every 450 and 451 ZIP in the state's table, by its own county. The two
+    // prefixes only catch a ZIP the table doesn't list.
+    ...ohioZips,
     "450": { county: "butler", state: "OH" },
-    "raw-45036": { county: "warren", state: "OH" },
-    "raw-45103": { county: "clermont", state: "OH" },
+    "451": { county: "clermont", state: "OH" },
     // Montgomery, OH
     "454": { county: "montgomery", state: "OH" },
     // N. Kentucky
@@ -906,8 +1145,15 @@ function computeTax(taxableBaseCents, zip, table, currentYear) {
 
 // lib/time/zone.ts
 var DAY_MS = 864e5;
+var formatters = /* @__PURE__ */ new Map();
+function zoneFormat(key, locale, opts) {
+  const id = `${key}|${opts.timeZone}`;
+  let f = formatters.get(id);
+  if (!f) formatters.set(id, f = new Intl.DateTimeFormat(locale, opts));
+  return f;
+}
 function zoneOffsetMs(utcMs, timeZone) {
-  const dtf = new Intl.DateTimeFormat("en-US", {
+  const dtf = zoneFormat("offset", "en-US", {
     timeZone,
     hour12: false,
     year: "numeric",
@@ -944,7 +1190,7 @@ function zonedToUtc(y, mo, d, h, mi, s, timeZone) {
   return guess - Math.min(off2, off3);
 }
 function localParts(ms, timeZone) {
-  const dtf = new Intl.DateTimeFormat("en-CA", {
+  const dtf = zoneFormat("parts", "en-CA", {
     timeZone,
     year: "numeric",
     month: "2-digit",
@@ -962,11 +1208,14 @@ function localTimeOnDay(dayStartMs, daysAhead, minutesOfDay2, timeZone) {
   return zonedToUtc(y, mo, d, 0, minutesOfDay2, 0, timeZone);
 }
 function localWeekday(ms, timeZone) {
-  const name = new Intl.DateTimeFormat("en-US", { timeZone, weekday: "short" }).format(new Date(ms));
+  const name = zoneFormat("weekday", "en-US", { timeZone, weekday: "short" }).format(new Date(ms));
   return ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(name);
 }
 
 // lib/pricing/surcharge.ts
+function isWeekendStart(slotMs, correction) {
+  return !correction && SCHEDULING.weekendDays.includes(localWeekday(slotMs, "America/New_York"));
+}
 function computeSurcharge(ctx, r) {
   const isEarlyOrLate = !ctx.timeOfDayWaived && (ctx.startMinutesLocal < r.earlyBeforeMinutes || ctx.startMinutesLocal >= r.lateFromMinutes);
   const fromCalendar = typeof ctx.blockFeeBp === "number" && ctx.blockFeeBp >= 0;
@@ -979,6 +1228,13 @@ function computeSurcharge(ctx, r) {
 }
 function applySurchargeCents(baseCents, appliedBp) {
   return Math.round(baseCents * appliedBp / 1e4);
+}
+function surchargeCharge(baseCents, ctx, r) {
+  const bd = computeSurcharge(ctx, r);
+  const cents = applySurchargeCents(baseCents, bd.appliedBp);
+  if (!ctx.weekend || !r.weekendCents || baseCents <= 0) return { cents, weekend: false, bd };
+  const withWeekend = applySurchargeCents(baseCents, bd.priorityBp) + r.weekendCents;
+  return withWeekend > cents ? { cents: withWeekend, weekend: true, bd } : { cents, weekend: false, bd };
 }
 function slotNeedsPriority(slotMs, nowMs, r, timeZone = "America/New_York") {
   if (!Number.isFinite(slotMs) || !Number.isFinite(nowMs)) return false;
@@ -1077,58 +1333,10 @@ function rushRuleFor(b, nowMs, s = RUSH_SETTINGS, timeZone = "America/New_York")
   ) ?? null;
 }
 function rushWindow(b, nowMs, s = RUSH_SETTINGS, timeZone = "America/New_York") {
+  if (b.offer) return { minLeadDays: 0 };
   const rule = rushRuleFor(b, nowMs, s, timeZone);
   return { minLeadDays: rule ? rule.rushDays : s.defaultRushDays };
 }
-
-// ../config/scheduling.json
-var scheduling_default = {
-  _read_me: [
-    "Scheduling numbers the booking form and the booking functions both read. A change goes live on the next deploy; a mistake fails the build instead of reaching customers.",
-    "minNoticeMinutes: the soonest a booking can start, counted from now (owner, November 10: an hour).",
-    "shortNoticeHours: a booking starting sooner than this is a request until a detailer accepts it, in the form, the emails and the calendar title.",
-    `arrivalWindowMinutes: how long after the start time we may arrive ("we arrive between 6 and 7pm"). A detailer's own arrivalWindow in DETAILERS overrides it for them.`,
-    "driveFallbackMinutes: the one-way drive allowed for when the drive could not be measured.",
-    "correctionWeekdays: the days paint correction may start, 0 Sunday to 6 Saturday.",
-    "bookAheadDays: how far ahead the form offers times. acceptAheadDays: how far ahead the server accepts one; keep it a little above bookAheadDays.",
-    "Moved here from code on November 14, 2026 (calendar fix 5), with no change in behaviour."
-  ],
-  minNoticeMinutes: 60,
-  shortNoticeHours: 24,
-  arrivalWindowMinutes: 60,
-  driveFallbackMinutes: 30,
-  correctionWeekdays: [0, 6],
-  bookAheadDays: 365,
-  acceptAheadDays: 400
-};
-
-// lib/availability/scheduling.ts
-function checkScheduling(input) {
-  const o = input ?? {};
-  const bad = (field, what) => {
-    throw new Error(`config/scheduling.json: ${field}: ${what}`);
-  };
-  const whole = (field, min, max) => {
-    const v = o[field];
-    return typeof v === "number" && Number.isInteger(v) && v >= min && v <= max ? v : bad(field, `must be a whole number from ${min} to ${max}`);
-  };
-  const days = o["correctionWeekdays"];
-  if (!Array.isArray(days) || !days.length || days.some((d) => !Number.isInteger(d) || d < 0 || d > 6)) {
-    bad("correctionWeekdays", "must be a list of days, 0 Sunday to 6 Saturday");
-  }
-  const s = {
-    minNoticeMinutes: whole("minNoticeMinutes", 0, 7 * 24 * 60),
-    shortNoticeHours: whole("shortNoticeHours", 0, 14 * 24),
-    arrivalWindowMinutes: whole("arrivalWindowMinutes", 0, 240),
-    driveFallbackMinutes: whole("driveFallbackMinutes", 0, 240),
-    correctionWeekdays: [...new Set(days)].sort(),
-    bookAheadDays: whole("bookAheadDays", 1, 730),
-    acceptAheadDays: whole("acceptAheadDays", 1, 800)
-  };
-  if (s.acceptAheadDays < s.bookAheadDays) bad("acceptAheadDays", "must be at least bookAheadDays, or the server refuses times the form offers");
-  return s;
-}
-var SCHEDULING = checkScheduling(scheduling_default);
 
 // lib/availability/slots.ts
 var ZONE = "America/New_York";
@@ -1288,7 +1496,7 @@ function matchesPreferred(ms, wanted, timeZone) {
   return list.includes(mins);
 }
 function localMinutesOfDay(ms, timeZone = "America/New_York") {
-  const parts = new Intl.DateTimeFormat("en-US", {
+  const parts = zoneFormat("minutes", "en-US", {
     timeZone,
     hour: "2-digit",
     minute: "2-digit",
@@ -1543,6 +1751,9 @@ function mileageFeeCents(oneWayMinutes, r) {
 }
 
 // lib/pricing/quote.ts
+function weekendLabel(priorityBp) {
+  return priorityBp > 0 ? "Rush (" + priorityBp / 100 + "%) and weekend fee" : "Weekend fee, Friday to Sunday";
+}
 function surchargeLabel(bd, startMinutesLocal) {
   const pct = " (" + bd.appliedBp / 100 + "%)";
   const hour = startMinutesLocal !== void 0 && startMinutesLocal < 12 * 60 ? "early start" : "late start";
@@ -1555,13 +1766,23 @@ function quote(cart, r, taxTable = SEED_TAX_TABLE, year = (/* @__PURE__ */ new D
   cart.vehicles.forEach((vehicle, vi) => {
     const vLines = [];
     for (const pkg of vehicle.packages) {
+      const offer = vi === 0 && cart.offer?.packageId === pkg.id ? cart.offer : null;
       vLines.push({
         kind: "package",
-        label: pkg.name,
+        label: offer?.name ?? pkg.name,
         vehicleIndex: vi,
         amountCents: pkg.priceCents,
-        durationMin: pkg.durationMin
+        durationMin: pkg.durationMin + (offer?.extraMin ?? 0)
       });
+      if (offer && offer.priceCents < pkg.priceCents) {
+        vLines.push({
+          kind: "offer_discount",
+          label: "Offer price",
+          vehicleIndex: vi,
+          amountCents: offer.priceCents - pkg.priceCents,
+          durationMin: 0
+        });
+      }
     }
     for (const a of vehicle.addons) {
       vLines.push({
@@ -1604,10 +1825,11 @@ function quote(cart, r, taxTable = SEED_TAX_TABLE, year = (/* @__PURE__ */ new D
     if (anyWork && vehicle.sizeUpchargeCents && vehicle.sizeUpchargeCents > 0) {
       vLines.push({
         kind: "size_upcharge",
-        label: "Size, " + (vehicle.sizeLabel ?? "vehicle").toLowerCase() + " vehicle",
+        // An ad page asks only about a third row, and its offer already holds the time.
+        label: cart.offer ? "Third row" : "Size, " + (vehicle.sizeLabel ?? "vehicle").toLowerCase() + " vehicle",
         vehicleIndex: vi,
         amountCents: vehicle.sizeUpchargeCents,
-        durationMin: vehicle.sizeExtraMin ?? 0
+        durationMin: cart.offer ? 0 : vehicle.sizeExtraMin ?? 0
       });
     }
     const hasInt = vehicle.packages.some((p) => p.category === "interior");
@@ -1624,54 +1846,63 @@ function quote(cart, r, taxTable = SEED_TAX_TABLE, year = (/* @__PURE__ */ new D
     lines.push(...vLines);
   });
   const serviceListCents = lines.reduce((s, l) => s + l.amountCents, 0);
-  const promoLookup = cart.promoCode ? findPromo(cart.promoCode, { serviceCents: serviceListCents }) : { promo: null, rejected: null };
-  const takePercent = (bp, kind, label) => {
-    if (bp <= 0 || serviceListCents <= 0) return 0;
-    const cents = Math.round(serviceListCents * bp / 1e4);
-    if (cents <= 0) return 0;
-    lines.push({ kind, label, vehicleIndex: null, amountCents: -cents, durationMin: 0 });
+  const listOf = (vi) => lines.reduce((s, l) => l.vehicleIndex === vi ? s + l.amountCents : s, 0);
+  const vehicleList = cart.vehicles.map((_, vi) => listOf(vi));
+  const percentOf = (cents, bp) => Math.max(0, Math.round(cents * bp / 1e4));
+  const promoLookup = cart.promoCode && !cart.offer ? findPromo(cart.promoCode, { serviceCents: serviceListCents }) : { promo: null, rejected: null };
+  const discount = (kind, label, cents) => {
+    if (cents > 0) lines.push({ kind, label, vehicleIndex: null, amountCents: -cents, durationMin: 0 });
     return cents;
   };
-  const multiVehicleDiscountCents = cart.vehicles.length > 1 ? takePercent(
-    r.additionalVehicleDiscountBp,
-    "additional_vehicle_discount",
-    cart.vehicles.length + " vehicles, " + r.additionalVehicleDiscountBp / 100 + "% off"
-  ) : 0;
   const promoBp = promoLookup.promo?.percentBp ?? 0;
+  const extraBp = (cart.visits ?? 1) > 1 ? r.additionalVehicleSeparateVisitBp : r.additionalVehicleDiscountBp;
+  const codeOnExtras = promoBp > extraBp;
+  let multiVehicleDiscountCents = 0;
+  if (!codeOnExtras) {
+    vehicleList.forEach((cents, vi) => {
+      if (vi > 0) {
+        multiVehicleDiscountCents += discount(
+          "additional_vehicle_discount",
+          "Vehicle " + (vi + 1) + ", " + extraBp / 100 + "% off",
+          percentOf(cents, extraBp)
+        );
+      }
+    });
+  }
   let promoDiscountCents2 = 0;
-  if (promoLookup.promo && promoBp > 0) {
-    promoDiscountCents2 = takePercent(promoBp, "promo_discount", promoLookup.promo.label);
-  } else if (promoLookup.promo) {
-    promoDiscountCents2 = promoDiscountCents(promoLookup.promo, serviceListCents);
-    if (promoDiscountCents2 > 0) {
+  if (promoLookup.promo) {
+    const firstOnly = vehicleList.length > 1 && !codeOnExtras;
+    const worth = promoBp > 0 ? (codeOnExtras ? vehicleList : vehicleList.slice(0, 1)).reduce((s, cents) => s + percentOf(cents, promoBp), 0) : promoDiscountCents(promoLookup.promo, vehicleList[0] ?? 0);
+    promoDiscountCents2 = discount("promo_discount", promoLookup.promo.label + (firstOnly ? " (vehicle 1)" : ""), worth);
+  }
+  const payInFullSavingsCents = serviceListCents > 0 ? Math.round(serviceListCents * r.payInFullDiscountBp / 1e4) : 0;
+  const payInFullDiscountCents = cart.payInFull ? discount("pay_in_full_discount", "Paid in full, " + r.payInFullDiscountBp / 100 + "% off", payInFullSavingsCents) : 0;
+  const serviceSubtotalCents = lines.reduce((s, l) => s + l.amountCents, 0);
+  const serviceDurationMin = lines.reduce((s, l) => s + l.durationMin, 0);
+  const vehicleMinutes = cart.vehicles.map((_, vi) => lines.reduce((s, l) => l.vehicleIndex === vi ? s + l.durationMin : s, 0));
+  const vehicleNetCents = vehicleList.map((cents) => cents - percentOf(cents, Math.max(extraBp, promoBp)));
+  if (vehicleNetCents.length) vehicleNetCents[0] = serviceSubtotalCents - vehicleNetCents.slice(1).reduce((s, c2) => s + c2, 0);
+  const later = cart.laterContexts;
+  const visitFee = (cents, ctx, tag) => {
+    if (!ctx) return { cents: 0, weekend: false, bd: { timeOfDayBp: 0, priorityBp: 0, appliedBp: 0, capped: false } };
+    const f = surchargeCharge(cents, ctx, r.surcharge);
+    if (f.cents > 0) {
       lines.push({
-        kind: "promo_discount",
-        label: promoLookup.promo.label,
+        kind: "surcharge",
+        label: (f.weekend ? weekendLabel(f.bd.priorityBp) : surchargeLabel(f.bd, ctx.startMinutesLocal)) + tag,
         vehicleIndex: null,
-        amountCents: -promoDiscountCents2,
+        amountCents: f.cents,
         durationMin: 0
       });
     }
-  }
-  const payInFullSavingsCents = serviceListCents > 0 ? Math.round(serviceListCents * r.payInFullDiscountBp / 1e4) : 0;
-  const payInFullDiscountCents = cart.payInFull ? takePercent(
-    r.payInFullDiscountBp,
-    "pay_in_full_discount",
-    "Paid in full, " + r.payInFullDiscountBp / 100 + "% off"
-  ) : 0;
-  const serviceSubtotalCents = lines.reduce((s, l) => s + l.amountCents, 0);
-  const serviceDurationMin = lines.reduce((s, l) => s + l.durationMin, 0);
-  const bd = cart.surchargeContext ? computeSurcharge(cart.surchargeContext, r.surcharge) : { timeOfDayBp: 0, priorityBp: 0, appliedBp: 0, capped: false };
-  const surchargeCents = applySurchargeCents(serviceSubtotalCents, bd.appliedBp);
-  if (surchargeCents > 0) {
-    lines.push({
-      kind: "surcharge",
-      label: surchargeLabel(bd, cart.surchargeContext?.startMinutesLocal),
-      vehicleIndex: null,
-      amountCents: surchargeCents,
-      durationMin: 0
-    });
-  }
+    return f;
+  };
+  const fee = visitFee(later ? vehicleNetCents[0] ?? 0 : serviceSubtotalCents, cart.surchargeContext, later ? " (vehicle 1)" : "");
+  const bd = fee.bd;
+  const surchargeCents = (later ?? []).reduce(
+    (s, ctx, i) => s + visitFee(vehicleNetCents[i + 1] ?? 0, ctx, " (vehicle " + (i + 2) + ")").cents,
+    fee.cents
+  );
   const travelIsEstimate = cart.oneWayMinutes === null;
   const visits = Math.max(1, cart.visits ?? 1);
   const perVisit = travelIsEstimate ? 0 : mileageFeeCents(cart.oneWayMinutes, r.mileage);
@@ -1698,7 +1929,7 @@ function quote(cart, r, taxTable = SEED_TAX_TABLE, year = (/* @__PURE__ */ new D
     });
   }
   const totalCents = taxableBase + t.taxCents;
-  const grossBeforeMultiCents = multiVehicleDiscountCents > 0 ? quote(cart, { ...r, additionalVehicleDiscountBp: 0 }, taxTable, year).totalCents : totalCents;
+  const grossBeforeMultiCents = multiVehicleDiscountCents > 0 ? quote(cart, { ...r, additionalVehicleDiscountBp: 0, additionalVehicleSeparateVisitBp: 0 }, taxTable, year).totalCents : totalCents;
   const depositCents = Math.round(totalCents * r.depositBp / 1e4);
   return {
     promoCode: promoLookup.promo ? promoLookup.promo.code : null,
@@ -1706,8 +1937,10 @@ function quote(cart, r, taxTable = SEED_TAX_TABLE, year = (/* @__PURE__ */ new D
     promoRejected: promoLookup.rejected,
     lines,
     serviceSubtotalCents,
+    vehicleNetCents,
+    vehicleMinutes,
     surchargeCents,
-    surchargeBp: bd.appliedBp,
+    surchargeBp: fee.weekend ? bd.priorityBp : bd.appliedBp,
     surchargeCapped: bd.capped,
     travelCents,
     travelIsEstimate,
@@ -1749,6 +1982,10 @@ var ADDON_ICONS = {
   bar: '<rect x="7" y="9" width="12" height="6.5" rx="2.5"/><path d="M2.5 9h2.5"/><path d="M1.5 12.2h3.5"/><path d="M2.5 15.5h2.5"/>',
   /** Water spots, struck through. */
   spots: '<path d="M8.2 4.6c1.9 2.3 2.9 4 2.9 5.2a2.9 2.9 0 1 1-5.8 0c0-1.2 1-2.9 2.9-5.2z"/><path d="M16.4 11.4c1.5 1.8 2.2 3.1 2.2 4.1a2.2 2.2 0 1 1-4.4 0c0-1 .7-2.3 2.2-4.1z"/><path d="M3.5 20.5 20.5 3.5"/>',
+  /** A windshield with a wiper across it. */
+  windshield: '<path d="M5.5 6.5h13l2.7 10.2c-5.9 1.7-12.5 1.7-18.4 0z"/><path d="M12 17.8 16.6 10"/><path d="M7.4 9.6 6.6 13"/>',
+  /** A side window with drops on it. */
+  glass: '<path d="M3 17.5V13l5.4-6.5H21v11z"/><path d="M11.2 10c.9 1.1 1.4 1.9 1.4 2.5a1.4 1.4 0 1 1-2.8 0c0-.6.5-1.4 1.4-2.5z"/><path d="M16.8 11.6c.8 1 1.2 1.6 1.2 2.1a1.2 1.2 0 1 1-2.4 0c0-.5.4-1.1 1.2-2.1z"/>',
   /** An engine block with an intake. */
   engine: '<rect x="3.5" y="10" width="12" height="7.5" rx="1.5"/><path d="M15.5 12.2h2.2l2.8 2.6v2.7h-5"/><path d="M6.5 10V7.2h4.5V10"/><path d="M8.5 7.2h4.5"/>',
   /** A shield protecting a bead of water. */
@@ -1766,6 +2003,136 @@ var ADDON_ICONS = {
 };
 function addonIcon(name) {
   return name && ADDON_ICONS[name] || '<circle cx="12" cy="12" r="8.5"/>';
+}
+
+// ../config/stain-visit.json
+var stain_visit_default = {
+  _read_me: [
+    "THE STAIN VISIT: a stain booked on its own, or with an interior added (Elijah, December 22). Every number the booking form, the emails and the calendar use for it is here.",
+    "The price is always a range, never a total: the customer is told we confirm it from their photos.",
+    "What moves it: how many seats or spots, and mold or a severe stain. The size of the vehicle doesn't (Elijah, December 22).",
+    'floorDollars: we never quote under this, and where the usual range people see starts ("usually $100 to $250", Elijah, December 22).',
+    'typicalDollars: where the range starts for one spot. severeDollars: where it starts for mold or a severe stain. topDollars: the top of the usual range. Answers that reach it get "from" and customText instead of a top price.',
+    "types: the kinds of stain on the stain page, in its order. Book Now under one carries it into the form and the booking details. flatDollars: one set price, no range and no questions (a head rest, Elijah, December 22). severe, spots: the answers that kind already gives. Only Elijah sets a flatDollars; every other kind keeps the range.",
+    "rangeDollars: how wide the range shown is. spots: what each answer adds to the start of the range. These steps are a first guess, for Elijah to confirm.",
+    "interiorOffPercent: off the interior package added to the visit, its size charge included. Never off the stain work, and never with another discount or promo code.",
+    "talk: said on the stain page and on the stain step. customText: said on the biggest jobs; {phone} is the business number. Never promise a stain comes out.",
+    "The service page's own range (config/services/car-stain-odor-treatment-cincinnati.json) must match floorDollars and topDollars: a test checks it."
+  ],
+  floorDollars: 100,
+  typicalDollars: 125,
+  severeDollars: 150,
+  topDollars: 250,
+  rangeDollars: 50,
+  spots: [
+    { id: "one", label: "1 seat or spot", dollars: 0 },
+    { id: "few", label: "2 or 3", dollars: 25 },
+    { id: "many", label: "4 or more", dollars: 50 }
+  ],
+  types: [
+    { id: "water-rings", label: "Water rings" },
+    { id: "caked-dirt", label: "Caked-on dirt" },
+    { id: "mold", label: "Mold or mildew", severe: true },
+    { id: "dark-spots", label: "Dark spots" },
+    { id: "one-stain", label: "One stain", spots: "one" },
+    { id: "water-stain", label: "Water stain" },
+    { id: "seat-marks", label: "Seat marks" },
+    { id: "head-rest", label: "Head rest", flatDollars: 100 },
+    { id: "cargo-floor", label: "Cargo floor" },
+    { id: "under-seat", label: "Under the seat" }
+  ],
+  talk: "Every stain is different, and we're flexible. Talk to us and we'll work out the best result we can get you, at a price that makes sense.",
+  customText: "This one may need a custom quote. Call or text us at {phone} and we'll work it out.",
+  interiorOffPercent: 20,
+  interiors: ["basic-interior", "full-interior"]
+};
+
+// lib/pricing/stainVisit.ts
+function readStainVisit(cfg) {
+  const bad = (why) => {
+    throw new Error(`config/stain-visit.json: ${why}`);
+  };
+  const { floorDollars: floor, typicalDollars: typical, severeDollars: severe, topDollars: top, rangeDollars: range } = cfg;
+  for (const n of [floor, typical, severe, top, range, ...cfg.spots.map((s) => s.dollars)]) {
+    if (!Number.isInteger(n) || n < 0) bad("every price must be a whole number of dollars");
+  }
+  if (!(floor <= typical && typical <= severe && severe + range <= top && range > 0)) bad("floor, typical, severe and top must go up, with room for the range");
+  if (!cfg.talk || !cfg.customText.includes("{phone}")) bad("talk needs words, and customText needs {phone}");
+  if (!cfg.spots.length || new Set(cfg.spots.map((s) => s.id)).size !== cfg.spots.length) bad("spots need an id each");
+  const types = cfg.types;
+  if (new Set(types.map((t) => t.id)).size !== types.length) bad("types need an id each");
+  for (const t of types) {
+    if (!/^[a-z][a-z0-9-]*$/.test(t.id) || !t.label) bad(`type "${t.id}" needs a lowercase id and a label`);
+    if (t.flatDollars !== void 0 && !(Number.isInteger(t.flatDollars) && t.flatDollars >= floor && t.flatDollars <= top)) bad(`type "${t.id}": flatDollars must be between floor and top`);
+    if (t.spots !== void 0 && !cfg.spots.some((s) => s.id === t.spots)) bad(`type "${t.id}": no spots answer "${t.spots}"`);
+  }
+  if (!(cfg.interiorOffPercent >= 0 && cfg.interiorOffPercent <= 100)) bad("interiorOffPercent must be 0 to 100");
+  for (const id of cfg.interiors) if (findPackage(id)?.category !== "interior") bad(`"${id}" is not an interior package`);
+  return cfg;
+}
+var STAIN_VISIT = readStainVisit(stain_visit_default);
+var stainType = (id) => STAIN_VISIT.types.find((t) => t.id === id);
+function stainAnswers(x) {
+  const a = x;
+  if (!a) return null;
+  const type = stainType(a.type);
+  if (a.type !== void 0 && a.type !== null && !type) return null;
+  if (type?.flatDollars) return { spots: STAIN_VISIT.spots[0].id, severe: false, type: type.id };
+  return STAIN_VISIT.spots.some((s) => s.id === a.spots) && typeof a.severe === "boolean" ? { spots: a.spots, severe: a.severe, ...type ? { type: type.id } : {} } : null;
+}
+function stainInterior(packageId, sizeId) {
+  const p = findPackage(packageId);
+  if (!p || !STAIN_VISIT.interiors.includes(p.id)) return null;
+  const listCents = p.priceCents + (sizeId ? vehicleSize(sizeId)?.upchargeCents ?? 0 : 0);
+  return { id: p.id, name: p.name, listCents, priceCents: listCents - Math.round(listCents * STAIN_VISIT.interiorOffPercent / 100) };
+}
+function stainEstimate(job) {
+  const a = stainAnswers(job.stain);
+  if (!a) return null;
+  const c2 = STAIN_VISIT;
+  const type = stainType(a.type), flat = type?.flatDollars;
+  const low = flat ?? (a.severe ? c2.severeDollars : c2.typicalDollars) + c2.spots.find((s) => s.id === a.spots).dollars;
+  const high = flat ?? low + c2.rangeDollars;
+  return {
+    lowCents: low * 100,
+    highCents: high * 100,
+    /** One set price (a head rest), not a range. */
+    flat: flat !== void 0,
+    type: type?.label ?? null,
+    /** It can pass the usual range, so there is no top price to show: they talk to us. */
+    custom: flat === void 0 && high >= c2.topDollars,
+    interior: job.packageIds?.[0] ? stainInterior(job.packageIds[0], job.sizeId) : null
+  };
+}
+function stainMinutes(job, holdMin) {
+  const p = job.packageIds?.[0] ? findPackage(job.packageIds[0]) : void 0;
+  if (!p) return holdMin;
+  const stain = Math.max(...findAddon("stain").tiers.map((t) => t.durationMin));
+  return Math.max(holdMin, p.durationMin + (vehicleSize(job.sizeId ?? "")?.extraMin ?? 0) + stain);
+}
+var STAIN_NEXT = "We\u2019ll confirm the price after your photos, before we start.";
+var STAIN_FLAT_NEXT = "That\u2019s a set price for the stain work.";
+var stainNext = (e, phone) => e.flat ? STAIN_FLAT_NEXT : e.custom ? STAIN_VISIT.customText.replace("{phone}", phone) : STAIN_NEXT;
+var STAIN_FEES = "Any travel, weekend or rush fee, and sales tax, are added.";
+
+// lib/pricing/minimum.ts
+function workCents(vehicles) {
+  return vehicles.reduce((sum, v) => {
+    const ids = v.packageIds ?? [];
+    const extras = v.addons ?? [];
+    const flat = glassOnly(ids, extras.map((a) => a.addonId));
+    const size = flat || !v.sizeId ? 0 : vehicleSize(v.sizeId)?.upchargeCents ?? 0;
+    const packages = ids.reduce((s, id) => s + (findPackage(id)?.priceCents ?? 0), 0);
+    const more = extras.reduce((s, a) => {
+      const tier = findAddon(a.addonId)?.tiers.find((t) => t.id === a.tierId);
+      return s + (tier ? tierPriceFor(tier, ids) ?? 0 : 0);
+    }, 0);
+    return sum + size + packages + more;
+  }, 0);
+}
+function belowMinimum(vehicles) {
+  const min = DEFAULT_RULES.minBookingCents;
+  return workCents(vehicles) >= min ? null : `Our smallest visit is $${min / 100}. Add something else to keep going.`;
 }
 
 // lib/pricing/wire.ts
@@ -1813,6 +2180,15 @@ function normalisePhone(raw) {
 }
 var EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 var ADVICE_HOLD_MIN = 240;
+var ADVICE_NEXT = "We\u2019re looking forward to your detail. We\u2019ll give you an on-site inspection to see what your vehicle needs, and you can go forward or not, depending on what you think is the best fit for you and your family.";
+var ADVICE_DECLINE = "If you decide not to, you only pay the travel fee, plus tax.";
+function adviceNext(travel) {
+  return travel.measured && travel.travelCents === 0 ? ADVICE_NEXT : `${ADVICE_NEXT} ${ADVICE_DECLINE}`;
+}
+function adviceMinutes(cart, workMin) {
+  const v = cart.vehicles?.[0];
+  return v?.stain ? stainMinutes(v, ADVICE_HOLD_MIN) : Math.max(workMin || 0, ADVICE_HOLD_MIN);
+}
 function validateWire(body, opts) {
   const fail = (error, message) => ({ ok: false, error, message });
   if (!isObj(body)) return fail("bad_body", "The request was not understood.");
@@ -1908,12 +2284,21 @@ function validateWire(body, opts) {
         ...rc["noGarage"] === true ? { noGarage: true } : {}
       };
     }
+    if (rv["stain"] !== void 0 && rv["stain"] !== null) {
+      const stain = stainAnswers(rv["stain"]);
+      if (!stain || kind !== "advice" || rawVehicles.length !== 1 || addons.length || v.correction || packageIds.length > 1 || packageIds.some((id) => !STAIN_VISIT.interiors.includes(id))) {
+        return fail("bad_stain", "The stain questions were not understood.");
+      }
+      v.stain = stain;
+    }
     const has = Boolean(packageIds.length || addons.length || v.correction);
     if (has) anything = true;
     bare.push(!has);
     vehicles.push(v);
   }
   if (!anything && kind !== "advice") return fail("empty_cart", "Pick at least one service.");
+  const small = kind === "booking" ? belowMinimum(vehicles) : null;
+  if (small) return fail("below_minimum", small);
   const droppedVehicles = [];
   if (anything && kind !== "advice" && bare.some(Boolean)) {
     bare.forEach((b, i) => {
@@ -1923,14 +2308,10 @@ function validateWire(body, opts) {
   }
   let slot = null;
   const rawSlot = cart["slot"];
+  const badTime = (t) => typeof t !== "number" || !Number.isFinite(t) ? fail("bad_slot", "That time was not understood.") : t <= opts.nowMs ? fail("slot_in_past", "That time has already passed. Pick another.") : t > opts.nowMs + WIRE_LIMITS.maxDaysAhead * DAY ? fail("slot_too_far", "That is further ahead than we book online. Ask us.") : null;
   if (rawSlot !== void 0 && rawSlot !== null) {
-    if (typeof rawSlot !== "number" || !Number.isFinite(rawSlot)) {
-      return fail("bad_slot", "That time was not understood.");
-    }
-    if (rawSlot <= opts.nowMs) return fail("slot_in_past", "That time has already passed. Pick another.");
-    if (rawSlot > opts.nowMs + WIRE_LIMITS.maxDaysAhead * DAY) {
-      return fail("slot_too_far", "That is further ahead than we book online. Ask us.");
-    }
+    const bad = badTime(rawSlot);
+    if (bad) return bad;
     slot = Math.round(rawSlot);
   }
   if (kind === "inquiry" && slot !== null) {
@@ -1959,11 +2340,39 @@ function validateWire(body, opts) {
     }
     visits = n;
   }
+  let laterSlots;
+  const rawLater = cart["laterSlots"];
+  if (rawLater !== void 0 && rawLater !== null) {
+    if (!Array.isArray(rawLater) || !rawLater.length || kind !== "booking" || slot === null || rawLater.length !== vehicles.length - 1 || visits !== vehicles.length) {
+      return fail("bad_visits", "Separate visits were not understood.");
+    }
+    for (const t of rawLater) {
+      const bad = badTime(t);
+      if (bad) return bad;
+    }
+    laterSlots = rawLater.map((t) => Math.round(t));
+  }
   let promoCode = null;
   if (cart["promoCode"] !== void 0 && cart["promoCode"] !== null) {
     const code = str(cart["promoCode"], WIRE_LIMITS.maxPromo);
     if (code === null) return fail("bad_promo", "That promo code is too long to be one of ours.");
-    promoCode = code || null;
+    promoCode = vehicles[0]?.stain ? null : code || null;
+  }
+  let offer;
+  let thirdRow = false;
+  if (cart["offer"] !== void 0 && cart["offer"] !== null) {
+    const o = liveOffer(cart["offer"]);
+    if (!o) return fail("offer_unavailable", "This offer isn't available right now.");
+    const v = vehicles[0];
+    if (kind === "advice" || vehicles.length !== 1 || v.packageIds?.join() !== o.packageId || v.addons?.length || v.correction) {
+      return fail("offer_mismatch", "This offer covers one vehicle and one service.");
+    }
+    offer = o.id;
+    if (typeof cart["thirdRow"] !== "boolean") return fail("offer_third_row", "Tell us whether the vehicle has a third row.");
+    thirdRow = cart["thirdRow"];
+    if (thirdRow) v.sizeId = THIRD_ROW_SIZE.id;
+    else delete v.sizeId;
+    promoCode = null;
   }
   let source = null;
   if (typeof cart["source"] === "string") source = sourceKey(cart["source"]) || null;
@@ -2025,7 +2434,9 @@ function validateWire(body, opts) {
     kind,
     ...arrivalLateMin ? { arrivalLateMin } : {},
     ...visits !== void 0 ? { visits } : {},
+    ...laterSlots ? { laterSlots } : {},
     ...promoCode ? { promoCode } : {},
+    ...offer ? { offer, thirdRow } : {},
     ...source ? { source } : {},
     ...address ? { address } : {},
     payInFull
@@ -2052,7 +2463,12 @@ var LEGAL = {
    * terms describe taking a card again, and the privacy policy names two
    * more processors.
    */
-  termsEffective: "2026-11-25",
+  termsEffective: "2026-12-22",
+  // 2026-12-22: section 11 names the review request, and offers and rebooking reminders for those who tick the offers box.
+  // 2026-12-22: section 7 says what we mean by steam clean or sanitize, and what we don't promise.
+  // 2026-12-22: section 5 has no cancellation or late move fee; we may choose not to serve someone who cancels (also section 12).
+  // 2026-12-22: section 3 says when a start costs more, with the $20 Friday to Sunday fee.
+  // 2026-12-22: early, late and weekend starts and ad prices (section 3), photos under the terms tick on ad pages (section 10), each text box its own (section 11).
   // 2026-11-25: gift cards last 5 years from purchase (the date is printed on the card), not "never expire".
   // 2026-11-23: section 4 has the gift card rules while gift cards are sold online (giftCardSales).
   // 2026-11-14: section 11 describes the text program for the toll-free number verification.
@@ -2073,7 +2489,10 @@ var LEGAL = {
   // not exist, and the record of what was agreed names the terms' date.
   // 2026-11-11 (later): A/B tests (config/experiments.json) remember which
   // version a visitor saw and send it with a booking. Same day, nothing live.
-  privacyEffective: "2026-11-27"
+  privacyEffective: "2026-12-22"
+  // 2026-12-22 (with the GoHighLevel feed): the customer management provider also gets bookings, contact details and texting choices (the GoHighLevel feed).
+  // 2026-12-22: picks remembered for the visit; what an unfinished booking sends, and that we may call; the text boxes; the ad pages' third row.
+  // 2026-12-21: name and email are asked at the start of booking, and an unfinished booking gets one email to the customer (checkoutFollowUp).
   // 2026-11-25: Amazon Pay named while it is offered for gift cards.
   // 2026-11-23: Stripe for gift cards, and what a gift card purchase collects (giftCardSales).
   // 2026-11-14: opt-in data "will not be shared with any third parties or affiliates" (no carve-out), and a text messaging provider in the list.
@@ -2389,6 +2808,7 @@ var OWNER = {
   does: ["*"],
   availabilityCalendarId: "",
   bookingsCalendarId: "",
+  alsoBusyIds: [],
   owner: true,
   noFeeStarts: null,
   arrivalWindowMin: ARRIVAL_WINDOW_MIN
@@ -2474,6 +2894,8 @@ function parseDetailers(raw) {
     const does = parseDoes(e["does"]);
     const noFeeStarts = e["noFeeStarts"] === void 0 ? null : parseRanges(e["noFeeStarts"]);
     if (e["noFeeStarts"] !== void 0 && !noFeeStarts) problems.push(`${name}: noFeeStarts should look like "18:00-19:00" or "Tue-Sat 18:00-19:00"`);
+    const also = (Array.isArray(e["alsoBusy"]) ? e["alsoBusy"] : [e["alsoBusy"] ?? ""]).map((x) => String(x ?? "").trim()).filter(Boolean);
+    if (also.some((x) => !CAL_ID.test(x))) problems.push(`${name}: alsoBusy should be a calendar id, or a list of them`);
     seen.add(id);
     crew.push({
       id,
@@ -2481,6 +2903,7 @@ function parseDetailers(raw) {
       does,
       availabilityCalendarId: availability,
       bookingsCalendarId: bookings,
+      alsoBusyIds: also.filter((x) => CAL_ID.test(x)),
       owner: false,
       noFeeStarts,
       arrivalWindowMin: windowOf(e, name, problems)
@@ -2500,6 +2923,9 @@ function parseDoes(raw) {
   const list = (Array.isArray(raw) ? raw : [raw ?? "all"]).map((w) => String(w ?? "").trim().toLowerCase()).filter(Boolean);
   return !list.length || list.includes("all") ? ["*"] : [...new Set(list)];
 }
+function busyCalendars(d) {
+  return [d.bookingsCalendarId, ...d.alsoBusyIds].filter(Boolean);
+}
 function canDo(d, needs) {
   return d.does.includes("*") || needs.every((n) => d.does.includes(n));
 }
@@ -2509,6 +2935,10 @@ var API = "https://www.googleapis.com/calendar/v3/calendars";
 var AVAILABILITY_PREFIX = "OPEN";
 var BEST_PREFIX = "BEST";
 var BLOCK_PREFIX = "DNS";
+var DAY_OFF = /\b(?:not (?:working|available)|unavailable|(?:day|days|time) off|off work|out of (?:town|office|the office)|no (?:work|jobs|bookings))\b|^(?:off|closed|vacation|pto)(?: today| all day)?$/i;
+function blocksAlways(summary) {
+  return titleIs(summary, BLOCK_PREFIX) || DAY_OFF.test(summary.trim());
+}
 function eventTime(s) {
   const d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
   return d ? zonedToUtc(Number(d[1]), Number(d[2]), Number(d[3]), 0, 0, 0, "America/New_York") : new Date(s).getTime();
@@ -2623,7 +3053,7 @@ var DEFAULT_HOURS = {
 function resolveWindow(events, fromMs, toMs) {
   const isBest = (e) => titleIs(e.summary, BEST_PREFIX);
   const best = [...new Set(events.filter((e) => isBest(e) && !e.allDay && e.start >= fromMs && e.start < toMs).map((e) => e.start))].sort((a, b) => a - b);
-  const usable = events.filter((e) => (!e.transparent || titleIs(e.summary, BLOCK_PREFIX)) && !isBest(e));
+  const usable = events.filter((e) => (!e.transparent || blocksAlways(e.summary)) && !isBest(e));
   const openEvents = events.filter(
     (e) => !isBest(e) && titleIs(e.summary, AVAILABILITY_PREFIX)
   );
@@ -2652,33 +3082,6 @@ async function loadWindow(cfg, fromMs, toMs) {
     fetchBusyOnly(cfg.apiKey, busyOnlyIds(cfg), fromMs, toMs)
   ]);
   return { ...resolveWindow(read.events.concat(busy), fromMs, toMs), priority: read.priority };
-}
-
-// lib/pricing/cancellation.ts
-function cancellationLadder(r) {
-  return [
-    {
-      id: "gte72h",
-      when: `${r.refundFullWindowHours} hours or more before`,
-      cancel: "No charge",
-      reschedule: "Free, nothing to pay",
-      bp: 0
-    },
-    {
-      id: "24h_to_72h",
-      when: `${r.refundMidWindowHours} to ${r.refundFullWindowHours} hours before`,
-      cancel: `${r.cancelMidWindowBp / 100}% of the booking, kept`,
-      reschedule: `${r.cancelMidWindowBp / 100}% taken now, all of it credited to the new date`,
-      bp: r.cancelMidWindowBp
-    },
-    {
-      id: "lt24h",
-      when: `Less than ${r.refundMidWindowHours} hours before`,
-      cancel: "The full booking, kept",
-      reschedule: `Paid in full now, credited for ${r.rescheduleCreditDays} days, plus a flat ${r.lateRescheduleFeeBp / 100}% late move fee`,
-      bp: r.cancelLateWindowBp
-    }
-  ];
 }
 
 // ../config/gift-cards.json
@@ -2712,6 +3115,36 @@ var gift_cards_default = {
   checkout: { enabled: true, methods: ["card", "link", "amazon_pay"] }
 };
 
+// ../config/season.json
+var season_default = {
+  _read_me: [
+    'THE EXTERIOR SWITCH, for the whole site and the booking form (Elijah, December 22: exterior "should not show until it is warm enough in spring").',
+    `showExterior false: no exterior packages, extras, tabs, prices, inside-and-out offer or buttons on any page or in the booking form, and pages in config/services with "season": "exterior" (exterior detailing) aren't built at all, previews included.`,
+    "showExterior true: all of it comes back. Nothing switches it by date.",
+    "Between <!-- EXTERIOR:START --> and <!-- EXTERIOR:END --> in a page: left out of the built site while it is false.",
+    "It hides, it doesn't ban: the server still takes an exterior booking (a tab opened earlier), and the weather rules still decide when one can happen.",
+    "Paint correction, scratches and coatings are separate: they show nowhere while the catalog marks them comingSoon or unavailable, whatever this says.",
+    "Glass water spots are not exterior here: we take those all year.",
+    "Headlights are an interior add-on all year (Elijah, December 22)."
+  ],
+  showExterior: false
+};
+
+// lib/catalog/offered.ts
+if (typeof season_default.showExterior !== "boolean") throw new Error("config/season.json: showExterior must be true or false");
+var SHOW_EXTERIOR = season_default.showExterior;
+function isOffered(item, exterior = SHOW_EXTERIOR) {
+  if ("category" in item) return !item.comingSoon && (exterior || item.category !== "exterior");
+  return isSelectable(item) && (exterior || item.scope !== "exterior");
+}
+function offeredPackages(category, exterior = SHOW_EXTERIOR) {
+  return packagesFor(category).filter((p) => isOffered(p, exterior));
+}
+function offeredAddons(scope, exterior = SHOW_EXTERIOR) {
+  const also = ADDONS.filter((a) => a.alsoOn === scope);
+  return [...addonsFor(scope), ...also].filter((a) => isOffered(a, exterior));
+}
+
 // lib/catalog/giftCards.ts
 var SIZE_WORDS = {
   small: "car",
@@ -2725,7 +3158,7 @@ function withTax(cents, rateBp) {
   return cents + Math.round(cents * rateBp / 1e4);
 }
 function coverTable(rateBp = maxTaxRateBp()) {
-  return SEED_CATALOG.packages.filter((p) => !p.requiresPriorDetail && !p.comingSoon && p.priceCents > 0).map((p) => ({
+  return SEED_CATALOG.packages.filter((p) => !p.requiresPriorDetail && isOffered(p) && p.priceCents > 0).map((p) => ({
     id: p.id,
     name: p.name,
     cents: Object.fromEntries(VEHICLE_SIZES.map((s) => [s.id, withTax(p.priceCents + s.upchargeCents, rateBp)]))
@@ -2810,6 +3243,25 @@ function giftOffer(value, nowMs, cfg = GIFT_CARDS) {
   return { ok: true, valueCents, payCents: Math.round(valueCents * (100 - percentOff) / 100), percentOff };
 }
 
+// ../config/signin.json
+var signin_default = {
+  _read_me: [
+    "Customer sign-in and 'Remember my details on this device' (docs/CUSTOMER-SIGNIN.md).",
+    "enabled: false means no page, no links, no tick box, and the functions answer 404. true also needs SIGNIN_SECRET in Netlify (32 or more characters) and a new privacy policy date (docs/CUSTOMER-SIGNIN.md, Turning it on).",
+    "linkMinutes: how long an emailed link works. sessionDays: how long someone stays signed in. pastMonths: how far back past bookings show. rememberDays: how long a device keeps someone's details after their last booking.",
+    "perEmailPerDay, perIpPerDay, perDay: sign-in links asked for per address, per connection, and on the whole site.",
+    "A mistake in this file fails the build."
+  ],
+  enabled: false,
+  linkMinutes: 15,
+  sessionDays: 30,
+  pastMonths: 24,
+  rememberDays: 180,
+  perEmailPerDay: 5,
+  perIpPerDay: 15,
+  perDay: 200
+};
+
 // lib/site/capabilities.ts
 var DRAFT_KEEP_DAYS = 14;
 var CAPABILITIES = [
@@ -2825,18 +3277,16 @@ var CAPABILITIES = [
      * cannot act on, is worse than one that never mentions a card: it is a
      * promise made to a customer that the site cannot keep.
      *
-     * A late cancellation is still charged. The cancellation policy has not
-     * moved and neither has the amount. What changed is the collection: we
-     * bill for it and settle it with the customer, rather than putting it
-     * through a card we are holding. The same fee is carried onto the new
-     * date when somebody reschedules, which is where most of it lands.
+     * There is no cancellation fee either (owner, December 22), so there is
+     * nothing a held card would be for. The wording this switch turns on
+     * still describes that fee: rewrite it before switching this on.
      *
      * Everything moves with this switch: the card field, the authorization
      * checkbox, Stripe named in the privacy policy's processor list, and the
      * sentences in the terms about taking a card.
      */
     live: false,
-    blockedBy: "No way to store a card while Stripe is muted"
+    blockedBy: "No way to store a card while Stripe is muted, and since December 22 there is no late cancellation fee to hold one for: its wording needs rewriting first"
   },
   {
     /*
@@ -3006,6 +3456,14 @@ var CAPABILITIES = [
     // true once a card has been sold.
     live: GIFT_CARDS.checkout.enabled,
     blockedBy: "config/gift-cards.json checkout.enabled false"
+  },
+  {
+    id: "customerSignIn",
+    what: "Signing in by an emailed link to see your bookings, and remembering details on a device",
+    // Follows config/signin.json, so the page, the tick box and the privacy
+    // policy switch together (docs/CUSTOMER-SIGNIN.md).
+    live: signin_default.enabled,
+    blockedBy: "config/signin.json enabled false, and SIGNIN_SECRET in Netlify"
   }
 ];
 var PROCESSORS = [
@@ -3031,11 +3489,12 @@ var PROCESSORS = [
   { name: "Our text messaging provider", does: "delivers the text messages we send you. It receives your mobile number and each message, only to deliver it, and may not use them for anything else." },
   // Named generically for the same reason (Emmett, November 27): Imperion supplies
   // the GoHighLevel account, so one provider row covers both. They see 513 All Jobs, the bookings and
-  // availability calendars and the job records sheet. Calendar events carry no
-  // texting consent (send-confirmation.mjs eventDescription), so the opt-in
-  // sentence in section 4 stays true.
-  { name: "Our customer management provider", does: "can see our booked jobs and job records, to help us run bookings, and may not use them for anything else." },
-  { name: "Resend", does: "sends our booking confirmation emails, and the emails we receive about bookings and unfinished checkouts.", capability: "automatedEmail" },
+  // availability calendars and the job records sheet. The feed
+  // (_ghl.mjs) also gives them the two consent answers, as tags: section 4's
+  // opt-in sentence has no exception for that, so settle its wording before
+  // GHL_FEED goes on (docs/GHL-SETUP.md).
+  { name: "Our customer management provider", does: "keeps our customer list, and can see our booked jobs and job records: your contact details, your bookings, and whether you said yes to texts and offers. It uses them only to help us run bookings and follow up with you, and may not use them for anything else." },
+  { name: "Resend", does: "sends our booking confirmation emails, and the emails we receive about bookings and unfinished checkouts." + (signin_default.enabled ? " It also sends sign-in links." : ""), capability: "automatedEmail" },
   // Named separately from the hosting row on purpose. "Netlify hosts the
   // website" does not tell a reader that a script is running in their
   // browser and reporting back, and that is the part worth knowing.
@@ -3067,7 +3526,7 @@ var GATED_COPY = [
     notYet: "Ask us and we will work out the number for you before you agree to anything."
   },
   /*
-   * The five sentences in the terms that describe taking a card.
+   * The sentences in the terms that describe taking a card.
    *
    * They were hand written, ungated, and true only while a card was actually
    * being taken. Muting payment made every one of them a false statement in a
@@ -3086,7 +3545,7 @@ var GATED_COPY = [
     // No mention of paying in full: that is the payInFull switch's sentence,
     // in section 4, and it is off. This one is only about the card.
     live: 'We ask for a card when you book. <strong>Nothing is charged then.</strong> It is there so that a last-minute cancellation is not free for the person making it. See <a href="#cancellation">cancellation</a>.',
-    notYet: 'Nothing is charged when you book. You pay in full once the detail is finished. See <a href="#cancellation">cancellation</a> for what happens if you cancel late.'
+    notYet: "Nothing is charged when you book. You pay in full once the detail is finished."
   },
   {
     /*
@@ -3106,15 +3565,6 @@ var GATED_COPY = [
     live: `<p>When you book you give us a card and tick a box. That box authorizes <strong>one</strong> thing: if you cancel or move the booking late, we may charge the fee in section 5 to that card. <strong>It is not permission to charge you for the detail itself.</strong> We record the wording you agreed to and the version of these terms alongside your booking.</p>
     <p>The detail itself you pay for however you prefer: on the day by ${IN_PERSON}, or by asking us to put it on the card we already hold.</p>`,
     notYet: "<p>We do not take card details when you book, and nothing is charged before the work is done. We record the version of these terms you agreed to alongside your booking.</p>"
-  },
-  {
-    id: "whyACard",
-    capability: "cardOnFile",
-    live: "It is also why we take card details when you book. We are not charging you up front. We just need a late change to cost the person making it something, rather than costing everyone else the slot.",
-    // Deliberately NOT a shortened copy of the live sentence. The guard in
-    // terms.test.ts checks the page does not still carry the other half, and
-    // it cannot tell them apart if one is a substring of the other.
-    notYet: "Nothing is taken up front. We just need a late change to cost the person making it something, rather than costing everyone else the slot."
   },
   {
     id: "refunds",
@@ -3337,10 +3787,15 @@ function slotStillFree(job, win) {
     });
     return { free, lateMin: 0 };
   }
-  const buffer = travelBufferMin(job.driveMin);
   const late = /* @__PURE__ */ new Map();
-  const slots = computeSlots({
-    lateBy: late,
+  const slots = freeStarts(job, win, range, late);
+  const hit = slots.find((ms) => Math.abs(ms - job.slotMs) < 6e4);
+  return { free: hit !== void 0, lateMin: hit !== void 0 ? late.get(hit) ?? 0 : 0 };
+}
+function freeStarts(job, win, range, late) {
+  const buffer = travelBufferMin(job.driveMin);
+  return computeSlots({
+    ...late ? { lateBy: late } : {},
     openBlocks: win.open,
     busy: win.busy,
     serviceDurationMin: job.serviceMin,
@@ -3360,8 +3815,6 @@ function slotStillFree(job, win) {
       allowedWeekdays: SCHEDULING.correctionWeekdays
     } : {}
   });
-  const hit = slots.find((ms) => Math.abs(ms - job.slotMs) < 6e4);
-  return { free: hit !== void 0, lateMin: hit !== void 0 ? late.get(hit) ?? 0 : 0 };
 }
 
 // ../config/master-calendar.json
@@ -3573,15 +4026,13 @@ function planMirror(sources, master, s = MASTER_CALENDAR, idFor) {
 // ../config/business.json
 var business_default = {
   _read_me: [
-    "The business's phone number and opening hours. A mistake in this file fails the build.",
+    "The business's phone number and the count of cars detailed. A mistake in this file fails the build.",
     "phone: today's number, the one every page in the repo is written with. To use a different number, set BUSINESS_PHONE in Netlify (10 US digits, any format) and redeploy: the build swaps it into every published page and script, and the booking emails read the same variable. Leave this value alone unless the pages are rewritten with a new number.",
-    'hours: opens and closes as 24-hour times ("24:00" is midnight), the same every day. The pages say them in words ("6 AM to midnight") and the hidden business data for Google carries them as written here.'
+    'No opening hours: every page says "7 days a week" and nothing more (Elijah, December 22). The times a customer can book come from the calendar.',
+    `carsDetailed: how many cars we've detailed, rounded down. The Meet the Team page says it with a plus ("100+ cars detailed"). The five-star review count beside it comes from data/reviews.json.`
   ],
   phone: "(513) 279-2915",
-  hours: {
-    opens: "06:00",
-    closes: "24:00"
-  }
+  carsDetailed: 100
 };
 
 // lib/site/business.ts
@@ -3624,49 +4075,27 @@ function phoneTrace(text, p) {
   const m = text.match(new RegExp(`(?<!\\d)(?:1\\D{0,2})?(?:${a}\\D{0,7})?${b}\\D{0,2}${c2}(?!\\d)`));
   return m ? m[0] : null;
 }
-var HHMM = /^([01]\d|2[0-4]):([0-5]\d)$/;
-function hourWords(t) {
-  const m = HHMM.exec(t);
-  if (!m) throw new Error(`config/business.json hours: "${t}" is not a 24-hour time like 06:00`);
-  const h = Number(m[1]);
-  const min = m[2];
-  if (h === 24 || h === 0 && min === "00") return "midnight";
-  if (h === 12 && min === "00") return "noon";
-  const h12 = h % 12 === 0 ? 12 : h % 12;
-  return `${h12}${min === "00" ? "" : ":" + min} ${h < 12 ? "AM" : "PM"}`;
-}
-var HOURS = { opens: String(business_default.hours?.opens), closes: String(business_default.hours?.closes) };
-function hoursText(h = HOURS) {
-  return `${hourWords(h.opens)} to ${hourWords(h.closes)}`;
-}
-hoursText();
 
 // ../config/booking-page.json
 var booking_page_default = {
   _read_me: [
     "The booking page at 513autoclean.com/book (booking.html), the link on the Google Business Profile.",
-    'video.src: the 9:16 video beside the booking card, a path such as "images/book-montage.mp4" (put the file in images/). Empty: the slot shows the hero photo, cropped to 9:16.',
-    'video.poster: the still shown before the video plays, such as "images/book-montage-poster.jpg". Empty: the hero photo.',
-    "The video plays muted, looping, inline, on its own; only its first frames load until it plays.",
     'bookLinks: "page" sends every Book link on the other pages to /book, where the consent boxes are, and the form opens from there (Imperion, November 14, for the toll-free verification). "inline": Book links open the form in place on every page, as before. Switching back is this one word.',
-    "bookLinkParams: the address words a Book link uses to carry what it started with into /book: package (a package id), interest (a coming-soon package id), intent (interior or exterior, the catalog's own categories) and browse (the full list). Change a word here and every link, the booking form and the build follow; the values themselves always come from the catalog.",
+    "bookLinkParams: the address words a Book link uses to carry what it started with into /book: package (a package id), interest (a coming-soon package id), addon (an extra's id, such as stain: its side and that extra are chosen, the package is still theirs to pick), intent (interior or exterior, the catalog's own categories) and browse (the full list). Change a word here and every link, the booking form and the build follow; the values themselves always come from the catalog.",
     "A mistake in this file fails the build."
   ],
-  video: {
-    src: "",
-    poster: ""
-  },
   bookLinks: "page",
   bookLinkParams: {
     package: "package",
     interest: "interest",
+    addon: "addon",
     intent: "intent",
     browse: "browse"
   }
 };
 
 // lib/booking/bookLinks.ts
-var KINDS2 = ["package", "interest", "intent", "browse"];
+var KINDS2 = ["package", "interest", "addon", "intent", "browse"];
 function load() {
   const p = booking_page_default.bookLinkParams;
   if (!p || typeof p !== "object") throw new Error("config/booking-page.json: bookLinkParams is missing");
@@ -3684,23 +4113,180 @@ function load() {
   return out;
 }
 var BOOK_LINK_PARAMS = load();
-var BOOK_INTENTS = [...new Set(SEED_CATALOG.packages.map((p) => p.category))];
+var STAIN_TYPE_PARAM = "stain";
+if (Object.values(BOOK_LINK_PARAMS).includes(STAIN_TYPE_PARAM)) throw new Error(`config/booking-page.json: bookLinkParams can't use "${STAIN_TYPE_PARAM}"`);
+var BOOK_INTENTS = [...new Set(SEED_CATALOG.packages.map((p) => p.category)), "glass"];
 function arrivalValueOk(kind, id) {
   if (kind === "browse") return id === "1";
   if (kind === "intent") return BOOK_INTENTS.includes(id);
+  if (kind === "addon") return Boolean(findAddon(id) && !findAddon(id).unavailable);
   return Boolean(findPackage(id));
 }
 function arrivalQuery(kind, id = "1") {
   if (!kind || !arrivalValueOk(kind, id)) return "";
   return `?${BOOK_LINK_PARAMS[kind]}=${encodeURIComponent(id)}`;
 }
+function arrivalStainWith(packageId) {
+  return `${arrivalQuery("package", packageId)}&${BOOK_LINK_PARAMS.addon}=stain`;
+}
+function arrivalStainType(id) {
+  return `${arrivalQuery("addon", "stain")}${stainType(id) ? `&${STAIN_TYPE_PARAM}=${id}` : ""}`;
+}
 function parseArrival(search) {
   const q = new URLSearchParams(search || "");
   for (const k of KINDS2) {
     const v = q.get(BOOK_LINK_PARAMS[k]);
-    if (v !== null && arrivalValueOk(k, v)) return { kind: k, id: v };
+    if (v !== null && arrivalValueOk(k, v)) {
+      const stain = k === "addon" && v === "stain" ? stainType(q.get(STAIN_TYPE_PARAM))?.id : void 0;
+      if (stain) return { kind: k, id: v, stain };
+      return k === "package" && q.get(BOOK_LINK_PARAMS.addon) === "stain" ? { kind: k, id: v, addon: "stain" } : { kind: k, id: v };
+    }
   }
   return null;
+}
+
+// ../config/followup.json
+var followup_default = {
+  _read_me: [
+    "The automatic email to someone who started a booking and left (netlify/functions/_followup.mjs). A change goes live on the next deploy; a mistake fails the build.",
+    "delayMinutes: how long after they leave it goes. Coming back to the form stops the clock; leaving again starts it over.",
+    "expireMinutes: an email still not sent this long after it was due is dropped, never sent late.",
+    "quietDays: at most one email per address in this many days, and none for this many days after that address books.",
+    "linkDays: how long the email's finish link works. The email says this number.",
+    "perIpPerDay: emails one visitor's connection can cause in a day. perDay: the most this site sends in a day, whoever asks."
+  ],
+  delayMinutes: 5,
+  expireMinutes: 60,
+  quietDays: 30,
+  linkDays: 14,
+  perIpPerDay: 3,
+  perDay: 20
+};
+
+// lib/booking/quoteLink.ts
+var QUOTE_VERSION = 1;
+var QUOTE_TTL_HOURS = 24;
+function toBase64Url(bytes) {
+  let bin = "";
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+function fromBase64Url(text) {
+  const padded = text.replace(/-/g, "+").replace(/_/g, "/");
+  const bin = atob(padded + "=".repeat((4 - padded.length % 4) % 4));
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+var QUOTE_NOTE_MAX = 500;
+var QUOTE_LABEL_MAX = 60;
+function encodeQuote(payload) {
+  const trimmed = {
+    ...payload,
+    ...Array.isArray(payload.vs) ? { vs: payload.vs.map((v) => v && v.l ? { ...v, l: v.l.slice(0, QUOTE_LABEL_MAX) } : v) } : {},
+    ...typeof payload.nt === "string" ? { nt: payload.nt.slice(0, QUOTE_NOTE_MAX) } : {}
+  };
+  const json = JSON.stringify(trimmed);
+  return toBase64Url(new TextEncoder().encode(json));
+}
+var ttlHours = (payload) => typeof payload.h === "number" && payload.h > 0 ? payload.h : QUOTE_TTL_HOURS;
+function decodeQuote(text, nowMs = Date.now()) {
+  if (!text) return { ok: false, reason: "empty" };
+  let payload;
+  try {
+    payload = JSON.parse(new TextDecoder().decode(fromBase64Url(text)));
+  } catch {
+    return { ok: false, reason: "This link is damaged. Ask us to send a fresh one." };
+  }
+  if (!payload || typeof payload !== "object" || !Array.isArray(payload.vs)) {
+    return { ok: false, reason: "This link is damaged. Ask us to send a fresh one." };
+  }
+  if (payload.v !== QUOTE_VERSION) {
+    return { ok: false, reason: "This link is from an older version of our booking page. Ask us for a new one." };
+  }
+  if (typeof payload.ts !== "number" || !Number.isFinite(payload.ts)) {
+    return { ok: false, reason: "This link is damaged. Ask us to send a fresh one." };
+  }
+  const ageHours = (nowMs - payload.ts * 1e3) / 36e5;
+  if (ageHours < -2) {
+    return { ok: false, reason: "This link is not valid yet. Check your device's clock." };
+  }
+  if (ageHours > ttlHours(payload)) {
+    return {
+      ok: false,
+      ageHours,
+      reason: `This quote was put together ${Math.round(ageHours / 24) || 1} day${ageHours > 48 ? "s" : ""} ago and has expired. Prices and times move, so ask us for a fresh one.`
+    };
+  }
+  return { ok: true, payload, ageHours };
+}
+function quoteUrl(payload, base = "https://513autoclean.com/") {
+  return `${base.replace(/#.*$/, "")}#q=${encodeQuote(payload)}`;
+}
+
+// lib/booking/followup.ts
+function readFollowup(from) {
+  const n = (field) => {
+    const v = from[field];
+    if (typeof v !== "number" || !Number.isInteger(v) || v < 1) {
+      throw new Error(`config/followup.json: ${field}: must be a whole number, 1 or more`);
+    }
+    return v;
+  };
+  return {
+    delayMinutes: n("delayMinutes"),
+    expireMinutes: n("expireMinutes"),
+    quietDays: n("quietDays"),
+    linkDays: n("linkDays"),
+    perIpPerDay: n("perIpPerDay"),
+    perDay: n("perDay")
+  };
+}
+var FOLLOWUP = readFollowup(followup_default);
+function greetingName(typed) {
+  const first = String(typed ?? "").trim().split(/\s+/)[0] ?? "";
+  return new RegExp("^\\p{L}[\\p{L}\\p{M}'\\u2019-]{0,19}$", "u").test(first) ? first : "";
+}
+function finishLink(resume, { email, name, site, nowMs = Date.now() }) {
+  const plain2 = { url: `${site}/book`, packageName: "" };
+  const frag = /#q=([A-Za-z0-9_-]+)$/.exec(String(resume ?? "").slice(0, 8e3));
+  const got = frag ? decodeQuote(frag[1], nowMs) : null;
+  if (!got?.ok || !got.payload) return plain2;
+  const p = got.payload;
+  const vs = [];
+  for (const v of p.vs.slice(0, 6)) {
+    if (!v || typeof v !== "object") continue;
+    const ids = (Array.isArray(v.p) ? v.p : []).filter((id) => typeof id === "string" && findPackage(id)).slice(0, 4);
+    if (!ids.length) continue;
+    const addons = (Array.isArray(v.a) ? v.a : []).filter((a) => Array.isArray(a) && findAddon(a[0])?.tiers.some((t) => t.id === a[1])).map((a) => [a[0], a[1]]).slice(0, 20);
+    vs.push({
+      ...typeof v.z === "string" && vehicleSize(v.z) ? { z: v.z } : {},
+      ...v.i === "interior" || v.i === "exterior" || v.i === "both" ? { i: v.i } : {},
+      p: ids,
+      ...addons.length ? { a: addons } : {},
+      ...typeof v.c === "string" && findCorrectionTier(v.c) ? { c: v.c } : {},
+      ...typeof v.t === "string" && findCoatingTerm(v.t) ? { t: v.t } : {},
+      ...v.g ? { g: 1 } : {}
+    });
+  }
+  const first = vs[0]?.p?.[0];
+  if (!first) return plain2;
+  const live = liveOffer(p.of);
+  const offer = live && live.packageId === first ? live : null;
+  const promo = typeof p.pc === "string" ? findPromo(p.pc).promo : null;
+  return {
+    url: quoteUrl({
+      v: p.v,
+      ts: Math.floor(nowMs / 1e3),
+      h: FOLLOWUP.linkDays * 24,
+      vs,
+      ct: [name, "", email],
+      ...typeof p.sl === "number" && p.sl > nowMs ? { sl: Math.round(p.sl) } : {},
+      ...promo ? { pc: promo.code } : {},
+      ...offer ? { of: offer.id } : {}
+    }, `${site}/${offer ? offer.page : "book"}`),
+    packageName: offer ? offer.name : findPackage(first).name
+  };
 }
 
 // lib/travel/zipGeo.ts
@@ -3793,6 +4379,302 @@ function zipGeo(zip) {
   return BY_ZIP[(zip || "").trim().slice(0, 5)] ?? null;
 }
 
+// lib/booking/myBookings.ts
+var NUMBERS = ["linkMinutes", "sessionDays", "pastMonths", "rememberDays", "perEmailPerDay", "perIpPerDay", "perDay"];
+function readSignin(from) {
+  if (typeof from.enabled !== "boolean") throw new Error("config/signin.json: enabled: must be true or false");
+  const out = { enabled: from.enabled };
+  for (const f of NUMBERS) {
+    const v = from[f];
+    if (typeof v !== "number" || !Number.isInteger(v) || v < 1) throw new Error(`config/signin.json: ${f}: must be a whole number, 1 or more`);
+    out[f] = v;
+  }
+  return out;
+}
+var SIGNIN = readSignin(signin_default);
+function cleanEmail(typed) {
+  const e = typeof typed === "string" ? typed.trim().toLowerCase() : "";
+  return e.length <= 254 && /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]{2,}$/.test(e) ? e : "";
+}
+var plain = (s) => String(s ?? "").replace(/<br\s*\/?>|<\/(p|div|li)>/gi, "\n").replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&");
+function bookedEmail(e) {
+  const who = plain(e.description).split("\n").find((l) => l.startsWith("WHO "));
+  return cleanEmail(who?.trim().split(/\s+/).pop());
+}
+var extraIds = /* @__PURE__ */ new Map();
+for (const a of ADDONS) {
+  for (const t of a.tiers) extraIds.set(a.tiers.length > 1 ? `${a.name}, ${t.label}` : a.name, [a.id, t.id]);
+}
+var byLongestName = [...SEED_CATALOG.packages].sort((a, b) => b.name.length - a.name.length);
+function vehiclesOf(lines) {
+  const shown = [];
+  const picks = [];
+  let gone = false;
+  let inside = false;
+  for (const line of lines) {
+    if (/^VEHICLE \d+/.test(line)) {
+      const label = /\[([^\]]+)\]\s*$/.exec(line)?.[1];
+      const size = VEHICLE_SIZES.find((s) => s.label === label);
+      shown.push({ size: size?.label ?? "", packages: [], extras: [] });
+      picks.push(size ? { z: size.id } : {});
+      inside = true;
+    } else if (!line.startsWith("  ")) {
+      inside = false;
+    } else if (inside) {
+      const v = shown[shown.length - 1];
+      const p = picks[picks.length - 1];
+      const text = line.trim();
+      if (text.startsWith("+ ")) {
+        const ids = extraIds.get(text.slice(2));
+        if (ids) {
+          v.extras.push(text.slice(2));
+          (p.a ??= []).push(ids);
+        } else gone = true;
+        continue;
+      }
+      let rest = text;
+      while (rest) {
+        const pkg = byLongestName.find((x) => rest === x.name || rest.startsWith(`${x.name} + `));
+        if (pkg) v.packages.push(pkg.name);
+        if (pkg && !pkg.comingSoon) (p.p ??= []).push(pkg.id);
+        else gone = true;
+        rest = rest.slice((pkg?.name ?? rest.split(" + ")[0]).length + 3);
+      }
+    }
+  }
+  for (const p of picks) {
+    const sides = new Set((p.p ?? []).map((id) => SEED_CATALOG.packages.find((x) => x.id === id).category));
+    if (sides.size > 1) p.i = "both";
+    else if (sides.has("interior")) p.i = "interior";
+    else if (sides.has("exterior")) p.i = "exterior";
+    else if (glassOnly([], (p.a ?? []).map(([id]) => id))) p.i = "glass";
+  }
+  return { shown, picks, gone };
+}
+var hadPromo = (lines) => lines.some((l) => /^ {2}.+: -\$/.test(l) && !/^ {2}(Interior \+ exterior discount|Vehicle \d+, )/.test(l));
+function changeFacts(e, nowMs) {
+  const startMs = Date.parse(e.start?.dateTime ?? "");
+  const minutes = (Date.parse(e.end?.dateTime ?? "") - startMs) / 6e4;
+  const title = String(e.summary ?? "").trim();
+  if (!(minutes > 0 && fitsOneDay(minutes, LONGEST_DAY, 0, 0)) || !(startMs - nowMs >= SCHEDULING.shortNoticeHours * 36e5)) return null;
+  if (!isJob(e) || e.status === "cancelled" || /^cancel/i.test(title)) return null;
+  const text = plain(e.description);
+  if (/\bDay \d+ of \d+\b/.test(title) || /^\s*Day 1 of \d+\. This job runs/m.test(text)) return null;
+  const { picks } = vehiclesOf(text.split("\n"));
+  const inside = /^\*\* STAIN VISIT\b/m.test(text);
+  return { startMs, minutes, hasExterior: !inside && (!picks.length || picks.some((p) => p.i !== "interior")), correction: /correction/i.test(text) };
+}
+function bookingsFor(events, email, { nowMs, idOf }) {
+  const me = cleanEmail(email);
+  const upcoming = [];
+  const past = [];
+  if (!me) return { upcoming, past };
+  for (const e of events) {
+    const startMs = Date.parse(e.start?.dateTime ?? "");
+    if (!Number.isFinite(startMs) || !isJob(e) || /^cancel/i.test(String(e.summary ?? "").trim()) || bookedEmail(e) !== me) continue;
+    const text = plain(e.description);
+    const lines = text.split("\n");
+    const { shown, picks, gone } = vehiclesOf(lines);
+    const endMs = Date.parse(e.end?.dateTime ?? "") || startMs;
+    (endMs > nowMs ? upcoming : past).push({
+      startMs,
+      requested: endMs > nowMs && /^SHORT NOTICE/.test(String(e.summary ?? "")),
+      vehicles: shown,
+      total: /^\s*TOTAL:\s*(\$[\d,]+(?:\.\d\d)?)/m.exec(text)?.[1] ?? "",
+      again: { vs: picks, gone, promo: hadPromo(lines) },
+      ...idOf && endMs > nowMs ? { id: idOf(e), canChange: changeFacts(e, nowMs) !== null } : {}
+    });
+  }
+  upcoming.sort((a, b) => a.startMs - b.startMs);
+  past.sort((a, b) => b.startMs - a.startMs);
+  return { upcoming, past };
+}
+
+// ../config/experiments.json
+var experiments_default = {
+  _read_me: [
+    "A/B tests. How to run and read one: docs/AB-TESTING.md.",
+    "Each visitor in a test is given one version at random, on their first view, and keeps it on later visits (stored in their browser). Nothing is stored for anyone outside a test.",
+    "id: short, lower case, letters, digits and dashes (it goes into analytics, so never rename a running test).",
+    'status: "off" (everyone sees the first version, nothing recorded), "running" (split and recorded), "ended" (everyone sees the winner, nothing recorded).',
+    'versions: name -> share, e.g. {"no-code": 50, "code": 50}. The FIRST is the control: what people outside the test see.',
+    'sources (optional): only visitors who arrived through these addresses join, e.g. ["golf"] for 513autoclean.com/golf. Leave it out for everyone.',
+    'status "queued" (Elijah, December 22, 2026): the site runs these by itself, one at a time, in this order. Each night it checks the running one; when a version has clearly won it goes to everyone and the next test starts. A test marked "running" by hand comes first: the queue waits for it to end.',
+    "auto: the rules for queued tests. enabled false stops them all. minVisitors: visitors each version needs. minWeeks, maxWeeks: the shortest and longest a test runs. sure: how certain a winner must be (0.95 is 95%). lean: how certain at the last week; under it the first version stays.",
+    "labels (optional): what each version is called on the owner's results screen.",
+    'winner: the version everyone gets once status is "ended".',
+    'On a page, an element shown for one version only: <p data-exp="golf-code:code">...</p>. In code: window.AC_EXP("golf-code") returns the version.',
+    "Which version a booking saw is printed in the booking email and the calendar event, so bookings can be counted even when the visitor declined analytics.",
+    "A mistake in this file fails the build."
+  ],
+  auto: {
+    enabled: true,
+    minVisitors: 150,
+    minWeeks: 2,
+    maxWeeks: 6,
+    sure: 0.95,
+    lean: 0.8
+  },
+  experiments: [
+    {
+      id: "golf-code",
+      name: "Golf page: show the GOLF10 code, or only the student story",
+      status: "off",
+      sources: [
+        "golf"
+      ],
+      versions: {
+        "no-code": 50,
+        code: 50
+      },
+      note: "Owner, November 11, 2026: a discount may not be needed because the story sells. Start the week the golf booklets reach golfers (spring into summer 2027): the checklist is in docs/AB-TESTING.md, 'When to start the golf code test'."
+    },
+    {
+      id: "hero-headline",
+      name: "Home hero headline: Greater Cincinnati, Cincinnati, or across the 513",
+      status: "running",
+      versions: {
+        "greater-cincinnati": 34,
+        cincinnati: 33,
+        "the-513": 33
+      },
+      note: "Emmett, November 16, 2026: a first, low-stakes test to prove the A/B system end to end (split, stickiness, the version in booking emails and calendar events, GA4 and Clarity). Question: does the place in the headline change bookings per home-page visitor? Words: index.html <h1> (data-exp-words). Mockups: docs/mockups/eNov16-hero-513-mockups.png. Started November 26, 2026, when eNov14 went live (about 7:25 PM Eastern). Stop on December 24, 2026 (4 weeks): then set status ended with the winner. Expect a lean, not proof, at our traffic."
+    },
+    {
+      id: "quote-words",
+      name: 'Home: "Get a quote" or "Ask for a price"',
+      status: "queued",
+      labels: { quote: "Get a quote", price: "Ask for a price" },
+      versions: { quote: 50, price: 50 }
+    },
+    {
+      id: "home-reviews",
+      name: "Home: three reviews, or just one",
+      status: "queued",
+      labels: { three: "Three reviews", one: "One review" },
+      versions: { three: 50, one: 50 }
+    },
+    {
+      id: "book-words",
+      name: 'Home: "Book Now" or "See times & prices"',
+      status: "queued",
+      labels: { book: "Book Now", times: "See times & prices" },
+      versions: { book: 50, times: 50 }
+    },
+    {
+      id: "home-buttons",
+      name: 'Home top: three buttons, or two (no "See prices")',
+      status: "queued",
+      labels: { three: "Three buttons", two: "Two buttons" },
+      versions: { three: 50, two: 50 }
+    },
+    {
+      id: "home-lines",
+      name: "Home top: two lines of text, or one",
+      status: "queued",
+      labels: { two: "Two lines", one: "One line" },
+      versions: { two: 50, one: 50 }
+    }
+  ]
+};
+
+// lib/site/abTests.ts
+var AB_TESTS = experiments_default.experiments;
+var AB_AUTO = experiments_default.auto;
+var EMPTY_AB = { rev: 0, current: null, done: {}, paused: false };
+var DAY3 = 864e5;
+var manualOn = (tests) => tests.some((t) => t.status === "running");
+var isHeld = (tests, state, auto = AB_AUTO) => !auto.enabled || state.paused || manualOn(tests);
+function keepClock(tests, s, now, auto = AB_AUTO) {
+  if (isHeld(tests, s, auto)) return s.heldSince || !s.current ? s : { ...s, heldSince: now };
+  if (!s.heldSince) return s;
+  const { heldSince, ...rest } = s;
+  if (!s.current) return rest;
+  const from = Math.max(heldSince, s.current.startedAt);
+  return { ...rest, current: { ...s.current, startedAt: s.current.startedAt + Math.ceil(Math.max(0, now - from) / DAY3) * DAY3 } };
+}
+function nextInQueue(tests, state, auto = AB_AUTO) {
+  if (isHeld(tests, state, auto)) return null;
+  return tests.find((t) => t.status === "queued" && !state.done[t.id])?.id ?? null;
+}
+function resolveTests(tests, state, preview = false, auto = AB_AUTO) {
+  let first = preview && auto.enabled;
+  return tests.map((t) => {
+    if (t.status !== "queued") return t;
+    const done = state?.done[t.id];
+    if (done) return { ...t, status: "ended", winner: done.winner };
+    const on = !!state && state.current?.id === t.id && !isHeld(tests, state, auto);
+    if (on || first && !state?.current) {
+      first = false;
+      return { ...t, status: "running" };
+    }
+    return { ...t, status: "off" };
+  });
+}
+function chanceBest(rows) {
+  const N = 4e3;
+  const cells = rows.map(({ hits, of }) => {
+    const h = Math.min(hits, of), logs = new Float64Array(N);
+    let top = -Infinity;
+    for (let i = 0; i < N; i++) {
+      const p = (i + 0.5) / N;
+      const v = h * Math.log(p) + (of - h) * Math.log(1 - p);
+      logs[i] = v;
+      if (v > top) top = v;
+    }
+    let sum = 0;
+    for (let i = 0; i < N; i++) {
+      const v = Math.exp(logs[i] - top);
+      logs[i] = v;
+      sum += v;
+    }
+    for (let i = 0; i < N; i++) logs[i] = logs[i] / sum;
+    return logs;
+  });
+  const below = rows.map(() => 0), best = rows.map(() => 0);
+  for (let i = 0; i < N; i++) {
+    cells.forEach((c2, k) => {
+      let q = c2[i];
+      cells.forEach((d, j) => {
+        if (j !== k) q *= below[j] + d[i] / 2;
+      });
+      best[k] = best[k] + q;
+    });
+    cells.forEach((c2, k) => {
+      below[k] = below[k] + c2[i];
+    });
+  }
+  const all = best.reduce((a, b) => a + b, 0);
+  return best.map((b) => b / all);
+}
+function lopsided(test, counts) {
+  const names = Object.keys(test.versions), n = names.reduce((a, v) => a + (counts[v]?.see ?? 0), 0);
+  const share = names.reduce((a, v) => a + test.versions[v], 0);
+  if (n < 200) return false;
+  return names.some((v) => {
+    const p = test.versions[v] / share;
+    return Math.abs((counts[v]?.see ?? 0) - n * p) > 3.9 * Math.sqrt(n * p * (1 - p));
+  });
+}
+function decide(test, counts, startedAt, now, auto = AB_AUTO) {
+  const names = Object.keys(test.versions), first = names[0];
+  const days = Math.floor((now - startedAt + DAY3 / 24) / DAY3), weeks = Math.floor(days / 7);
+  if (weeks < 1 || days % 7 !== 0) return null;
+  if (lopsided(test, counts)) return { winner: first, why: "uneven" };
+  const rows = names.map((v) => ({ of: counts[v]?.see ?? 0, hits: counts[v]?.click ?? 0, leads: counts[v]?.lead ?? 0 }));
+  const last = weeks >= auto.maxWeeks;
+  if (weeks < auto.minWeeks || !last && rows.some((r) => r.of < auto.minVisitors)) return null;
+  if (last && rows.some((r) => r.of < auto.minVisitors / 2)) return { winner: first, why: "same" };
+  const odds = chanceBest(rows), k = odds.indexOf(Math.max(...odds));
+  const enough = odds[k] >= (last ? auto.lean : auto.sure);
+  if (!enough) return last ? { winner: first, why: "same" } : null;
+  if (k !== 0) {
+    const [mine] = chanceBest([{ hits: rows[k].leads, of: rows[k].of }, { hits: rows[0].leads, of: rows[0].of }]);
+    if (mine < 0.1) return { winner: first, why: "bookings" };
+  }
+  return { winner: names[k], why: odds[k] >= auto.sure ? "clear" : "lean" };
+}
+
 // lib/server-entry.ts
 function priceFromWire(wire, opts = {}) {
   const rejected = [];
@@ -3800,7 +4682,7 @@ function priceFromWire(wire, opts = {}) {
     const size = wv.sizeId ? vehicleSize(wv.sizeId) : void 0;
     if (wv.sizeId && !size) rejected.push(`unknown size ${wv.sizeId}`);
     const packages = [];
-    for (const id of wv.packageIds ?? []) {
+    for (const id of wv.stain ? [] : wv.packageIds ?? []) {
       const p = findPackage(id);
       if (!p) {
         rejected.push(`unknown package ${id}`);
@@ -3831,6 +4713,7 @@ function priceFromWire(wire, opts = {}) {
         durationMin: tier.durationMin
       });
     }
+    const flat = glassOnly(packages.map((p) => p.id), addons.map((a) => a.id));
     let correction;
     if (wv.correction) {
       const tier = findCorrectionTier(wv.correction.tierId);
@@ -3852,8 +4735,8 @@ function priceFromWire(wire, opts = {}) {
     }
     return {
       label: wv.label ?? "Vehicle",
-      sizeUpchargeCents: size?.upchargeCents ?? 0,
-      sizeExtraMin: size?.extraMin ?? 0,
+      sizeUpchargeCents: flat ? 0 : size?.upchargeCents ?? 0,
+      sizeExtraMin: flat ? 0 : size?.extraMin ?? 0,
       sizeLabel: size?.label ?? "",
       packages,
       addons,
@@ -3861,11 +4744,20 @@ function priceFromWire(wire, opts = {}) {
     };
   });
   const nowMs = opts.nowMs ?? Date.now();
+  const offer = wire.offer ? liveOffer(wire.offer) : void 0;
+  if (wire.offer && !offer) rejected.push(`offer not available ${wire.offer}`);
   const rushWin = rushWindow(
-    { source: wire.source ?? null, packageIds: wire.vehicles.flatMap((v) => v.packageIds ?? []) },
+    { source: wire.source ?? null, packageIds: wire.vehicles.flatMap((v) => v.packageIds ?? []), offer: Boolean(offer) },
     nowMs
   );
   const priority = wire.slot ? slotNeedsPriority(wire.slot, nowMs, rushWin) : false;
+  const feesAt = (slot, by) => ({
+    startMinutesLocal: localMinutesOfDay(slot),
+    priorityBooking: slotNeedsPriority(slot, nowMs, rushWin),
+    weekend: isWeekendStart(slot, vehicles.some((v) => "correction" in v)),
+    ...by.timeOfDayWaived ? { timeOfDayWaived: true } : {},
+    ...typeof by.blockFeeBp === "number" ? { blockFeeBp: by.blockFeeBp } : {}
+  });
   const payInFull = opts.payInFull ?? false;
   const cart = {
     vehicles,
@@ -3876,15 +4768,12 @@ function priceFromWire(wire, opts = {}) {
     // Priority is DERIVED from the slot. The browser used to send a boolean
     // and this trusted it, which was a 20% discount for anyone who edited one
     // word of the request. Without a slot there is no window to be inside.
-    surchargeContext: wire.slot ? {
-      startMinutesLocal: localMinutesOfDay(wire.slot),
-      priorityBooking: priority,
-      ...opts.timeOfDayWaived ? { timeOfDayWaived: true } : {},
-      ...typeof opts.blockFeeBp === "number" ? { blockFeeBp: opts.blockFeeBp } : {}
-    } : null,
+    surchargeContext: wire.slot ? feesAt(wire.slot, opts) : null,
+    ...wire.laterSlots?.length ? { laterContexts: wire.laterSlots.map((s, i) => feesAt(s, opts.later?.[i] ?? {})) } : {},
     zip: wire.zip ?? null,
     ...payInFull ? { payInFull: true } : {},
     ...wire.promoCode ? { promoCode: wire.promoCode } : {},
+    ...offer ? { offer } : {},
     ...wire.visits ? { visits: Math.max(1, Math.min(wire.visits, wire.vehicles.length || 1)) } : {}
   };
   const q = quote(cart, DEFAULT_RULES, SEED_TAX_TABLE);
@@ -3893,9 +4782,11 @@ function priceFromWire(wire, opts = {}) {
     serviceSubtotalCents: q.serviceSubtotalCents,
     surchargeBp: q.surchargeBp,
     serviceDurationMin: q.serviceDurationMin,
+    vehicleMinutes: q.vehicleMinutes,
     oneWayMinutes: cart.oneWayMinutes,
     priority,
     travelSource: opts.measuredOneWayMinutes != null ? "routes" : cart.oneWayMinutes != null ? "estimate" : "none",
+    travelCents: q.travelCents,
     promoCode: q.promoCode,
     promoDiscountCents: q.promoDiscountCents,
     lines: q.lines.map((l) => ({ label: l.label, amountCents: l.amountCents })),
@@ -3903,10 +4794,14 @@ function priceFromWire(wire, opts = {}) {
   };
 }
 function wireNeeds(wire) {
-  if (wire.kind === "advice") return ["interior", "exterior", "correction", "coating", "restoration"];
+  if (wire.kind === "advice") return wire.vehicles?.[0]?.stain ? ["interior"] : ["interior", "exterior", "correction", "coating", "restoration"];
   const vs = wire.vehicles ?? [];
   const pkgIn = (cat) => vs.some((v) => (v.packageIds ?? []).some((id) => findPackage(id)?.category === cat));
-  const addIn = (scope) => vs.some((v) => (v.addons ?? []).some((a) => findAddon(a.addonId)?.scope === scope));
+  const eitherWay = (v, def) => Boolean(def?.alsoOn) && (v.packageIds ?? []).some((id) => findPackage(id)?.category === def.alsoOn);
+  const addIn = (scope) => vs.some((v) => (v.addons ?? []).some((a) => {
+    const def = findAddon(a.addonId);
+    return def?.scope === scope && !eitherWay(v, def);
+  }));
   const addId = (ids) => vs.some((v) => (v.addons ?? []).some((a) => ids.includes(a.addonId)));
   const needs = [];
   if (pkgIn("interior") || addIn("interior")) needs.push("interior");
@@ -3920,8 +4815,13 @@ function wireNeeds(wire) {
   return needs;
 }
 export {
+  AB_AUTO,
+  AB_TESTS,
   ADDONS,
+  ADVICE_DECLINE,
   ADVICE_HOLD_MIN,
+  ADVICE_NEXT,
+  AD_TERMS_COVER,
   ARRIVAL_WINDOW_MIN,
   BOOK_INTENTS,
   BOOK_LINK_PARAMS,
@@ -3934,8 +4834,9 @@ export {
   CORRECTION_TIERS,
   DEFAULT_RULES,
   DRAFT_KEEP_DAYS,
+  EMPTY_AB,
+  FOLLOWUP,
   GIFT_CARDS,
-  HOURS,
   JOBS_SYNC_DETAILER,
   JOBS_SYNC_OFFICE,
   JOBS_SYNC_SKIP_TITLE,
@@ -3944,46 +4845,69 @@ export {
   MASTER_CALENDAR,
   MAX_BOOKING_CENTS,
   MAX_ONE_WAY_MINUTES,
+  OFFERS,
   REPO_PHONE,
   SCHEDULING,
   SEED_CATALOG,
+  SHOW_EXTERIOR,
+  SIGNIN,
   SIZE_WORDS,
+  STAIN_FEES,
+  STAIN_NEXT,
+  STAIN_VISIT,
   VEHICLE_SIZES,
+  ZIP_RANGES,
   addonIcon,
   addonsFor,
+  adviceMinutes,
+  adviceNext,
   arrivalQuery,
+  arrivalStainType,
+  arrivalStainWith,
   blockFeeAt,
+  bookedEmail,
+  bookingsFor,
   businessPhone,
+  busyCalendars,
   canDo,
-  cancellationLadder,
   cancelledPatch,
+  changeFacts,
   checkMasterCalendar,
   checkRange,
   cincinnatiDay,
+  cleanEmail,
   colorFor,
   componentsOf,
   copyFor,
   copyPatch,
   coverTable,
   coverage,
+  decide,
   dollarsToCents,
   driveTooFar,
   estimateOneWayMinutes,
   expiresOn,
   findAddon,
   findPackage,
+  finishLink,
+  freeStarts,
   giftCardProblems,
   giftOffer,
-  hoursText,
+  greetingName,
   isCancelledCopy,
+  isHeld,
   isJob,
   isLive,
+  isOffered,
+  keepClock,
   keyOf,
   legalFingerprint,
   liveProcessors,
   loadWindow,
+  localDayStart,
   localMinutesOfDay,
   longDate,
+  lookupZip,
   masterCopy,
   masterDescription,
   masterTitle,
@@ -3991,7 +4915,10 @@ export {
   mergeBusy,
   mileageFeeCents,
   multiDayEvents,
+  nextInQueue,
   notAJob,
+  offeredAddons,
+  offeredPackages,
   packagesFor,
   parseArrival,
   parseDetailers,
@@ -4000,6 +4927,7 @@ export {
   phoneTrace,
   planMirror,
   priceFromWire,
+  resolveTests,
   saleEndedNext,
   saleOn,
   salePriceCents,
@@ -4007,6 +4935,11 @@ export {
   slotStillFree,
   sourceIdOf,
   splitSourceId,
+  stainEstimate,
+  stainInterior,
+  stainMinutes,
+  stainNext,
+  stainType,
   swapPhone,
   tierPriceFor,
   titleDetailer,

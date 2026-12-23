@@ -140,7 +140,7 @@ Key: **Keep** = needed to book. **Infer** = we can work it out from another answ
 | Name | **Keep** |
 | Phone | **Keep.** Confirmation, and Elijah texts the ETA by hand |
 | Email | **Optional** (it already is). Needed only for the emailed confirmation |
-| Terms and privacy: Yes / No | **Keep**, as one required checkbox. It is what makes the cancellation fee enforceable |
+| Terms and privacy: Yes / No | **Keep**, as one required checkbox. (There is no cancellation fee since December 22.) |
 | Texts about this booking: Yes / No | **Optional**, as an unticked checkbox. Automated texts are off (`automatedTexts`, `capabilities.ts:124`). When they go on, carrier (A2P 10DLC) rules expect a clear opt-in that is not a condition of booking. Manual texts about a booking the customer asked for are generally treated differently, but confirm with whoever advises on the legal pages |
 | Filming and photos: Yes / No | **Defer** or **Optional.** Nothing about the booking depends on it |
 | Card on file + authorization | **Not asked** (`cardOnFile` off) |
@@ -244,6 +244,8 @@ The modal is up to 680px wide (`book.css:41`).
 - **Today:** past hours show as unavailable. Days before today in the current week are dimmed.
 
 ### 5.5 Selecting a time
+
+> **Replaced as the first screen on December 22, 2026** by a day, then Morning, Afternoon or Evening (`docs/SESSION-CHANGES-time-picker.md`). The week below is now behind "See more times".
 
 - A cell is a **start hour**, not the whole appointment. The cell is available if `computeSlots()` returns any start in `[hour, hour + 60)` for this job's length. Its color is the best price among those starts.
 - **One tap selects** the suggested start in that hour: the `:00` start if there is one, otherwise `:30`. Use `recommendStarts()` within the hour so a start right after an existing job wins, as the bands do now.

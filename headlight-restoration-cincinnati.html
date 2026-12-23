@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<!-- Written by web/scripts/render-services.mjs from config/services/headlight-restoration-cincinnati.json and the catalog. Edit those, not this page. -->
+<title>Headlight Restoration in Cincinnati | 513 Auto Clean</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0e13'/%3E%3Ctext x='32' y='42' font-family='Arial' font-weight='800' font-size='24' fill='%23ff3b3b' text-anchor='middle'%3E513%3C/text%3E%3C/svg%3E" />
+<meta name="description" content="Yellow or foggy headlights sanded, polished and ceramic coated at your home or work in Cincinnati. Both headlights for $75, added to an interior." />
+<meta name="robots" content="noindex" />
+<meta name="theme-color" content="#0b0e13" />
+<link rel="canonical" href="https://513autoclean.com/headlight-restoration-cincinnati" />
+<meta property="og:type" content="website" />
+<meta property="og:title" content="Headlight Restoration in Cincinnati | 513 Auto Clean" />
+<meta property="og:description" content="Yellow or foggy headlights sanded, polished and ceramic coated at your home or work in Cincinnati. Both headlights for $75, added to an interior." />
+<meta property="og:url" content="https://513autoclean.com/headlight-restoration-cincinnati" />
+<meta property="og:image" content="https://513autoclean.com/images/hero-exterior.jpg" />
+<meta property="og:site_name" content="513 Auto Clean" />
+<link rel="apple-touch-icon" href="images/apple-touch-icon.png" />
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet" href="styles.css?v=a3630aaf43" />
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Home",
+          "item": "https://513autoclean.com/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Services",
+          "item": "https://513autoclean.com/services.html"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "Headlight Restoration",
+          "item": "https://513autoclean.com/headlight-restoration-cincinnati"
+        }
+      ]
+    },
+    {
+      "@type": "Service",
+      "name": "Headlight Restoration",
+      "serviceType": "Headlight restoration",
+      "url": "https://513autoclean.com/headlight-restoration-cincinnati",
+      "provider": {
+        "@type": "AutoWash",
+        "@id": "https://513autoclean.com/#business",
+        "name": "513 Auto Clean",
+        "url": "https://513autoclean.com/"
+      },
+      "areaServed": {
+        "@type": "Place",
+        "name": "Greater Cincinnati"
+      }
+    }
+  ]
+}
+</script>
+<!-- CHROME:HEAD:START -->
+<!-- Public configuration and third party loaders live in js/, not inline,
+     so the Content-Security-Policy can forbid inline scripts outright.
+     js/config.js holds publishable keys only. Secret keys never go in a page.
+     analytics.js loads nothing until the visitor accepts the banner. It is
+     not deferred, so an A/B test's words are in place before the first paint
+     (docs/AB-TESTING.md); its own work waits until the page is parsed. -->
+<script src="js/config.js?v=4b602e9db2"></script>
+<script src="js/vendors.js?v=4c74431770"></script>
+<script src="js/analytics.js?v=9b144c337e"></script>
+<!-- CHROME:HEAD:END -->
+</head>
+<body>
+<span id="top"></span>
+<a class="skip-link" href="#service">Skip to content</a>
+
+<!-- CHROME:HEADER:START -->
+<!-- ============ TOP BAR ============ -->
+<div class="topbar">
+  <div class="wrap">
+    <div class="tb-left">
+      <span>Mobile detailing. We come to you.</span>
+      <a class="tb-gift" href="gift-cards.html">Gift cards<span class="tb-gift-sale">, 20% off</span></a>
+    </div>
+  </div>
+</div>
+
+<!-- ============ HEADER ============ -->
+<header class="header" id="header">
+  <div class="wrap nav">
+    <a class="brand" href="index.html" aria-label="513 Auto Clean home">
+      <img class="mark-img" src="images/logo-mark.png" alt="513 Auto Clean logo" width="46" height="46" />
+      <span class="brand-text">
+        <span class="b-name">513 Auto Clean</span>
+        <span class="b-sub">Mobile Detailing</span>
+      </span>
+    </a>
+    <!-- Priority+ (owner, November 12): links that do not fit move, from the
+         end and in the same order, into More. script.js does the fitting. -->
+    <div class="nav-mid">
+      <nav class="nav-links" aria-label="Primary">
+        <a href="services.html" data-menu="dropServices">Services</a>
+        <a href="service-area.html" data-menu="dropAreas">Areas</a>
+        <a href="about.html#reviews">Reviews</a>
+        <a href="gift-cards.html">Gift Cards</a>
+      </nav>
+      <div class="nav-more" id="navMore" hidden>
+        <button type="button" id="navMoreBtn" aria-expanded="false" aria-controls="navMoreMenu">More<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+        <div class="nav-more-menu" id="navMoreMenu" hidden></div>
+      </div>
+    </div>
+    <!-- Services and Areas open into their pages (Elijah, December 22). Without
+         JavaScript the two words are plain links. script.js opens these. -->
+    <div class="nav-drop" id="dropServices" hidden>
+      <a href="services.html#services">Interior</a>
+      <a href="services.html#addons">Stains, spills and mold</a>
+      <a href="services.html#addons">Headlight restoration</a>
+      <a href="services.html#addons">Glass water spots</a>
+      <a href="services.html">All packages and prices</a>
+    </div>
+    <div class="nav-drop" id="dropAreas" hidden>
+      <a href="mobile-detailing-cincinnati-oh.html">Cincinnati, OH</a>
+      <a href="mobile-detailing-west-chester-mason-oh.html">West Chester / Mason</a>
+      <a href="mobile-detailing-northern-kentucky.html">Northern Kentucky</a>
+      <a href="mobile-detailing-florence-covington-ky.html">Florence / Covington</a>
+      <a href="mobile-detailing-southeast-indiana.html">Southeast Indiana</a>
+      <a href="service-area.html">Travel price by ZIP</a>
+    </div>
+    <div class="nav-cta">
+      <a class="btn btn-ghost" href="tel:+15132792915">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+        Call
+      </a>
+      <a class="btn btn-primary" href="book.html">Book Now</a>
+    </div>
+    <a class="nav-call" href="tel:+15132792915">Call</a>
+    <button class="nav-toggle" id="navToggle" aria-label="Open menu" aria-expanded="false">
+      <span></span><span></span><span></span>
+    </button>
+  </div>
+</header>
+
+<!-- Mobile menu -->
+<div class="scrim" id="scrim"></div>
+<aside class="mobile-menu" id="mobileMenu" aria-hidden="true" inert>
+  <div class="mm-head">
+    <span class="brand"><img class="mark-img" src="images/logo-mark.png" alt="" width="40" height="40" /><span class="b-name" style="color:#fff">513 Auto Clean</span></span>
+    <button class="mm-close" id="mmClose" aria-label="Close menu">&times;</button>
+  </div>
+  <details class="mm-sub"><summary class="mm-link">Services</summary>
+      <a href="services.html#services">Interior</a>
+      <a href="services.html#addons">Stains, spills and mold</a>
+      <a href="services.html#addons">Headlight restoration</a>
+      <a href="services.html#addons">Glass water spots</a>
+      <a href="services.html">All packages and prices</a>
+  </details>
+  <details class="mm-sub"><summary class="mm-link">Areas</summary>
+      <a href="mobile-detailing-cincinnati-oh.html">Cincinnati, OH</a>
+      <a href="mobile-detailing-west-chester-mason-oh.html">West Chester / Mason</a>
+      <a href="mobile-detailing-northern-kentucky.html">Northern Kentucky</a>
+      <a href="mobile-detailing-florence-covington-ky.html">Florence / Covington</a>
+      <a href="mobile-detailing-southeast-indiana.html">Southeast Indiana</a>
+      <a href="service-area.html">Travel price by ZIP</a>
+  </details>
+  <a class="mm-link" href="about.html#reviews">Reviews</a>
+  <a class="mm-link" href="gift-cards.html">Gift Cards</a>
+  <div class="mm-cta">
+    <a class="btn btn-primary btn-block" href="book.html">Book Now</a>
+    <a class="btn btn-ghost on-dark btn-block" href="tel:+15132792915">Call us</a>
+  </div>
+</aside>
+<!-- CHROME:HEADER:END -->
+
+<main data-page-book="addon:headlight">
+<section class="loc-hero" id="service">
+  <div class="wrap">
+    <nav class="loc-crumbs" aria-label="Breadcrumb"><a href="index.html">Home</a> <span aria-hidden="true">&rsaquo;</span> <a href="services.html">Services</a> <span aria-hidden="true">&rsaquo;</span> <span aria-current="page">Headlight Restoration</span></nav>
+    <div class="loc-hero-grid">
+      <div class="loc-hero-copy">
+        <span class="eyebrow">Yellow, foggy headlights</span>
+        <h1>Headlight restoration in Cincinnati</h1>
+        <p class="loc-sub">We sand off the yellowed layer, polish the plastic clear and coat it, all while your car sits in the driveway.</p>
+        <div class="loc-cta">
+          <a class="btn btn-primary btn-lg" href="book.html" data-book-addon="headlight" data-book-general>Book Now <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+          <a class="btn btn-ghost on-dark btn-lg" href="#get-quote" data-quote-link>Get a quote</a>
+        </div>
+        <ul class="loc-trust">
+          <li class="loc-trust-rating"><span class="hb-stars" aria-hidden="true">★★★★★</span> 5.0 on Google (32 reviews)</li>
+          <li>UC student-owned</li>
+          <li>We come to you</li>
+          <li>Pay when it's done</li>
+        </ul>
+      </div>
+      <div class="loc-hero-pic loc-hero-ba">
+        <div class="ba-carousel" id="baCarousel" role="region" aria-roledescription="carousel" aria-label="Before and after photos">
+          <div class="ba-viewport"><div class="ba-track" id="baGrid" aria-live="off" aria-atomic="false"><figure class="ba-slider" role="group" aria-roledescription="slide" aria-label="1 of 2"><div class="ba-stage" style="--pos:50%"><picture><source type="image/webp" sizes="(min-width: 1000px) 520px, 92vw" srcset="images/ba-headlight-after-420.webp 420w, images/ba-headlight-after-760.webp 760w, images/ba-headlight-after-1120.webp 1120w" /><img class="ba-img" src="images/ba-headlight-after-760.jpg" alt="After: restored, clear headlight" width="1400" height="1050" decoding="async" fetchpriority="high" /></picture><div class="ba-before-layer"><picture><source type="image/webp" sizes="(min-width: 1000px) 520px, 92vw" srcset="images/ba-headlight-before-420.webp 420w, images/ba-headlight-before-760.webp 760w, images/ba-headlight-before-1120.webp 1120w" /><img class="ba-img" src="images/ba-headlight-before-760.jpg" alt="Before: foggy, oxidized headlight" width="1400" height="1050" decoding="async" fetchpriority="high" /></picture></div><span class="ba-tag b">Before</span><span class="ba-tag a">After</span><div class="ba-divider"><div class="ba-knob"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/></svg></div></div><input class="ba-range" type="range" min="0" max="100" value="50" aria-label="Compare before and after: Headlight restoration and ceramic" /></div><figcaption>Headlight restoration and ceramic</figcaption></figure><figure class="ba-slider" role="group" aria-roledescription="slide" aria-label="2 of 2"><div class="ba-stage" style="--pos:50%"><picture><source type="image/webp" sizes="(min-width: 1000px) 520px, 92vw" srcset="images/ba-headlight-hood-after-420.webp 420w, images/ba-headlight-hood-after-760.webp 760w, images/ba-headlight-hood-after-1120.webp 1120w" /><img class="ba-img" src="images/ba-headlight-hood-after-760.jpg" alt="After: the same headlight, much clearer" width="1400" height="1050" decoding="async" loading="lazy" /></picture><div class="ba-before-layer"><picture><source type="image/webp" sizes="(min-width: 1000px) 520px, 92vw" srcset="images/ba-headlight-hood-before-420.webp 420w, images/ba-headlight-hood-before-760.webp 760w, images/ba-headlight-hood-before-1120.webp 1120w" /><img class="ba-img" src="images/ba-headlight-hood-before-760.jpg" alt="Before: a cloudy, yellowed headlight on a blue car" width="1400" height="1050" decoding="async" loading="lazy" /></picture></div><span class="ba-tag b">Before</span><span class="ba-tag a">After</span><div class="ba-divider"><div class="ba-knob"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/></svg></div></div><input class="ba-range" type="range" min="0" max="100" value="50" aria-label="Compare before and after: Headlight restoration" /></div><figcaption>Headlight restoration</figcaption></figure></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="loc-local">
+  <div class="wrap loc-grid">
+    <div class="loc-copy">
+      <h2>How we restore them</h2>
+      <ol class="svp-steps">
+        <li>We take off the yellowed layer the sun has damaged, moving to finer and finer grits.</li>
+        <li>We polish the plastic until it's clear again.</li>
+        <li>We add a ceramic coating, because sanding leaves the plastic with no protection from the sun.</li>
+      </ol>
+      <p class="svp-honest"><b>Straight answer:</b> this works on the outside of the lens. Cracks, or moisture trapped inside the light, need a repair or a new headlight.</p>
+    </div>
+
+  </div>
+</section>
+
+<section class="quick" id="get-quote" aria-labelledby="quickH">
+  <div class="wrap">
+    <div class="form-card quick-card">
+      <div class="quick-say">
+        <h2 id="quickH">Not ready to book?</h2>
+        <p>Tell us about your car and we&rsquo;ll send you a quote. A real person answers, usually the same day.</p>
+      </div>
+      <form id="quickQuote" class="js-w3form" action="https://api.web3forms.com/submit" method="POST" novalidate data-success="Thanks, your request is in. A real person will send your quote, usually the same day.">
+        <input type="hidden" name="access_key" value="8a502fe3-2a53-4904-98e9-b18dabb1f579" />
+        <input type="hidden" name="subject" value="QUOTE REQUEST from 513autoclean.com (Headlight Restoration)" />
+        <input type="hidden" name="from_name" value="513 Auto Clean Website" />
+        <input type="checkbox" name="botcheck" style="display:none" tabindex="-1" autocomplete="off" />
+        <div class="field-row">
+          <div class="field">
+            <label for="qq-name">Your name</label>
+            <input type="text" id="qq-name" name="name" required autocomplete="name" maxlength="80" />
+          </div>
+          <div class="field">
+            <label for="qq-reach">Phone or email</label>
+            <input type="text" id="qq-reach" name="reach" required maxlength="120" autocapitalize="none" spellcheck="false" />
+          </div>
+        </div>
+        <div class="field">
+          <label for="qq-message">Anything we should know? (optional)</label>
+          <textarea id="qq-message" name="message" rows="3" maxlength="1500" placeholder="Your car, and anything you want cleaned up"></textarea>
+        </div>
+        <details class="quick-opts"><summary>Texts and offers (optional)</summary>
+        <div class="inq-ticks">
+          <label class="inq-tick"><input type="checkbox" name="SMS consent" value="yes" data-yesno /> <span>513 Auto Clean may text me the necessary alerts about my quote and appointment: confirmation, reminders, on-the-way alerts and one review request. Some texts are automated. Message frequency varies. Message &amp; data rates may apply. Reply STOP to opt out, HELP for help. Not a condition of purchase.</span></label>
+          <label class="inq-tick"><input type="checkbox" name="Marketing" value="yes" data-yesno /> <span>Also text or email me 513 Auto Clean offers and rebooking reminders (some automated). Frequency varies. Msg &amp; data rates may apply. Reply STOP to opt out, HELP for help. Not a condition of purchase.</span></label>
+        </div></details>
+        <p class="inq-terms">By continuing you agree to our <a href="terms.html">Terms &amp; Conditions</a> and <a href="privacy.html">Privacy Policy</a>.</p>
+        <button type="submit" class="btn btn-primary btn-lg btn-block">Get my quote</button>
+        <p class="fineprint">No payment and no commitment. We use your info to send your quote, and send anything else only if you tick those boxes.</p>
+        <div class="form-msg" role="status" aria-live="polite"></div>
+      </form>
+    </div>
+  </div>
+</section>
+
+<section class="loc-faq">
+  <div class="wrap">
+    <h2>Common questions</h2>
+    <details class="loc-q"><summary>Why do headlights turn yellow?</summary><p>Sunlight breaks down the coating the factory put on the outside of the plastic. Once that goes, the plastic hazes over.</p></details>
+    <details class="loc-q"><summary>Why not just polish them?</summary><p>Polishing buffs the haze off but leaves the plastic bare, so it can cloud up again within months. That's why we sand first and coat after.</p></details>
+    <details class="loc-q"><summary>Can I book only headlights?</summary><p>Online it's an extra on an interior detail: $75 for both. Our smallest visit is $100.</p></details>
+    <p class="svp-where">We come to you anywhere in our <a href="service-area.html">service area</a>.</p>
+    <p class="loc-final"><a class="btn btn-primary btn-lg" href="book.html" data-book-addon="headlight" data-book-general>Book Now</a> <a class="btn btn-ghost btn-lg" href="services.html">See all packages and prices</a></p>
+  </div>
+</section>
+</main>
+
+<!-- CHROME:FOOTER:START -->
+<!-- ============ FOOTER ============ -->
+<footer class="footer">
+  <div class="wrap">
+    <div class="footer-grid">
+      <div>
+        <span class="brand"><img class="mark-img" src="images/logo-mark.png" alt="" width="40" height="40" /><span class="b-name">513 Auto Clean</span></span>
+        <p class="f-about">UC student-owned mobile car detailing across Greater Cincinnati. Honest pricing, reliable service, and every vehicle detailed with care by our team.</p>
+        <div class="f-socials">
+          <a href="https://www.instagram.com/513autoclean/" target="_blank" rel="noopener" aria-label="Instagram"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="20" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg></a>
+          <a href="https://www.facebook.com/61588108894760" target="_blank" rel="noopener" aria-label="Facebook"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/></svg></a>
+          <a href="https://www.yelp.com/biz/513-auto-clean-cincinnati-2" target="_blank" rel="noopener" aria-label="Yelp"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M11.5 2.5c.8-.3 1.6.2 1.6 1v8.2c0 1-1.2 1.5-1.9.8L7 8.7c-.5-.5-.4-1.3.2-1.6zM10.2 14.3c.6-.6 1.7-.2 1.7.7v6.3c0 .8-.8 1.3-1.5 1l-3.5-1.6c-.7-.3-.8-1.2-.3-1.7zM13.9 14.6c-.2-.8.6-1.5 1.4-1.2l5.9 2.1c.8.3.9 1.3.3 1.8l-2.6 2.3c-.6.5-1.5.2-1.7-.5z"/></svg></a>
+        </div>
+      </div>
+      <div>
+        <h2>Explore</h2>
+        <div class="f-links">
+          <a href="services.html">Services</a>
+          <a href="service-area.html">Areas</a>
+          <a href="about.html#reviews">Reviews</a>
+          <a href="index.html#gallery">Results</a>
+          <a href="gift-cards.html">Gift Cards</a>
+          <a href="about.html">Meet the Team</a>
+          <a href="faq.html">FAQ</a>
+          <a href="contact.html">Contact Us</a>
+        </div>
+      </div>
+      <div>
+        <h2>Service Areas</h2>
+        <div class="f-links">
+          <a href="mobile-detailing-cincinnati-oh.html">Cincinnati, OH</a>
+          <a href="mobile-detailing-west-chester-mason-oh.html">West Chester / Mason</a>
+          <a href="mobile-detailing-northern-kentucky.html">Northern Kentucky</a>
+          <a href="mobile-detailing-florence-covington-ky.html">Florence / Covington</a>
+          <a href="mobile-detailing-southeast-indiana.html">Southeast Indiana</a>
+        </div>
+      </div>
+      <div>
+        <h2>Get in Touch</h2>
+        <ul class="f-contact">
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.9.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg> <a href="tel:+15132792915">(513) 279-2915</a></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 7l-10 6L2 7"/></svg> <a href="mailto:513autoclean@gmail.com">513autoclean@gmail.com</a></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l3 2"/></svg> 7 days a week</li>
+        </ul>
+        <a class="btn btn-primary" href="book.html" style="margin-top:.4rem">Book Now</a>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>© <span id="year">2026</span> 513 Auto Clean · Mobile Detailing in Cincinnati, OH</span>
+      <span><a href="privacy.html">Privacy Policy</a> &middot; <a href="terms.html">Terms</a> &middot; <a href="terms.html#cancellation">Cancellation Policy</a><span data-analytics-choices hidden> &middot; <button type="button" class="linklike">Analytics choices</button></span> &middot; Built with care for a local small business.</span>
+    </div>
+  </div>
+</footer>
+
+<!-- ============ STICKY MOBILE BAR ============ -->
+<div class="mobile-bar" id="mobileBar">
+  <a class="mb-call" href="#get-quote" data-quote-link>Get a quote</a>
+  <a class="mb-quote" href="book.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg> Book Now</a>
+</div>
+<!-- CHROME:FOOTER:END -->
+
+<!-- CHROME:SCRIPTS:START -->
+<!-- The booking form is on every page, so Book Now opens it where you are. -->
+<!-- data-clarity-mask: Clarity recordings never show what is typed or shown
+     back in the booking form (names, addresses, phone), as the privacy policy
+     promises. Balanced masking alone hides inputs, not the Review screen. -->
+<div id="bookFunnel" hidden data-clarity-mask="true"></div>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700;12..96,800&family=Hanken+Grotesk:wght@400;500;600;700&display=swap" />
+<link rel="stylesheet" href="book.css?v=ff43d39d76" />
+<!-- Deferred, so they run in this order: the pricing bundle before the
+     booking form and before any page script that prices (travel.js). -->
+<script src="js/pricing.bundle.js?v=38c0f72f32" defer></script>
+<script src="js/funnel.js?v=4f1ce78e96" defer></script>
+<script src="script.js?v=c48b7cd4a6" defer></script>
+<!-- CHROME:SCRIPTS:END -->
+<script src="js/gallery.js?v=8fc585396c" defer></script>
+<script src="js/work.js?v=9781a5870c" defer></script>
+</body>
+</html>

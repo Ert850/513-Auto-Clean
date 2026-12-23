@@ -13,7 +13,7 @@ import vm from "node:vm";
 // @ts-expect-error: plain ESM build script, no types
 import { root } from "../../scripts/chrome.mjs";
 // @ts-expect-error: plain ESM build script, no types
-import { checkExperimentPages, checkExperiments, experimentsForPage } from "../../scripts/experiments.mjs";
+import { abLast, checkExperimentPages, checkExperiments, experimentsForPage, readAbLast } from "../../scripts/experiments.mjs";
 
 const SRC = fs.readFileSync(path.join(root, "js/analytics.js"), "utf8");
 
@@ -44,7 +44,7 @@ function page(opts: {
 }) {
   const els = (opts.elements ?? []).map((v) => {
     const classes = new Set<string>();
-    return { attr: v, classList: { add: (c: string) => classes.add(c) }, getAttribute: () => v, shown: () => classes.has("exp-on") };
+    return { attr: v, classList: { add: (c: string) => classes.add(c), remove: (c: string) => classes.delete(c) }, getAttribute: () => v, shown: () => classes.has("exp-on") };
   });
   const docEl = {};
   const words = (opts.words ?? []).map((w) => ({
@@ -265,8 +265,16 @@ describe("the pages match config/experiments.json (validation, November 16)", ()
     ["an unknown test", '<h1 data-exp-words="nope">A</h1>'],
     ["an element for an unknown version", '<p data-exp="h:z">Z</p>'],
     ["an element for an unknown test", '<p data-exp="nope:a">A</p>'],
+    ["the first version hidden without scripts", '<p data-exp="h:a">A</p>'],
+    ["another version shown without scripts", '<p class="x exp-on" data-exp="h:b">B</p>'],
   ];
   for (const [what, html] of wrong) it(`refuses ${what}`, () => expect(() => checkExperimentPages(T, { "x.html": html })).toThrow(/x\.html/));
+  it("the live site's own config says what it shows, for a build that can't ask", () => {
+    const state = { rev: 7, paused: false, current: { id: "t-2" }, done: { "t-1": { winner: "b" }, h: { winner: "c" } } };
+    expect(readAbLast(`x=1,window.AC_AB_LAST="${abLast(state)}";`)).toEqual(state);
+    expect(readAbLast(`window.AC_AB_LAST = '${abLast(null)}';`)).toEqual({ rev: 0, paused: false, current: null, done: {} });
+    expect(readAbLast("")).toBeNull();
+  });
   it('refuses a version called "words"', () =>
     expect(() => checkExperiments({ experiments: [{ id: "x", status: "off", versions: { a: 1, words: 1 } }] })).toThrow(/words/));
 });

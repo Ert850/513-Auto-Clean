@@ -1,0 +1,466 @@
+{
+  "_read_me": [
+    "The before and afters on the interior and stains pages (web/scripts/work-wall.mjs).",
+    "Same car and same spot in both photos, 3:4, nothing changed but the crop. Files: images/work-<id>-before-420.webp, -900.webp, and the same for after.",
+    "Check each for plates, faces, papers, belongings, house fronts and door stickers, and strip the photo's location, first. This repo is public: a photo goes in only after Elijah has said yes to it.",
+    "reviewed: true once Elijah has seen it. Until then only preview builds show it.",
+    "group: which filter it's under.",
+    "stainsOnly: true keeps a pair off the interior wall: it belongs to the stains page.",
+    "wide: true for a 4:3 photo (560x420 and 1200x900). It shows in the picker, not on the wall."
+  ],
+  "groups": {
+    "seats": "Seats",
+    "floors": "Floors and mats",
+    "trunks": "Trunks",
+    "console": "Dash and console",
+    "doors": "Doors and glass"
+  },
+  "pairs": [
+    {
+      "id": "119",
+      "group": "floors",
+      "alt": "A muddy driver floor mat",
+      "reviewed": true
+    },
+    {
+      "id": "122",
+      "group": "floors",
+      "alt": "Sand on a back floor",
+      "reviewed": true
+    },
+    {
+      "id": "120",
+      "group": "floors",
+      "alt": "Leaves and grit on a driver floor",
+      "reviewed": true
+    },
+    {
+      "id": "121",
+      "group": "floors",
+      "alt": "Crumbs on a back floor",
+      "reviewed": true
+    },
+    {
+      "id": "01",
+      "group": "floors",
+      "alt": "A muddy truck floor mat",
+      "reviewed": true
+    },
+    {
+      "id": "03",
+      "group": "floors",
+      "alt": "Dog hair and dirt in the carpet",
+      "reviewed": true
+    },
+    {
+      "id": "56",
+      "group": "seats",
+      "alt": "Mud and sand on a cloth back seat",
+      "reviewed": true
+    },
+    {
+      "id": "12",
+      "group": "floors",
+      "alt": "Dirt and trash on a rubber floor",
+      "reviewed": true
+    },
+    {
+      "id": "08",
+      "group": "floors",
+      "alt": "Dirt ground into the carpet",
+      "reviewed": true
+    },
+    {
+      "id": "02",
+      "group": "floors",
+      "alt": "Crumbs and wrappers on the back floor",
+      "reviewed": true
+    },
+    {
+      "id": "59",
+      "group": "seats",
+      "alt": "Stains on a cloth seat",
+      "reviewed": true
+    },
+    {
+      "id": "05",
+      "group": "trunks",
+      "alt": "Leaves and spills in the trunk",
+      "reviewed": true
+    },
+    {
+      "id": "65",
+      "group": "trunks",
+      "alt": "Leaves in the trunk carpet",
+      "reviewed": true
+    },
+    {
+      "id": "20",
+      "group": "floors",
+      "alt": "A muddy truck floor",
+      "reviewed": true
+    },
+    {
+      "id": "62",
+      "group": "seats",
+      "alt": "Crumbs down in the seat",
+      "reviewed": true
+    },
+    {
+      "id": "23",
+      "group": "doors",
+      "alt": "Smears on the inside glass",
+      "reviewed": true
+    },
+    {
+      "id": "04",
+      "group": "seats",
+      "alt": "Stains on a cream front seat",
+      "reviewed": true
+    },
+    {
+      "id": "70",
+      "group": "floors",
+      "alt": "Dirt on a minivan's carpet",
+      "reviewed": true
+    },
+    {
+      "id": "55",
+      "group": "floors",
+      "alt": "Leaves and crumbs on the carpet",
+      "reviewed": true
+    },
+    {
+      "id": "61",
+      "group": "floors",
+      "alt": "Crumbs on a minivan's mats",
+      "reviewed": true
+    },
+    {
+      "id": "73",
+      "group": "seats",
+      "alt": "Marks on a light cloth seat",
+      "reviewed": true
+    },
+    {
+      "id": "22",
+      "group": "console",
+      "alt": "A dusty shifter and cup holders",
+      "reviewed": true
+    },
+    {
+      "id": "46",
+      "group": "floors",
+      "alt": "Dirt on the driver's floor",
+      "reviewed": true
+    },
+    {
+      "id": "09",
+      "group": "floors",
+      "alt": "Crumbs all over the back mats",
+      "reviewed": true
+    },
+    {
+      "id": "43",
+      "group": "trunks",
+      "alt": "A cargo mat that needed a vacuum",
+      "reviewed": true
+    },
+    {
+      "id": "06",
+      "group": "console",
+      "alt": "Sticky, dusty cup holders",
+      "reviewed": true
+    },
+    {
+      "id": "51",
+      "group": "trunks",
+      "alt": "A dusty cargo floor",
+      "reviewed": true
+    },
+    {
+      "id": "11",
+      "group": "seats",
+      "alt": "A dusty truck back seat",
+      "reviewed": true
+    },
+    {
+      "id": "66",
+      "group": "floors",
+      "alt": "Grass and dirt on the back mat",
+      "reviewed": true
+    },
+    {
+      "id": "48",
+      "group": "floors",
+      "alt": "Trash on a semi's cab floor",
+      "reviewed": true
+    },
+    {
+      "id": "25",
+      "group": "trunks",
+      "alt": "Dirt in the cargo area",
+      "reviewed": true
+    },
+    {
+      "id": "34",
+      "group": "floors",
+      "alt": "A dried spill on the floor mat",
+      "reviewed": true
+    },
+    {
+      "id": "21",
+      "group": "console",
+      "alt": "Change and dust in the cup holders",
+      "reviewed": true
+    },
+    {
+      "id": "67",
+      "group": "floors",
+      "alt": "Dirt on the back floor",
+      "reviewed": true
+    },
+    {
+      "id": "79",
+      "group": "trunks",
+      "alt": "Dried food on the cargo mat",
+      "reviewed": true
+    },
+    {
+      "id": "68",
+      "group": "console",
+      "alt": "Dust on the dash and console",
+      "reviewed": true
+    },
+    {
+      "id": "19",
+      "group": "floors",
+      "alt": "Crumbs on the driver's mat",
+      "reviewed": true
+    },
+    {
+      "id": "41",
+      "group": "floors",
+      "alt": "Mud on the back mats",
+      "reviewed": true
+    },
+    {
+      "id": "18",
+      "group": "trunks",
+      "alt": "A dirty cargo floor",
+      "reviewed": true
+    },
+    {
+      "id": "80",
+      "group": "trunks",
+      "alt": "Dog hair and dust on the cargo liner",
+      "reviewed": true
+    },
+    {
+      "id": "14",
+      "group": "floors",
+      "alt": "Mud and leaves on the back mats",
+      "reviewed": true
+    },
+    {
+      "id": "44",
+      "group": "floors",
+      "alt": "Crumbs under the pedals",
+      "reviewed": true
+    },
+    {
+      "id": "101",
+      "group": "seats",
+      "alt": "Water rings on a light cloth seat",
+      "wide": true,
+      "reviewed": true
+    },
+    {
+      "id": "102",
+      "group": "seats",
+      "alt": "Caked dirt on a dark back seat",
+      "wide": true,
+      "reviewed": true
+    },
+    {
+      "id": "103",
+      "group": "seats",
+      "alt": "A big stain across a light back seat",
+      "wide": true,
+      "reviewed": true
+    },
+    {
+      "id": "104",
+      "group": "seats",
+      "alt": "Dark spots on a light cloth seat",
+      "wide": true,
+      "reviewed": true
+    },
+    {
+      "id": "105",
+      "group": "seats",
+      "alt": "A brown stain on a gray cloth seat",
+      "wide": true,
+      "reviewed": true
+    },
+    {
+      "id": "106",
+      "group": "seats",
+      "alt": "A dark mark on a white head rest",
+      "reviewed": true,
+      "stainsOnly": true
+    },
+    {
+      "id": "107",
+      "group": "trunks",
+      "alt": "Debris and ground-in dirt on a cargo floor",
+      "wide": true,
+      "reviewed": true
+    },
+    {
+      "id": "108",
+      "group": "floors",
+      "alt": "Debris on the floor under a rear seat",
+      "wide": true,
+      "reviewed": true
+    },
+    {
+      "id": "109",
+      "group": "floors",
+      "alt": "Dirt on a back floor mat",
+      "reviewed": true
+    },
+    {
+      "id": "110",
+      "group": "floors",
+      "alt": "Leaves on a back floor mat",
+      "reviewed": true
+    },
+    {
+      "id": "111",
+      "group": "floors",
+      "alt": "Straw and grit on a driver floor",
+      "reviewed": true
+    },
+    {
+      "id": "112",
+      "group": "trunks",
+      "alt": "Loose floor mats piled in a cargo liner",
+      "reviewed": true,
+      "wide": true
+    },
+    {
+      "id": "113",
+      "group": "floors",
+      "alt": "Wrappers and litter on a back floor",
+      "reviewed": true
+    },
+    {
+      "id": "114",
+      "group": "console",
+      "alt": "Dust and grit around a center console",
+      "reviewed": true
+    },
+    {
+      "id": "115",
+      "group": "seats",
+      "alt": "Mold on a front seat",
+      "reviewed": true,
+      "stainsOnly": true
+    },
+    {
+      "id": "116",
+      "group": "seats",
+      "alt": "Mold on a front seat, seen from the side",
+      "reviewed": true,
+      "wide": true,
+      "stainsOnly": true
+    },
+    {
+      "id": "117",
+      "group": "floors",
+      "alt": "Dog hair on a back floor",
+      "reviewed": true
+    },
+    {
+      "id": "118",
+      "group": "floors",
+      "alt": "Dog hair in back floor carpet",
+      "reviewed": true
+    },
+    {
+      "id": "123",
+      "group": "seats",
+      "alt": "A water stain on a front seat",
+      "reviewed": true,
+      "stainsOnly": true
+    },
+    {
+      "id": "124",
+      "group": "seats",
+      "alt": "Marks on a cloth and leather seat",
+      "reviewed": true,
+      "stainsOnly": true
+    },
+    {
+      "id": "126",
+      "group": "console",
+      "alt": "Clutter and dirt around a shifter and front floor",
+      "reviewed": true
+    },
+    {
+      "id": "127",
+      "group": "doors",
+      "alt": "Dust and crumbs in a door handle",
+      "reviewed": true
+    },
+    {
+      "id": "128",
+      "group": "doors",
+      "alt": "Leaf bits and specks along a door armrest",
+      "reviewed": true
+    },
+    {
+      "id": "129",
+      "group": "doors",
+      "alt": "Smears on the inside of a rear window",
+      "reviewed": true
+    },
+    {
+      "id": "130",
+      "group": "trunks",
+      "alt": "Hair and lint across a cargo area",
+      "reviewed": true
+    },
+    {
+      "id": "131",
+      "group": "trunks",
+      "alt": "Hair and lint on the back of a third row seat",
+      "reviewed": true
+    },
+    {
+      "id": "132",
+      "group": "trunks",
+      "alt": "Hair and lint across an open trunk",
+      "reviewed": true
+    },
+    {
+      "id": "133",
+      "group": "floors",
+      "alt": "Hair and crumbs beside a folded seat",
+      "reviewed": true
+    },
+    {
+      "id": "135",
+      "group": "doors",
+      "alt": "Used wipes left in a dusty door panel",
+      "reviewed": true
+    },
+    {
+      "id": "136",
+      "group": "doors",
+      "alt": "A bottle and dust in a door pocket",
+      "reviewed": true
+    }
+  ]
+}

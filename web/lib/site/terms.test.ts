@@ -2,7 +2,6 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { CAPABILITIES, GATED_COPY, IN_PERSON, copyFor, isLive } from "./capabilities.js";
-import { cancellationLadder } from "../pricing/cancellation.js";
 import { DEFAULT_RULES as R } from "../pricing/rules.js";
 
 /**
@@ -24,7 +23,7 @@ describe("the terms page is generated, not hand-maintained", () => {
   it("still carries every marker, so the next build can rewrite it", () => {
     for (const name of [
       "EFFECTIVE", "CONFIRMATION", "TRAVEL_BASIS", "PAYMENT_METHODS",
-      "MESSAGES", "LADDER", "CHANGES", "LATE_MOVE", "CREDIT", "HOWTOCHANGE",
+      "MESSAGES", "CANCEL", "CHANGES", "HOWTOCHANGE",
     ]) {
       expect(terms, name).toContain(`<!-- TERMS:${name}:START -->`);
       expect(terms, name).toContain(`<!-- TERMS:${name}:END -->`);
@@ -33,29 +32,11 @@ describe("the terms page is generated, not hand-maintained", () => {
 });
 
 describe("every number matches the pricing rules", () => {
-  it("prints the cancellation ladder exactly as the engine computes it", () => {
-    for (const row of cancellationLadder(R)) {
-      expect(text, row.id).toContain(row.when);
-      expect(text, row.id).toContain(row.cancel);
-      expect(text, row.id).toContain(row.reschedule);
-    }
-  });
-
-  it("quotes the notice windows from the rules", () => {
-    expect(text).toContain(`${R.refundFullWindowHours} hours or more`);
-    expect(text).toContain(`${R.refundMidWindowHours} to ${R.refundFullWindowHours} hours`);
-  });
-
-  it("quotes the late move fee, and says it is flat", () => {
-    const fee = `${R.lateRescheduleFeeBp / 100}%`;
-    expect(text).toContain(`a flat ${fee} late move fee`);
-    expect(text).toContain(`It stays ${fee} every time`);
-    // The compounding misreading must not creep back in.
-    expect(text).not.toMatch(/goes up by another/i);
-  });
-
-  it("quotes the credit window", () => {
-    expect(text).toContain(`${R.rescheduleCreditDays} days`);
+  it("no cancellation fee anywhere, and we may choose not to serve someone who cancels (owner, December 22)", () => {
+    expect([R.cancelMidWindowBp, R.cancelLateWindowBp, R.lateRescheduleFeeBp]).toEqual([0, 0, 0]);
+    expect(text).toContain("There is no fee to cancel or move a booking.");
+    expect(text).toContain("If you cancel your detail, we reserve the right not to serve you again.");
+    expect(text).not.toMatch(/late move fee|cancellation fee|of the booking, kept|cancel late/i);
   });
 
   it("quotes the short notice change rate", () => {
@@ -123,5 +104,21 @@ describe("no claim outruns the build", () => {
     for (const c of CAPABILITIES.filter((x) => !x.live)) {
       expect(c.blockedBy, c.id).toBeTruthy();
     }
+  });
+});
+
+describe("what steam and ozone can do", () => {
+  it("section 7 carries the note Elijah approved, word for word", () => {
+    const section = terms.slice(terms.indexOf('id="results"'), terms.indexOf('id="damage"'));
+    expect(section).toContain(
+      "When we say we steam clean or sanitize, we mean we clean the surface and go over it with high-heat steam, which lowers the amount of bacteria on it. We don't test for germs. It is not a medical or disinfection service, and we don't promise that all germs, allergens or smells are gone.",
+    );
+  });
+
+  it("the catalog doesn't claim more than the note does", () => {
+    const catalog = ["addons.ts", "seed.ts"]
+      .map((f) => readFileSync(new URL(`../catalog/${f}`, import.meta.url), "utf8"))
+      .join("\n");
+    expect(catalog).not.toMatch(/sanitiz|kills bacteria|dries in minutes|leaves nothing behind|seat foam/i);
   });
 });

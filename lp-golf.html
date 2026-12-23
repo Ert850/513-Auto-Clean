@@ -27,7 +27,7 @@
 <link rel="manifest" href="manifest.webmanifest" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link rel="stylesheet" href="styles.css?v=8483d2e2de" />
+<link rel="stylesheet" href="styles.css?v=a3630aaf43" />
 <!-- CHROME:HEAD:START -->
 <!-- Public configuration and third party loaders live in js/, not inline,
      so the Content-Security-Policy can forbid inline scripts outright.
@@ -35,9 +35,9 @@
      analytics.js loads nothing until the visitor accepts the banner. It is
      not deferred, so an A/B test's words are in place before the first paint
      (docs/AB-TESTING.md); its own work waits until the page is parsed. -->
-<script src="js/config.js?v=c9d96b2995"></script>
-<script src="js/vendors.js?v=22f2d19191"></script>
-<script src="js/analytics.js?v=83e41fc031"></script>
+<script src="js/config.js?v=4b602e9db2"></script>
+<script src="js/vendors.js?v=4c74431770"></script>
+<script src="js/analytics.js?v=9b144c337e"></script>
 <!-- CHROME:HEAD:END -->
 </head>
 <body>
@@ -48,18 +48,8 @@
 <div class="topbar">
   <div class="wrap">
     <div class="tb-left">
-      <a class="tb-phone" href="tel:+15132792915">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.9.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
-        (513) 279-2915
-      </a>
-      <span class="tb-hide">Mobile detailing • We come to you</span>
+      <span>Mobile detailing. We come to you.</span>
       <a class="tb-gift" href="gift-cards.html">Gift cards<span class="tb-gift-sale">, 20% off</span></a>
-    </div>
-    <div class="tb-socials">
-      <a href="https://www.instagram.com/513autoclean/" target="_blank" rel="noopener" aria-label="Instagram"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="20" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg></a>
-      <a href="https://www.facebook.com/61588108894760" target="_blank" rel="noopener" aria-label="Facebook"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/></svg></a>
-      <a href="https://www.yelp.com/biz/513-auto-clean-cincinnati-2" target="_blank" rel="noopener" aria-label="Yelp"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M11.5 2.5c.8-.3 1.6.2 1.6 1v8.2c0 1-1.2 1.5-1.9.8L7 8.7c-.5-.5-.4-1.3.2-1.6zM10.2 14.3c.6-.6 1.7-.2 1.7.7v6.3c0 .8-.8 1.3-1.5 1l-3.5-1.6c-.7-.3-.8-1.2-.3-1.7zM13.9 14.6c-.2-.8.6-1.5 1.4-1.2l5.9 2.1c.8.3.9 1.3.3 1.8l-2.6 2.3c-.6.5-1.5.2-1.7-.5zM14 11.4c-.6.5-1.6 0-1.6-.8l.4-6.3c0-.8.9-1.2 1.6-.8l3.3 2c.6.4.6 1.3 0 1.7zM13.5 13.2c-.3-.8.5-1.6 1.3-1.3l-.1-.1 5.7-1c.8-.1 1.4.7 1 1.4l-1.6 3c-.4.7-1.3.7-1.7.1z"/></svg></a>
-      <a href="https://maps.app.goo.gl/PAAdpX7owQmc1cAz9" target="_blank" rel="noopener" aria-label="Google reviews"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C8.1 2 5 5.1 5 9c0 5.2 7 13 7 13s7-7.8 7-13c0-3.9-3.1-7-7-7zm0 9.5A2.5 2.5 0 1 1 12 6a2.5 2.5 0 0 1 0 5.5z"/></svg></a>
     </div>
   </div>
 </div>
@@ -78,25 +68,41 @@
          end and in the same order, into More. script.js does the fitting. -->
     <div class="nav-mid">
       <nav class="nav-links" aria-label="Primary">
-        <a href="index.html#gallery">Results</a>
-        <a href="services.html">Services</a>
-        <a href="about.html">Meet the Team</a>
+        <a href="services.html" data-menu="dropServices">Services</a>
+        <a href="service-area.html" data-menu="dropAreas">Areas</a>
         <a href="about.html#reviews">Reviews</a>
-        <a href="service-area.html">Range &amp; Travel</a>
-        <a href="faq.html">FAQ</a>
+        <a href="gift-cards.html">Gift Cards</a>
       </nav>
       <div class="nav-more" id="navMore" hidden>
         <button type="button" id="navMoreBtn" aria-expanded="false" aria-controls="navMoreMenu">More<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
         <div class="nav-more-menu" id="navMoreMenu" hidden></div>
       </div>
     </div>
+    <!-- Services and Areas open into their pages (Elijah, December 22). Without
+         JavaScript the two words are plain links. script.js opens these. -->
+    <div class="nav-drop" id="dropServices" hidden>
+      <a href="services.html#services">Interior</a>
+      <a href="services.html#addons">Stains, spills and mold</a>
+      <a href="services.html#addons">Headlight restoration</a>
+      <a href="services.html#addons">Glass water spots</a>
+      <a href="services.html">All packages and prices</a>
+    </div>
+    <div class="nav-drop" id="dropAreas" hidden>
+      <a href="mobile-detailing-cincinnati-oh.html">Cincinnati, OH</a>
+      <a href="mobile-detailing-west-chester-mason-oh.html">West Chester / Mason</a>
+      <a href="mobile-detailing-northern-kentucky.html">Northern Kentucky</a>
+      <a href="mobile-detailing-florence-covington-ky.html">Florence / Covington</a>
+      <a href="mobile-detailing-southeast-indiana.html">Southeast Indiana</a>
+      <a href="service-area.html">Travel price by ZIP</a>
+    </div>
     <div class="nav-cta">
-      <a class="btn btn-ghost" href="contact.html">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-        Contact Us
+      <a class="btn btn-ghost" href="tel:+15132792915">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+        Call
       </a>
       <a class="btn btn-primary" href="book.html">Book Now</a>
     </div>
+    <a class="nav-call" href="tel:+15132792915">Call</a>
     <button class="nav-toggle" id="navToggle" aria-label="Open menu" aria-expanded="false">
       <span></span><span></span><span></span>
     </button>
@@ -110,16 +116,26 @@
     <span class="brand"><img class="mark-img" src="images/logo-mark.png" alt="" width="40" height="40" /><span class="b-name" style="color:#fff">513 Auto Clean</span></span>
     <button class="mm-close" id="mmClose" aria-label="Close menu">&times;</button>
   </div>
-  <a class="mm-link" href="index.html#gallery">Results</a>
-  <a class="mm-link" href="services.html">Services</a>
-  <a class="mm-link" href="about.html">Meet the Team</a>
+  <details class="mm-sub"><summary class="mm-link">Services</summary>
+      <a href="services.html#services">Interior</a>
+      <a href="services.html#addons">Stains, spills and mold</a>
+      <a href="services.html#addons">Headlight restoration</a>
+      <a href="services.html#addons">Glass water spots</a>
+      <a href="services.html">All packages and prices</a>
+  </details>
+  <details class="mm-sub"><summary class="mm-link">Areas</summary>
+      <a href="mobile-detailing-cincinnati-oh.html">Cincinnati, OH</a>
+      <a href="mobile-detailing-west-chester-mason-oh.html">West Chester / Mason</a>
+      <a href="mobile-detailing-northern-kentucky.html">Northern Kentucky</a>
+      <a href="mobile-detailing-florence-covington-ky.html">Florence / Covington</a>
+      <a href="mobile-detailing-southeast-indiana.html">Southeast Indiana</a>
+      <a href="service-area.html">Travel price by ZIP</a>
+  </details>
   <a class="mm-link" href="about.html#reviews">Reviews</a>
-  <a class="mm-link" href="service-area.html">Range &amp; Travel</a>
-  <a class="mm-link" href="faq.html">FAQ</a>
-  <a class="mm-link" href="gift-cards.html">Gift cards</a>
+  <a class="mm-link" href="gift-cards.html">Gift Cards</a>
   <div class="mm-cta">
     <a class="btn btn-primary btn-block" href="book.html">Book Now</a>
-    <a class="btn btn-ghost on-dark btn-block" href="contact.html">Contact Us</a>
+    <a class="btn btn-ghost on-dark btn-block" href="tel:+15132792915">Call us</a>
   </div>
 </aside>
 <!-- CHROME:HEADER:END -->
@@ -130,6 +146,15 @@
 <!-- Landing page for the golf QR code (513autoclean.com/golf, marketing/qr).
      Approved by the owner, November 11: /golf redirects here (netlify.toml).
      Not in the sitemap, and noindex: it is for people holding the print piece. -->
+<div class="page-top">
+  <div class="wrap">
+    <div class="section-head">
+        <p class="lp-rating"><span class="hb-stars" aria-hidden="true">&#9733;&#9733;&#9733;&#9733;&#9733;</span> Rated 5.0 from 32 reviews on Google</p>
+        <span class="eyebrow">For golfers</span>
+        <h1>Get your car detailed while you play.</h1>
+    </div>
+  </div>
+</div>
 <section class="about" id="story">
   <div class="wrap">
     <div class="about-grid">
@@ -148,9 +173,6 @@
         </div>
       </div>
       <div class="about-copy">
-        <p class="lp-rating reveal"><span class="hb-stars" aria-hidden="true">&#9733;&#9733;&#9733;&#9733;&#9733;</span> Rated 5.0 from 32 reviews on Google</p>
-        <span class="eyebrow reveal">For golfers</span>
-        <h1 class="reveal" data-d="1">Get your car detailed while you play.</h1>
         <p class="lp-booktop reveal" data-d="1"><a class="btn btn-primary" href="book.html">Book Now</a></p>
         <p class="reveal" data-d="1">513 Auto Clean is owned and run by a University of Cincinnati student. It started with one car and a few photos, and dozens of vehicles later every review is still five stars. Book a detail and you are backing a local student business, not a franchise.</p>
         <p class="reveal" data-d="2">We come to you: your home, your office, or the course while you play a round. Pick a real open time online in a couple of minutes, and see the price before you book.</p>
@@ -176,7 +198,7 @@
   <div class="wrap">
     <div class="section-head reveal">
       <span class="eyebrow">What we do</span>
-      <h2>Three ways to bring it back.</h2>
+      <h2>How we bring it back.</h2>
     </div>
     <div class="lp-grid">
       <div class="lp-opt reveal" data-d="1">
@@ -185,15 +207,15 @@
         <a class="lp-link" href="services.html">See packages and prices</a>
       </div>
       <div class="lp-opt reveal" data-d="2">
+        <h3>Water spots on glass</h3>
+        <p>Hard water marks on the windows and windshield, treated and polished. On its own or with a detail.</p>
+        <a class="lp-link" href="services.html#addons">See prices</a>
+      </div>
+      <!-- EXTERIOR:START --><div class="lp-opt reveal" data-d="3">
         <h3>Exterior detail</h3>
         <p>Hand wash, decontamination and protection, done in your driveway or the parking lot.</p>
         <a class="lp-link" href="services.html">See packages and prices</a>
-      </div>
-      <div class="lp-opt reveal" data-d="3">
-        <h3>Paint correction &amp; protection</h3>
-        <p>Swirls and light scratches polished out, then a coating to lock the finish in. Coming soon, once the weather is warm enough.</p>
-        <span class="lp-soon">Coming soon</span>
-      </div>
+      </div><!-- EXTERIOR:END -->
     </div>
     <div class="lp-cta lp-cta-end reveal">
       <a class="btn btn-primary" href="book.html">Book Now</a>
@@ -221,11 +243,12 @@
       <div>
         <h2>Explore</h2>
         <div class="f-links">
-          <a href="index.html#gallery">Results</a>
           <a href="services.html">Services</a>
-          <a href="about.html">Meet the Team</a>
+          <a href="service-area.html">Areas</a>
           <a href="about.html#reviews">Reviews</a>
-          <a href="service-area.html">Range &amp; Travel</a>
+          <a href="index.html#gallery">Results</a>
+          <a href="gift-cards.html">Gift Cards</a>
+          <a href="about.html">Meet the Team</a>
           <a href="faq.html">FAQ</a>
           <a href="contact.html">Contact Us</a>
         </div>
@@ -233,11 +256,11 @@
       <div>
         <h2>Service Areas</h2>
         <div class="f-links">
-          <a href="service-area.html#area-oh">Cincinnati, OH</a>
-          <a href="service-area.html#area-ky">Northern Kentucky</a>
-          <a href="service-area.html#area-in">Southeast Indiana</a>
-          <a href="service-area.html#area-oh">West Chester / Mason</a>
-          <a href="service-area.html#area-ky">Florence / Covington</a>
+          <a href="mobile-detailing-cincinnati-oh.html">Cincinnati, OH</a>
+          <a href="mobile-detailing-west-chester-mason-oh.html">West Chester / Mason</a>
+          <a href="mobile-detailing-northern-kentucky.html">Northern Kentucky</a>
+          <a href="mobile-detailing-florence-covington-ky.html">Florence / Covington</a>
+          <a href="mobile-detailing-southeast-indiana.html">Southeast Indiana</a>
         </div>
       </div>
       <div>
@@ -245,7 +268,7 @@
         <ul class="f-contact">
           <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.9.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg> <a href="tel:+15132792915">(513) 279-2915</a></li>
           <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 7l-10 6L2 7"/></svg> <a href="mailto:513autoclean@gmail.com">513autoclean@gmail.com</a></li>
-          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l3 2"/></svg> 7 days/week · 6 AM to midnight</li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l3 2"/></svg> 7 days a week</li>
         </ul>
         <a class="btn btn-primary" href="book.html" style="margin-top:.4rem">Book Now</a>
       </div>
@@ -259,7 +282,7 @@
 
 <!-- ============ STICKY MOBILE BAR ============ -->
 <div class="mobile-bar" id="mobileBar">
-  <a class="mb-call" href="contact.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg> Contact Us</a>
+  <a class="mb-call" href="tel:+15132792915">Call us</a>
   <a class="mb-quote" href="book.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg> Book Now</a>
 </div>
 <!-- CHROME:FOOTER:END -->
@@ -271,12 +294,12 @@
      promises. Balanced masking alone hides inputs, not the Review screen. -->
 <div id="bookFunnel" hidden data-clarity-mask="true"></div>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700;12..96,800&family=Hanken+Grotesk:wght@400;500;600;700&display=swap" />
-<link rel="stylesheet" href="book.css?v=ddd553527c" />
+<link rel="stylesheet" href="book.css?v=ff43d39d76" />
 <!-- Deferred, so they run in this order: the pricing bundle before the
      booking form and before any page script that prices (travel.js). -->
-<script src="js/pricing.bundle.js?v=3b63fd06f4" defer></script>
-<script src="js/funnel.js?v=fc849a0733" defer></script>
-<script src="script.js?v=d82d46f98a" defer></script>
+<script src="js/pricing.bundle.js?v=38c0f72f32" defer></script>
+<script src="js/funnel.js?v=4f1ce78e96" defer></script>
+<script src="script.js?v=c48b7cd4a6" defer></script>
 <!-- CHROME:SCRIPTS:END -->
 </body>
 </html>

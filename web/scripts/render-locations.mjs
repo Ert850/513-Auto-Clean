@@ -15,11 +15,13 @@
  *   overlaps more than MAX_OVERLAP (word 5-grams, Jaccard).
  */
 import { pairPics, carouselHero } from "./split-hero.mjs";
+import { quoteBlock, quoteButton } from "./quote.mjs";
 import fs from "node:fs";
 import path from "node:path";
-import { root, loadLocations, loadServices, pageFile, overlap, contained, typedNumbers, configWords, mainText, placeNames, normalWords, reviewFromArea } from "./locations.mjs";
+import { root, loadLocations, loadServices, pageFile, overlap, contained, typedNumbers, configWords, mainText, placeNames, normalWords, reviewFromArea, jobInTown } from "./locations.mjs";
 import { findPackage, findAddon, zipGeo } from "../../netlify/functions/_pricing.mjs";
 import { STATES, stateOf, stateGuides } from "./page-links.mjs";
+import { travelLine } from "./travel-line.mjs";
 
 const SITE = "https://513autoclean.com";
 // docs/SEO-COMPLIANCE.md section 2: Jaccard on word 5-grams of each page's own
@@ -88,11 +90,11 @@ for (const loc of locs) {
   for (const r of loc.reviews ?? []) need(reviews.reviews.some((x) => x.author === r.author && x.date === r.date), loc, `reviews: no review by ${r.author} on ${r.date}`);
   // Things only this page has: its own paragraph and FAQ always; local jobs and reviews once Elijah's data is in.
   if (loc.status !== "draft") {
-    // R1: evidence only this page has. A job counts when its ZIP is this
-    // page's and a person checked its photos (plates, faces, house numbers).
+    // R1: evidence only this page has. A job counts when its town is one
+    // this page is for (areaServed; by town, not ZIP: Elijah, December 22) and a person checked its photos (plates, faces, house numbers).
     need((loc.localJobs ?? []).length >= 2, loc, "a published page needs at least 2 local jobs with photos");
     for (const j of loc.localJobs ?? []) {
-      need((loc.zips ?? []).includes(j.zip), loc, `localJobs "${j.pair}": its job ZIP (zip) must be one of this page's ZIPs`);
+      need(jobInTown(loc, j.town), loc, `localJobs "${j.pair}": its town (town, "${j.town}") must be one this page is for (areaServed)`);
       need(j.reviewed === true, loc, `localJobs "${j.pair}": photos not marked reviewed (reviewed: true, after a person checks them)`);
     }
     need((loc.reviews ?? []).length >= 1, loc, "a published page needs at least 1 review from this area");
@@ -121,7 +123,9 @@ const live = (loc) => loc.status !== "draft";
 
 for (const loc of locs) {
   const url = `${SITE}/${loc.slug}`;
-  const ctaAttrs = loc.book?.package ? ` data-book-package="${esc(loc.book.package)}"` : loc.book?.intent ? ` data-book-intent="${esc(loc.book.intent)}"` : "";
+  // data-book-general: these say Book Now, so they only suggest this page's
+  // service; anything the visitor already chose stays (js/funnel.js applyIntent).
+  const ctaAttrs = loc.book?.package ? ` data-book-package="${esc(loc.book.package)}" data-book-general` : loc.book?.intent ? ` data-book-intent="${esc(loc.book.intent)}" data-book-general` : "";
   const li = (t) => `        <li>${esc(t)}</li>`;
   // A draft's links to other drafts are left out; a published page can't have any (checked above).
   const nearby = (loc.nearby ?? []).map((s) => locs.find((l) => l.slug === s)).filter((l) => l && live(l));
@@ -159,12 +163,14 @@ ${loc.reviews.map((r) => { const x = reviews.reviews.find((y) => y.author === r.
   };
   const fill = {
     FILE: loc.file, TITLE: esc(loc.title), META: esc(loc.meta), CANONICAL: url,
+    TRAVEL: travelLine(loc.zips, loc.name),
     ROBOTS: live(loc) ? "" : '<meta name="robots" content="noindex" />\n',
     JSONLD: JSON.stringify(jsonld, null, 2),
     NAME: esc(loc.name), EYEBROW: esc(loc.eyebrow),
     H1: esc(loc.h1), SUB: esc(loc.sub), CTA_ATTRS: ctaAttrs,
     RATING: `${Number(reviews.rating).toFixed(1)} on Google (${reviews.count} reviews)`,
     TRUST: (loc.trust ?? ["UC student-owned", "Pay when it's done"]).map((t) => `          <li>${esc(t)}</li>`).join("\n"),
+    QUOTE_BTN: quoteButton(), QUOTE: quoteBlock(loc.name),
     HERO: carouselHero(loc.hero.pairs.map(pair)),
     WHAT_H2: esc(loc.whatH2 ?? "What we do there"),
     // Each published service page (SEO-COMPLIANCE.md R7); none while they're drafts.
@@ -230,6 +236,8 @@ const region = (file, name, body) => {
 region("sitemap.xml", "LOCATIONS", published.map((l) => `\n  <url>\n    <loc>${SITE}/${l.slug}</loc>\n    <changefreq>monthly</changefreq>\n    <priority>0.7</priority>\n  </url>`).join("") + "\n  ");
 // Range & Travel: each state's card lists its city guides (page-links.mjs).
 // Not a list after the tool: that had no place in its grid and landed below
-// "Get an exact quote" (docs/CITY-SERVICE-LINKS.md).
+// "See your exact price" (docs/CITY-SERVICE-LINKS.md).
 for (const st of STATES) region("service-area.html", `CITYGUIDES:${st}`, stateGuides(locs, st));
+// The area pages follow the city pages in the same build step.
+await import("./render-areas.mjs");
 console.log(`locations: ${locs.length} city pages (${published.length} published, ${locs.length - published.length} draft)`);

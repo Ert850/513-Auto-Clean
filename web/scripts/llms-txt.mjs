@@ -11,7 +11,7 @@
  * - packages and "from" prices come from the catalog, the same source as the
  *   price cards (no business number is typed here);
  * - what the prices mean is read from the Services page's own sentence;
- * - phone and hours come from config/business.json and BUSINESS_PHONE
+ * - the phone comes from config/business.json and BUSINESS_PHONE
  *   (businessPhone() reads it); the build's phone stamp runs after this file
  *   is written and checks no old number is left.
  */
@@ -33,9 +33,8 @@ const OPTIONAL = new Set(["/privacy", "/terms"]);
  * @param {string} o.dist the built site
  * @param {{ packages: object[] }} o.catalog SEED_CATALOG
  * @param {string} o.phone the published number, as shown
- * @param {string} o.hours hoursText()
  */
-export function llmsTxt({ dist, catalog, phone, hours }) {
+export function llmsTxt({ dist, catalog, phone }) {
   const sitemap = fs.readFileSync(path.join(dist, "sitemap.xml"), "utf8");
   const pages = [...sitemap.matchAll(/<loc>([^<]*)<\/loc>/g)].map(([, url]) => {
     const rel = new URL(url).pathname;
@@ -62,7 +61,7 @@ export function llmsTxt({ dist, catalog, phone, hours }) {
     `> ${home.description}`,
     "",
     `- Phone: ${phone}`,
-    `- Hours: ${hours}`,
+    "- Open 7 days a week",
     `- Book online: ${origin}${BOOK_PAGE}`,
     "",
     // Free text belongs before the first H2 (llmstxt.org): the H2 sections are

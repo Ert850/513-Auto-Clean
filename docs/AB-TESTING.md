@@ -6,8 +6,8 @@ Built November 11, 2026, after the owner asked to test whether showing GOLF10 on
 
 - **Who's in a test:** a visitor in a running test is given one version at random on their first view. It's stored in their browser, so they see the same page on every visit. With `sources: ["golf"]` only people who arrived through 513autoclean.com/golf join. Once in, they stay in, even when they come back another way.
 - **Everyone else:** they see the **first** version listed, the control, and nothing is stored for them.
-- **Showing a version on a page:** an element shown for one version only carries `data-exp="test-id:version"`, for example `<p data-exp="golf-code:code">Use GOLF10 for 10% off</p>`. It's hidden until the version is chosen, so the wrong one never flashes up. In code: `window.AC_EXP("golf-code")`.
-- **Changing the words of something the page always needs** (a headline): keep the control's words in the page, and put each other version's HTML in an attribute: `<h1 data-exp-words="hero-headline" data-exp-cincinnati="…">…</h1>`. `js/analytics.js` swaps them in for a visitor in that version before the first paint: it loads from the head without `defer` and swaps each element as soon as the parser has closed it, so a slow phone never shows the control's words first. The build fails if a page's `data-exp-<version>` attributes don't match the test's versions (`checkExperimentPages`). Search engines, and anyone without scripts, read the control. Don't use `data-exp` for this: it hides every version until one is picked, so a headline would start empty and the page would carry several.
+- **Showing a version on a page:** an element shown for one version only carries `data-exp="test-id:version"`, for example `<p data-exp="golf-code:code">Use GOLF10 for 10% off</p>`. Elements of the first version also carry `class="exp-on"`, so they show without scripts; `js/analytics.js` moves the class before the first paint. The build checks this. In code: `window.AC_EXP("golf-code")`.
+- **Changing the words of something the page always needs** (a headline): keep the control's words in the page, and put each other version's HTML in an attribute: `<h1 data-exp-words="hero-headline" data-exp-cincinnati="…">…</h1>`. `js/analytics.js` swaps them in for a visitor in that version before the first paint: it loads from the head without `defer` and swaps each element as soon as the parser has closed it, so a slow phone never shows the control's words first. The build fails if a page's `data-exp-<version>` attributes don't match the test's versions (`checkExperimentPages`). Search engines, and anyone without scripts, read the control. Don't use `data-exp` for this: the page would carry several headlines.
 - **Every booking names every running test the visitor is in**, wherever they book: a headline seen on the home page is still in the email for a booking made from Services. Until November 16 only the tests asked about on the booking's own page were listed.
 - **Where the results go:**
   - **Every booking:** the booking email (an "A/B TESTS" line) and the calendar event name the version. This works even when the visitor declined analytics, so **count bookings per version from these**.
@@ -17,7 +17,21 @@ Built November 11, 2026, after the owner asked to test whether showing GOLF10 on
   - **Clarity, after Accept only:** a tag, `exp_golf-code = code`. Filter recordings and heatmaps by it.
 - **Privacy:** the privacy policy says all of this. The stored version identifies nobody.
 
-## Running a test
+## Tests that run themselves (Elijah, December 22, 2026)
+
+A test with `"status": "queued"` needs nobody. The site runs queued tests one at a time, in the order they're listed.
+
+- **Counting:** `js/analytics.js` tells `/api/ab` "saw it", "tapped" (book, call, text, email or quote) and "lead" (a booking or quote sent), once each per visitor. Only the test, the version and the word are stored, in the site's own Netlify Blobs. It works without the analytics consent because nothing in it says who.
+- **Deciding:** `ab-nightly` looks once a night, and only acts when a whole week has just finished. A version wins when it is 95% sure to get more taps, after at least 2 weeks and 150 visitors each. At 6 weeks an 80% lean is enough, with at least 75 visitors each; under that the first version stays. Two versions that are really the same still give a "winner" fairly often at 80%: that costs nothing, but don't read it as proof. More taps don't win if they bring clearly fewer leads, and a lopsided split ends the test with the first version.
+- **Then:** the winner is saved, the next test starts, and the site rebuilds through `GIFT_REBUILD_HOOK` (a Netlify build hook for `main`). **Without that setting nothing starts.** A failed rebuild is tried again the next night.
+- **The owner's screen:** `/admin`, Settings, Website tests: counts, winners, what's next, "Keep this one" and "Pause the queue" (a test started by hand keeps going). Time spent paused, or behind a test started by hand, doesn't count toward a test's weeks.
+- **A public counter can be fooled.** Anyone could post fake taps to `/api/ab`. Each request counts a thing once, each address is slowed down, and each version stops at 300 of a thing a day, so a flood can skew a test but not break the site. If numbers look strange, end the test by hand.
+- **Hand-run tests go first.** While any test says `"running"`, the queue waits.
+- **Adding one:** put both versions in the page (`data-exp` or `data-exp-words`), then add the test to the end of the list with `"status": "queued"` and `labels`. The first version must be what the page shows today. The rules are at the top of `config/experiments.json`.
+- **Afterwards:** a finished test keeps showing its winner from the stored result. When tidying, make the winner the plain page and take the test out of the file.
+- The rules and the maths: `web/lib/site/abTests.ts`, with tests. A Deploy Preview always shows the first queued test running, with its own counts.
+
+## Running a test by hand
 
 1. Build what the versions show (elements with `data-exp`), and any code they need. For the golf code test: switch GOLF10 on in `config/promo-codes.json`.
 2. **Before starting, in Google Analytics:** Admin → Custom definitions → Create custom dimension: name `Test version`, scope **Event**, parameter `exp_variant_string`. GA4 only collects it from the day it's registered.

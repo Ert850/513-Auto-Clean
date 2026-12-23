@@ -111,7 +111,7 @@ Written by `writeCalendar()` in `send-confirmation.mjs` through `createBookingEv
 
 | Field | Content |
 |---|---|
-| Title | `[SHORT NOTICE, accept or decline: ][<Detailer>: ]<Package> + <Package>, <Customer name>`. Help me decide: `[<Detailer>: ]HELP ME DECIDE, <name>`. The short-notice prefix is added when the start is inside `config/scheduling.json` `shortNoticeHours`. Elijah's own jobs carry no detailer name. A title can never start with `OPEN` (it would read as working hours): `_gcal.mjs` prefixes `Booking:` |
+| Title | `[SHORT NOTICE, accept or decline: ][<Detailer>: ]<Package> + <Package>, <Customer name>`. Help me decide: `[<Detailer>: ]HELP ME DECIDE, <name>`. Stain visit: `[<Detailer>: ]Stain visit[ + <Package>], <name>`. The short-notice prefix is added when the start is inside `config/scheduling.json` `shortNoticeHours`. Elijah's own jobs carry no detailer name. A title can never start with `OPEN` (it would read as working hours): `_gcal.mjs` prefixes `Booking:` |
 | Location | Street, city, state, ZIP, with the ZIP last |
 | Start | The chosen start (the start of the arrival window) |
 | End | The planned arrival plus the work: `slot + (arrivalLateMin + work minutes)`. `arrivalLateMin` is the larger of the form's figure and the server's re-check (`writeCalendar()`), so the next job that day is spaced from when this one really ends |
@@ -122,6 +122,8 @@ Written by `writeCalendar()` in `send-confirmation.mjs` through `createBookingEv
 
 ```
 ** HELP ME DECIDE. No package chosen. Price to agree before starting. **   (help me decide only)
+** STAIN VISIT. Price to confirm from their photos before starting. **   (stain visit only)
+** STAIN VISIT. Set price, $100 flat. **   (a kind of stain with one set price)
 WHO  <name>  <phone>  <email>
 WHERE  <street, city, state, ZIP>
 

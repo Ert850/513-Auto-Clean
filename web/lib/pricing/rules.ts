@@ -11,6 +11,7 @@
  * Percentages are basis points (bp): 2000 bp = 20%.
  */
 
+import { SCHEDULING } from "../availability/scheduling.js";
 import rushFee from "../../../config/rush-fee.json" with { type: "json" };
 
 export interface MileageRules {
@@ -59,6 +60,12 @@ export interface SurchargeRules {
    * rather than +40%.
    */
   maxTotalBp: number;
+  /**
+   * A flat fee for a Friday to Sunday start (config/scheduling.json
+   * weekendFeeDollars; 0 is off). Never on top of the early or late fee:
+   * the larger of the two is charged (surchargeCharge).
+   */
+  weekendCents: number;
 }
 
 export interface BookingWindowRules {
@@ -76,15 +83,16 @@ export interface PricingRules {
   window: BookingWindowRules;
   /** Discount when one vehicle gets both an interior and an exterior package. */
   comboDiscountCents: number;
+  /** The smallest booking we take: the work on every vehicle, before travel, tax and discounts (Elijah, December 22). */
+  minBookingCents: number;
   /**
-   * Off the WHOLE booking once there are two or more vehicles, including the
-   * first one.
-   *
-   * Deliberately not "off the extra vehicle only". A customer adding a second
-   * car should watch the price they had already accepted come down, which is
-   * what makes the upsell feel like a saving rather than an addition.
+   * Off each vehicle after the first, from that vehicle's own price (owner,
+   * December 21; it was 10% off the whole booking). Where a code is worth
+   * more on that vehicle, the code applies there instead: never both. The
+   * lower rate is for vehicles that need a separate visit.
    */
   additionalVehicleDiscountBp: number;
+  additionalVehicleSeparateVisitBp: number;
   /** Applied per vehicle rather than once per booking. See quote.ts. */
   comboPerVehicle: boolean;
   /** Hourly rate for add-ons. */
@@ -161,6 +169,7 @@ export const DEFAULT_RULES: PricingRules = {
     timeOfDayBp: 2000, // +20%
     priorityBp: 2000, // +20%
     maxTotalBp: 3000, // 20% each, +30% when both apply
+    weekendCents: SCHEDULING.weekendFeeDollars * 100,
   },
   // The rush window now comes from config/rush-fee.json (pricing/rush.ts
   // rushWindow), per booking. This is that file's default, kept here so
@@ -168,9 +177,11 @@ export const DEFAULT_RULES: PricingRules = {
   window: {
     minLeadDays: rushFee.defaultRushDays,
   },
+  minBookingCents: 10000,
   comboDiscountCents: 2500, // $25 for interior and exterior together
   comboPerVehicle: true,
-  additionalVehicleDiscountBp: 1000, // 10% off everything at 2+ vehicles
+  additionalVehicleDiscountBp: 2000, // 20% off each vehicle after the first, same visit
+  additionalVehicleSeparateVisitBp: 1000, // 10% when it needs its own visit
   addonRateCents: 5000, // $50/hr
   addonMinHours: 1,
   depositBp: 0, // no deposit; a card on file confirms the slot
@@ -178,9 +189,9 @@ export const DEFAULT_RULES: PricingRules = {
   payAfterMaxCents: 19500, // $195
   cancellationFlatFeeCents: 2500, // $25
   refundMidWindowBp: 5000, // 50% of deposit
-  cancelMidWindowBp: 5000, // 24 to 72 hrs: half the booking
-  cancelLateWindowBp: 10_000, // under 24 hrs: the whole booking
-  lateRescheduleFeeBp: 1000, // 10% per late move, FLAT, never compounding
+  cancelMidWindowBp: 0, // no cancellation fee (owner, December 22)
+  cancelLateWindowBp: 0, // the same
+  lateRescheduleFeeBp: 0, // nor for moving one late
   rescheduleCreditDays: 30,
   shortNoticeChangeBp: 2000, // 20%, same as priority booking
   refundFullWindowHours: 72,

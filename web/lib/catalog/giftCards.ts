@@ -17,6 +17,7 @@ import { SEED_TAX_TABLE } from "../pricing/tax.js";
 import type { TaxTable } from "../pricing/tax.js";
 import { localParts } from "../time/zone.js";
 import raw from "../../../config/gift-cards.json" with { type: "json" };
+import { isOffered } from "./offered.js";
 
 export interface GiftCardConfig {
   /** "sale": the discount runs; "regular": cards sell at their value; "off": no page, no links. */
@@ -71,7 +72,7 @@ function withTax(cents: number, rateBp: number): number {
 /** Every package sold to the public, priced with tax for each size. */
 export function coverTable(rateBp: number = maxTaxRateBp()): CoverRow[] {
   return SEED_CATALOG.packages
-    .filter((p) => !p.requiresPriorDetail && !p.comingSoon && p.priceCents > 0)
+    .filter((p) => !p.requiresPriorDetail && isOffered(p) && p.priceCents > 0)
     .map((p) => ({
       id: p.id,
       name: p.name,

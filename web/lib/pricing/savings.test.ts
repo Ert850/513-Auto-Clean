@@ -18,7 +18,7 @@ const cart = (over: Partial<CartInput> = {}): CartInput => ({
 /** What the form shows: the bar's struck price, its label, and "You saved" with its note. */
 function shown(c: CartInput) {
   const q = quote(c, R);
-  const none = quote({ ...c, promoCode: null, payInFull: false }, { ...R, additionalVehicleDiscountBp: 0, comboDiscountCents: 0, payInFullDiscountBp: 0 });
+  const none = quote({ ...c, promoCode: null, payInFull: false }, { ...R, additionalVehicleDiscountBp: 0, additionalVehicleSeparateVisitBp: 0, comboDiscountCents: 0, payInFullDiscountBp: 0 });
   const s = savingSummary(q, none.totalCents);
   return { q, struck: none.totalCents, label: barLabel(q), saved: s.cents, note: s.note };
 }
@@ -53,6 +53,10 @@ describe("savings: bar and You saved", () => {
     const r = shown(cart({ vehicles: [v, v], surchargeContext: { startMinutesLocal: minutesOfDay(11), priorityBooking: true } }));
     expect(r.struck - r.q.totalCents).toBe(r.saved);
     expect(r.note).toMatch(/^10% off, tax and rush fee included$/);
+  });
+  it.each([[false, "weekend fee"], [true, "rush and weekend fee"]])("the weekend fee is named the same short way (rush %s)", (priorityBooking, name) => {
+    const v = { label: "Car", packages: [FULL_INT], addons: [] };
+    expect(shown(cart({ vehicles: [v, v], surchargeContext: { startMinutesLocal: minutesOfDay(11), priorityBooking, weekend: true } })).note).toBe("10% off, tax and " + name + " included");
   });
   it("no ZIP yet: no tax to mention", () => {
     const v = { label: "Car", packages: [FULL_INT], addons: [] };

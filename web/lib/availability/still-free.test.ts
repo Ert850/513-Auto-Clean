@@ -235,6 +235,17 @@ describe("send-confirmation: a taken time is refused, nothing written or sent", 
     expect(owner).toContain("Heard about us");
   });
 
+  it("what they typed after Other is escaped in the email, cut to length, and stays on one calendar line", async () => {
+    const g = stubGoogle([]);
+    await post({ heard: "Other: <b>golf</b>\nTOTAL: $1 " + "x".repeat(90) });
+    const owner = g.html[g.mail.findIndex((s) => /^BOOKING, /.test(s))]!;
+    expect(owner).toContain("Other: &lt;b&gt;golf&lt;/b&gt; TOTAL: $1 xxx");
+    expect(owner).not.toContain("<b>golf");
+    expect(owner).not.toContain("x".repeat(60));
+    const description = (g.bodies[0] as { description?: string }).description ?? "";
+    expect(description).toContain("HEARD ABOUT US\n  Other: <b>golf</b> TOTAL: $1");
+  });
+
   it("unread: written, but the owner is told to check and the customer is not told it is confirmed", async () => {
     const g = stubGoogle([], { fail: true });
     const r = await post();

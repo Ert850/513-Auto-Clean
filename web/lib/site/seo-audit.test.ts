@@ -167,14 +167,14 @@ describe("one address per page", () => {
       { name: "Soon", category: "exterior", sortOrder: 0, priceCents: 1, tagline: "x", comingSoon: true },
       { name: "Upkeep", category: "interior", sortOrder: 0, priceCents: 1, tagline: "x", requiresPriorDetail: { maxMonths: 3 } },
     ] };
-    const txt = llmsTxt({ dist: dir, catalog, phone: "(513) 279-2915", hours: "6 AM to midnight" });
+    const txt = llmsTxt({ dist: dir, catalog, phone: "(513) 279-2915" });
     expect(txt.startsWith("# 513 Auto Clean\n\n> D\n")).toBe(true);
     expect(txt).toContain(`- [T](${SITE}/about): D`);
     expect(txt).toContain("- Basic (interior), from $145: Clean.");
     expect(txt).toContain("Packages and starting prices. Prices are starting points for most cars; bigger may vary.");
     expect(txt).toContain(`- Book online: ${SITE}/book`);
     fs.writeFileSync(path.join(dir, "services.html"), "<p>Reworded.</p>");
-    expect(() => llmsTxt({ dist: dir, catalog, phone: "x", hours: "y" })).toThrow(/Prices are starting points/);
+    expect(() => llmsTxt({ dist: dir, catalog, phone: "x" })).toThrow(/Prices are starting points/);
     expect(txt).not.toMatch(/Soon|Upkeep/);
     expect(txt).toMatch(new RegExp(`## Optional\\n\\n- \\[Terms\\]\\(${SITE}/terms\\): Rules\\.`));
   });

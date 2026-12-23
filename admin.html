@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Team | 513 Auto Clean</title>
+<meta name="robots" content="noindex, nofollow" />
+<meta name="referrer" content="no-referrer" />
+<meta name="ac-private" content="1" />
+<meta name="format-detection" content="telephone=no, address=no" />
+<meta name="theme-color" content="#f3f2ee" media="(prefers-color-scheme: light)" />
+<meta name="theme-color" content="#0b0c0f" media="(prefers-color-scheme: dark)" />
+<meta name="apple-mobile-web-app-title" content="513 Team" />
+<link rel="icon" href="images/icon-192.png" />
+<link rel="apple-touch-icon" href="images/apple-touch-icon.png" />
+<link rel="manifest" href="team.webmanifest" />
+<link rel="stylesheet" href="team.css?v=e0f30ecb36" />
+</head>
+<body>
+<!-- The team app (docs/ADMIN-PORTAL.md for signing in, docs/DETAILER-APP.md
+     for the rest). Google sign-in, then a 6-digit code. js/admin.js signs
+     people in and hands over to js/crew.js, which draws everything after.
+     noindex, never linked, no analytics and no booking form on it. -->
+<main class="sign" id="sign">
+  <img class="mark" src="images/logo-mark.png" alt="513 Auto Clean" width="76" height="76" />
+  <div id="stepLoading"><h1>One moment</h1><p>Checking who’s signed in.</p></div>
+  <div id="stepSignin" hidden>
+    <h2>Team sign in</h2>
+    <p>Use the Gmail address you were invited with.</p>
+    <div class="gbtn" id="signGoogle"></div>
+    <button type="button" class="btn" id="signRetry" hidden>Try again</button>
+  </div>
+  <div id="stepEnroll" hidden>
+    <h2 id="enrollHi">Welcome</h2>
+    <p>One-time setup, about two minutes. After this you only type a code when you sign in.</p>
+    <ol class="how" style="margin-top:18px">
+      <li>Get an authenticator app if you don’t have one: <b>Google Authenticator</b>, <b>Microsoft Authenticator</b> or <b>Duo Mobile</b>. All are free.</li>
+      <li>In that app, tap <b>+</b>. On this same phone, choose <b>Enter a setup key</b> and use this key:
+        <code class="key" id="enrollKey"></code>
+        <button type="button" class="link" id="enrollCopy" style="padding:0">Copy key</button></li>
+      <li>On another screen? Scan this instead:<div class="qr" id="enrollQr" style="width:11rem;margin:10px 0 0"></div></li>
+      <li>Type the 6 digits it shows for 513 Auto Clean.</li>
+    </ol>
+  </div>
+  <form id="stepCode" hidden autocomplete="off">
+    <div id="codeHead"><h2>Enter your code</h2><p>The 6 digits in your authenticator app for 513 Auto Clean.</p></div>
+    <input class="code" id="signCode" inputmode="numeric" autocomplete="one-time-code" maxlength="7" aria-label="6-digit code" required />
+    <button class="btn go" type="submit">Continue</button>
+    <div class="center"><button type="button" class="link plain" id="codeBack">Use a different account</button></div>
+  </form>
+  <p class="msg" id="signMsg" role="status"></p>
+</main>
+<div id="team" hidden>
+  <div class="sidebar" id="side"></div>
+  <main class="app" id="app"></main>
+  <div class="foot" id="foot"></div>
+</div>
+<div id="sheets"></div>
+<div class="toast" id="toast" role="status"></div>
+<script src="js/qrcode.js?v=a424228942" defer></script>
+<script src="js/guides.js?v=731d12fd3d" defer></script>
+<script src="js/crew.js?v=f46a528ce7" defer></script>
+<script src="js/admin.js?v=f67a816166" defer></script>
+</body>
+</html>

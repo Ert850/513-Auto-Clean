@@ -1,0 +1,48 @@
+{
+  "_read_me": [
+    "One-offer booking pages for paid ads: one page, one service, one price. web/scripts/render-offers.mjs builds each page from web/templates/offer.html; the form, the price and the server all read this file.",
+    "active: false means OFF. The page isn't published on the live site (previews still show it) and the server refuses the offer. Set it to true and deploy to start; back to false to stop.",
+    "Each offer: id (never change it once an ad runs), page (the address: lp-full-interior is 513autoclean.com/lp-full-interior; it must start with lp-), name (what the ad calls it), package (the service it books, an id from the price list), priceDollars (the offer price; leave it out to charge the package's normal price), lead (one line under the heading), includes (which of the package's own checklist lines to show), words (optional: plainer lines to show instead of those, on this page only), notIncluded (optional: lines to show instead of the package's own not-included list), photo (a before and after pair already in the gallery).",
+    "The usual price is never typed here: it is the package's own price in the price list. An offer must cost less than that, or the build stops.",
+    "The price covers any standard size vehicle. The form asks one thing, whether it has a third row; yes adds the price list's Large size extra (the same as on the website; owner, December 22). The calendar holds the time a large one needs either way. Travel, tax and early or late times are added the same way as on any booking. There is no rush fee on an offer (owner, December 22). Promo codes, extras and second vehicles don't combine with an offer.",
+    "termsCoverPhotos: true means agreeing to the terms on an ad page also covers photos and video: that box starts ticked under See more details, and terms section 10 says so (render-legal.mjs writes it from this switch). Booking texts and marketing texts are always their own boxes and always start unticked (owner, December 22)."
+  ],
+  "termsCoverPhotos": true,
+  "offers": [
+    {
+      "id": "standard-interior",
+      "page": "lp-standard-interior",
+      "name": "Standard Interior",
+      "package": "basic-interior",
+      "active": false,
+      "lead": "A straightforward interior clean at your home or work.",
+      "includes": ["int-blowout", "int-mats-clean", "int-surfaces"],
+      "photo": "audi-seat"
+    },
+    {
+      "id": "full-interior",
+      "page": "lp-full-interior",
+      "name": "Full Interior",
+      "package": "full-interior",
+      "priceDollars": 199,
+      "active": false,
+      "lead": "A full interior detail at your home or work.",
+      "includes": ["int-vac-deep", "int-shampoo", "int-mats-dress", "int-glass", "int-jams", "int-crevice"],
+      "words": ["Thorough vacuum", "Scrub upholstery", "Treat and reduce minor stains", "Wash mats", "Clean glass", "Clean door jambs", "Brush detail crevices"],
+      "photo": "back-seat-toys"
+    },
+    {
+      "id": "full-interior-steam",
+      "page": "lp-full-interior-steam",
+      "name": "Full Interior with Steam",
+      "package": "full-steam-interior",
+      "priceDollars": 299,
+      "active": false,
+      "lead": "A full interior detail with steam, at your home or work.",
+      "includes": ["int-steam-full", "int-vac-deep", "int-shampoo", "int-mats-dress", "int-leather", "int-glass", "int-jams"],
+      "words": ["Full upholstery and applicable trim steam treatment", "Thorough vacuum of seats, carpet and trunk", "Scrub upholstery", "Light stain extraction", "Wash and dress floor mats", "Condition leather", "Clean glass", "Clean door jambs"],
+      "notIncluded": ["Every stain gone completely: stains usually improve more than with Full Interior, but some still only fade", "Repairing tears, burns or worn out material"],
+      "photo": "audi-seat"
+    }
+  ]
+}

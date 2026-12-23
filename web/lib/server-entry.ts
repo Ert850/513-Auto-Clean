@@ -16,6 +16,7 @@ import {
   CORRECTION_TIERS,
   addonsFor,
   findAddon,
+  glassOnly,
   tierPriceFor,
   findCoatingTerm,
   findCorrectionTier,
@@ -28,10 +29,11 @@ import {
   vehicleSize,
   upgradeLegacy,
 } from "./catalog/seed.js";
+import { liveOffer } from "./catalog/offers.js";
 import { componentsOf } from "./catalog/types.js";
 import { DEFAULT_RULES } from "./pricing/rules.js";
 import { SEED_TAX_TABLE } from "./pricing/tax.js";
-import { minutesOfDay, slotNeedsPriority } from "./pricing/surcharge.js";
+import { isWeekendStart, minutesOfDay, slotNeedsPriority } from "./pricing/surcharge.js";
 import { rushWindow } from "./pricing/rush.js";
 import { localMinutesOfDay } from "./availability/slots.js";
 import { estimateOneWayMinutes } from "./travel/zipRanges.js";
@@ -62,6 +64,8 @@ export interface PriceOptions {
    * a request body.
    */
   timeOfDayWaived?: boolean;
+  /** The same two for each of `laterSlots`, in order. */
+  later?: { timeOfDayWaived?: boolean; blockFeeBp?: number | null }[];
   /**
    * The fee the detailer's calendar sets for this start (the OPEN block's
    * "+N%"), read by the server itself (_detailers.mjs). Null: clock rule.
@@ -74,10 +78,14 @@ export interface PricedCart {
   serviceSubtotalCents: number;
   surchargeBp: number;
   serviceDurationMin: number;
+  /** Each vehicle's own minutes, for vehicles with a time each. */
+  vehicleMinutes: number[];
   /** Minutes each way actually used to price travel. */
   oneWayMinutes: number | null;
   /** "routes" when measured from the address, "estimate" when from ZIP bands. */
   travelSource: "routes" | "estimate" | "none";
+  /** Travel alone, before sales tax. */
+  travelCents: number;
   /** Derived from the slot on the server. The browser's flag is ignored. */
   priority: boolean;
   /** The code that survived server side lookup. Null when none did. */
@@ -103,7 +111,8 @@ export function priceFromWire(wire: WireCart, opts: PriceOptions = {}): PricedCa
     if (wv.sizeId && !size) rejected.push(`unknown size ${wv.sizeId}`);
 
     const packages: PackageRef[] = [];
-    for (const id of wv.packageIds ?? []) {
+    // A stain visit is an estimate (stainVisit.ts), so nothing on it is priced here.
+    for (const id of wv.stain ? [] : wv.packageIds ?? []) {
       const p = findPackage(id);
       if (!p) { rejected.push(`unknown package ${id}`); continue; }
       packages.push({
@@ -125,6 +134,9 @@ export function priceFromWire(wire: WireCart, opts: PriceOptions = {}): PricedCa
         priceCents: tierPriceFor(tier, wv.packageIds ?? []) as number, durationMin: tier.durationMin,
       });
     }
+
+    // Glass alone is the same price and time on any vehicle.
+    const flat = glassOnly(packages.map((p) => p.id), addons.map((a) => a.id));
 
     let correction;
     if (wv.correction) {
@@ -148,8 +160,8 @@ export function priceFromWire(wire: WireCart, opts: PriceOptions = {}): PricedCa
 
     return {
       label: wv.label ?? "Vehicle",
-      sizeUpchargeCents: size?.upchargeCents ?? 0,
-      sizeExtraMin: size?.extraMin ?? 0,
+      sizeUpchargeCents: flat ? 0 : size?.upchargeCents ?? 0,
+      sizeExtraMin: flat ? 0 : size?.extraMin ?? 0,
       sizeLabel: size?.label ?? "",
       packages,
       addons,
@@ -158,13 +170,23 @@ export function priceFromWire(wire: WireCart, opts: PriceOptions = {}): PricedCa
   });
 
   const nowMs = opts.nowMs ?? Date.now();
+  // validateWire has already refused an offer that is off. Checked again here
+  // because this is the function that names the price.
+  const offer = wire.offer ? liveOffer(wire.offer) : undefined;
+  if (wire.offer && !offer) rejected.push(`offer not available ${wire.offer}`);
   // How many days carry the rush fee depends on the booking and where the
   // visit came from (config/rush-fee.json), judged exactly as the browser does.
   const rushWin = rushWindow(
-    { source: wire.source ?? null, packageIds: wire.vehicles.flatMap((v) => v.packageIds ?? []) },
+    { source: wire.source ?? null, packageIds: wire.vehicles.flatMap((v) => v.packageIds ?? []), offer: Boolean(offer) },
     nowMs,
   );
   const priority = wire.slot ? slotNeedsPriority(wire.slot, nowMs, rushWin) : false;
+  const feesAt = (slot: number, by: { timeOfDayWaived?: boolean; blockFeeBp?: number | null }) => ({
+    startMinutesLocal: localMinutesOfDay(slot), priorityBooking: slotNeedsPriority(slot, nowMs, rushWin),
+    weekend: isWeekendStart(slot, vehicles.some((v) => "correction" in v)),
+    ...(by.timeOfDayWaived ? { timeOfDayWaived: true } : {}),
+    ...(typeof by.blockFeeBp === "number" ? { blockFeeBp: by.blockFeeBp } : {}),
+  });
   const payInFull = opts.payInFull ?? false;
 
   const cart: CartInput = {
@@ -177,14 +199,12 @@ export function priceFromWire(wire: WireCart, opts: PriceOptions = {}): PricedCa
     // Priority is DERIVED from the slot. The browser used to send a boolean
     // and this trusted it, which was a 20% discount for anyone who edited one
     // word of the request. Without a slot there is no window to be inside.
-    surchargeContext: wire.slot
-      ? { startMinutesLocal: localMinutesOfDay(wire.slot), priorityBooking: priority,
-          ...(opts.timeOfDayWaived ? { timeOfDayWaived: true } : {}),
-          ...(typeof opts.blockFeeBp === "number" ? { blockFeeBp: opts.blockFeeBp } : {}) }
-      : null,
+    surchargeContext: wire.slot ? feesAt(wire.slot, opts) : null,
+    ...(wire.laterSlots?.length ? { laterContexts: wire.laterSlots.map((s, i) => feesAt(s, opts.later?.[i] ?? {})) } : {}),
     zip: wire.zip ?? null,
     ...(payInFull ? { payInFull: true } : {}),
     ...(wire.promoCode ? { promoCode: wire.promoCode } : {}),
+    ...(offer ? { offer } : {}),
     ...(wire.visits ? { visits: Math.max(1, Math.min(wire.visits, wire.vehicles.length || 1)) } : {}),
   };
 
@@ -195,6 +215,7 @@ export function priceFromWire(wire: WireCart, opts: PriceOptions = {}): PricedCa
     serviceSubtotalCents: q.serviceSubtotalCents,
     surchargeBp: q.surchargeBp,
     serviceDurationMin: q.serviceDurationMin,
+    vehicleMinutes: q.vehicleMinutes,
     oneWayMinutes: cart.oneWayMinutes,
     priority,
     travelSource:
@@ -203,6 +224,7 @@ export function priceFromWire(wire: WireCart, opts: PriceOptions = {}): PricedCa
         : cart.oneWayMinutes != null
           ? "estimate"
           : "none",
+    travelCents: q.travelCents,
     promoCode: q.promoCode,
     promoDiscountCents: q.promoDiscountCents,
     lines: q.lines.map((l) => ({ label: l.label, amountCents: l.amountCents })),
@@ -213,12 +235,13 @@ export function priceFromWire(wire: WireCart, opts: PriceOptions = {}): PricedCa
 import { addonIcon } from "./catalog/icons.js";
 
 export { MAX_ONE_WAY_MINUTES } from "./travel/zipRanges.js";
-export { validateWire, driveTooFar, ADVICE_HOLD_MIN } from "./pricing/wire.js";
+export { STAIN_VISIT, stainType, stainInterior, STAIN_NEXT, STAIN_FEES, stainNext, stainEstimate, stainMinutes } from "./pricing/stainVisit.js";
+export { validateWire, driveTooFar, adviceMinutes, ADVICE_HOLD_MIN, ADVICE_NEXT, ADVICE_DECLINE, adviceNext } from "./pricing/wire.js";
 export { MAX_BOOKING_CENTS } from "./pricing/rules.js";
 export { LEGAL, longDate } from "./site/legal.js";
 export { legalFingerprint } from "./site/legalFingerprint.js";
 export { parseIcsBusy, mergeBusy } from "./booking/ics.js";
-export { parseDetailers, waivesFeeAt, canDo } from "./availability/crew.js";
+export { parseDetailers, waivesFeeAt, canDo, busyCalendars } from "./availability/crew.js";
 export { loadWindow, blockFeeAt } from "./google/publicCalendar.js";
 export { localMinutesOfDay, ARRIVAL_WINDOW_MIN } from "./availability/slots.js";
 
@@ -230,10 +253,16 @@ export { localMinutesOfDay, ARRIVAL_WINDOW_MIN } from "./availability/slots.js";
  * exterior job got his 6pm waiver).
  */
 export function wireNeeds(wire: WireCart): string[] {
-  if ((wire as { kind?: string }).kind === "advice") return ["interior", "exterior", "correction", "coating", "restoration"];
+  if ((wire as { kind?: string }).kind === "advice") return wire.vehicles?.[0]?.stain ? ["interior"] : ["interior", "exterior", "correction", "coating", "restoration"];
   const vs = wire.vehicles ?? [];
   const pkgIn = (cat: string) => vs.some((v) => (v.packageIds ?? []).some((id) => findPackage(id)?.category === cat));
-  const addIn = (scope: string) => vs.some((v) => (v.addons ?? []).some((a) => (findAddon(a.addonId) as { scope?: string } | undefined)?.scope === scope));
+  // An add-on that goes on either kind of detail (headlights) is done by whoever does that detail.
+  const eitherWay = (v: WireVehicle, def: { alsoOn?: string } | undefined) =>
+    Boolean(def?.alsoOn) && (v.packageIds ?? []).some((id) => findPackage(id)?.category === def!.alsoOn);
+  const addIn = (scope: string) => vs.some((v) => (v.addons ?? []).some((a) => {
+    const def = findAddon(a.addonId) as { scope?: string; alsoOn?: string } | undefined;
+    return def?.scope === scope && !eitherWay(v, def);
+  }));
   const addId = (ids: string[]) => vs.some((v) => (v.addons ?? []).some((a) => ids.includes(a.addonId)));
   const needs: string[] = [];
   if (pkgIn("interior") || addIn("interior")) needs.push("interior");
@@ -248,14 +277,15 @@ export function wireNeeds(wire: WireCart): string[] {
   return needs;
 }
 export { mileageFeeCents } from "./pricing/mileage.js";
-export { cancellationLadder } from "./pricing/cancellation.js";
 export { CAPABILITIES, DRAFT_KEEP_DAYS, copyFor, isLive, liveProcessors } from "./site/capabilities.js";
 export { LONG_JOB_STARTS, multiDayEvents } from "./availability/multiDay.js";
-export { checkRange, slotStillFree } from "./availability/stillFree.js";
+export { localDayStart } from "./time/zone.js";
+export { checkRange, freeStarts, slotStillFree } from "./availability/stillFree.js";
 export { SCHEDULING } from "./availability/scheduling.js";
 export { MASTER_CALENDAR, checkMasterCalendar, masterCopy, masterTitle, masterDescription, cancelledPatch, isCancelledCopy, sameCopy, planMirror, keyOf, splitSourceId, sourceIdOf, colorFor, notAJob, isJob, titleDetailer, copyPatch, JOBS_SYNC_SKIP_TITLE, JOBS_SYNC_OFFICE, JOBS_SYNC_DETAILER, CANCELLED_PREFIX } from "./availability/masterCalendar.js";
-export { HOURS, REPO_PHONE, businessPhone, hoursText, parsePhone, phoneTrace, swapPhone } from "./site/business.js";
+export { REPO_PHONE, businessPhone, parsePhone, phoneTrace, swapPhone } from "./site/business.js";
 export { estimateOneWayMinutes } from "./travel/zipRanges.js";
+export { lookupZip, ZIP_RANGES } from "./travel/zipRanges.js";
 
 export {
   ADDONS,
@@ -276,7 +306,12 @@ export {
   unavailableReason,
   vehicleSize,
 };
-export { BOOK_LINK_PARAMS, BOOK_INTENTS, arrivalQuery, parseArrival } from "./booking/bookLinks.js";
+export { BOOK_LINK_PARAMS, BOOK_INTENTS, arrivalQuery, arrivalStainWith, arrivalStainType, parseArrival } from "./booking/bookLinks.js";
+export { FOLLOWUP, finishLink, greetingName } from "./booking/followup.js";
 export { zipGeo } from "./travel/zipGeo.js";
 export { cincinnatiDay, CHECKOUT_METHODS, coverTable, coverage, dollarsToCents, expiresOn, giftCardProblems, giftOffer, GIFT_CARDS, maxTaxRateBp, saleEndedNext, saleOn, salePriceCents, SIZE_WORDS } from "./catalog/giftCards.js";
 export { VEHICLE_SIZES } from "./catalog/seed.js";
+export { isOffered, offeredAddons, offeredPackages, SHOW_EXTERIOR } from "./catalog/offered.js";
+export { AD_TERMS_COVER, OFFERS } from "./catalog/offers.js";
+export { SIGNIN, bookedEmail, bookingsFor, changeFacts, cleanEmail } from "./booking/myBookings.js";
+export { AB_AUTO, AB_TESTS, EMPTY_AB, decide, isHeld, keepClock, nextInQueue, resolveTests } from "./site/abTests.js";

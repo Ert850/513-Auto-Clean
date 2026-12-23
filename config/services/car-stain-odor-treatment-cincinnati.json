@@ -1,50 +1,163 @@
 {
-  "_read_me": "Service page (draft). Prices come from the catalog. No removal promises (CLAUDE.md). Publish needs 2+ before/after pairs tagged with stain work.",
+  "_read_me": "Service page (draft). Stains are their own visit (Elijah, December 22: \"I have a stain, how much for you to come out to treat it?\"). visit: the usual quote range in whole dollars (his words; change it here) and what the page asks about. No removal promises (CLAUDE.md). Only stain photos on this page. How each one was treated is his account, photo by photo.",
   "status": "draft",
   "slug": "car-stain-odor-treatment-cincinnati",
   "name": "Stain, Spill & Odor Treatment",
-  "explains": { "addon": "stain", "link": "More on stains and odors" },
+  "explains": {
+    "addon": "stain",
+    "link": "More on stains and odors"
+  },
   "serviceType": "Car upholstery stain and odor treatment",
   "title": "Car Stain & Odor Treatment in Cincinnati | 513 Auto Clean",
-  "meta": "Coffee, kid spills, pet accidents and smoke smell, treated at your house in Cincinnati. Stain treatment from {addon:stain}. Straight answers on what lifts.",
-  "eyebrow": "Stains, spills and odors",
-  "h1": "Car stain, spill and odor treatment in Cincinnati",
-  "sub": "Coffee, kid spills, pet accidents, smoke. We treat your seats and carpet at your house and tell you up front what's likely to lift.",
+  "meta": "Got a stain in your car? We come to your home or work in Cincinnati and treat it. Usually quoted {visit:low} to {visit:high}, based on how bad it is.",
+  "eyebrow": "Stains, spills and mold",
+  "h1": "I have a stain. How much to come treat it?",
+  "sub": "Coffee, kid spills, pet accidents, mold. Book us for the stain alone. We usually quote {visit:low} to {visit:high}, depending on the stain and how bad it is.",
   "book": {
-    "intent": "interior"
+    "addon": "stain"
   },
-  "hero": {},
+  "hero": {
+    "work": "115"
+  },
   "packages": [],
-  "howH2": "How we treat it",
+  "howH2": "What happens at the visit",
   "steps": [
-    "Tell us what the stain or smell is and how long it's been there. A note in your booking helps.",
-    "We pre-treat, agitate and extract, so what has soaked in is pulled back out instead of pushed deeper.",
-    "For smells, the source gets cleaned first. Then the Ozone Odor Reset runs with the car sealed and aired out after.",
+    "Tell us about the stain: what it is and how long it has been there. A photo helps a lot.",
+    "We give you your price before we start.",
+    "We treat it the way it needs. Water rings, caked dirt and mold are not handled the same way.",
+    "For smells, the source gets cleaned first. Then an Ozone Odor Reset can help with what lingers.",
     "You see the result before you pay."
   ],
-  "honest": "how much of a stain lifts depends on what it is, how long it has set and the fabric. We never promise it all comes out, and we tell you before we start.",
-  "addonsH2": "What it costs",
-  "addons": [
-    "stain",
-    "ozone",
-    "pet-hair",
-    "steam"
-  ],
+  "honest": "how much of a stain lifts depends on what it is, how long it has set and the fabric. We never promise it all comes out.",
   "faq": [
     {
       "q": "Will the stain come out completely?",
-      "a": "Sometimes, not always. Fresh spills usually lift well. Old, set-in stains often fade a lot but leave a shadow. We tell you which you're likely to get before we start."
+      "a": "Not always. The before and after photos here are a good reference for what to expect. We tell you before we start."
     },
     {
-      "q": "Can you get rid of smoke or pet smell?",
-      "a": "Usually a lot of it. The smell lives in the fabric, so we clean the source first, then the Ozone Odor Reset works on what lingers in the air and the foam."
+      "q": "Can you get rid of smoke or pet smells?",
+      "a": "We always do our best, and most people notice a drastic improvement. We clean the source first, and an Ozone Odor Reset can help with what lingers."
     },
     {
-      "q": "Do I need a full detail for a single stain?",
-      "a": "No. Stain treatment can go on any package, and you pick surface or deep treatment depending on how bad it is."
+      "q": "Can I add a detail to my stain work?",
+      "a": "Yes, and you get {visit:off} off the interior. Ask for a Basic or Full Interior when we price your stain."
     }
   ],
   "proofServices": [
     "stain"
-  ]
+  ],
+  "looksH2": "How we treat it",
+  "looks": [
+    {
+      "pair": "101",
+      "label": "Water rings",
+      "text": "Treated with all-purpose cleaner (APC), scrubbed, extracted, sometimes steamed, then scrubbed and wiped down. A faint shadow is left where the worst ring was.",
+      "stain": "water-rings"
+    },
+    {
+      "pair": "102",
+      "label": "Caked-on dirt",
+      "text": "Scrubbed, extracted, treated with all-purpose cleaner, steamed, extracted again, then wiped. Some marks are still there on dark cloth like this.",
+      "stain": "caked-dirt"
+    },
+    {
+      "pair": "103",
+      "label": "Mold and mildew",
+      "text": "The big one. Done in several rounds: a bio-enzyme cleaner, scrubbing, wiping, steam, extraction and all-purpose cleaner. A faint line is left where the edge was.",
+      "stain": "mold"
+    },
+    {
+      "pair": "115",
+      "label": "Mold on a seat",
+      "text": "Mold across a front seat, before and after.",
+      "stain": "mold"
+    },
+    {
+      "pair": "104",
+      "label": "Dark spots",
+      "text": "Scrubbed, extracted, steamed and wiped.",
+      "stain": "dark-spots"
+    },
+    {
+      "pair": "105",
+      "label": "One stain",
+      "text": "Scrubbed, treated with all-purpose cleaner, extracted and wiped. Some need steam and another wipe.",
+      "stain": "one-stain"
+    },
+    {
+      "pair": "123",
+      "label": "Water stain",
+      "text": "A water stain on a front seat, before and after.",
+      "stain": "water-stain"
+    },
+    {
+      "pair": "124",
+      "label": "Seat marks",
+      "text": "Marks across a cloth and leather seat, before and after.",
+      "stain": "seat-marks"
+    },
+    {
+      "pair": "106",
+      "label": "Head rest",
+      "text": "A dark mark on a white head rest, before and after.",
+      "stain": "head-rest"
+    },
+    {
+      "pair": "107",
+      "label": "Cargo floor",
+      "text": "A cargo floor with debris and ground-in dirt. Some staining is still there in the after photo.",
+      "stain": "cargo-floor"
+    },
+    {
+      "pair": "108",
+      "label": "Under the seat",
+      "text": "Debris under a rear seat, cleared with the seat tipped up.",
+      "stain": "under-seat"
+    }
+  ],
+  "proofPairs": [],
+  "visit": {
+    "lowDollars": 100,
+    "highDollars": 250,
+    "discountPercent": 20,
+    "h2": "What a stain visit costs",
+    "line": "Usually {visit:low} to {visit:high}. Bigger jobs get a custom quote. You get your own price before we start.",
+    "askH": "Tell us this, so we can price yours",
+    "ask": [
+      "What spilled, or what you think it is",
+      "How big it is, and how many spots or seats",
+      "How long it has been there",
+      "Any smell, and whether it looks like mold",
+      "A photo, if you can send one"
+    ],
+    "button": "Get my stain price",
+    "packagesH2": "Get the rest of your vehicle touched up while we are here",
+    "packagesLine": "Add a Basic or Full Interior to your stain visit at {visit:off} off. The prices below already have the discount.",
+    "packages": [
+      "basic-interior",
+      "full-interior"
+    ]
+  },
+  "looksSub": "Tap the one closest to yours. These are real before and afters, with what we did.",
+  "extra": {
+    "addon": "ozone",
+    "h2": "Ozone odor treatment",
+    "forH": "What it's for",
+    "for": [
+      "Smoke smell",
+      "Strong smells that stay after a cleaning",
+      "Musty or mildew smells"
+    ],
+    "text": [
+      "Ozone is a gas, so it gets into the vents and the headliner where wiping can't reach. We run it with the car closed up and empty, then air it out before you get back in.",
+      "It goes with a stain treatment or a Full Interior, because the source of the smell has to be cleaned first. How much it helps depends on the smell and how long it has been there."
+    ],
+    "button": "Ask about ozone"
+  },
+  "quote": {
+    "heading": "Get a custom quote",
+    "intro": "Send us a few details and we'll reply with a price for your vehicle. A real person answers.",
+    "label": "Tell us more about your car",
+    "placeholder": "What you drive, what spilled, and how long it has been there"
+  }
 }

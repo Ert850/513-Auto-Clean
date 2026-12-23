@@ -22,6 +22,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 const MODES = ["question", "quote"];
 const NEEDS = ["heading", "intro", "cardTitle", "cardSub", "subject", "button", "fineprint"];
 const QUOTE_NEEDS = ["success"];
+const QUICK_NEEDS = ["heading", "intro", "placeholder", "button", "fineprint", "success"];
 const CONSENT_NEEDS = ["smsBox", "marketingBox", "termsLine"];
 
 /** config/contact-form.json, checked: a mistake fails the build. */
@@ -36,6 +37,11 @@ export function loadContactForm(file = path.join(root, "config/contact-form.json
       if (typeof w?.[k] !== "string" || !w[k].trim()) {
         throw new Error(`config/contact-form.json: modes.${m}.${k} is missing`);
       }
+    }
+  }
+  for (const k of QUICK_NEEDS) {
+    if (typeof cfg.quick?.[k] !== "string" || !cfg.quick[k].trim()) {
+      throw new Error(`config/contact-form.json: quick.${k} is missing`);
     }
   }
   if (typeof cfg.onHomePage !== "boolean") {
@@ -164,7 +170,8 @@ ${fields}
               ${w.button}
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/></svg>
             </button>
-            <p class="fineprint">${fill(w.fineprint)}</p>
+            <p class="fineprint">${fill(w.fineprint)}</p>${w.humanLine ? `
+            <p class="fineprint inq-human">${fill(w.humanLine)}</p>` : ""}
           </div>
           <div class="form-msg" role="status" aria-live="polite"></div>
         </form>

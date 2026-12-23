@@ -51,7 +51,7 @@ describe("reply templates stay in step with the catalog", () => {
   });
 
   it("quotes the multi-vehicle and pay in full discounts correctly", () => {
-    expect(flat).toContain(`**${DEFAULT_RULES.additionalVehicleDiscountBp / 100}% off everything**`);
+    expect(flat).toContain(`vehicle after the first is **${DEFAULT_RULES.additionalVehicleDiscountBp / 100}% off**`);
     expect(flat).toContain(`**${DEFAULT_RULES.payInFullDiscountBp / 100}% off**`);
   });
 

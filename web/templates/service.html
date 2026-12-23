@@ -35,7 +35,7 @@
 
 <!-- CHROME:HEADER:END -->
 
-<main>
+<main{{PAGE_BOOK}}>
 <section class="loc-hero" id="service">
   <div class="wrap">
     <nav class="loc-crumbs" aria-label="Breadcrumb"><a href="index.html">Home</a> <span aria-hidden="true">&rsaquo;</span> <a href="services.html">Services</a> <span aria-hidden="true">&rsaquo;</span> <span aria-current="page">{{NAME}}</span></nav>
@@ -45,7 +45,7 @@
         <h1>{{H1}}</h1>
         <p class="loc-sub">{{SUB}}</p>
         <div class="loc-cta">
-          <a class="btn btn-primary btn-lg" href="book.html"{{CTA_ATTRS}}>Book Now <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+{{HERO_BTNS}}
         </div>
         <ul class="loc-trust">
           <li class="loc-trust-rating"><span class="hb-stars" aria-hidden="true">★★★★★</span> {{RATING}}</li>
@@ -56,7 +56,7 @@
     </div>
   </div>
 </section>
-{{LEVELS}}
+{{LOOKS}}{{LEVELS}}{{WALL}}
 <section class="loc-local">
   <div class="wrap loc-grid">
     <div class="loc-copy">
@@ -66,22 +66,18 @@
       </ol>
 {{HONEST}}
     </div>
-    <aside class="loc-what" aria-labelledby="svpAddH">
-      <h2 id="svpAddH">{{ADDONS_H2}}</h2>
-      <ul class="loc-points">
-{{ADDONS}}
-      </ul>
-      <p class="svp-sizes">{{SIZES}}</p>
-    </aside>
+{{ADDSIDE}}
   </div>
 </section>
+
+{{QUOTE}}
 
 <section class="loc-faq">
   <div class="wrap">
     <h2>{{FAQ_H2}}</h2>
 {{FAQ}}
 {{WHERE}}
-    <p class="loc-final"><a class="btn btn-primary btn-lg" href="book.html"{{CTA_ATTRS}}>Book Now</a> <a class="btn btn-ghost btn-lg" href="services.html">See all packages and prices</a></p>
+    <p class="loc-final">{{FINAL_BTN}} <a class="btn btn-ghost btn-lg" href="services.html">See all packages and prices</a></p>
   </div>
 </section>
 </main>
@@ -94,5 +90,6 @@
 
 <!-- CHROME:SCRIPTS:END -->
 <script src="js/gallery.js" defer></script>
+<script src="js/work.js" defer></script>
 </body>
 </html>

@@ -5,7 +5,8 @@ For Elijah. November 28, 2026.
 ## Getting in
 
 - **The page:** `513autoclean.com/gift-admin`. It isn't linked from anywhere on the site and search engines don't list it. Bookmark it on your phone.
-- **Your key:** the gift card admin key in the password manager entry Emmett shares with you. It isn't in any email or text. Let your phone's password manager fill the "Your key" box.
+- **Signed in to the team app as an owner?** There's no key to type: Settings > Gift cards opens the page.
+- **Your key (without the team app):** the gift card admin key in the password manager entry Emmett shares with you. It isn't in any email or text. Let your phone's password manager fill the "Your key" box.
 - **Keep the key private.** Anyone with it can take money off any card. If you think someone else has it, tell Emmett: he makes a new one, and the old one stops working.
 
 ## Looking up a card

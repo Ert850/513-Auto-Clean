@@ -1,0 +1,46 @@
+{
+  "_read_me": "Service page (draft, December 22). Prices, contents and times come from the catalog; only the words are here. No before/after of an exterior package is approved yet, so the hero is one photo of finished work (already the home page's). Publish needs 2+ before/after pairs of this service.",
+  "status": "draft",
+  "season": "exterior",
+  "slug": "exterior-car-detailing-cincinnati",
+  "name": "Exterior Car Detailing",
+  "explains": { "tab": "exterior", "link": "About exterior detailing" },
+  "serviceType": "Exterior car detailing",
+  "title": "Exterior Car Detailing in Cincinnati | 513 Auto Clean",
+  "meta": "Hand wash, wheels, tires and paint cleaning at your home or work in Cincinnati, from {price:express-exterior}. Pick a package and see your price before you book.",
+  "eyebrow": "Exterior detailing",
+  "h1": "Exterior car detailing in Cincinnati, washed by hand",
+  "sub": "Paint, glass, wheels and tires, cleaned by hand where your car is parked. Go quick, or go deeper and finish with a ceramic wax sealant.",
+  "book": { "intent": "exterior" },
+  "hero": {
+    "image": "images/hero-exterior-960.webp",
+    "alt": "White Volkswagen Tiguan in a driveway after an exterior detail"
+  },
+  "packages": ["express-exterior", "basic-exterior", "full-exterior"],
+  "levelsH2": "Pick your exterior package",
+  "howH2": "What happens on the day",
+  "steps": [
+    "Choose a package and your car's size. The booking form adds everything up before you confirm.",
+    "We park near your car with our own water and power. If you have an outdoor tap or outlet, tell us and we can use it.",
+    "The dirt gets rinsed off first, then we wash and dry by hand. What comes after depends on the package.",
+    "Walk around the car with us, then pay."
+  ],
+  "honest": "washing and claying clean the paint, they don't fix it. Swirl marks, scratches and etching will still be there.",
+  "addonsH2": "Extras for the outside",
+  "addons": ["headlight", "engine-bay", "tire-rim-shine", "hard-water"],
+  "faq": [
+    {
+      "q": "What if it rains or freezes?",
+      "a": "Rain, freezing temperatures and high wind ruin an exterior result, so we may have to move it. We tell you as soon as we know, offer the next time we have, and you don't pay for a visit we cancel."
+    },
+    {
+      "q": "Which exterior package should I get?",
+      "a": "Express is a quick wash and dry. Basic adds the wheels, tires and wheel wells. Full is the one for paint that feels rough, because it also decontaminates and clays it."
+    },
+    {
+      "q": "Is the ceramic wax sealant a ceramic coating?",
+      "a": "No. It adds gloss and makes water bead, but it wears off sooner than a coating and it doesn't hide scratches."
+    }
+  ],
+  "proofServices": ["express-exterior", "basic-exterior", "full-exterior"]
+}

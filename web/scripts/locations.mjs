@@ -39,12 +39,26 @@ export function loadServices() {
   return fs.readdirSync(SDIR)
     .filter((f) => f.endsWith(".json") && !f.startsWith("_"))
     .sort()
-    .map((f) => ({ file: `config/services/${f}`, ...JSON.parse(fs.readFileSync(path.join(SDIR, f), "utf8")) }));
+    .map((f) => ({ file: `config/services/${f}`, ...JSON.parse(fs.readFileSync(path.join(SDIR, f), "utf8")) }))
+    // Out of season is a draft that isn't on previews either (config/season.json).
+    .map((s) => (outOfSeason(s) ? { ...s, status: "draft" } : s));
+}
+/** A page about exterior work, while config/season.json has exterior off. */
+export function outOfSeason(s) {
+  return s.season === "exterior" && JSON.parse(fs.readFileSync(path.join(root, "config/season.json"), "utf8")).showExterior !== true;
+}
+
+/* Area pages (config/area-pages.json, render-areas.mjs). Always built and
+   linked; "index": false keeps one out of search and the sitemap. */
+export function loadAreas() {
+  const f = path.join(root, "config/area-pages.json");
+  if (!fs.existsSync(f)) return [];
+  return JSON.parse(fs.readFileSync(f, "utf8")).areas;
 }
 
 /** Every generated page (cities and services): what the chrome, previews and stamps register. */
 export function generatedPages() {
-  return [...loadLocations(), ...loadServices()].map(pageFile);
+  return [...loadLocations(), ...loadServices(), ...loadAreas()].map(pageFile);
 }
 
 /**
@@ -53,7 +67,7 @@ export function generatedPages() {
  * Preview but is never reachable on 513autoclean.com (SEO-COMPLIANCE.md R1).
  */
 export function publishedPages() {
-  return [...loadLocations(), ...loadServices()].filter((p) => p.status !== "draft").map(pageFile);
+  return [...loadLocations(), ...loadServices(), ...loadAreas()].filter((p) => p.status !== "draft").map(pageFile);
 }
 
 /**
@@ -69,7 +83,8 @@ export function isPreviewBuild(env = process.env) {
   return PREVIEW_CONTEXTS.includes(env.CONTEXT) || env.PREVIEW_BUILD === "1";
 }
 export function distPages(env = process.env) {
-  return isPreviewBuild(env) ? generatedPages() : publishedPages();
+  const hidden = loadServices().filter(outOfSeason).map(pageFile);
+  return isPreviewBuild(env) ? generatedPages().filter((f) => !hidden.includes(f)) : publishedPages();
 }
 
 /**
@@ -104,7 +119,7 @@ const TYPED = new RegExp([
   "\\b(?:free\\s+(?:travel|trip|drive)|no\\s+(?:travel|trip)\\s+(?:fee|charge))\\b",
 ].join("|"), "gi");
 export function typedNumbers(text) {
-  const t = String(text).replace(/\{(price|addon):[a-z0-9-]+\}/g, "");
+  const t = String(text).replace(/\{(price|addon|visit|rate):[a-z0-9-]+\}/g, "");
   return t.match(TYPED) ?? [];
 }
 
@@ -156,6 +171,16 @@ export function reviewPlaces(loc) {
 export function reviewFromArea(loc, area) {
   const town = String(area ?? "").toLowerCase().split(/[,(]/)[0].trim();
   return Boolean(town) && reviewPlaces(loc).includes(town);
+}
+
+/**
+ * Whether a job counts for a page: its town is one the page is for (areaServed),
+ * whatever the ZIP. Not its neighborhood list, which can name a next-door town
+ * ("South Kenwood" on the Indian Hill and Madeira page) (Elijah, December 22).
+ */
+export function jobInTown(loc, town) {
+  const t = String(town ?? "").toLowerCase().split(/[,(]/)[0].trim();
+  return Boolean(t) && (loc.areaServed ?? [loc.name]).some((a) => a.toLowerCase().split(",")[0].trim() === t);
 }
 
 /** Words of some text with the given place names and every ZIP blanked to one token each (SEO-COMPLIANCE.md R2). */
