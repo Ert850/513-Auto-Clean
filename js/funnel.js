@@ -7972,7 +7972,7 @@
     lastRenderedStep = null;
     el('bkBar').style.width = '100%';
     var asked = isInquiry() || anySoon() || state.unconfirmed;
-    el('bkTitle').textContent = asked ? 'Request sent' : "You're fully confirmed";
+    el('bkTitle').textContent = asked ? 'Request sent' : state.advice ? 'Your time is held' : "You're fully confirmed";
     // The checkout's own line ("... and you are booked") would contradict a request.
     if (OFFER) el('bkTitleSub').hidden = true;
     el('bkNext').hidden = true;

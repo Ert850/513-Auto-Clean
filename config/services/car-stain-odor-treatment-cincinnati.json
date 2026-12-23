@@ -126,7 +126,7 @@
     ],
     "button": "Get my stain price",
     "packagesH2": "Get the rest of your vehicle touched up while we are here",
-    "packagesLine": "Add a Basic or Full Interior to your stain visit at {visit:off} off. Pick one below and the discount is already in its price.",
+    "packagesLine": "Add a Basic or Full Interior to your stain visit at {visit:off} off. Pick one below and the discount comes off when you book.",
     "packages": [
       "basic-interior",
       "full-interior"

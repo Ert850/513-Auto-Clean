@@ -137,6 +137,7 @@ body.bk-open { overflow: hidden; }
   color: var(--text-soft); margin: 1.4rem 0 .6rem;
 }
 .bk-note { font-size: .86rem; color: var(--text-soft); line-height: 1.55; margin-top: 1rem; }
+.bk-note a { color: var(--red-deep); font-weight: 700; text-decoration: underline; }
 .bk-hint { font-size: .81rem; color: var(--text-soft); margin: .4rem 0 0; line-height: 1.5; }
 .bk-ast { font-size: .78rem; color: var(--text-soft); margin: .5rem 0 0; line-height: 1.5; }
 .bk-err {
