@@ -22,6 +22,7 @@ import { LEGACY_PACKAGES, findPackage, upgradeLegacy, vehicleSize } from "../cat
 import { MAX_ONE_WAY_MINUTES } from "../travel/zipRanges.js";
 import { sourceKey } from "./rush.js";
 import { belowMinimum } from "./minimum.js";
+import { STAIN_VISIT, stainAnswers, stainMinutes, type StainAnswers } from "./stainVisit.js";
 import { SCHEDULING } from "../availability/scheduling.js";
 
 /* ---------------- shapes ---------------- */
@@ -32,6 +33,8 @@ export interface WireVehicle {
   packageIds?: string[];
   addons?: { addonId: string; tierId: string }[];
   correction?: { tierId: string; coatingId: string; noGarage?: boolean };
+  /** A stain visit (stainVisit.ts): only with kind "advice", on its one vehicle. */
+  stain?: StainAnswers;
 }
 
 export interface WireAddress {
@@ -62,6 +65,11 @@ export interface WireCart {
   priority?: boolean;
   /** Separate trips, when two vehicles could not share a slot. */
   visits?: number;
+  /**
+   * The start of each vehicle after the first, when every vehicle has a time
+   * of its own. `slot` is vehicle 1's. Only with `visits` = the vehicles.
+   */
+  laterSlots?: number[];
   /** IGNORED on the server. Derived from the payment mode. */
   payInFull?: boolean;
   promoCode?: string | null;
@@ -227,6 +235,12 @@ export function adviceNext(travel: { measured: boolean; travelCents: number }): 
   return travel.measured && travel.travelCents === 0 ? ADVICE_NEXT : `${ADVICE_NEXT} ${ADVICE_DECLINE}`;
 }
 
+/** What a held time with no price holds: the stain visit's own length, else the work, and never under the block. */
+export function adviceMinutes(cart: { vehicles?: readonly WireVehicle[] }, workMin: number): number {
+  const v = cart.vehicles?.[0];
+  return v?.stain ? stainMinutes(v, ADVICE_HOLD_MIN) : Math.max(workMin || 0, ADVICE_HOLD_MIN);
+}
+
 export function validateWire(body: unknown, opts: ValidateOptions): WireValidation {
   const fail = (error: string, message: string): WireValidation => ({ ok: false, error, message });
 
@@ -349,6 +363,15 @@ export function validateWire(body: unknown, opts: ValidateOptions): WireValidati
       };
     }
 
+    if (rv["stain"] !== undefined && rv["stain"] !== null) {
+      const stain = stainAnswers(rv["stain"]);
+      if (!stain || kind !== "advice" || rawVehicles.length !== 1 || addons.length || v.correction ||
+          packageIds.length > 1 || packageIds.some((id) => !STAIN_VISIT.interiors.includes(id))) {
+        return fail("bad_stain", "The stain questions were not understood.");
+      }
+      v.stain = stain;
+    }
+
     const has = Boolean(packageIds.length || addons.length || v.correction);
     if (has) anything = true;
     bare.push(!has);
@@ -378,15 +401,15 @@ export function validateWire(body: unknown, opts: ValidateOptions): WireValidati
   /* ---- slot ---- */
   let slot: number | null = null;
   const rawSlot = cart["slot"];
+  const badTime = (t: unknown) =>
+    typeof t !== "number" || !Number.isFinite(t) ? fail("bad_slot", "That time was not understood.")
+      : t <= opts.nowMs ? fail("slot_in_past", "That time has already passed. Pick another.")
+      : t > opts.nowMs + WIRE_LIMITS.maxDaysAhead * DAY ? fail("slot_too_far", "That is further ahead than we book online. Ask us.")
+      : null;
   if (rawSlot !== undefined && rawSlot !== null) {
-    if (typeof rawSlot !== "number" || !Number.isFinite(rawSlot)) {
-      return fail("bad_slot", "That time was not understood.");
-    }
-    if (rawSlot <= opts.nowMs) return fail("slot_in_past", "That time has already passed. Pick another.");
-    if (rawSlot > opts.nowMs + WIRE_LIMITS.maxDaysAhead * DAY) {
-      return fail("slot_too_far", "That is further ahead than we book online. Ask us.");
-    }
-    slot = Math.round(rawSlot);
+    const bad = badTime(rawSlot);
+    if (bad) return bad;
+    slot = Math.round(rawSlot as number);
   }
   if (kind === "inquiry" && slot !== null) {
     return fail("inquiry_has_slot", "A request cannot carry a fixed time.");
@@ -421,13 +444,29 @@ export function validateWire(body: unknown, opts: ValidateOptions): WireValidati
     }
     visits = n;
   }
+  let laterSlots: number[] | undefined;
+  const rawLater = cart["laterSlots"];
+  if (rawLater !== undefined && rawLater !== null) {
+    // Every vehicle has a time or none of them do. A vehicle left out above
+    // leaves the count wrong, so it is refused rather than booked half right.
+    if (!Array.isArray(rawLater) || !rawLater.length || kind !== "booking" || slot === null ||
+        rawLater.length !== vehicles.length - 1 || visits !== vehicles.length) {
+      return fail("bad_visits", "Separate visits were not understood.");
+    }
+    for (const t of rawLater) {
+      const bad = badTime(t);
+      if (bad) return bad;
+    }
+    laterSlots = rawLater.map((t) => Math.round(t as number));
+  }
 
   /* ---- promo ---- */
   let promoCode: string | null = null;
   if (cart["promoCode"] !== undefined && cart["promoCode"] !== null) {
     const code = str(cart["promoCode"], WIRE_LIMITS.maxPromo);
     if (code === null) return fail("bad_promo", "That promo code is too long to be one of ours.");
-    promoCode = code || null;
+    // The interior is already discounted on a stain visit: one discount, never two.
+    promoCode = vehicles[0]?.stain ? null : code || null;
   }
 
   /* ---- a one-offer ad page ----
@@ -520,6 +559,7 @@ export function validateWire(body: unknown, opts: ValidateOptions): WireValidati
     kind,
     ...(arrivalLateMin ? { arrivalLateMin } : {}),
     ...(visits !== undefined ? { visits } : {}),
+    ...(laterSlots ? { laterSlots } : {}),
     ...(promoCode ? { promoCode } : {}),
     ...(offer ? { offer, thirdRow } : {}),
     ...(source ? { source } : {}),

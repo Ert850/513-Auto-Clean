@@ -56,7 +56,7 @@ import {
 import { addWeeks, buildWeek, daySuggestions, dayOpenShare, lastRowForSlots, stretchStarts, timelineRange, TIME_RECOMMENDATION_RULES, weekStartOf, weekFromToday } from "./availability/week.js";
 import { moreTimes, nextOpening, pickerDays } from "./availability/dayTimes.js";
 import { coldPause, parseGridpoint, WEATHER_RULES, weatherVerdict } from "./availability/weather.js";
-import { assignStarts, canDo, parseDetailers, waivesFeeAt } from "./availability/crew.js";
+import { assignStarts, busyCalendars, canDo, parseDetailers, waivesFeeAt } from "./availability/crew.js";
 import { componentsOf } from "./catalog/types.js";
 import { mileageFeeCents } from "./pricing/mileage.js";
 import { LEGAL } from "./site/legal.js";
@@ -64,6 +64,7 @@ import { SIGNIN } from "./booking/myBookings.js";
 import { DRAFT_KEEP_DAYS, IN_PERSON, isLive } from "./site/capabilities.js";
 import { DEFAULT_RULES } from "./pricing/rules.js";
 import { belowMinimum } from "./pricing/minimum.js";
+import { STAIN_FEES, STAIN_NEXT, STAIN_VISIT, stainAnswers, stainEstimate, stainInterior, stainMinutes } from "./pricing/stainVisit.js";
 import {
   computeSurcharge,
   earliestBookableDate,
@@ -92,6 +93,7 @@ import {
 } from "./availability/multiDay.js";
 import { checkRange, slotStillFree } from "./availability/stillFree.js";
 import { localDayStart } from "./time/zone.js";
+import { changeForm } from "./booking/changeForm.js";
 import { SCHEDULING } from "./availability/scheduling.js";
 import { findPromo, normalisePromo, promoDiscountCents, promoMessage } from "./pricing/promos.js";
 import { addonIcon } from "./catalog/icons.js";
@@ -131,6 +133,13 @@ const api = {
   isOffered,
   SHOW_EXTERIOR,
   belowMinimum,
+  STAIN_VISIT,
+  STAIN_NEXT,
+  STAIN_FEES,
+  stainAnswers,
+  stainEstimate,
+  stainInterior,
+  stainMinutes,
   glassOnly,
   findPackage,
   findOffer,
@@ -169,6 +178,7 @@ const api = {
   planDays,
   checkRange,
   slotStillFree,
+  changeForm,
   localDayStart,
   SCHEDULING,
   localMinutesOfDay,
@@ -188,6 +198,7 @@ const api = {
   coldPause,
   parseDetailers,
   canDo,
+  busyCalendars,
   assignStarts,
   waivesFeeAt,
   blockFeeAt,

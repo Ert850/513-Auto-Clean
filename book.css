@@ -1785,3 +1785,41 @@ html[data-offer] #bookFunnel .bk-terms-line { margin-top: .5rem; }
 #bookFunnel .bk-leave-pair a.bk-leave-go { background: var(--red); border-color: var(--red); color: #fff; }
 #bookFunnel .bk-leave-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 1.2rem; margin: .5rem 0 0; }
 #bookFunnel .bk-leave-links button { min-height: 44px; font-size: .86rem; color: var(--text-soft); }
+
+/* The booking page (/book): plain white, no picture, the size question first
+   (Elijah, December 22). Its parts are laid out in styles.css; these undo the
+   photo layout they were made for. */
+/* A time per vehicle, and "Two days or one longer day?" (December 22). */
+.bk-visits { display: grid; gap: .5rem; margin: .8rem 0; }
+.bk-visits .bk-donerow { margin: 0; }
+.bk-visits div.bk-donerow { cursor: default; }
+.bk-visits .bk-donerow.on { border-color: var(--text); }
+.bk-visits div.bk-donerow em { text-decoration: none; }
+.bk-leave-acts.bk-days2 button { flex-direction: column; gap: .15rem; padding: .95rem .9rem; }
+.bk-days2 b { font-size: 1.05rem; }
+.bk-days2 i { font-style: normal; font-weight: 500; color: var(--text-soft); }
+
+.bk-start.after-size { margin-top: 1.25rem; }
+.page-book .bookpage { background: #fff; }
+.page-book .bp-card { max-width: 60rem; margin-inline: auto; padding: 0; background: none; box-shadow: none; border-radius: 0; }
+.page-book .bp-rating { margin: 0 0 .9rem; padding: 0; background: none; }
+@media (max-width: 719.98px) {
+  .page-book .bp-card { gap: .9rem; }
+  /* White behind the held Book Now too, not a grey fade. */
+  .page-book .bp-cta { background: linear-gradient(rgba(255,255,255,0), #fff 45%); }
+}
+
+/* "Change my time" (web/lib/booking/changeForm.ts): My bookings, and the last screen of the form. */
+.chg { margin-top: .8rem; text-align: left; }
+.chg p { margin: 0 0 .6rem; }
+.chg-wait { color: var(--ink); line-height: 1.45; }
+.chg-wait:focus { outline: none; }
+.chg-note { color: var(--text-soft); font-size: .92rem; line-height: 1.5; }
+.chg-err { color: var(--red-deep); font-weight: 600; }
+.chg-field { margin: 0 0 .8rem; }
+.chg-field label { display: block; font-weight: 700; font-size: .92rem; margin: 0 0 .3rem; }
+.chg-field select, .chg-field input { display: block; width: 100%; min-height: 48px; padding: .6rem .8rem; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); font: inherit; font-size: 1rem; }
+.chg-field select:disabled { color: var(--text-soft); background: var(--paper-2); }
+.chg .btn { width: 100%; }
+.chg .btn:disabled { opacity: .5; }
+.chg-link { display: block; width: 100%; min-height: 44px; border: 0; background: none; color: var(--red-deep); font: inherit; font-weight: 700; cursor: pointer; }

@@ -1,0 +1,25 @@
+{
+  "_read_me": [
+    "THE STAIN VISIT: a stain booked on its own, or with an interior added (Elijah, December 22). Every number the booking form, the emails and the calendar use for it is here.",
+    "The price is always a range, never a total: the customer is told we confirm it from their photos.",
+    "What moves it, in Elijah's words: size, how many seats, and mold.",
+    "floorDollars: we never quote under this. Only the owner's email and the calendar say it; customers never see it.",
+    "typicalDollars: where the range starts for one spot in a small vehicle. severeDollars: where it starts for mold or a severe stain. topDollars: the top of the usual range.",
+    "rangeDollars: how wide the range shown is. sizeDollars and spots: what each answer adds to the start of the range. These steps are a first guess, for Elijah to confirm.",
+    "interiorOffPercent: off the interior package added to the visit, its size charge included. Never off the stain work, and never with another discount or promo code.",
+    "The service page's own range (config/services/car-stain-odor-treatment-cincinnati.json) must match typicalDollars and topDollars: a test checks it."
+  ],
+  "floorDollars": 100,
+  "typicalDollars": 125,
+  "severeDollars": 150,
+  "topDollars": 250,
+  "rangeDollars": 50,
+  "sizeDollars": { "small": 0, "medium": 10, "large": 25 },
+  "spots": [
+    { "id": "one", "label": "1 seat or spot", "dollars": 0 },
+    { "id": "few", "label": "2 or 3", "dollars": 25 },
+    { "id": "many", "label": "4 or more", "dollars": 50 }
+  ],
+  "interiorOffPercent": 20,
+  "interiors": ["basic-interior", "full-interior"]
+}

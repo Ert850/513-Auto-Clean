@@ -5,7 +5,7 @@
  *   POST { action: "link", email }   emails a link, if that address has booked
  *   POST { action: "open", token }   uses the link up, sets the session cookie
  *   POST { action: "out" }           ends the session
- *   GET                              the signed-in customer's bookings
+ *   GET                              the signed-in customer's bookings, and any new time they asked for (booking-change.mjs)
  *
  * Which bookings come back is decided by the session alone: no request can
  * name an email or a booking. "link" answers the same for every address, and
@@ -14,8 +14,7 @@
 import { ownerAddress } from "./_giftmail.mjs";
 import { SIGNIN, bookingsFor, cleanEmail } from "./_pricing.mjs";
 import { requestHost, siteUrl } from "./_giftcards.mjs";
-import { bookingsCalendars } from "./jobs-mirror.mjs";
-import { listWindow } from "./_mastercal.mjs";
+import { CHANGES_STORE, bookedEvents, readChange, shownChange } from "./_changes.mjs";
 import { limited } from "./_ratelimit.mjs";
 import { SHELL, send } from "./send-confirmation.mjs";
 import { SIGNIN_STORE, emailTurn, ipTurn, newLink, openLink, setCookie, signOut, signedIn, signinOn, siteTurn, sweep } from "./_signin.mjs";
@@ -35,12 +34,9 @@ const log = (line) => console.log(`[signin] ${line}`);
 /** This address's bookings on every detailer's calendar. One calendar unread throws: never a partial list. */
 async function readBookings(email) {
   const nowMs = Date.now();
-  const signal = AbortSignal.timeout(READ_MS);
-  const lists = await Promise.all(bookingsCalendars().map((c) =>
-    listWindow(c.calendarId, nowMs - SIGNIN.pastMonths * 30.5 * DAY, nowMs + AHEAD_DAYS * DAY, { signal })));
-  const bad = lists.find((l) => !l.ok);
-  if (bad) throw new Error(`calendar unread: ${bad.reason}`);
-  return bookingsFor(lists.flatMap((l) => l.events), email, { nowMs });
+  const all = await bookedEvents(nowMs - SIGNIN.pastMonths * 30.5 * DAY, nowMs + AHEAD_DAYS * DAY, AbortSignal.timeout(READ_MS));
+  const ids = new Map(all.map((x) => [x.ev, x.id]));
+  return bookingsFor([...ids.keys()], email, { nowMs, idOf: (e) => ids.get(e) });
 }
 
 export function linkEmail(url) {
@@ -97,6 +93,8 @@ export async function myBookings(event) {
     if (!email) return json(401, { error: "signed_out" });
     try {
       const mine = await readBookings(email);
+      const changes = openStore(CHANGES_STORE, { live: event.live });
+      await Promise.all(mine.upcoming.map(async (b) => { b.change = shownChange(await readChange(changes, b.id), b.startMs); }));
       log("list=ok");
       return json(200, { email, ...mine });
     } catch (err) {

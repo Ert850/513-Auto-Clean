@@ -10,6 +10,7 @@ import { limited } from "./_ratelimit.mjs";
 import { changeBlob, openStore } from "./_store.mjs";
 import { giftDone, settle, stripeFor } from "./_cards.mjs";
 import { withCard } from "./_giftlock.mjs";
+import { CHANGES_STORE, NoChange, decideChange, openChanges } from "./_changes.mjs";
 import { queueSync, syncOne, syncState } from "./_sync.mjs";
 import {
   METHODS, Refused, addDays, cents, clean, clockIn, clockOut, closeJob, csv, dayOf, dayStart, endBreak,
@@ -100,8 +101,9 @@ export async function handle(event) {
   // Taps kept on a shared phone only ever count for the person who made them.
   if (p?.who && normEmail(p.who) !== s.email) return json(409, { error: "wrong_person" });
   try {
-    return json(200, await act({ p: p || {}, env, event, people, owner, giftStore: openStore("gift-locks", { live: event.live }), me: { ...s.person, email: s.email, key: personKey(s.email) }, store: openStore("crew", { live: event.live }) }));
+    return json(200, await act({ p: p || {}, env, event, people, owner, giftStore: openStore("gift-locks", { live: event.live }), me: { ...s.person, email: s.email, key: personKey(s.email) }, store: openStore("crew", { live: event.live }), changes: openStore(CHANGES_STORE, { live: event.live }) }));
   } catch (e) {
+    if (e instanceof NoChange) return json(409, { error: e.code });
     if (e?.code === "busy") return json(409, { error: "busy" });
     if (e instanceof Refused) return json(e.code === "owner_only" || e.code === "not_yours" ? 403 : 409, { error: e.code, ...e.extra });
     console.error("crew", p?.action, String(e?.message || e).slice(0, 200));
@@ -109,7 +111,7 @@ export async function handle(event) {
   }
 }
 
-async function act({ p, env, event, people, owner, me, store, giftStore }) {
+async function act({ p, env, event, people, owner, me, store, giftStore, changes }) {
   const now = Date.now();
   const today = dayOf(now);
   const isOwner = me.role === "owner";
@@ -526,13 +528,18 @@ async function act({ p, env, event, people, owner, me, store, giftStore }) {
     // ---- the owner ----
     case "overview": {
       ownerOnly();
-      const [{ ok, jobs }, set, reports, links] = await Promise.all([jobsBetween(cals, dayStart(today), dayStart(today, 8)), settings(), readAll(store, "report/"), syncState(store, readAll, env)]);
+      const [{ ok, jobs }, set, reports, links, asked] = await Promise.all([jobsBetween(cals, dayStart(today), dayStart(today, 8)), settings(), readAll(store, "report/"), syncState(store, readAll, env), openChanges(changes, now)]);
       const team = await Promise.all(Object.entries(people).map(async ([email, x]) => {
         const shift = await store.get(`current/${personKey(email)}`, { type: "json" });
         return { key: personKey(email), name: x.name || email, role: x.role, shift, onBreak: onBreak(shift), minutes: shift ? shiftMinutes(shift, now) : null };
       }));
       const list = (await withRecords(jobs)).map((j) => ({ ...j, who: cals.find((c) => c.cal === j.cal)?.name || "" }));
-      return { now, today, calendar: ok, team, jobs: list, settings: set, links: { ...links, card: Boolean(env.STRIPE_SECRET_KEY) }, methods: METHODS, reports: reports.map((r) => r.data).filter((r) => !r.done).sort((a, b) => b.at - a.at).slice(0, 50) };
+      return { now, today, calendar: ok, team, jobs: list, settings: set, links: { ...links, card: Boolean(env.STRIPE_SECRET_KEY) }, methods: METHODS, changes: asked.map((c) => ({ ...c, who: cals.find((x) => x.cal === c.cal)?.name || "" })), reports: reports.map((r) => r.data).filter((r) => !r.done).sort((a, b) => b.at - a.at).slice(0, 50) };
+    }
+    /** A customer asked for another time (_changes.mjs). Yes moves the booking and emails them; no only emails them. */
+    case "change_decide": {
+      ownerOnly();
+      return decideChange(changes, { id: p.id, at: Number(p.at), yes: p.yes === true }, now);
     }
     case "report_done": {
       ownerOnly();

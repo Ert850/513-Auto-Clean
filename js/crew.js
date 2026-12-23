@@ -84,6 +84,7 @@ window.Team = (function () {
   // ---- talking to the server -------------------------------------------------
   const WORDS = {
     test_over: 'That test already ended.',
+    change_gone: 'They changed or took back that request. Pull up the newest one.', change_moved: 'That booking was moved or changed since they asked. Say no, or fix it on the calendar.', time_taken: 'That time isn’t free any more. Say no and offer them another.',
     network: 'No connection. Try again when you have signal.', slow_down: 'Too many taps at once. Wait a few seconds.', calendar_down: 'Couldn’t read the calendar just now. Try again in a minute.',
     finish_job_first: 'Finish the job you have open first.', end_break_first: 'End your break first.', clock_in_first: 'Clock in first.', start_job_first: 'Start this job first.', job_closed: 'That job is already finished.',
     jobs_left: 'There’s still a job open today.', not_paid: 'This job isn’t paid yet.', say_why: 'Add a few words first.', bad_amount: 'Check the amount.', no_job: 'That job isn’t on the calendar any more.', not_yours: 'That job isn’t on your calendar.',
@@ -673,7 +674,8 @@ window.Team = (function () {
     const got = pays.reduce((n, p) => n + p.amountCents, 0), left = js.filter((j) => j.outcome !== 'cant' && j.outcome !== 'owner' && !js.some((x) => j.root && x !== j && (x.ref === j.root || (x.root === j.root && x.day < j.day)))).reduce((n, j) => n + (j.money.due || 0), 0);
     const long = O.team.filter((p) => p.shift && now() - p.shift.in > 14 * 3600000);
     let h = head(longDay(now()), 'Business');
-    h += (O.reports.length || long.length ? '<h2 class="sec" style="margin-top:0">Needs you</h2><div class="list">' + long.map((p) => '<button type="button" class="row" data-do="fix" data-v="' + p.shift.id + '"><span class="dot warn">' + icon('today', 22) + '</span><div><b>' + esc(first(p.name)) + ' never clocked out</b><span>Clocked in ' + weekday(p.shift.in) + ' at ' + clockTime(p.shift.in) + '</span></div>' + chev + '</button>').join('') +
+    const asked = O.changes || [];
+    h += (O.reports.length || long.length || asked.length ? '<h2 class="sec" style="margin-top:0">Needs you</h2><div class="list">' + asked.map((c) => '<button type="button" class="row" data-do="see_change" data-v="' + c.id + '"><span class="dot warn">' + icon('days', 22) + '</span><div><b>' + esc(first(c.name)) + ' wants another time</b><span>' + atWhen(c.toMs) + '</span></div>' + chev + '</button>').join('') + long.map((p) => '<button type="button" class="row" data-do="fix" data-v="' + p.shift.id + '"><span class="dot warn">' + icon('today', 22) + '</span><div><b>' + esc(first(p.name)) + ' never clocked out</b><span>Clocked in ' + weekday(p.shift.in) + ' at ' + clockTime(p.shift.in) + '</span></div>' + chev + '</button>').join('') +
       O.reports.map((r) => '<button type="button" class="row" data-do="see_report" data-v="' + r.id + '"><span class="dot warn">' + icon(r.type === 'time' ? 'today' : r.type === 'other' ? 'text' : 'warn', 22) + '</span><div><b>' + esc(r.words.length > 84 ? r.words.slice(0, 82) + '…' : r.words) + '</b><span>' + esc(first(r.by)) + ', ' + ago(r.at) + '</span></div>' + chev + '</button>').join('') + '</div><div style="height:14px"></div>' : '');
     h += '<div class="stats"><div><b class="num">' + usd(got) + '</b><span>Collected today</span></div><div><b class="num">' + usd(left) + '</b><span>Still to collect</span></div></div>';
     const people = O.team.filter((p) => p.role === 'detailer' || p.shift);
@@ -683,6 +685,7 @@ window.Team = (function () {
     const later = O.jobs.filter((j) => j.day > t), days = [...new Set(later.map((j) => j.day))];
     return h + days.map((d) => '<h2 class="sec">' + dayName(d) + '<small>' + (d === tm ? plural(later.filter((j) => j.day === d).length, 'job') : shortDate(noon(d))) + '</small></h2>' + jobList(later.filter((j) => j.day === d), { who: true })).join('');
   }
+  const atWhen = (ms) => weekday(ms) + ', ' + shortDate(ms) + ' at ' + clockTime(ms);
   const ago = (ms) => { const m = (now() - ms) / 60000; return m < 2 ? 'just now' : m < 60 ? Math.round(m) + ' min ago' : isoDay(ms) === today() ? clockTime(ms) : weekday(ms) + ' ' + clockTime(ms); };
 
   function drawSettings() {
@@ -700,10 +703,19 @@ window.Team = (function () {
     week: { name: 'My week', icon: 'week', draw: drawWeek }, guides: { name: 'Guides', icon: 'book', draw: drawGuides }, help: { name: 'Help', icon: 'help', draw: drawHelp }
   };
   const OWNER = {
-    business: { name: 'Business', icon: 'all', draw: drawOver, count: () => (O ? O.reports.length : 0) }, today: { name: 'My day', icon: 'today', draw: drawToday },
+    business: { name: 'Business', icon: 'all', draw: drawOver, count: () => (O ? O.reports.length + (O.changes || []).length : 0) }, today: { name: 'My day', icon: 'today', draw: drawToday },
     week: { name: 'Week', icon: 'week', draw: drawWeek }, guides: { name: 'Guides', icon: 'book', draw: drawGuides }, settings: { name: 'Settings', icon: 'gear', draw: drawSettings }
   };
   const TABS = () => (owner() ? OWNER : DETAILER);
+
+  /** The owner's answer to a new time (change_decide). The page drops the request only once the server has it. */
+  async function decide(s, yes) {
+    s.wait = yes ? 'yes' : 'no'; drawSheet(s);
+    const r = await call({ action: 'change_decide', id: s.id, at: s.at, yes });
+    if (r.error) { s.wait = false; toast(words(r), true); if (r.error === 'change_gone') return close(1, () => refresh()); return drawSheet(s); }
+    over.changes = over.changes.filter((x) => x.id !== s.id);
+    close(1, () => { toast((r.state === 'approved' ? 'Moved' : 'Kept the old time') + (r.mailed ? '. They got an email.' : '. The email didn’t go, so tell them.')); refresh(); });
+  }
 
   // ---- sheets ----------------------------------------------------------------
   // Each open sheet is one step in the browser's history, so the phone's back button closes it.
@@ -878,6 +890,10 @@ window.Team = (function () {
       return { title: 'Still clocked in', body: '<p class="hint" style="margin-top:4px">You clocked in ' + weekday(noon(x.day)) + ' at ' + clockTime(x.in) + ' and didn’t clock out. ' + (left.length ? 'Finish or close ' + esc(first(left[0].name)) + '’s job first, then come back here.' : 'When did you really stop?') + '</p>' + (left.length ? '' : field('The time you stopped', 'stop', s, { type: 'time' })) + '<p class="hint">The owner gets this and fixes the time.</p>', act: btn('Clock out and tell the owner', 'overnight_send', { cls: 'go', off: !!left.length || !s.stop }) };
     } },
     miles: { draw: (s) => ({ title: 'Add a drive', body: '<p class="hint" style="margin-top:4px">Drives for work, like job to job or a supply run. Home to your first job and back doesn’t count.</p>' + field('From', 'from', s, { max: 160, hint: 'Address or place' }) + field('To', 'to', s, { max: 160, hint: 'Address or place' }) + field('What for', 'purpose', s, { max: 200, hint: 'Next job, supplies' }) + '<div class="f2">' + field('Miles', 'miles', s, { mode: 'decimal', hint: '12.4' }) + field('Day', 'day', s, { type: 'date' }) + '</div>', act: btn('Save', 'miles_save', { cls: 'go', off: !(s.from && s.to && s.purpose && Number(s.miles) > 0) }) }) },
+    change: { draw(s) {
+      const c = O && (O.changes || []).find((x) => x.id === s.id); if (!c) return null;
+      return { title: 'New time for ' + esc(first(c.name)), body: '<div class="card"><h3><span>Wants</span></h3><p>' + atWhen(c.toMs) + '</p><h3 style="margin-top:12px"><span>Booked now</span></h3><p>' + atWhen(c.fromMs) + '</p>' + (c.note ? '<h3 style="margin-top:12px"><span>Their note</span></h3><p class="pre">' + esc(c.note) + '</p>' : '') + '</div><p class="hint">' + (c.who ? 'It stays with ' + esc(first(c.who)) + '. ' : '') + 'Yes moves it on the calendar and emails them. Only the time moves: the price and anything in the note are yours to change.</p>', act: btn('Yes, move it', 'change_yes', { cls: 'go', wait: s.wait === 'yes', off: s.wait }) + btn('No, keep the old time', 'change_no', { wait: s.wait === 'no', off: s.wait }) };
+    } },
     see: { draw(s) {
       const r = O && O.reports.find((x) => x.id === s.id); if (!r) return null;
       return { title: { damage: 'Damage', injury: 'Injury', time: 'Time correction', other: 'Message' }[r.type], body: '<div class="card"><h3><span>' + esc(r.by) + '</span><span>' + ago(r.at) + '</span></h3><p class="pre">' + esc(r.words) + '</p></div>' + (r.ref && job(r.ref) ? '<div style="height:12px"></div>' + jobList([job(r.ref)]) : r.job ? '<p class="hint">' + esc(r.job) + '</p>' : '') + (r.type === 'time' ? '<p class="hint">Fix the times in Week, then mark this done.</p>' : ''), act: btn('Mark done', 'report_done', { v: r.id, cls: 'go', wait: s.wait, off: s.wait }) };
@@ -1075,6 +1091,9 @@ window.Team = (function () {
     miles_save() { const s = topSheet(); close(1, () => { tap({ action: 'miles_add', from: s.from, to: s.to, purpose: s.purpose, miles: s.miles, day: s.day }); toast('Drive saved'); setTimeout(() => loadWeek(), 900); }); },
     week(v) { const base = (weekData && weekData.start) || today(); weekData = null; loadWeek(addDays(base, Number(v))); draw(); },
 
+    see_change(v) { const c = O.changes.find((x) => x.id === v); if (c) openSheet('change', { id: v, at: c.at }); },
+    change_yes() { return decide(topSheet(), true); },
+    change_no() { return decide(topSheet(), false); },
     see_report(v) { openSheet('see', { id: v }); },
     async report_done(v) { const s = topSheet(); s.wait = true; drawSheet(s); const r = await call({ action: 'report_done', id: v }); if (r.error) { s.wait = false; toast(words(r), true); return drawSheet(s); } over.reports = over.reports.filter((x) => x.id !== v); close(1); },
     owner_done(v) { close(sheets.length, () => { tap({ action: 'job_close', ref: v, done: true }); toast('Marked complete'); }); },

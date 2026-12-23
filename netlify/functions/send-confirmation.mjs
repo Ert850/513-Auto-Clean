@@ -1,4 +1,4 @@
-import { priceFromWire, validateWire, findPackage, findAddon, vehicleSize, isLive, ADVICE_HOLD_MIN, adviceNext, ARRIVAL_WINDOW_MIN, businessPhone, multiDayEvents, LONG_JOB_STARTS, CORRECTION_RULES, wireNeeds, SCHEDULING, parseDetailers } from "./_pricing.mjs";
+import { priceFromWire, validateWire, findPackage, findAddon, vehicleSize, isLive, ADVICE_HOLD_MIN, adviceMinutes, adviceNext, STAIN_VISIT, STAIN_NEXT, STAIN_FEES, stainEstimate, ARRIVAL_WINDOW_MIN, businessPhone, multiDayEvents, LONG_JOB_STARTS, CORRECTION_RULES, wireNeeds, SCHEDULING, parseDetailers } from "./_pricing.mjs";
 
 /** Inside this, a booking is a request until a detailer accepts it (config/scheduling.json). */
 const SHORT_NOTICE_MS = SCHEDULING.shortNoticeHours * 3_600_000;
@@ -79,13 +79,17 @@ function text(v, max) {
 const ACCESS = { yes: "yes", no: "no", unsure: "not sure" };
 
 /** "Monday, November 16 at 10am": the booking form's clock style (review, November 13: emails said "10:00 AM"). */
-function whenLabel(slot) {
+export function whenLabel(slot) {
   if (!slot) return null;
   const day = new Date(slot).toLocaleDateString("en-US", {
     timeZone: "America/New_York", weekday: "long", month: "long", day: "numeric",
   });
   return `${day} at ${clock(slot)}`;
 }
+
+/** Every start in the booking, in vehicle order: more than one only when each vehicle has its own. */
+const starts = (cart) => (cart?.slot ? [cart.slot, ...(cart.laterSlots ?? [])] : []);
+const soonest = (cart) => Math.min(...starts(cart));
 
 /* ------------------------------------------------------------------ */
 /* The emails                                                          */
@@ -160,6 +164,18 @@ ${rows}
 ${travelKnown ? "" : `<p style="margin:0;font-size:13px;color:#5a6069">Travel is worked out from your address and added when we confirm.</p>`}`;
 }
 
+/** The stain visit on this cart, or null: its range, its answers and the interior with it. */
+function stainOf(cart) {
+  const v = cart?.vehicles?.[0];
+  const e = v?.stain ? stainEstimate(v) : null;
+  return e && {
+    ...e,
+    range: `${$(e.lowCents)} to ${$(e.highCents)}`,
+    asked: `${STAIN_VISIT.spots.find((s) => s.id === v.stain.spots).label}${v.stain.severe ? ", mold or severe (or not sure)" : ", no mold, not severe"}`,
+    interiorLine: e.interior ? `${e.interior.name}, ${STAIN_VISIT.interiorOffPercent}% off: ${$(e.interior.priceCents)} (was ${$(e.interior.listCents)})` : "",
+  };
+}
+
 /** "10am", "10:30am", in Cincinnati time: the booking form's style. */
 function clock(ms) {
   return new Date(ms)
@@ -179,7 +195,8 @@ export function durationText(minutes, days = 1) {
  * (travelAllowanceMin), and the correction start times.
  */
 function planDays({ cart, kind, minutes, measuredMin }) {
-  if (kind !== "booking" || !cart?.slot) return null;
+  // A time each: every visit is a day's work or less.
+  if (kind !== "booking" || !cart?.slot || cart.laterSlots?.length) return null;
   const corr = (cart.vehicles ?? []).some((v) => v.correction);
   return multiDayEvents({
     slotMs: cart.slot,
@@ -222,7 +239,8 @@ ${receiptRows(priced)}`,
    * leave. That gets a line saying so rather than a blanket hedge on every
    * booking.
    */
-  const soon = slot !== null && slot - Date.now() < SHORT_NOTICE_MS;
+  const later = cart?.laterSlots ?? [];
+  const soon = slot !== null && Math.min(slot, ...later) - Date.now() < SHORT_NOTICE_MS;
   // Short notice is a request until a detailer accepts it, as the booking
   // form says (owner, November 10; session audit, November 11: this email
   // used to tell the same customer it was "confirmed and booked in").
@@ -246,9 +264,15 @@ ${receiptRows(priced)}`,
    */
   const advice = kind === "advice";
 
+  const stain = stainOf(cart);
+
   const opening = advice
     ? (confirmed ? "" : `<p style="margin:0 0 14px">We will confirm the time with you as fast as we can. Treat it as requested until you hear back.</p>`) +
-      `<p style="margin:0 0 14px">${adviceNext({ measured: priced?.travelSource === "routes", travelCents: priced?.travelCents })}</p>`
+      (stain
+        ? `<p style="margin:0 0 14px"><strong>Your stain work: ${stain.range}.</strong> ${STAIN_NEXT} Reply to this email with a photo or two${textsOk ? ", or text them to us" : ""}.</p>` +
+          (stain.interiorLine ? `<p style="margin:0 0 14px">${esc(stain.interiorLine)}</p>` : "") +
+          `<p style="margin:0 0 14px;font-size:14px;color:#5a6069">${STAIN_FEES}</p>`
+        : `<p style="margin:0 0 14px">${adviceNext({ measured: priced?.travelSource === "routes", travelCents: priced?.travelCents })}</p>`)
     : confirmed
       ? `<p style="margin:0 0 14px">Thank you for your trust and support. We hope you're as excited as we are!</p>`
       : `<p style="margin:0 0 14px">We will confirm this with you shortly, usually within a few hours. Treat the time as requested until you hear back.</p>`;
@@ -259,11 +283,10 @@ ${receiptRows(priced)}`,
   const minutes = priced?.serviceDurationMin || 0;
   const days = advice ? null : planDays({ cart, kind, minutes, measuredMin: measured });
   const windowMin = detailer?.arrivalWindowMin ?? ARRIVAL_WINDOW_MIN;
+  const between = (ms) => windowMin > 0 ? `between ${clock(ms)} and ${clock(ms + windowMin * 60_000)}` : `at ${clock(ms)}`;
   const arrival = slot === null
     ? ""
-    : windowMin > 0
-      ? `We ${confirmed ? "will" : "would"} arrive between ${clock(slot)} and ${clock(slot + windowMin * 60_000)}.`
-      : `We ${confirmed ? "will" : "would"} arrive at ${clock(slot)}.`;
+    : `We ${confirmed ? "will" : "would"} arrive ${[slot, ...later].map((ms, i) => between(ms) + (later.length ? ` for vehicle ${i + 1}` : "")).join(", and ")}.`;
 
   const shortNotice = soon && !advice
     ? `<p style="margin:0 0 14px;padding:10px 12px;background:#fdf3e3;border-radius:8px;font-size:14px">` +
@@ -290,9 +313,9 @@ ${receiptRows(priced)}`,
       `${opening}${shortNotice}${label("Arrival time")}
 <p style="margin:0 0 16px;font-size:18px;font-weight:700">${esc(when)}</p>
 ${advice ? "" : `${label("Duration")}
-<p style="margin:0 0 16px;font-size:18px;font-weight:700">${durationText(minutes, days?.length ?? 1)}</p>`}
+<p style="margin:0 0 16px;font-size:18px;font-weight:700">${durationText(minutes, days?.length ?? 1)}${later.length ? `, over ${later.length + 1} visits` : ""}</p>`}
 <p style="margin:0 0 14px">${arrival} ${textsOk ? "We will text you an ETA before we set off." : "If anything changes we will call or email you."}</p>
-${receiptRows(priced)}`,
+${stain ? "" : receiptRows(priced)}`,
     ),
   };
 }
@@ -324,22 +347,23 @@ export function askedFor(prefer) {
 export function ownerEmail({ contact, when, priced, kind, cart, detailer, asked, notes, consent = {}, calendarFail = "", unchecked = "", extras = {}, dropped = [] }) {
   const a = cart?.address ?? {};
   const where = [a.line1, a.city, a.region, a.zip].filter(Boolean).join(", ");
-  const soon = kind === "booking" && cart?.slot && cart.slot - Date.now() < SHORT_NOTICE_MS;
+  const soon = kind === "booking" && cart?.slot && soonest(cart) - Date.now() < SHORT_NOTICE_MS;
+  const stain = stainOf(cart);
   return {
     subject:
       // "HELP ME DECIDE" first, because it is the one that needs something
       // from him before the day rather than just turning up.
-      `${calendarFail ? "NOT ON THE CALENDAR, " : unchecked ? "CHECK THE TIME, " : dropped.length ? "CHECK THE PRICE, " : ""}${kind === "advice" ? "HELP ME DECIDE" : kind === "inquiry" ? "REQUEST" : soon ? "SHORT NOTICE REQUEST" : "BOOKING"}, ${contact.name}, ` +
-      `${kind === "advice" ? "no package yet" : $(priced?.totalCents ?? 0)}${when ? `, ${when}` : ""}`,
+      `${calendarFail ? "NOT ON THE CALENDAR, " : unchecked ? "CHECK THE TIME, " : dropped.length ? "CHECK THE PRICE, " : ""}${stain ? "STAIN VISIT" : kind === "advice" ? "HELP ME DECIDE" : kind === "inquiry" ? "REQUEST" : soon ? "SHORT NOTICE REQUEST" : "BOOKING"}, ${contact.name}, ` +
+      `${stain ? `${stain.range} to confirm` : kind === "advice" ? "no package yet" : $(priced?.totalCents ?? 0)}${when ? `, ${when}` : ""}`,
     // Elijah's inbox preview (November 13): price, job, date and time, place.
     html: ((title, inner) => SHELL(title, inner, [
-      kind === "advice" ? "Help me decide" : $(priced?.totalCents ?? 0),
+      stain ? `Stain visit, ${stain.range}` : kind === "advice" ? "Help me decide" : $(priced?.totalCents ?? 0),
       jobNames(cart).join(" + ") ||
-        (kind === "advice" ? "package to work out" : ""),
+        (stain ? "stain work only" : kind === "advice" ? "package to work out" : ""),
       when || (asked ? `asked for ${asked}` : "no time yet"),
       [a.city, a.zip].filter(Boolean).join(" "),
     ].filter(Boolean).join(" · ")))(
-      kind === "advice"
+      stain ? "Stain visit, price to confirm" : kind === "advice"
         ? cart?.slot ? "Time held, package to work out" : "Help me decide, no time yet"
         : kind === "inquiry" ? "New request" : soon ? "Short-notice request, not confirmed until you accept it" : "New booking",
       (calendarFail
@@ -363,7 +387,10 @@ ${extras.heard ? `<tr><td style="padding:4px 0;color:#5a6069">Heard about us</td
 ${extras.experiments ? `<tr><td style="padding:4px 0;color:#5a6069">A/B tests</td><td style="padding:4px 0">${esc(extras.experiments)}</td></tr>` : ""}
 </table>
 ${
-  kind === "advice"
+  stain
+    ? `<p style="margin:16px 0 0;padding:10px 12px;background:#fdf3e3;border-radius:8px;font-size:14px"><strong>They were shown ${stain.range} for the stain work</strong> (${esc(stain.asked)}). Never under $${STAIN_VISIT.floorDollars}. ` +
+      `Ask for photos and send them the price before the day.${stain.interiorLine ? ` With it: ${esc(stain.interiorLine)}.` : ""} ${STAIN_FEES}${cart?.slot ? ` ${Math.round(adviceMinutes(cart, 0) / 60 * 10) / 10} hours are held.` : ""}</p>`
+    : kind === "advice"
     ? `<p style="margin:16px 0 0;padding:10px 12px;background:#fdf3e3;border-radius:8px;font-size:14px">` +
       `<strong>They have not picked a package.</strong> ` +
       (cart?.slot
@@ -371,7 +398,7 @@ ${
         : `Nothing is held. Come back with a package, its price and a time from the days they asked for.`) +
       `</p>`
     : ""
-}${notes ? `<p style="margin:16px 0 0;font-size:14px"><strong>What they wrote:</strong> ${esc(notes)}</p>` : ""}${receiptRows(priced)}`,
+}${notes ? `<p style="margin:16px 0 0;font-size:14px"><strong>What they wrote:</strong> ${esc(notes)}</p>` : ""}${stain ? "" : receiptRows(priced)}`,
     ),
   };
 }
@@ -396,8 +423,9 @@ export function eventDescription({ contact, cart, priced, extras, payInFull, kin
   const a = cart.address ?? {};
   const lines = [];
 
+  const stain = stainOf(cart);
   if (kind === "advice") {
-    lines.push("** HELP ME DECIDE. No package chosen. Price to agree before starting. **");
+    lines.push(stain ? "** STAIN VISIT. Price to confirm from their photos before starting. **" : "** HELP ME DECIDE. No package chosen. Price to agree before starting. **");
     lines.push("");
   }
 
@@ -412,6 +440,7 @@ export function eventDescription({ contact, cart, priced, extras, payInFull, kin
       `VEHICLE ${i + 1}${v.label ? `  ${v.label}` : ""}${size ? `  [${size.label}]` : ""}`,
     );
     if (pkgs.length) lines.push(`  ${pkgs.join(" + ")}`);
+    if (v.stain) lines.push(`  + Stain work: ${stain.asked}`);
     for (const ad of v.addons ?? []) {
       const def = findAddon(ad.addonId);
       const tier = def?.tiers.find((t) => t.id === ad.tierId);
@@ -423,7 +452,12 @@ export function eventDescription({ contact, cart, priced, extras, payInFull, kin
 
   lines.push("");
   lines.push("PRICE");
-  if (kind === "advice") {
+  if (stain) {
+    lines.push(`  Stain work: they were shown ${stain.range}. Never under $${STAIN_VISIT.floorDollars}.`);
+    if (stain.interiorLine) lines.push(`  ${stain.interiorLine}`);
+    lines.push(`  ${STAIN_FEES}`);
+    lines.push(`  Holding ${Math.round(adviceMinutes(cart, 0) / 60 * 10) / 10} hours.`);
+  } else if (kind === "advice") {
     lines.push("  Nothing priced yet. Agree it with them before starting.");
     lines.push(`  Holding ${Math.round(ADVICE_HOLD_MIN / 60)} hours.`);
   } else {
@@ -463,7 +497,7 @@ function jobNames(cart) {
 /** The event title (read by JobsSync too: "Kris:" names the detailer). */
 export function eventTitle({ kind, slotMs, nowMs, detailer, names, contactName }) {
   return (kind === "booking" && slotMs - nowMs < SHORT_NOTICE_MS ? "SHORT NOTICE, accept or decline: " : "") +
-    (detailer ? `${detailer.name}: ` : "") + (kind === "advice"
+    (detailer ? `${detailer.name}: ` : "") + (kind === "advice" && !names.includes("Stain visit")
     ? `HELP ME DECIDE, ${contactName}`
     : `${names.join(" + ") || "Detail"}, ${contactName}`);
 }
@@ -476,8 +510,8 @@ export function eventTitle({ kind, slotMs, nowMs, detailer, names, contactName }
  * JobsSync reads; days 2 and on are titled "Day N of M" and carry no TOTAL,
  * so the job is counted once (jobs-sync-contract.test.ts).
  */
-export function bookingEvents({ contact, cart, priced, extras, payInFull, kind, detailer, nowMs, measuredMin }) {
-  const names = jobNames(cart);
+export function bookingEvents({ contact, cart, priced, extras, payInFull, kind, detailer, nowMs, measuredMin, lates = [] }) {
+  const names = [...(cart.vehicles?.[0]?.stain ? ["Stain visit"] : []), ...jobNames(cart)];
   /*
    * A "help me decide" visit has no package, so it has no duration, and
    * `?? 120` did not save it: zero is not null, so the event would have ended
@@ -486,12 +520,33 @@ export function bookingEvents({ contact, cart, priced, extras, payInFull, kind, 
    */
   // Help me decide holds at least the advice block, even when a package came
   // with it (an older tab): the event says "Holding 4 hours" (validation pass 4).
-  const minutes = kind === "advice" ? Math.max(priced.serviceDurationMin || 0, ADVICE_HOLD_MIN) : priced.serviceDurationMin || 120;
+  const minutes = kind === "advice" ? adviceMinutes(cart, priced.serviceDurationMin) : priced.serviceDurationMin || 120;
   const location = [cart.address?.line1, cart.address?.city, cart.address?.region, cart.address?.zip]
     .filter(Boolean)
     .join(", ");
-  const title = eventTitle({ kind, slotMs: cart.slot, nowMs, detailer, names, contactName: contact.name });
+  const title = eventTitle({ kind, slotMs: soonest(cart), nowMs, detailer, names, contactName: contact.name });
   const description = eventDescription({ contact, cart, priced, extras, payInFull, kind });
+
+  // A time per vehicle: one event each, in the same "Day N of M" form as a
+  // job of days, so the total is counted once (JobsSync) and My bookings
+  // shows one booking.
+  if (cart.laterSlots?.length) {
+    const all = starts(cart), n = all.length;
+    const who = detailer ? `${detailer.name}: ` : "";
+    return all.map((startMs, i) => {
+      const own = jobNames({ vehicles: [cart.vehicles[i]] }).join(" + ") || "Detail";
+      const plan = all.map((ms, j) => `  Vehicle ${j + 1}: ${whenLabel(ms)}`).join("\n");
+      return {
+        summary: i === 0 ? title : `${who}Day ${i + 1} of ${n}, ${own}, ${contact.name}`,
+        description: i === 0
+          ? `${description}\n\nDAYS\n  Day 1 of ${n}. This job runs over ${n} separate visits, one vehicle each. This one is vehicle 1 only, and only this one carries the total.\n${plan}`
+          : `Day ${i + 1} of ${n} of ${contact.name}'s booking. This visit is vehicle ${i + 1}: ${own}. The total, the contact details and the notes are on day 1.`,
+        location,
+        startMs,
+        endMs: startMs + ((lates[i] || 0) + priced.vehicleMinutes[i]) * 60_000,
+      };
+    });
+  }
 
   // The same plan the booking form showed.
   const days = planDays({ cart, kind, minutes, measuredMin });
@@ -537,7 +592,7 @@ export function bookingEvents({ contact, cart, priced, extras, payInFull, kind, 
 export function stillFreeJob({ cart, priced, kind, measuredMin }) {
   return {
     slotMs: cart.slot,
-    serviceMin: kind === "advice" ? Math.max(priced?.serviceDurationMin || 0, ADVICE_HOLD_MIN) : priced?.serviceDurationMin || ADVICE_HOLD_MIN,
+    serviceMin: kind === "advice" ? adviceMinutes(cart, priced?.serviceDurationMin) : priced?.serviceDurationMin || ADVICE_HOLD_MIN,
     driveMin: Number.isFinite(measuredMin) ? measuredMin : DRIVE_FALLBACK_MIN,
     hasExterior: kind !== "advice" && wireNeeds(cart).includes("exterior"),
     correction: (cart.vehicles ?? []).some((v) => Boolean(v.correction)),
@@ -557,7 +612,8 @@ export function stillFreeJob({ cart, priced, kind, measuredMin }) {
  */
 async function firstChoice({ cart, priced, kind, requested, key }) {
   // Help me decide could turn out to be any job, so it stays with whoever does all of them.
-  if (!cart.slot || kind !== "booking" || !gcalConfigured()) return null;
+  // Two or more times were picked from one person's calendar: they keep them.
+  if (!cart.slot || cart.laterSlots?.length || kind !== "booking" || !gcalConfigured()) return null;
   const able = crewFor(cart);
   if (able.length < 2) return null;
   const mine = requested?.id ?? "owner";
@@ -611,26 +667,36 @@ async function writeCalendar({ contact, cart, priced, extras, payInFull, key, ki
    * onto the taken time either: it goes through as a request, the customer is
    * told we will confirm, and the owner email says why. Never a second job.
    */
-  const st = await slotStatus(detailer, stillFreeJob({ cart, priced, kind, measuredMin }), process.env,
-    () => measureRoundTrip({ dest: { address: addressLine(cart.address), ...(homeFor(detailer) ? { origin: homeFor(detailer) } : {}) } })
-      .then((d) => (d?.reachable ? d.minutes : null)));
+  const formDrive = () => measureRoundTrip({ dest: { address: addressLine(cart.address), ...(homeFor(detailer) ? { origin: homeFor(detailer) } : {}) } })
+    .then((d) => (d?.reachable ? d.minutes : null));
+  const job = stillFreeJob({ cart, priced, kind, measuredMin });
+  const slots = starts(cart), apart = slots.length > 1;
+  // A time each: every one is checked before any is written, with the others
+  // as time already taken, so nobody ends up with half their booking.
+  const checks = await Promise.all(slots.map((slotMs, i) => slotStatus(detailer, !apart ? job : {
+    ...job, slotMs, serviceMin: priced.vehicleMinutes[i],
+    otherVisits: slots.flatMap((ms, j) => (j === i ? [] : [{ start: ms, end: ms + priced.vehicleMinutes[j] * 60_000 }])),
+  }, process.env, formDrive)));
+  const bad = Math.max(0, checks.findIndex((c) => c.status === "taken"));
+  const st = checks[bad].status === "taken" ? checks[bad] : checks.find((c) => c.status !== "free") ?? checks[0];
   if (st.tight) console.log("still free: only with the form's drive", cart.slot);
   if (st.status === "taken") {
     const why = payInFull ? "they have already paid"
       : standardHours ? "their browser could not read the calendar, so they chose from standard hours"
       : lookupFailed ? "we could not check whether this was a repeat of a booking they had just made"
       : "";
-    if (!why) return { ok: false, reason: "taken", taken: true };
+    if (!why) return { ok: false, reason: "taken", taken: true, ...(apart ? { visit: bad } : {}) };
     return { ok: false, reason: `this time is already taken (${why}). Nothing was put on the calendar: offer them another time` };
   }
-  const unchecked = st.status === "unread"
+  // Not read at all (no key set) is no more a free time than a failed read.
+  const unchecked = st.status !== "free"
     ? "the calendar could not be read just before it was written, so it was not checked against the other jobs"
     : "";
   // Built after the re-check, so the end uses the lateness it just found: the
   // form's figure is from minutes ago, and a job booked since can push the
   // arrival later (validation cycle 2, November 16: the next job spaced short).
   const late = Math.max(Number(cart.arrivalLateMin) || 0, st.lateMin || 0);
-  const events = bookingEvents({ contact, cart: { ...cart, arrivalLateMin: late }, priced, extras, payInFull, kind, detailer, nowMs: Date.now(), measuredMin });
+  const events = bookingEvents({ contact, cart: { ...cart, arrivalLateMin: late }, priced, extras, payInFull, kind, detailer, nowMs: Date.now(), measuredMin, lates: checks.map((c) => c.lateMin || 0) });
   const first = await createBookingEvent({ ...events[0], key, phone, calendarId });
   if (!first.ok) return first;
   written.push({ ...events[0], key, id: first.id });
@@ -774,6 +840,9 @@ export async function handler(event) {
     payInFull,
     timeOfDayWaived: timeFeeWaived(who, cart.slot),
     blockFeeBp: await blockFeeFor(who, cart.slot, payload?.timeFeeBp),
+    later: await Promise.all((cart.laterSlots ?? []).map(async (ms, i) => ({
+      timeOfDayWaived: timeFeeWaived(who, ms), blockFeeBp: await blockFeeFor(who, ms, payload?.laterFeesBp?.[i]),
+    }))),
   });
   let priced = await priceFor(detailer, measured);
   const first = await firstChoice({ cart, priced, kind, requested: detailer, key: text(payload?.idempotencyKey, 120) });
@@ -783,7 +852,7 @@ export async function handler(event) {
     const theirs = await priceFor(detailer, measured);
     if (!payInFull && theirs.totalCents < priced.totalCents) priced = theirs;
   }
-  const when = whenLabel(cart.slot);
+  const when = starts(cart).map(whenLabel).join(" and ") || null;
   const ctx = { contact, when, priced, kind, cart, slot: cart.slot ?? null, detailer, measured, consent, textsOk: consent.sms === true };
 
   const rawCart = payload?.cart ?? {};
@@ -840,7 +909,7 @@ export async function handler(event) {
   // Someone else has the time now: no event, no emails. The form reopens
   // Time with the times still open (js/funnel.js record).
   if (calendar.taken) {
-    return json(409, { error: "slot_taken", taken: true });
+    return json(409, { error: "slot_taken", taken: true, ...(calendar.visit === undefined ? {} : { visit: calendar.visit }) });
   }
   const key = text(payload?.idempotencyKey, 120);
   const done = async (mail) => {

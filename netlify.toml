@@ -209,6 +209,12 @@
   to = "/.netlify/functions/send-confirmation"
   status = 200
 
+# A customer asks for another time; the owner confirms it in the team app.
+[[redirects]]
+  from = "/api/booking-change"
+  to = "/.netlify/functions/booking-change"
+  status = 200
+
 [[redirects]]
   from = "/api/booking-followup"
   to = "/.netlify/functions/booking-followup"

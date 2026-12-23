@@ -101,21 +101,10 @@
 
 <main>
 <!-- ============ BOOK AN APPOINTMENT (A2P plan T7) ============ -->
-<section class="bookpage" id="booking">
-  <div class="bp-bg" aria-hidden="true"></div>
-  <div class="wrap bp-grid">
-    <span class="loc-pill bp-loc"><i aria-hidden="true"></i>Cincinnati, OH</span>
-    <div class="bp-video">
-<!-- BOOKPAGE:VIDEO:START -->
-      <picture>
-        <source type="image/webp" sizes="(min-width: 1000px) 320px, 100vw" srcset="images/hero-exterior-640.webp 640w, images/hero-exterior-960.webp 960w, images/hero-exterior-1280.webp 1280w" />
-        <img class="bp-media" src="images/hero-exterior-960.jpg" sizes="(min-width: 1000px) 320px, 100vw" srcset="images/hero-exterior-640.jpg 640w, images/hero-exterior-960.jpg 960w, images/hero-exterior-1280.jpg 1280w"
-             alt="Freshly detailed glossy white SUV in a Cincinnati driveway" fetchpriority="high" width="1600" height="1200" />
-      </picture>
-<!-- BOOKPAGE:VIDEO:END -->
-    </div>
-    <p class="bp-rating"><span class="hb-stars" aria-hidden="true">★★★★★</span> <span class="hb-text">Rated 5.0 from 32 reviews on Google</span></p>
-
+<!-- Plain white, no picture (Elijah, December 22: simplicity first). The white
+     is on the element, so the dark page style never shows before book.css is in. -->
+<section class="bookpage" id="booking" style="background:#fff">
+  <div class="wrap">
     <div class="bp-card" id="bpCard">
       <div class="bp-info">
         <h1>Book an appointment</h1>
@@ -139,6 +128,7 @@
       </div>
       <!-- After the size step: on a phone it comes last (Elijah, December 22); on a laptop CSS keeps it under the title. -->
       <div class="bp-more">
+        <p class="bp-rating"><span class="hb-stars" aria-hidden="true">★★★★★</span> <span class="hb-text">Rated 5.0 from 32 reviews on Google</span></p>
         <ul class="bp-areas" aria-label="Where we detail">
 <!-- BOOKPAGE:AREAS:START -->
           <li><a href="service-area.html#area-oh">Cincinnati, OH</a></li>
@@ -227,11 +217,11 @@
      promises. Balanced masking alone hides inputs, not the Review screen. -->
 <div id="bookFunnel" hidden data-clarity-mask="true"></div>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700;12..96,800&family=Hanken+Grotesk:wght@400;500;600;700&display=swap" />
-<link rel="stylesheet" href="book.css?v=5532774a0d" />
+<link rel="stylesheet" href="book.css?v=820345d384" />
 <!-- Deferred, so they run in this order: the pricing bundle before the
      booking form and before any page script that prices (travel.js). -->
-<script src="js/pricing.bundle.js?v=7cc0421116" defer></script>
-<script src="js/funnel.js?v=5f0efa6c49" defer></script>
+<script src="js/pricing.bundle.js?v=65e55a9039" defer></script>
+<script src="js/funnel.js?v=9ee68af2a7" defer></script>
 <script src="script.js?v=7e720f35af" defer></script>
 <!-- CHROME:SCRIPTS:END -->
 </body>
