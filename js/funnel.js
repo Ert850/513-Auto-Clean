@@ -7951,15 +7951,7 @@
     el('bkScroll').scrollTop = 0;
   }
 
-  /**
-   * Send a correction after the booking has gone.
-   *
-   * There is no customer booking link yet, so "go back and change it" cannot
-   * mean editing a stored record: the booking is an email that has already
-   * left. What it CAN mean is a follow-up that carries the whole thing, so
-   * Elijah reads the change next to what it changes rather than hunting for
-   * the original.
-   */
+  /** "Something needs changing": another time, asked for on the spot (web/lib/booking/changeForm.ts). */
   function changeBooking() {
     var box = el('bkChange');
     // One booked time can be changed right here. Anything else (a request, a
@@ -7973,6 +7965,15 @@
     });
   }
 
+  /**
+   * Send a correction after the booking has gone.
+   *
+   * For what only a person can change. "Go back and change it" cannot mean
+   * editing a stored record: the booking is an email that has already
+   * left. What it CAN mean is a follow-up that carries the whole thing, so
+   * Elijah reads the change next to what it changes rather than hunting for
+   * the original.
+   */
   function amendBooking() {
     var lines = draftSummary();
     var url = P.quoteUrl(quotePayload(), location.origin + location.pathname);

@@ -60,7 +60,7 @@ export function changeForm(box: HTMLElement, o: { who: object; startMs: number; 
         b.disabled = true;
         void call({ ...o.who, action: "keep" }).then((r) => (r.ok ? rest(null, true) : (b.disabled = false, box.append(say(ERRORS[r.body.error ?? ""] ?? TROUBLE)))));
       });
-      fill(p, el("p", "chg-note", `We\u2019re holding ${when(o.startMs)} until then. We\u2019ll email you.`), button("chg-link", "Pick a different time", pick), keep);
+      fill(p, el("p", "chg-note", `We\u2019re holding ${when(o.startMs)} until then. We\u2019ll let you know.`), button("chg-link", "Pick a different time", pick), keep);
       if (focus) p.focus();
       return;
     }
@@ -95,7 +95,7 @@ export function changeForm(box: HTMLElement, o: { who: object; startMs: number; 
     };
     const daySel = el("select"), timeSel = el("select"), note = el("input");
     note.maxLength = 300;
-    note.placeholder = "Add an extra, a different car, a new address";
+    note.placeholder = "An extra, a different car";
     daySel.append(new Option("Pick a day", ""), ...[...days.keys()].map((d) => new Option(d, d)));
     const send = button("btn btn-primary chg-send", "Ask for this time", () => {
       send.disabled = true;
