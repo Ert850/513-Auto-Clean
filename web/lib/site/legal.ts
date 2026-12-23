@@ -30,6 +30,7 @@ export const LEGAL = {
    * more processors.
    */
   termsEffective: "2026-12-22",
+  // 2026-12-22: section 11 names the review request, and offers and rebooking reminders for those who tick the offers box.
   // 2026-12-22: section 7 says what we mean by steam clean or sanitize, and what we don't promise.
   // 2026-12-22: section 5 has no cancellation or late move fee; we may choose not to serve someone who cancels (also section 12).
   // 2026-12-22: section 3 says when a start costs more, with the $20 Friday to Sunday fee.
@@ -55,6 +56,7 @@ export const LEGAL = {
   // 2026-11-11 (later): A/B tests (config/experiments.json) remember which
   // version a visitor saw and send it with a booking. Same day, nothing live.
   privacyEffective: "2026-12-22",
+  // 2026-12-22 (with the GoHighLevel feed): the customer management provider also gets bookings, contact details and texting choices (the GoHighLevel feed).
   // 2026-12-22: picks remembered for the visit; what an unfinished booking sends, and that we may call; the text boxes; the ad pages' third row.
   // 2026-12-21: name and email are asked at the start of booking, and an unfinished booking gets one email to the customer (checkoutFollowUp).
   // 2026-11-25: Amazon Pay named while it is offered for gift cards.

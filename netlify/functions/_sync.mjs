@@ -3,7 +3,8 @@
  *
  *   GoHighLevel   the job's card in the "Website bookings" pipeline moves to
  *                 In Progress, Completed and Paid. Completed is what starts
- *                 the review request and the 10-week rebooking there.
+ *                 the review request and the 10-week rebooking there. "Can't
+ *                 finish" and "On my way" add a tag to the customer there.
  *   Google Drive  a copy of each before and after photo. Damage photos stay
  *                 in the app.
  *
@@ -69,15 +70,33 @@ export async function moveCard(env, job, want) {
   return moved ? "moved" : "there";
 }
 
+/**
+ * Adds a tag to the job's customer. "job not done" makes a task for the owner.
+ * "on the way" starts one text, so it only goes to someone who said yes to
+ * texts: "no texts" and "no contact" mean the detailer should reach them.
+ */
+export const NOT_DONE = "job not done", ON_WAY = "on the way";
+export async function tagCustomer(env, job, tag) {
+  if (!job.phone) return "no phone";
+  const { contact } = await ghl(env, "GET", `/contacts/search/duplicate?locationId=${encodeURIComponent(env.GHL_LOCATION_ID)}&number=${encodeURIComponent(`+1${job.phone}`)}`);
+  if (!contact?.id) return "no contact";
+  const has = (t) => (contact.tags || []).some((x) => same(x, t));
+  if (tag === ON_WAY && (!has("ok service texts") || has("stopped") || has("no messages") || contact.dnd === true || contact.dndSettings?.SMS?.status === "active")) return "no texts";
+  if (has(tag)) return "there";
+  await ghl(env, "POST", `/contacts/${encodeURIComponent(contact.id)}/tags`, { tags: [tag] });
+  return "tagged";
+}
+
 /** Leaves a note of what's still to pass on. Only the furthest stage is kept. */
-export async function queueSync(store, change, env, job, { stage = "", photo = null } = {}, now = Date.now()) {
-  const wantStage = stage && ghlOn(env), wantPhoto = photo && photosOn(env);
-  if (!wantStage && !wantPhoto) return false;
+export async function queueSync(store, change, env, job, { stage = "", photo = null, notDone = false } = {}, now = Date.now()) {
+  const wantStage = stage && ghlOn(env), wantPhoto = photo && photosOn(env), wantTag = notDone && ghlOn(env);
+  if (!wantStage && !wantPhoto && !wantTag) return false;
   await change(store, `sync/${job.ref}`, (x) => {
     const n = x || { ref: job.ref, photos: [] };
     n.job = { ref: job.ref, id: job.id, phone: job.phone, day: job.day, vehicles: job.vehicles };
     if (wantStage && STAGES.indexOf(stage) > STAGES.indexOf(n.stage || "")) { n.stage = stage; n.stageAt = now; }
     if (wantPhoto) n.photos.push({ ...photo, at: now });
+    if (wantTag) n.notDoneAt = now;
     n.next = 0; delete n.emptyAt;
     return n;
   });
@@ -95,6 +114,11 @@ export async function syncOne(store, change, env, ref, now = Date.now()) {
     try { result = await moveCard(env, x.job, x.stage); stageDone = true; } catch (e) { error = String(e?.message || e); }
     if (now - x.stageAt > GIVE_UP_MS) stageDone = true;
   }
+  let tagDone = !x.notDoneAt;
+  if (x.notDoneAt) {
+    try { await tagCustomer(env, x.job, NOT_DONE); tagDone = true; } catch (e) { error ||= String(e?.message || e); }
+    if (now - x.notDoneAt > GIVE_UP_MS) tagDone = true;
+  }
   const sent = new Set();
   for (const p of x.photos) {
     try {
@@ -110,12 +134,13 @@ export async function syncOne(store, change, env, ref, now = Date.now()) {
   await change(store, key, (y) => {
     const n = y || x;
     if (stageDone && n.stage === x.stage) n.stage = "";
+    if (tagDone && n.notDoneAt === x.notDoneAt) delete n.notDoneAt;
     n.photos = n.photos.filter((p) => !sent.has(p.id));
     n.result = result; n.error = error.slice(0, 200);
     n.tries = error ? (n.tries || 0) + 1 : 0;
     n.next = error ? now + Math.min(6 * 3600_000, 2 ** n.tries * 60_000) : 0;
     // Kept empty for a day, not deleted here: something new could be added in between and go with it.
-    if (!n.stage && !n.photos.length) { n.emptyAt = now; n.next = now + 366 * 86_400_000; }
+    if (!n.stage && !n.notDoneAt && !n.photos.length) { n.emptyAt = now; n.next = now + 366 * 86_400_000; }
     return n;
   });
 }
@@ -124,7 +149,7 @@ export async function syncOne(store, change, env, ref, now = Date.now()) {
 export async function syncState(store, readAll, env) {
   const waiting = (await readAll(store, "sync/")).map((x) => x.data);
   return {
-    ghl: { on: ghlOn(env), waiting: waiting.filter((x) => x.stage).length, error: waiting.find((x) => x.stage && x.error)?.error || "" },
+    ghl: { on: ghlOn(env), waiting: waiting.filter((x) => x.stage || x.notDoneAt).length, error: waiting.find((x) => (x.stage || x.notDoneAt) && x.error)?.error || "" },
     photos: { on: photosOn(env), waiting: waiting.reduce((n, x) => n + x.photos.length, 0), error: waiting.find((x) => x.photos.length && x.error)?.error || "" },
   };
 }

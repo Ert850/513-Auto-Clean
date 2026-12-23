@@ -165,18 +165,21 @@ describe("T2: the Contact form", () => {
     expect(html).toContain(`<!-- CONTACT:CARD:START -->\n${contactCard(cfg)}<!-- CONTACT:CARD:END -->`);
   });
 
-  it("quote mode: the fields in the mockup's order, both boxes optional and unticked, in Imperion's exact words", () => {
+  it("quote mode: the fields in the mockup's order, both boxes optional and unticked, service and marketing apart", () => {
     const card = contactCard(as("quote"));
     const order = ["q-name", "q-phone", "q-email", "q-vehicle", "q-zip", "preferred_contact", "q-message", "q-condition", "SMS consent", "Marketing"];
     const at = order.map((k) => card.indexOf(k));
     expect(at.every((i) => i > 0), "every field is there").toBe(true);
     expect([...at].sort((a, b) => a - b)).toEqual(at);
-    expect(card).toContain(
-      "I consent to receive SMS notifications, alerts &amp; occasional marketing communication from 513 Auto Clean. " +
-        "Message frequency varies. Message &amp; data rates may apply. Text HELP to (513) 279-2915 for assistance. " +
-        "You can reply STOP to unsubscribe at any time.",
-    );
-    expect(card).toContain("I want to receive news, feature updates, discounts &amp; offers from 513 Auto Clean.");
+    // One yes for texts about the job, a separate one for offers (toll-free verification asks for both apart, December 21).
+    expect(cfg.consent.smsBox).not.toMatch(/marketing|offer|discount|rebook/i);
+    expect(cfg.consent.marketingBox).toMatch(/text or email me 513 Auto Clean offers and rebooking reminders/);
+    for (const words of [cfg.consent.smsBox, cfg.consent.marketingBox]) {
+      expect(card).toContain(words);
+      for (const must of ["513 Auto Clean", "automated", "requency varies.", "&amp; data rates may apply.", "STOP", "HELP", "Not a condition of purchase."]) expect(words).toContain(must);
+      // The number that texts may not be the number on the site, so the boxes name none.
+      expect(words).not.toMatch(/\{phone\}|\d{3}-\d{4}/);
+    }
     expect(card).toContain(
       'By continuing you agree to our <a href="terms.html">Terms &amp; Conditions</a> and <a href="privacy.html">Privacy Policy</a>.',
     );
@@ -205,32 +208,38 @@ describe("T2: the Contact form", () => {
 describe("T3: the booking form's texts box", () => {
   const src = read("js/funnel.js");
 
-  it("says exactly what the Contact form's box says", () => {
-    const m = /var SMS_CONSENT = ((?:'[^']*'\s*\+?\s*)+);/.exec(src);
-    expect(m, "SMS_CONSENT in funnel.js").not.toBeNull();
-    const text = [...m![1]!.matchAll(/'([^']*)'/g)].map((x) => x[1]).join("");
-    const want = loadContactForm().consent.smsBox.replace("{phone}", REPO_PHONE.display);
-    expect(text).toBe(want);
+  it("asks how to reach them, in the approved words, which the Contact form's box starts with", () => {
+    const m = /var REACH_WORDS = '([^']*)';/.exec(src);
+    expect(m, "REACH_WORDS in funnel.js").not.toBeNull();
+    const reach = JSON.parse(read("config/contact-form.json")).reach;
+    expect(m![1]).toBe(reach.textWords);
+    expect(loadContactForm().consent.smsBox).toBe(`${reach.textWords} Not a condition of purchase.`);
+    for (const words of [reach.question, `<b>${reach.textLead}</b> `, reach.otherChoice, reach.note]) expect(src).toContain(words);
   });
 
-  it("the marketing box says exactly what the Contact form's says, and sits under the texts box", () => {
+  it("requires an answer, never a yes: two choices, neither picked for them", () => {
+    const choice = src.slice(src.indexOf("function reachChoice()"), src.indexOf("var MARKETING_CONSENT"));
+    expect(choice).toContain("opt('yes', 'bkReachText'");
+    expect(choice).toContain("opt('no', 'bkReachOther'");
+    expect(choice).toContain("state.consent.sms === (val === 'yes')");
+    expect(src).toContain("if (!OFFER && state.consent.sms === null) out.push(needs(");
+  });
+
+  it("the marketing box says exactly what the Contact form's says, in Your details with the terms line", () => {
     const m = /var MARKETING_CONSENT = '([^']*)';/.exec(src);
     expect(m, "MARKETING_CONSENT in funnel.js").not.toBeNull();
     expect(m![1]).toBe(loadContactForm().consent.marketingBox);
     const details = src.slice(src.indexOf("function rDetails()"), src.indexOf("function rAgree()"));
-    const sms = details.indexOf("consentBox('sms', 'bkSms', SMS_CONSENT, '')");
     const mk = details.indexOf("consentBox('marketing', 'bkMarketing', MARKETING_CONSENT, '')");
-    expect(sms).toBeGreaterThan(-1);
-    expect(mk).toBeGreaterThan(sms);
+    expect(mk).toBeGreaterThan(-1);
     expect(details.indexOf("By continuing you agree to our ")).toBeGreaterThan(mk);
   });
 
-  it("sits in Your details, optional and unticked unless they ticked it, with the terms line", () => {
-    const details = src.slice(src.indexOf("function rDetails()"), src.indexOf("function rAgree()"));
-    expect(details).toContain("consentBox('sms', 'bkSms', SMS_CONSENT, '')");
-    expect(details).toContain("By continuing you agree to our ");
+  it("asks beside the terms, which every way into the checkout passes, and only once", () => {
     const agree = src.slice(src.indexOf("function rAgree()"), src.indexOf("function lDetails()"));
-    expect(agree, "and only there").not.toContain("consentBox('sms'");
+    expect(agree).toContain("(OFFER ? '' : reachChoice())");
+    const details = src.slice(src.indexOf("function rDetails()"), src.indexOf("function rAgree()"));
+    expect(details).not.toContain("reachChoice()) +");
   });
 
   it("the booking email says SMS consent: yes or no", () => {

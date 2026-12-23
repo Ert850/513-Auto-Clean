@@ -69,7 +69,7 @@ beforeEach(async () => {
   for (const k of Object.keys(sessions)) delete sessions[k];
   giftPi = null; loseAnswer = false;
   for (const k of Object.keys(giftPis)) delete giftPis[k];
-  ghl = { down: false, contact: true, calls: [], moves: [], cards: [{ id: "o1", name: "Pat Example", pipelineStageId: "s-Booked" }] };
+  ghl = { down: false, contact: true, tags: ["ok service texts"], calls: [], moves: [], cards: [{ id: "o1", name: "Pat Example", pipelineStageId: "s-Booked" }] };
   drive = { down: false, folders: [], files: [] };
   for (const k of ["GHL_PRIVATE_TOKEN", "GHL_LOCATION_ID", "DRIVE_CLIENT_ID", "DRIVE_CLIENT_SECRET", "DRIVE_REFRESH_TOKEN"]) delete process.env[k];
   Object.assign(process.env, {
@@ -85,7 +85,8 @@ beforeEach(async () => {
     if (u.host === "services.leadconnectorhq.com") {
       if (ghl.down) return new Response("{}", { status: 500 });
       ghl.calls.push([init?.method || "GET", u.pathname, init?.headers?.Version]);
-      if (u.pathname === "/contacts/search/duplicate") return new Response(JSON.stringify({ contact: ghl.contact && u.searchParams.get("number") === "+15135550101" ? { id: "c1" } : null }));
+      if (u.pathname === "/contacts/search/duplicate") return new Response(JSON.stringify({ contact: ghl.contact && u.searchParams.get("number") === "+15135550101" ? { id: "c1", tags: ghl.tags } : null }));
+      if (u.pathname === "/contacts/c1/tags") { ghl.tags.push(...JSON.parse(init.body).tags); return new Response("{}"); }
       if (u.pathname === "/opportunities/pipelines") return new Response(JSON.stringify({ pipelines: [{ id: "p1", name: "Website bookings", stages: STAGES.map((name) => ({ id: `s-${name}`, name })) }] }));
       if (init?.method === "PUT") { const b = JSON.parse(init.body); ghl.moves.push(b.pipelineStageId.slice(2)); ghl.cards.find((c: any) => u.pathname.endsWith(c.id)).pipelineStageId = b.pipelineStageId; return new Response("{}"); }
       return new Response(JSON.stringify({ opportunities: ghl.cards }));
@@ -478,6 +479,32 @@ describe("GoHighLevel", () => {
     await kris({ action: "job_cant", ref: J1, reason: "Nobody home" });
     expect(ghl.moves).toEqual(["In Progress"]);
   });
+  it("a job that couldn't be finished gets one tag, tried again until it works", async () => {
+    on();
+    await kris({ action: "clock_in" }); await kris({ action: "job_start", ref: J1 });
+    ghl.down = true;
+    await kris({ action: "job_cant", ref: J1, reason: "Nobody home" });
+    expect((await boss({ action: "overview" })).links.ghl).toMatchObject({ waiting: 1 });
+    ghl.down = false;
+    const { run } = await import("../../netlify/functions/crew-sync.mjs");
+    await run(process.env, Date.now() + 10 * MIN); await run(process.env, Date.now() + 60 * MIN);
+    expect(ghl.tags).toEqual(["ok service texts", "job not done"]);
+    expect((await boss({ action: "overview" })).links.ghl).toMatchObject({ waiting: 0 });
+  });
+  it("on my way: one text, only with a yes, never kept for later", async () => {
+    expect((await kris({ action: "on_way", ref: J1 })).onWay).toBe("off");
+    on();
+    expect((await kris({ action: "day" })).texts).toBe(true);
+    expect((await kris({ action: "on_way", ref: J1 })).onWay).toBe("sent");
+    expect((await kris({ action: "on_way", ref: J1 })).onWay).toBe("sent");
+    expect(ghl.tags).toEqual(["ok service texts", "on the way"]);
+    for (const tags of [[], ["ok service texts", "stopped"], ["ok service texts", "no messages"]]) { ghl.tags = tags; expect((await kris({ action: "on_way", ref: J1 })).onWay).toBe("no texts"); }
+    expect((await kris({ action: "on_way", ref: J2 })).onWay).toBe("no contact");
+    ghl.down = true;
+    expect((await kris({ action: "on_way", ref: J1 })).onWay).toBe("failed");
+    expect([...blob.keys()].some((k) => k.includes("sync/"))).toBe(false);
+    expect((await sam({ action: "on_way", ref: J1 })).status).toBe(403);
+  });
   it("never moves a card back, and never picks between two", async () => {
     on();
     ghl.cards = [{ id: "o1", pipelineStageId: "s-Completed" }];
@@ -755,5 +782,21 @@ describe("what the second review found (December 22)", () => {
     const t = { action: "clock_in", id: "c".repeat(16), at: Date.now() };
     await kris(t); later(20); expect((await kris(t)).shift.in).toBe(t.at);
     expect((await boss({ action: "overview" })).reports).toHaveLength(0);
+  });
+});
+
+// The after-job photos and care guide (_aftercare.mjs): queued by marking the job done, and only when switched on.
+describe("after-job email queue", () => {
+  const done = async () => {
+    await kris({ action: "clock_in" }); await kris({ action: "job_start", ref: J1 });
+    expect([...blob.keys()].filter((k) => k.includes("|aftercare/"))).toEqual([]);
+    await payAll(J1); expect((await kris({ action: "job_complete", ref: J1 })).status).toBe(200);
+    return [...blob.keys()].filter((k) => k.includes("|aftercare/"));
+  };
+  afterEach(() => { delete process.env.AFTERCARE; delete process.env.AFTERCARE_SECRET; });
+  it("off by default", async () => { expect(await done()).toEqual([]); });
+  it("on: one entry once the job is marked done, not before", async () => {
+    Object.assign(process.env, { AFTERCARE: "on", AFTERCARE_SECRET: "a".repeat(40) });
+    expect(await done()).toHaveLength(1);
   });
 });

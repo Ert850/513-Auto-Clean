@@ -809,6 +809,11 @@ button.bk-tl-s {
 #bkContactForm .bk-consentbox span { font-size: .82rem; color: var(--text-soft); }
 .bk-terms-line { font-size: .82rem; color: var(--text-soft); margin: 0 0 .4rem; }
 .bk-terms-line a { color: var(--red-deep); font-weight: 600; }
+.bk-reach { border: 0; padding: 0; margin: .9rem 0 .5rem; min-width: 0; }
+.bk-reach legend { font-size: .9rem; font-weight: 700; padding: 0; }
+.bk-reach .bk-consentbox { margin: .5rem 0 0; }
+.bk-reach .bk-consentbox span { font-size: .82rem; color: var(--text-soft); }
+.bk-reach .bk-terms-line { margin-top: .4rem; }
 /* yes/no buttons, still used by the garage question */
 .bk-consent-h { margin: .35rem 0 0; font-size: .83rem; color: var(--text-soft); line-height: 1.55; }
 .bk-consent-h a { color: var(--red); }
