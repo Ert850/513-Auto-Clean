@@ -75,3 +75,4 @@ Everything unmerged, joined: booking (#20), team app (#21, with #18), service pa
 
 - "Copy my booking link" on the last booking screen turned into "Copy quote link" after copying. It keeps its own words now (`js/funnel.js`).
 - The home headline test is ended (Elijah). No winner, so "Greater Cincinnati" stays. The result is in the test's `note`.
+- The GoHighLevel feed fills in `job_start_time` (was `job_start`), the key of the field that now exists there. The feed is still off.

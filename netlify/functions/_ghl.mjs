@@ -111,7 +111,7 @@ export async function feedGhl({ contact, address, consent = {}, title, slotMs, t
       { key: "detailer", fieldValue: detailerName },
       // The id the team app looks for when a customer has two open jobs (_sync.mjs pickCard).
       { key: "calendar_event_id", fieldValue: eventId },
-      { key: "job_start", fieldValue: new Date(slotMs).toISOString() },
+      { key: "job_start_time", fieldValue: new Date(slotMs).toISOString() },
       { key: "job_day_text", fieldValue: words.day },
       { key: "arrival_text", fieldValue: words.arrival },
       { key: "package", fieldValue: packages.join(", ") },

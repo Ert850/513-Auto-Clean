@@ -144,7 +144,7 @@ describe("the GoHighLevel feed", () => {
     await book();
     const f = fields(ghl.jobs[0]);
     expect([...ghl.contacts.values()][0].customFields.map((x: any) => x.key)).toEqual(["consent_source", "consent_date"]);
-    expect(f).toMatchObject({ job_start: new Date(SLOT).toISOString(), package: "Basic Interior", vehicle_count: "1", booking_state: "confirmed", calendar_event_id: g.live(JOBS)[0]!.id });
+    expect(f).toMatchObject({ job_start_time: new Date(SLOT).toISOString(), package: "Basic Interior", vehicle_count: "1", booking_state: "confirmed", calendar_event_id: g.live(JOBS)[0]!.id });
     expect(f.job_day_text).toMatch(/^[A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}$/);
     expect(f.arrival_text).toMatch(/^(at 1:00 PM|between 1:00 PM and \d{1,2}:\d\d PM)$/);
   });
