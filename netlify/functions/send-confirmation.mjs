@@ -1,4 +1,4 @@
-import { priceFromWire, validateWire, findPackage, findAddon, vehicleSize, isLive, ADVICE_HOLD_MIN, adviceMinutes, adviceNext, STAIN_VISIT, STAIN_NEXT, STAIN_FEES, stainEstimate, ARRIVAL_WINDOW_MIN, businessPhone, multiDayEvents, LONG_JOB_STARTS, CORRECTION_RULES, wireNeeds, SCHEDULING, parseDetailers } from "./_pricing.mjs";
+import { priceFromWire, validateWire, findPackage, findAddon, vehicleSize, isLive, ADVICE_HOLD_MIN, adviceMinutes, adviceNext, STAIN_VISIT, STAIN_FEES, stainNext, stainEstimate, ARRIVAL_WINDOW_MIN, businessPhone, multiDayEvents, LONG_JOB_STARTS, CORRECTION_RULES, wireNeeds, SCHEDULING, parseDetailers } from "./_pricing.mjs";
 
 /** Inside this, a booking is a request until a detailer accepts it (config/scheduling.json). */
 const SHORT_NOTICE_MS = SCHEDULING.shortNoticeHours * 3_600_000;
@@ -171,7 +171,8 @@ function stainOf(cart) {
   const e = v?.stain ? stainEstimate(v) : null;
   return e && {
     ...e,
-    range: `${$(e.lowCents)} to ${$(e.highCents)}`,
+    range: e.custom ? `from ${$(e.lowCents)}` : `${$(e.lowCents)} to ${$(e.highCents)}`,
+    next: stainNext(e, PHONE.display),
     asked: `${STAIN_VISIT.spots.find((s) => s.id === v.stain.spots).label}${v.stain.severe ? ", mold or severe (or not sure)" : ", no mold, not severe"}`,
     interiorLine: e.interior ? `${e.interior.name}, ${STAIN_VISIT.interiorOffPercent}% off: ${$(e.interior.priceCents)} (was ${$(e.interior.listCents)})` : "",
   };
@@ -270,7 +271,7 @@ ${receiptRows(priced)}`,
   const opening = advice
     ? (confirmed ? "" : `<p style="margin:0 0 14px">We will confirm the time with you as fast as we can. Treat it as requested until you hear back.</p>`) +
       (stain
-        ? `<p style="margin:0 0 14px"><strong>Your stain work: ${stain.range}.</strong> ${STAIN_NEXT} Reply to this email with a photo or two${textsOk ? ", or text them to us" : ""}.</p>` +
+        ? `<p style="margin:0 0 14px"><strong>Your stain work: ${stain.range}.</strong> ${esc(stain.next)} Reply to this email with a photo or two${textsOk ? ", or text them to us" : ""}.</p>` +
           (stain.interiorLine ? `<p style="margin:0 0 14px">${esc(stain.interiorLine)}</p>` : "") +
           `<p style="margin:0 0 14px;font-size:14px;color:#5a6069">${STAIN_FEES}</p>`
         : `<p style="margin:0 0 14px">${adviceNext({ measured: priced?.travelSource === "routes", travelCents: priced?.travelCents })}</p>`)

@@ -22,7 +22,7 @@ import { quoteBlock, quoteButton } from "./quote.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { root, isPreviewBuild, loadServices, loadLocations, pageFile, overlap, contained, typedNumbers, configWords, mainText, normalWords } from "./locations.mjs";
-import { arrivalQuery, findPackage, findAddon, componentsOf, SEED_CATALOG, vehicleSize, tierPriceFor, DEFAULT_RULES, REPO_PHONE } from "../../netlify/functions/_pricing.mjs";
+import { arrivalQuery, findPackage, findAddon, componentsOf, SEED_CATALOG, vehicleSize, tierPriceFor, DEFAULT_RULES, REPO_PHONE, STAIN_VISIT } from "../../netlify/functions/_pricing.mjs";
 import { explainsProblems, tabGuides } from "./page-links.mjs";
 
 const SITE = "https://513autoclean.com";
@@ -152,20 +152,21 @@ ${p.prices.map((id) => {
 
 
   // A visit booked for one job (stains): the usual range, what we ask, and the
-  // interiors that can go with it. No discount figure: none is set yet.
+  // interiors that can go with it. The friendly line is the booking form's own (config/stain-visit.json).
   const v = p.visit;
   const visit = v ? `
 <section class="svp-levels svp-visit" id="stain-price">
   <div class="wrap">
     <h2>${esc(v.h2)}</h2>
     <p class="svp-visit-price">${esc(v.line)}</p>
+    <p>${esc(STAIN_VISIT.talk)} <a href="tel:${REPO_PHONE.e164}">Call</a> or <a href="sms:${REPO_PHONE.e164}">text us</a>.</p>
     <h3>${esc(v.askH)}</h3>
     <ul class="svp-ask">${v.ask.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>
     <div class="loc-cta"><a class="btn btn-primary btn-lg" href="#get-quote" data-quote-link>${esc(v.button)}</a><a class="btn btn-ghost btn-lg" href="book.html"${ctaAttrs}>Book Now</a></div>
     <h2 class="svp-more-h">${esc(v.packagesH2)}</h2>
     <p>${esc(v.packagesLine)}</p>
     <div class="svp-levels-grid svp-prices">
-${v.packages.map((id) => { const k = findPackage(id); return `      <article class="svp-level"><h3>${esc(k.name)}</h3><p class="svp-price"><b>from ${money(k.priceCents)}</b> <span>before the discount</span></p><p class="svp-tag">${esc(k.tagline)}</p><a class="btn btn-ghost btn-block" href="book.html" data-book-package="${esc(k.id)}">Book ${esc(k.name)}</a></article>`; }).join("\n")}
+${v.packages.map((id) => { const k = findPackage(id); return `      <article class="svp-level"><h3>${esc(k.name)}</h3><p class="svp-price"><b>from ${money(k.priceCents)}</b> <span>before the discount</span></p><p class="svp-tag">${esc(k.tagline)}</p><a class="btn btn-ghost btn-block" href="book.html" data-book-package="${esc(k.id)}" data-book-addon="stain">Book ${esc(k.name)}</a></article>`; }).join("\n")}
     </div>
   </div>
 </section>

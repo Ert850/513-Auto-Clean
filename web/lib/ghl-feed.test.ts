@@ -134,7 +134,13 @@ describe("the GoHighLevel feed", () => {
 
   it("the card carries what the messages in GHL say, and the id the team app looks for", async () => {
     const ghl = fakeGhl();
-    start(ghl);
+    // Calendars it can read, with that day open: the time was checked, so the email said confirmed.
+    const HOURS = "open-hours@group.calendar.google.com";
+    start(ghl, { GOOGLE_CALENDAR_SERVER_KEY: "fake-key", GOOGLE_CALENDAR_ID: JOBS, GOOGLE_OWNER_AVAILABILITY_ID: HOURS });
+    g.cal(HOURS, "Open").events.set("open1", {
+      id: "open1", status: "confirmed", summary: "OPEN",
+      start: { dateTime: new Date(SLOT - 5 * 3_600_000).toISOString() }, end: { dateTime: new Date(SLOT + 8 * 3_600_000).toISOString() },
+    });
     await book();
     const f = fields(ghl.jobs[0]);
     expect([...ghl.contacts.values()][0].customFields.map((x: any) => x.key)).toEqual(["consent_source", "consent_date"]);
@@ -155,6 +161,13 @@ describe("the GoHighLevel feed", () => {
     await book({}, soon);
     vi.useRealTimers();
     expect(ghl.jobs.map((j) => fields(j).booking_state)).toEqual(["needs confirming", "needs confirming", "needs confirming"]);
+  });
+
+  it("a time nobody could check is not called confirmed, the same as the email", async () => {
+    const ghl = fakeGhl();
+    start(ghl);
+    await book();
+    expect(fields(ghl.jobs[0]).booking_state).toBe("needs confirming");
   });
 
   it("the arrival wording matches the detailer's window", () => {

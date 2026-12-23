@@ -14,7 +14,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { arrivalQuery } from "../../netlify/functions/_pricing.mjs";
+import { arrivalQuery, arrivalStainWith } from "../../netlify/functions/_pricing.mjs";
 
 export const BOOK_PAGE = "/book";
 
@@ -51,7 +51,7 @@ export function routeBookLinks(page) {
     const browse = /\bdata-book-browse\b/.test(tag);
     const side = /\bdata-book-intent="([a-z0-9-]+)"/.exec(tag);
     // The address words come from config/booking-page.json bookLinkParams.
-    const q = pkg ? arrivalQuery("package", pkg[1]) : interest ? arrivalQuery("interest", interest[1])
+    const q = pkg && addon?.[1] === "stain" ? arrivalStainWith(pkg[1]) : pkg ? arrivalQuery("package", pkg[1]) : interest ? arrivalQuery("interest", interest[1])
       : addon ? arrivalQuery("addon", addon[1]) : side ? arrivalQuery("intent", side[1]) : browse ? arrivalQuery("browse") : "";
     return tag.replace(BOOK_HREF, `href="${BOOK_PAGE}${q}"`);
   });

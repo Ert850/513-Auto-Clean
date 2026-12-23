@@ -235,7 +235,7 @@ export function priceFromWire(wire: WireCart, opts: PriceOptions = {}): PricedCa
 import { addonIcon } from "./catalog/icons.js";
 
 export { MAX_ONE_WAY_MINUTES } from "./travel/zipRanges.js";
-export { STAIN_VISIT, STAIN_NEXT, STAIN_FEES, stainEstimate, stainMinutes } from "./pricing/stainVisit.js";
+export { STAIN_VISIT, STAIN_NEXT, STAIN_FEES, stainNext, stainEstimate, stainMinutes } from "./pricing/stainVisit.js";
 export { validateWire, driveTooFar, adviceMinutes, ADVICE_HOLD_MIN, ADVICE_NEXT, ADVICE_DECLINE, adviceNext } from "./pricing/wire.js";
 export { MAX_BOOKING_CENTS } from "./pricing/rules.js";
 export { LEGAL, longDate } from "./site/legal.js";
@@ -306,7 +306,7 @@ export {
   unavailableReason,
   vehicleSize,
 };
-export { BOOK_LINK_PARAMS, BOOK_INTENTS, arrivalQuery, parseArrival } from "./booking/bookLinks.js";
+export { BOOK_LINK_PARAMS, BOOK_INTENTS, arrivalQuery, arrivalStainWith, parseArrival } from "./booking/bookLinks.js";
 export { FOLLOWUP, finishLink, greetingName } from "./booking/followup.js";
 export { zipGeo } from "./travel/zipGeo.js";
 export { cincinnatiDay, CHECKOUT_METHODS, coverTable, coverage, dollarsToCents, expiresOn, giftCardProblems, giftOffer, GIFT_CARDS, maxTaxRateBp, saleEndedNext, saleOn, salePriceCents, SIZE_WORDS } from "./catalog/giftCards.js";

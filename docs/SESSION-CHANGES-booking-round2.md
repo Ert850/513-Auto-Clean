@@ -49,9 +49,12 @@ Elijah: let them change it themselves, but it waits for the owner, so 100 submis
 
 ## A stain booked on its own
 
-- **Where:** "Just a stain" on the service step, and every Book button on the stain page. Size, how many seats or spots, mold or severe, then an interior if they want one. It holds a real time and shows a range. No card, no total, no promo box.
+- **Where:** "Just a stain" on the service step, and every Book button on the stain page. How many seats or spots, mold or severe, then an interior if they want one. It holds a real time and shows a range. No card, no total, no promo box.
 - **Every number is in `config/stain-visit.json`.** From Elijah (December 22): floor $100, usually $125, $150 or more for mold or a severe stain, $125 to $250 on the page, 20% off an added interior. The floor shows only in the owner's email and on the calendar.
-- **Our first guess, for Elijah to confirm:** each range is $50 wide. Medium adds $10 and large $25. Two or 3 spots add $25, 4 or more add $50. The start stops at $200, so no range passes $250.
+- **The price depends on the stain, never the vehicle** (Elijah). Our steps: each range is $50 wide, 2 or 3 spots add $25, 4 or more add $50.
+- **The biggest jobs** (4 or more spots with mold or a severe stain) show "from $200" with no top price, and say to call or text for a custom quote.
+- **"Talk to us"** is one line in the same file (`talk`), on the stain page and the stain step.
+- **The stain page's interior buttons** open a stain visit with that interior: `/book?package=full-interior&addon=stain`.
 - **The 20%** comes off the interior's price with its size charge, never the stain work, and nothing else joins it: a stain visit is one vehicle, inside only, with no promo code, no ad offer and no pay-in-full.
 - **Time held:** 4 hours, the Help me decide block. With an interior: that interior plus the longest stain time in the catalog (2 hours), and never under 4.
 - **How it's built:** an `advice` booking with the answers on its vehicle (`stain`), so nothing prices it by accident. `web/lib/pricing/stainVisit.ts` gives the form, the emails and the calendar the same range.

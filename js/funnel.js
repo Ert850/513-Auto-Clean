@@ -251,13 +251,14 @@
   function stainVisit() { return state.advice === 'stain'; }
   /** The stain visit's price range as the server works it out, or null until both questions are answered. */
   function stainPrice() { var v = veh(); return P.stainEstimate({ stain: v.stain, sizeId: v.size, packageIds: v.packageIds }); }
-  function rangeText(e) { return $(e.lowCents) + ' to ' + $(e.highCents); }
+  function rangeText(e) { return e.custom ? 'from ' + $(e.lowCents) : $(e.lowCents) + ' to ' + $(e.highCents); }
+  function stainNext(e) { return P.stainNext(e, '(513) 279-2915'); }
   /** "Full Interior, 20% off: $188". */
   function stainInteriorText(x) { return x.name + ', ' + P.STAIN_VISIT.interiorOffPercent + '% off: ' + $(x.priceCents); }
   /** The range, the interior with it, and what is still to come. */
   function stainWords() {
     var e = stainPrice();
-    return !e ? '' : 'Your stain work: ' + rangeText(e) + '. ' + P.STAIN_NEXT + (e.interior ? ' ' + stainInteriorText(e.interior) + '.' : '') + ' ' + P.STAIN_FEES;
+    return !e ? '' : 'Your stain work: ' + rangeText(e) + '. ' + stainNext(e) + (e.interior ? ' ' + stainInteriorText(e.interior) + '.' : '') + ' ' + P.STAIN_FEES;
   }
   function adviceName() { return stainVisit() ? ['Stain visit'].concat(workNames(state.vehicles[0])).join(' + ') : 'Help me decide'; }
   function onOffer() { return Boolean(OFFER); }
@@ -2306,8 +2307,8 @@
         return '<button type="button" class="bk-pic' + (v.size === s.id ? ' on' : '') + '" data-size="' + s.id + '">' +
           pic(s.id) + '<b>' + esc(s.label) + '</b>' +
           '<span>' + esc(s.examples) + '</span>' +
-          // Glass alone costs the same on any size, so no size price there.
-          (v.intent === 'glass' ? '' : '<i class="bk-pic-price' + (s.upchargeCents ? '' : ' none') + '">' + (s.upchargeCents ? '+' + $(s.upchargeCents) : 'No extra') + '</i>') +
+          // Glass alone, and a stain, cost the same on any size, so no size price there.
+          (v.intent === 'glass' || (stainVisit() && !v.packageIds.length) ? '' : '<i class="bk-pic-price' + (s.upchargeCents ? '' : ' none') + '">' + (s.upchargeCents ? '+' + $(s.upchargeCents) : 'No extra') + '</i>') +
           '</button>';
       }).join('') + '</div>';
   }
@@ -2833,8 +2834,9 @@
         var x = P.stainInterior(id, v.size);
         return pick('data-stainpkg="' + id + '"', v.packageIds[0] === id, esc(x.name), '<s>' + $(x.listCents) + '</s> ' + $(x.priceCents));
       }).join('') + '</div>' +
-      (e ? '<div class="bk-dp-sum" role="status"><b>Your stain work: ' + rangeText(e) + '</b><span>' + esc(P.STAIN_NEXT) + '</span>' +
-        (e.interior ? '<span>' + esc(stainInteriorText(e.interior)) + '</span>' : '') + '<span>' + esc(P.STAIN_FEES) + '</span></div>' : '');
+      (e ? '<div class="bk-dp-sum" role="status"><b>Your stain work: ' + rangeText(e) + '</b><span>' + esc(stainNext(e)) + '</span>' +
+        (e.interior ? '<span>' + esc(stainInteriorText(e.interior)) + '</span>' : '') + '<span>' + esc(P.STAIN_FEES) + '</span></div>' : '') +
+      '<p class="bk-note">' + esc(c.talk) + ' <a href="tel:+15132792915">Call</a> or <a href="sms:+15132792915">text (513) 279-2915</a>.</p>';
   }
 
   function rAddons() {
@@ -3295,7 +3297,7 @@
      * be, which is exactly the question they asked us.
      */
     var html = stainVisit()
-      ? '<p class="bk-sub">Pick a time and we hold it for you (a time within ' + noticeWords() + ' is a request until a detailer accepts it). Your stain work: ' + rangeText(stainPrice()) + '. ' + esc(P.STAIN_NEXT) + '</p>'
+      ? '<p class="bk-sub">Pick a time and we hold it for you (a time within ' + noticeWords() + ' is a request until a detailer accepts it). Your stain work: ' + rangeText(stainPrice()) + '. ' + esc(stainNext(stainPrice())) + '</p>'
       : state.advice
       // A short-notice time is still a request (final validation, November 11).
       ? '<p class="bk-sub">Pick a time and we hold it for you (a time within ' + noticeWords() + ' is a request until a detailer accepts it). We will work out the right package with you ' +
@@ -4605,7 +4607,7 @@
       '<b>' + esc(tzDay(ms, { weekday: 'long', month: 'long', day: 'numeric' })) + '</b>' +
       '<span>' + esc((windowMin() ? 'We arrive between ' + arrivalWindow(ms).replace(' to ', ' and ') : 'We arrive at ' + arrivalWindow(ms)) +
         (dur ? '. About ' + fmtDur(dur) + ' of detailing.' : '.')) + '</span>' +
-      '<span>' + (stainVisit() ? esc('Stain work ' + rangeText(stainPrice()) + '. ' + P.STAIN_NEXT) : state.advice ? 'Priced once we agree on a package with you.'
+      '<span>' + (stainVisit() ? esc('Stain work ' + rangeText(stainPrice()) + '. ' + stainNext(stainPrice())) : state.advice ? 'Priced once we agree on a package with you.'
         : '<strong>' + $(quote.totalCents) + '</strong> in total' + (quote.travelIsEstimate ? ', before travel' : '') +
           (fee ? ', with the ' + esc(fee.slice(1) + ' ' + feeWhy(ms)) + ' in it' : '') + '.') + '</span>' +
       (shortNotice(ms) ? '<span>This is short notice, so it is a request until a detailer accepts it.</span>' : '') +
@@ -9130,6 +9132,14 @@
     if (wanted && !shown(P.findPackage(wanted))) wanted = null;
     if (id && !shown(P.findPackage(id))) id = null;
     if (side === 'exterior' && !P.SHOW_EXTERIOR) side = null;
+    // An interior picked on the stain page is added to a stain visit, at its discount.
+    if (ex && ex.id === 'stain' && P.STAIN_VISIT.interiors.indexOf(id) > -1 && state.vehicles.length < 2) {
+      state.advice = 'stain';
+      v.intent = null;
+      v.addons = [];
+      v.packageIds = [id];
+      return firstOpenStep();
+    }
     // The stain page books a stain on its own; with a package already chosen it is an extra.
     if (ex && ex.id === 'stain' && !v.packageIds.length && state.vehicles.length < 2 && !(general && (state.advice || v.intent))) {
       state.advice = 'stain';
@@ -9239,7 +9249,7 @@
     var p = savedPicks();
     if (p && p.from === from) return;
     notePick(function () {
-      applyIntent(a.kind === 'interest' ? a.id : null, a.kind === 'package' ? a.id : null, a.kind === 'intent' ? a.id : null, false, a.kind === 'addon' ? a.id : null);
+      applyIntent(a.kind === 'interest' ? a.id : null, a.kind === 'package' ? a.id : null, a.kind === 'intent' ? a.id : null, false, a.kind === 'addon' ? a.id : a.addon || null);
       picksFrom = from;
     });
   }

@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import raw from "../../../config/stain-visit.json" with { type: "json" };
 import { STAIN_VISIT, readStainVisit, stainEstimate, stainMinutes } from "./stainVisit.js";
 import { VEHICLE_SIZES } from "../catalog/seed.js";
+import { REPO_PHONE } from "../site/business.js";
 import { validateWire, ADVICE_HOLD_MIN } from "./wire.js";
 import { priceFromWire, wireNeeds, type WireCart } from "../server-entry.js";
 import { changeFacts } from "../booking/myBookings.js";
@@ -23,20 +24,29 @@ const cart = (v: object = {}, more: object = {}): WireCart => ({
 const check = (c: object) => validateWire({ cart: c, contact: { name: "Ada", phone: "5135551212" } }, { nowMs: NOW, mode: "book" } as never);
 
 describe("the stain visit's price", () => {
-  it("is always a range inside the usual one, and mold or a severe stain never starts under $150", () => {
+  it("is a range that depends on the stain, never the vehicle, and mold or a severe stain never starts under $150", () => {
     for (const z of VEHICLE_SIZES) for (const s of STAIN_VISIT.spots) for (const severe of [false, true]) {
       const e = stainEstimate({ sizeId: z.id, stain: { spots: s.id, severe } })!;
       expect(e.highCents - e.lowCents).toBe(5000);
       expect(e.lowCents).toBeGreaterThanOrEqual(severe ? 15000 : 12500);
-      expect(e.highCents).toBeLessThanOrEqual(25000);
+      expect(e.custom, "only the biggest jobs").toBe(s.id === "many" && severe);
+      if (!e.custom) expect(e.highCents).toBeLessThan(25000);
+      expect(e).toEqual(stainEstimate({ sizeId: "small", stain: { spots: s.id, severe } }));
       expect(e.interior).toBeNull();
     }
     expect(stainEstimate({ sizeId: "small", stain: { spots: "one", severe: false } })).toMatchObject({ lowCents: 12500, highCents: 17500 });
-    expect(stainEstimate({ sizeId: "large", stain: { spots: "many", severe: true } })).toMatchObject({ lowCents: 20000, highCents: 25000 });
+    expect(stainEstimate({ sizeId: "large", stain: { spots: "many", severe: true } })).toMatchObject({ lowCents: 20000, custom: true });
   });
-  it("goes up with size, spots and mold", () => {
+  it("tells the biggest jobs to talk to us, on the email too, with no top price", () => {
+    const c = cart({ stain: { spots: "many", severe: true } }), priced = priceFromWire(c);
+    const said = text(customerEmail({ contact: { name: "Ada" }, when: "Sunday", priced, kind: "advice", slot: SLOT, cart: c, detailer: null, measured: null, textsOk: true }).html);
+    expect(said).toContain("from $200");
+    expect(said).toContain(`may need a custom quote. Call or text us at ${REPO_PHONE.display}`);
+    expect(said).not.toContain("$250");
+    expect(STAIN_VISIT.talk + STAIN_VISIT.customText).not.toMatch(/remove|guarantee|promise|100%/i);
+  });
+  it("goes up with spots and mold", () => {
     const low = (sizeId: string, spots: string, severe: boolean) => stainEstimate({ sizeId, stain: { spots, severe } })!.lowCents;
-    expect(low("large", "one", false)).toBeGreaterThan(low("small", "one", false));
     expect(low("small", "many", false)).toBeGreaterThan(low("small", "one", false));
     expect(low("small", "one", true)).toBeGreaterThan(low("small", "one", false));
   });
@@ -53,6 +63,7 @@ describe("the stain visit's price", () => {
   it("matches the range on the service page", () => {
     const page = JSON.parse(fs.readFileSync(path.resolve(__dirname, "../../../config/services/car-stain-odor-treatment-cincinnati.json"), "utf8"));
     if (page.visit) expect([page.visit.lowDollars, page.visit.highDollars]).toEqual([raw.typicalDollars, raw.topDollars]);
+    if (page.visit) expect([page.visit.discountPercent, page.visit.packages]).toEqual([raw.interiorOffPercent, raw.interiors]);
   });
 });
 
@@ -85,12 +96,12 @@ describe("the stain visit on the server", () => {
     const c = cart({ packageIds: ["basic-interior"] }), priced = priceFromWire(c, { nowMs: NOW, measuredOneWayMinutes: 45 });
     const mail = customerEmail({ contact: { name: "Ada" }, when: "Sunday", priced, kind: "advice", slot: SLOT, cart: c, detailer: null, measured: 45, textsOk: true });
     const said = text(mail.html);
-    expect(said).toContain("$160 to $210");
+    expect(said).toContain("$150 to $200");
     expect(said).toContain("confirm the price after your photos");
     expect(said).toContain("Basic Interior, 20% off: $124");
     expect(said).not.toMatch(/\bTotal\b|\$100\b|on-site inspection/);
     const own = ownerEmail({ contact: { name: "Ada", phone: "+15135551212" }, when: "Sunday", priced, kind: "advice", cart: c, detailer: null, asked: "", notes: "" });
-    expect(own.subject).toMatch(/^STAIN VISIT, Ada, \$160 to \$210 to confirm/);
+    expect(own.subject).toMatch(/^STAIN VISIT, Ada, \$150 to \$200 to confirm/);
     expect(text(own.html)).toContain("Never under $100");
     const [ev] = bookingEvents({ contact: { name: "Ada" }, cart: c, priced, extras: {}, payInFull: false, kind: "advice", detailer: { name: "Pat" }, nowMs: NOW, measuredMin: null });
     expect(ev.summary).toBe("Pat: Stain visit + Basic Interior, Ada");

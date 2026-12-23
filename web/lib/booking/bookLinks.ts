@@ -50,11 +50,21 @@ export function arrivalQuery(kind: ArrivalKind | null, id = "1"): string {
 }
 
 /** The first thing an address carries, read back the same way. */
-export function parseArrival(search: string): { kind: ArrivalKind; id: string } | null {
+/**
+ * An interior added to a stain visit, from the stain page: the one link that
+ * carries two things (Elijah, December 22: 20% off an interior added to one).
+ */
+export function arrivalStainWith(packageId: string): string {
+  return `${arrivalQuery("package", packageId)}&${BOOK_LINK_PARAMS.addon}=stain`;
+}
+
+export function parseArrival(search: string): { kind: ArrivalKind; id: string; addon?: string } | null {
   const q = new URLSearchParams(search || "");
   for (const k of KINDS) {
     const v = q.get(BOOK_LINK_PARAMS[k]);
-    if (v !== null && arrivalValueOk(k, v)) return { kind: k, id: v };
+    if (v !== null && arrivalValueOk(k, v)) {
+      return k === "package" && q.get(BOOK_LINK_PARAMS.addon) === "stain" ? { kind: k, id: v, addon: "stain" } : { kind: k, id: v };
+    }
   }
   return null;
 }

@@ -2010,11 +2010,12 @@ var stain_visit_default = {
   _read_me: [
     "THE STAIN VISIT: a stain booked on its own, or with an interior added (Elijah, December 22). Every number the booking form, the emails and the calendar use for it is here.",
     "The price is always a range, never a total: the customer is told we confirm it from their photos.",
-    "What moves it, in Elijah's words: size, how many seats, and mold.",
+    "What moves it: how many seats or spots, and mold or a severe stain. The size of the vehicle doesn't (Elijah, December 22).",
     "floorDollars: we never quote under this. Only the owner's email and the calendar say it; customers never see it.",
-    "typicalDollars: where the range starts for one spot in a small vehicle. severeDollars: where it starts for mold or a severe stain. topDollars: the top of the usual range.",
-    "rangeDollars: how wide the range shown is. sizeDollars and spots: what each answer adds to the start of the range. These steps are a first guess, for Elijah to confirm.",
+    'typicalDollars: where the range starts for one spot. severeDollars: where it starts for mold or a severe stain. topDollars: the top of the usual range. Answers that reach it get "from" and customText instead of a top price.',
+    "rangeDollars: how wide the range shown is. spots: what each answer adds to the start of the range. These steps are a first guess, for Elijah to confirm.",
     "interiorOffPercent: off the interior package added to the visit, its size charge included. Never off the stain work, and never with another discount or promo code.",
+    "talk: said on the stain page and on the stain step. customText: said on the biggest jobs; {phone} is the business number. Never promise a stain comes out.",
     "The service page's own range (config/services/car-stain-odor-treatment-cincinnati.json) must match typicalDollars and topDollars: a test checks it."
   ],
   floorDollars: 100,
@@ -2022,12 +2023,13 @@ var stain_visit_default = {
   severeDollars: 150,
   topDollars: 250,
   rangeDollars: 50,
-  sizeDollars: { small: 0, medium: 10, large: 25 },
   spots: [
     { id: "one", label: "1 seat or spot", dollars: 0 },
     { id: "few", label: "2 or 3", dollars: 25 },
     { id: "many", label: "4 or more", dollars: 50 }
   ],
+  talk: "Every stain is different, and we're flexible. Talk to us and we'll work out the best result we can get you, at a price that makes sense.",
+  customText: "This one may need a custom quote. Call or text us at {phone} and we'll work it out.",
   interiorOffPercent: 20,
   interiors: ["basic-interior", "full-interior"]
 };
@@ -2038,10 +2040,11 @@ function readStainVisit(cfg) {
     throw new Error(`config/stain-visit.json: ${why}`);
   };
   const { floorDollars: floor, typicalDollars: typical, severeDollars: severe, topDollars: top, rangeDollars: range } = cfg;
-  for (const n of [floor, typical, severe, top, range, ...cfg.spots.map((s) => s.dollars), ...VEHICLE_SIZES.map((z) => cfg.sizeDollars[z.id])]) {
-    if (!Number.isInteger(n) || n < 0) bad("every price must be a whole number of dollars, and every vehicle size needs one");
+  for (const n of [floor, typical, severe, top, range, ...cfg.spots.map((s) => s.dollars)]) {
+    if (!Number.isInteger(n) || n < 0) bad("every price must be a whole number of dollars");
   }
   if (!(floor <= typical && typical <= severe && severe + range <= top && range > 0)) bad("floor, typical, severe and top must go up, with room for the range");
+  if (!cfg.talk || !cfg.customText.includes("{phone}")) bad("talk needs words, and customText needs {phone}");
   if (!cfg.spots.length || new Set(cfg.spots.map((s) => s.id)).size !== cfg.spots.length) bad("spots need an id each");
   if (!(cfg.interiorOffPercent >= 0 && cfg.interiorOffPercent <= 100)) bad("interiorOffPercent must be 0 to 100");
   for (const id of cfg.interiors) if (findPackage(id)?.category !== "interior") bad(`"${id}" is not an interior package`);
@@ -2062,11 +2065,12 @@ function stainEstimate(job) {
   const a = stainAnswers(job.stain);
   if (!a) return null;
   const c2 = STAIN_VISIT;
-  const adds = (vehicleSize(job.sizeId ?? "") ? c2.sizeDollars[job.sizeId] : 0) + c2.spots.find((s) => s.id === a.spots).dollars;
-  const low = Math.min((a.severe ? c2.severeDollars : c2.typicalDollars) + adds, c2.topDollars - c2.rangeDollars);
+  const low = (a.severe ? c2.severeDollars : c2.typicalDollars) + c2.spots.find((s) => s.id === a.spots).dollars;
   return {
     lowCents: low * 100,
     highCents: (low + c2.rangeDollars) * 100,
+    /** It can pass the usual range, so there is no top price to show: they talk to us. */
+    custom: low + c2.rangeDollars >= c2.topDollars,
     interior: job.packageIds?.[0] ? stainInterior(job.packageIds[0], job.sizeId) : null
   };
 }
@@ -2077,6 +2081,7 @@ function stainMinutes(job, holdMin) {
   return Math.max(holdMin, p.durationMin + (vehicleSize(job.sizeId ?? "")?.extraMin ?? 0) + stain);
 }
 var STAIN_NEXT = "We\u2019ll confirm the price after your photos, before we start.";
+var stainNext = (e, phone) => e.custom ? STAIN_VISIT.customText.replace("{phone}", phone) : STAIN_NEXT;
 var STAIN_FEES = "Any travel, weekend or rush fee, and sales tax, are added.";
 
 // lib/pricing/minimum.ts
@@ -4088,11 +4093,16 @@ function arrivalQuery(kind, id = "1") {
   if (!kind || !arrivalValueOk(kind, id)) return "";
   return `?${BOOK_LINK_PARAMS[kind]}=${encodeURIComponent(id)}`;
 }
+function arrivalStainWith(packageId) {
+  return `${arrivalQuery("package", packageId)}&${BOOK_LINK_PARAMS.addon}=stain`;
+}
 function parseArrival(search) {
   const q = new URLSearchParams(search || "");
   for (const k of KINDS2) {
     const v = q.get(BOOK_LINK_PARAMS[k]);
-    if (v !== null && arrivalValueOk(k, v)) return { kind: k, id: v };
+    if (v !== null && arrivalValueOk(k, v)) {
+      return k === "package" && q.get(BOOK_LINK_PARAMS.addon) === "stain" ? { kind: k, id: v, addon: "stain" } : { kind: k, id: v };
+    }
   }
   return null;
 }
@@ -4814,6 +4824,7 @@ export {
   adviceMinutes,
   adviceNext,
   arrivalQuery,
+  arrivalStainWith,
   blockFeeAt,
   bookedEmail,
   bookingsFor,
@@ -4887,6 +4898,7 @@ export {
   splitSourceId,
   stainEstimate,
   stainMinutes,
+  stainNext,
   swapPhone,
   tierPriceFor,
   titleDetailer,

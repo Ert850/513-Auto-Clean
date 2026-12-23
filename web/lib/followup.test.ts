@@ -204,7 +204,8 @@ describe("a stranger filling in someone else's address", () => {
     at(6 * MIN);
     await run();
     expect(toCustomers()).toHaveLength(FOLLOWUP.perDay);
-  });
+    // It sends a whole day's worth, about 5 to 10 seconds on a busy computer: slow, not stuck.
+  }, 60_000);
 
   it("greets one plain word or nobody", () => {
     expect(["Sarah K", "Zoë", "O'Neil", "Anne-Marie"].map(greetingName)).toEqual(["Sarah", "Zoë", "O'Neil", "Anne-Marie"]);

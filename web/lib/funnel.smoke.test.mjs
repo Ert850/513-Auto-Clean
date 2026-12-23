@@ -1656,6 +1656,10 @@ describe("booking remembers everything they tapped this visit (owner, December 2
     click(env, { dataset: { stainsevere: "1" } });
     expect(body(env)).toContain("Your stain work: $150 to $200");
     expect(body(env)).toContain("confirm the price after your photos");
+    expect(body(env), "talk to us").toMatch(/we&#39;re flexible|we're flexible/);
+    click(env, { dataset: { stainspots: "many" } });
+    expect(body(env)).toMatch(/Your stain work: from \$200<[\s\S]*may need a custom quote\. Call or text us at \(513\) 279-2915/);
+    click(env, { dataset: { stainspots: "one" } });
     click(env, { dataset: { stainpkg: "full-interior" } });
     expect(body(env)).toContain("Full Interior, 20% off: $188");
     expect(body(env), "the $100 floor is ours to know").not.toMatch(/\$100\b/);
@@ -1664,6 +1668,15 @@ describe("booking remembers everything they tapped this visit (owner, December 2
     click(env, { dataset: { intent: "interior" } });
     expect(body(env)).toContain('data-pkg="basic-interior"');
     expect(body(env)).not.toContain("Your stain work");
+  });
+  it("the stain page's interior buttons book a stain visit with that interior, whatever was picked before", () => {
+    const attrs = { "data-book-package": "full-interior", "data-book-addon": "stain", href: "/book?package=full-interior&addon=stain" };
+    for (const before of [null, { "data-book-package": "basic-interior", href: "/book?package=basic-interior" }]) {
+      const session = store();
+      if (before) tapPage(loadFunnel("", null, { patch: spring, session }), before);
+      tapPage(loadFunnel("", null, { patch: spring, session }), attrs);
+      for (const s of [session, store()]) expect(picked(bookNow(s, "?package=full-interior&addon=stain"))).toBe("Full Interior \u00b7 Stain visit");
+    }
   });
   it("a stain visit goes to the server as its answers, and says the range to the end", async () => {
     const sent = [];
@@ -1684,18 +1697,18 @@ describe("booking remembers everything they tapped this visit (owner, December 2
     click(env, { dataset: { stainsevere: "0" } });
     click(env, { id: "bkNext" });
     toTime(env);
-    expect(body(env)).toContain("Your stain work: $160 to $210");
+    expect(body(env)).toContain("Your stain work: $150 to $200");
     await pickTime(env);
-    expect(env.lookup("bkSlots").innerHTML).toContain("Stain work $160 to $210");
+    expect(env.lookup("bkSlots").innerHTML).toContain("Stain work $150 to $200");
     click(env, { id: "bkNext" });
     const review = agreeToReview(env);
     expect(review).toContain("Tell us about the stain");
-    expect(review).toContain("$160 to $210");
+    expect(review).toContain("$150 to $200");
     expect(review).not.toMatch(/bkPromo|bk-review|on-site inspection|Help me decide/);
     const now = Date.now; Date.now = () => now() + 2000;
     try { click(env, { id: "bkNext" }); for (let i = 0; i < 6; i++) await settle(); } finally { Date.now = now; }
     expect(sent[0].cart).toMatchObject({ kind: "advice", vehicles: [{ sizeId: "medium", packageIds: [], stain: { spots: "few", severe: false } }] });
-    expect(body(env)).toContain("$160 to $210");
+    expect(body(env)).toContain("$150 to $200");
     expect(body(env)).not.toContain("Before travel");
   });
   it("headlights, on an interior or an exterior, are listed once for both", () => {

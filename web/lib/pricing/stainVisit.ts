@@ -9,7 +9,7 @@
  */
 import raw from "../../../config/stain-visit.json" with { type: "json" };
 import { findAddon } from "../catalog/addons.js";
-import { VEHICLE_SIZES, findPackage, vehicleSize } from "../catalog/seed.js";
+import { findPackage, vehicleSize } from "../catalog/seed.js";
 
 export interface StainAnswers { spots: string; severe: boolean }
 export interface StainJob { stain?: StainAnswers | undefined; sizeId?: string | null | undefined; packageIds?: readonly string[] | undefined }
@@ -17,10 +17,11 @@ export interface StainJob { stain?: StainAnswers | undefined; sizeId?: string | 
 export function readStainVisit(cfg: typeof raw) {
   const bad = (why: string): never => { throw new Error(`config/stain-visit.json: ${why}`); };
   const { floorDollars: floor, typicalDollars: typical, severeDollars: severe, topDollars: top, rangeDollars: range } = cfg;
-  for (const n of [floor, typical, severe, top, range, ...cfg.spots.map((s) => s.dollars), ...VEHICLE_SIZES.map((z) => cfg.sizeDollars[z.id])]) {
-    if (!Number.isInteger(n) || n < 0) bad("every price must be a whole number of dollars, and every vehicle size needs one");
+  for (const n of [floor, typical, severe, top, range, ...cfg.spots.map((s) => s.dollars)]) {
+    if (!Number.isInteger(n) || n < 0) bad("every price must be a whole number of dollars");
   }
   if (!(floor <= typical && typical <= severe && severe + range <= top && range > 0)) bad("floor, typical, severe and top must go up, with room for the range");
+  if (!cfg.talk || !cfg.customText.includes("{phone}")) bad("talk needs words, and customText needs {phone}");
   if (!cfg.spots.length || new Set(cfg.spots.map((s) => s.id)).size !== cfg.spots.length) bad("spots need an id each");
   if (!(cfg.interiorOffPercent >= 0 && cfg.interiorOffPercent <= 100)) bad("interiorOffPercent must be 0 to 100");
   for (const id of cfg.interiors) if (findPackage(id)?.category !== "interior") bad(`"${id}" is not an interior package`);
@@ -48,11 +49,11 @@ export function stainEstimate(job: StainJob) {
   const a = stainAnswers(job.stain);
   if (!a) return null;
   const c = STAIN_VISIT;
-  const adds = (vehicleSize(job.sizeId ?? "") ? c.sizeDollars[job.sizeId as keyof typeof c.sizeDollars] : 0) + c.spots.find((s) => s.id === a.spots)!.dollars;
-  // Kept inside the usual range, at its full width.
-  const low = Math.min((a.severe ? c.severeDollars : c.typicalDollars) + adds, c.topDollars - c.rangeDollars);
+  const low = (a.severe ? c.severeDollars : c.typicalDollars) + c.spots.find((s) => s.id === a.spots)!.dollars;
   return {
     lowCents: low * 100, highCents: (low + c.rangeDollars) * 100,
+    /** It can pass the usual range, so there is no top price to show: they talk to us. */
+    custom: low + c.rangeDollars >= c.topDollars,
     interior: job.packageIds?.[0] ? stainInterior(job.packageIds[0], job.sizeId) : null,
   };
 }
@@ -70,4 +71,6 @@ export function stainMinutes(job: StainJob, holdMin: number): number {
 
 /** What the customer reads wherever the price would be. Every screen and email uses it. */
 export const STAIN_NEXT = "We\u2019ll confirm the price after your photos, before we start.";
+/** The same, or how to reach us when it may need a custom quote. */
+export const stainNext = (e: { custom: boolean }, phone: string) => e.custom ? STAIN_VISIT.customText.replace("{phone}", phone) : STAIN_NEXT;
 export const STAIN_FEES = "Any travel, weekend or rush fee, and sales tax, are added.";

@@ -115,7 +115,7 @@
     "highDollars": 250,
     "discountPercent": 20,
     "h2": "What a stain visit costs",
-    "line": "Usually {visit:low} to {visit:high}. You get your own price before we start.",
+    "line": "Usually {visit:low} to {visit:high}. Bigger jobs get a custom quote. You get your own price before we start.",
     "askH": "Tell us this, so we can price yours",
     "ask": [
       "What spilled, or what you think it is",
@@ -126,7 +126,7 @@
     ],
     "button": "Get my stain price",
     "packagesH2": "Get the rest of your vehicle touched up while we are here",
-    "packagesLine": "Add a Basic or Full Interior to your stain visit at {visit:off} off. Ask for it when we price your stain.",
+    "packagesLine": "Add a Basic or Full Interior to your stain visit at {visit:off} off. Pick one below and the discount is already in its price.",
     "packages": [
       "basic-interior",
       "full-interior"
