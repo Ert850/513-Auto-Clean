@@ -1,5 +1,7 @@
 # Handoff to Emmett: the one site (PR #23, December 22, 2026)
 
+**Older note. Use [HANDOVER-EMMETT.md](HANDOVER-EMMETT.md).**
+
 Everything Elijah asked for is in one draft, `elijah-one-site`. Nothing is live. What changed: [SESSION-CHANGES-one-site.md](SESSION-CHANGES-one-site.md).
 
 **A question for Elijah?** Comment on PR #23 and start it with **For Elijah:**. One question per comment, with a screenshot if it's about how something looks. Please leave out customer names: this repo is public.
