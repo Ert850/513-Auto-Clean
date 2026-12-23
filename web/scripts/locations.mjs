@@ -48,9 +48,17 @@ export function outOfSeason(s) {
   return s.season === "exterior" && JSON.parse(fs.readFileSync(path.join(root, "config/season.json"), "utf8")).showExterior !== true;
 }
 
+/* Area pages (config/area-pages.json, render-areas.mjs). Always built and
+   linked; "index": false keeps one out of search and the sitemap. */
+export function loadAreas() {
+  const f = path.join(root, "config/area-pages.json");
+  if (!fs.existsSync(f)) return [];
+  return JSON.parse(fs.readFileSync(f, "utf8")).areas;
+}
+
 /** Every generated page (cities and services): what the chrome, previews and stamps register. */
 export function generatedPages() {
-  return [...loadLocations(), ...loadServices()].map(pageFile);
+  return [...loadLocations(), ...loadServices(), ...loadAreas()].map(pageFile);
 }
 
 /**
@@ -59,7 +67,7 @@ export function generatedPages() {
  * Preview but is never reachable on 513autoclean.com (SEO-COMPLIANCE.md R1).
  */
 export function publishedPages() {
-  return [...loadLocations(), ...loadServices()].filter((p) => p.status !== "draft").map(pageFile);
+  return [...loadLocations(), ...loadServices(), ...loadAreas()].filter((p) => p.status !== "draft").map(pageFile);
 }
 
 /**
@@ -111,7 +119,7 @@ const TYPED = new RegExp([
   "\\b(?:free\\s+(?:travel|trip|drive)|no\\s+(?:travel|trip)\\s+(?:fee|charge))\\b",
 ].join("|"), "gi");
 export function typedNumbers(text) {
-  const t = String(text).replace(/\{(price|addon):[a-z0-9-]+\}/g, "");
+  const t = String(text).replace(/\{(price|addon|visit|rate):[a-z0-9-]+\}/g, "");
   return t.match(TYPED) ?? [];
 }
 

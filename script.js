@@ -189,6 +189,7 @@
         var c = document.createElement('a');
         c.href = a.getAttribute('href');
         c.textContent = a.textContent;
+        if (a.getAttribute('data-menu')) c.setAttribute('data-menu', a.getAttribute('data-menu'));
         navMoreMenu.appendChild(c);
       });
     };
@@ -212,6 +213,34 @@
       if (!navMore.contains(e.relatedTarget)) ppShut(false);
     });
   }
+
+  /* ---------- Services and Areas open into their pages (Elijah, December 22) ---------- */
+  (function () {
+    var drops = Array.prototype.slice.call(document.querySelectorAll('.nav-drop'));
+    if (!drops.length || !navEl) return;
+    function shut() {
+      drops.forEach(function (d) { d.hidden = true; });
+      navEl.querySelectorAll('[data-menu]').forEach(function (a) { a.setAttribute('aria-expanded', 'false'); });
+    }
+    navEl.querySelectorAll('.nav-links [data-menu]').forEach(function (a) { a.setAttribute('aria-expanded', 'false'); });
+    navEl.addEventListener('click', function (e) {
+      var link = e.target.closest('[data-menu]');
+      if (!link || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      var drop = document.getElementById(link.getAttribute('data-menu'));
+      if (!drop) return;
+      e.preventDefault();
+      var open = drop.hidden;
+      shut();
+      if (!open) return;
+      drop.hidden = false;
+      link.setAttribute('aria-expanded', 'true');
+      var left = link.getBoundingClientRect().left - navEl.getBoundingClientRect().left;
+      drop.style.left = Math.max(0, Math.min(left, navEl.clientWidth - drop.offsetWidth)) + 'px';
+    });
+    document.addEventListener('click', function (e) { if (!e.target.closest('[data-menu], .nav-drop')) shut(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') shut(); });
+    window.addEventListener('resize', shut);
+  })();
 
   /* ---------- Land where the link said, even while the page is still filling ----------
      A jump to a section is aimed at where that section is AT THAT MOMENT. The

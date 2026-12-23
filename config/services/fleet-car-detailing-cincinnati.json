@@ -1,15 +1,15 @@
 {
-  "_read_me": "Service page (draft). Elijah, December 22: company cars, vans and dealers, by the hour or as a set number of vehicles on a schedule, with a page to send people instead of an emailed sheet. No hourly rate or volume discount is named: the owner hasn't set one yet. Business visitors ask for a quote; nobody books a fleet online.",
+  "_read_me": "Service page (draft). Elijah, December 22: \"60 an hour, 10% off when doing more than one vehicle.\" The two figures live in rate and are said with {rate:hour} and {rate:off}. Business visitors ask for a quote; nobody books a fleet online.",
   "status": "draft",
   "quoteFirst": true,
   "slug": "fleet-car-detailing-cincinnati",
   "name": "Fleet and Company Vehicles",
   "serviceType": "Fleet vehicle detailing",
   "title": "Fleet Detailing in Cincinnati | 513 Auto Clean",
-  "meta": "Company cars, work vans and dealer vehicles cleaned where they're parked in Cincinnati. One visit or a regular schedule. Ask for a quote.",
+  "meta": "Company cars, vans and dealer vehicles cleaned where they park in Cincinnati. {rate:hour} per hour, {rate:off} off for more than one vehicle.",
   "eyebrow": "For businesses",
   "h1": "Company cars and work vans, cleaned where they're parked",
-  "sub": "Your vehicles stay at your lot and your team keeps working. We come to you, bring everything we need, and work through them one after another.",
+  "sub": "Company vehicles are {rate:hour} per hour, with {rate:off} off when we do more than one. Your team keeps working while we come to your lot.",
   "book": {
     "intent": "interior"
   },
@@ -20,7 +20,7 @@
   "howH2": "How it works for a business",
   "steps": [
     "Tell us how many vehicles you have, what kind, and where they're parked.",
-    "We send a price, by the hour or by the vehicle, whichever fits your list better.",
+    "We price it at {rate:hour} per hour, with {rate:off} off when we do more than one vehicle. Prefer a set price per vehicle? Ask.",
     "We agree on the date together. Got a lot of them? We can come back every other week, every month, or whatever keeps you ahead of it.",
     "Someone from your team looks them over with us before we leave."
   ],
@@ -41,7 +41,7 @@
     },
     {
       "q": "Is it cheaper for several vehicles?",
-      "a": "Yes. Doing them in one visit saves us the drive, and the price reflects that. Ask for a quote with your count."
+      "a": "Yes. The rate is {rate:hour} per hour, and you get {rate:off} off when we do more than one vehicle."
     },
     {
       "q": "Can you come on a regular schedule?",
@@ -55,5 +55,9 @@
   "proofServices": [
     "basic-interior",
     "full-interior"
-  ]
+  ],
+  "rate": {
+    "hourlyDollars": 60,
+    "multiVehiclePercentOff": 10
+  }
 }

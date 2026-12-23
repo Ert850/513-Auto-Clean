@@ -64,6 +64,32 @@ export function explainsProblems(services, findAddon) {
   return problems;
 }
 
+/** The Services menu: each service's own page. A page still in draft isn't on the live site, so there the item goes to its part of the price list. */
+export const SERVICE_MENU = [
+  { label: "Interior", page: "interior-car-detailing-cincinnati", else: "services.html#services" },
+  { label: "Stains, spills and mold", page: "car-stain-odor-treatment-cincinnati", else: "services.html#addons" },
+  { label: "Headlight restoration", page: "headlight-restoration-cincinnati", else: "services.html#addons" },
+  { label: "Glass water spots", page: "glass-water-spots-cincinnati", else: "services.html#addons" },
+];
+export function serviceHref(item, services, preview) {
+  const s = services.find((x) => x.slug === item.page);
+  return s && (isPublished(s) || preview) ? pageFile(s) : item.else;
+}
+export function serviceMenu(services, preview) {
+  return [...SERVICE_MENU.map((i) => `      <a href="${serviceHref(i, services, preview)}">${esc(i.label)}</a>`),
+    '      <a href="services.html">All packages and prices</a>'].join("\n");
+}
+/** The Areas menu: the area pages, any published city guide, and the travel estimator. */
+export function areaMenu(areas, locs) {
+  return [...areas.map((a) => `      <a href="${pageFile(a)}">${esc(a.menu)}</a>`),
+    ...locs.filter(isPublished).map((l) => `      <a href="${pageFile(l)}">${esc(l.name)}</a>`),
+    '      <a href="service-area.html">Travel price by ZIP</a>'].join("\n");
+}
+/** Footer, under Service Areas: each area's own page. */
+export function footerAreas(areas) {
+  return areas.map((a) => link(a, a.menu)).join("\n          ");
+}
+
 /** Footer: the Detailing column (published service pages), or nothing. Goes after the Explore column. */
 export function footerDetailing(services) {
   // Package pages (a tab) before add-on pages, as in the approved mockup.

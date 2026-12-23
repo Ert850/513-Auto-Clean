@@ -10,9 +10,9 @@
   "serviceType": "Interior car detailing",
   "title": "Interior Car Detailing in Cincinnati | 513 Auto Clean",
   "meta": "Mobile interior detailing in Cincinnati: Basic, Full and Full Interior + Steam, from {price:basic-interior}. We come to your driveway. Pay when it's done.",
-  "eyebrow": "Interior detailing",
-  "h1": "Interior car detailing in Cincinnati, done in your driveway",
-  "sub": "Seats, carpet, mats and every crack and crevice, cleaned at your house by our UC student-owned crew. Pick a level below and see your price before you book.",
+  "eyebrow": "Interior detailing in Cincinnati",
+  "h1": "Enjoy sitting in your car again",
+  "sub": "A Full Interior makes a drastic improvement in stains, so you can enjoy sitting in your car again. We clean it at your house: seats, carpet, mats, doors and glass.",
   "book": {
     "intent": "interior"
   },
@@ -36,12 +36,13 @@
     "We work through the car top to bottom: vacuum and blowout, then scrubbing, surfaces, mats and the small details.",
     "You look it over, then pay on site."
   ],
-  "honest": "a Full Interior lifts most dirt, hair and staining, but it doesn't repair tears, burns or worn fabric, and some old stains never fully come out. We tell you what to expect before we start.",
+  "honest": "Some old stains don't come all the way out, and a detail doesn't repair tears, burns or worn fabric.",
   "addonsH2": "Add to any interior",
   "addons": [
     "pet-hair",
     "stain",
     "ozone",
+    "headlight",
     "showroom-restoration"
   ],
   "faq": [
@@ -65,37 +66,49 @@
   ],
   "looks": [
     {
-      "pair": "02",
-      "label": "Crumbs and wrappers",
-      "text": "A full vacuum, under the seats and down in the tracks, then the mats and plastics wiped down."
+      "pair": "119",
+      "label": "Muddy mats",
+      "text": "Mats come out and get washed and dressed with a Full Interior."
     },
     {
-      "pair": "01",
-      "label": "Mud and dirt",
-      "text": "Mats come out and get scrubbed. We brush the dirt loose from the floor, then vacuum it up."
+      "pair": "122",
+      "label": "Sand",
+      "text": "Sand gets vacuumed out of the carpet, under the seats and along the tracks."
     },
     {
-      "pair": "03",
+      "pair": "113",
+      "label": "Wrappers and crumbs",
+      "text": "The litter goes, then a full vacuum under the seats and down in the tracks."
+    },
+    {
+      "pair": "117",
       "label": "Dog hair",
-      "text": "We brush and pull hair out of the carpet and seats before the vacuum. Heavy hair takes longer and has its own price."
+      "text": "Dog hair works into carpet. Add pet hair removal when there is a lot of it."
     },
     {
       "pair": "04",
       "label": "Stained seats",
-      "text": "We shampoo and extract the seats. Most stains lighten a lot. Some old ones don't come out all the way."
+      "text": "Drastic improvement in stains, so you can enjoy sitting in your car again. We shampoo and extract the seats.",
+      "note": "Some old stains don't come all the way out."
     },
     {
-      "pair": "06",
-      "label": "Sticky console",
-      "text": "Cup holders, buttons and seams get brushed out and wiped clean."
+      "pair": "114",
+      "label": "Console",
+      "text": "The center console, cup holders and glove box are cleaned with a Full Interior."
     },
     {
-      "pair": "05",
-      "label": "Messy trunk",
-      "text": "Vacuumed edge to edge, with spills treated where we find them."
+      "pair": "23",
+      "label": "Doors and glass",
+      "text": "A Full Interior cleans the inside glass and the door jambs, so the smears go along with the dust."
+    },
+    {
+      "pair": "112",
+      "label": "Cargo area",
+      "text": "The loose floor mats were lifted out and the cargo liner cleaned."
     }
   ],
   "wall": {
     "h2": "{count} before and afters from real customers"
-  }
+  },
+  "honestSmall": true
 }

@@ -1,0 +1,409 @@
+{
+  "_read_me": [
+    "The area pages (Elijah, December 22: each service area gets its own page, picked from the Areas menu and the footer). Written by web/scripts/render-areas.mjs.",
+    "Only true things: the towns are the ones Range & Travel already lists, and the travel figures are worked out from web/lib/travel/zipRanges.ts and the mileage rules, never typed.",
+    "index: false keeps a page out of Google and the sitemap. It stays false until the area has its own jobs, photos and a Google review from there (docs/SEO-COMPLIANCE.md R1).",
+    "towns: the name on the page and the ZIP its travel figure comes from (zip null: no figure of its own). travel.prefix or travel.zips: the ZIPs the area's range covers."
+  ],
+  "areas": [
+    {
+      "slug": "mobile-detailing-cincinnati-oh",
+      "menu": "Cincinnati, OH",
+      "state": "OH",
+      "name": "Cincinnati",
+      "index": false,
+      "title": "Mobile Car Detailing in Cincinnati | 513 Auto Clean",
+      "meta": "Mobile detailing in Cincinnati neighborhoods, at your home or work, by a UC student-owned team. See travel and your full price before you book.",
+      "eyebrow": "Home base",
+      "h1": "Mobile car detailing in Cincinnati",
+      "sub": "We're a UC student-owned team based in Cincinnati, so these are our closest jobs.",
+      "travel": {
+        "prefix": "452"
+      },
+      "paragraphs": [
+        "Cincinnati is home for us, so the neighborhoods closest to campus have the shortest drive we make, and some addresses there pay nothing for travel at all.",
+        "No garage needed. A driveway, a work lot or a legal street spot with room to open the doors is enough, and we bring our own supplies and equipment."
+      ],
+      "towns": [
+        {
+          "county": "Near campus",
+          "list": [
+            [
+              "Clifton",
+              "45220"
+            ],
+            [
+              "Corryville",
+              "45219"
+            ],
+            [
+              "Northside",
+              "45223"
+            ],
+            [
+              "Walnut Hills",
+              "45206"
+            ],
+            [
+              "Downtown and OTR",
+              "45202"
+            ]
+          ]
+        },
+        {
+          "county": "East",
+          "list": [
+            [
+              "Norwood",
+              "45212"
+            ],
+            [
+              "Hyde Park",
+              "45208"
+            ],
+            [
+              "Oakley",
+              "45209"
+            ],
+            [
+              "Pleasant Ridge",
+              "45213"
+            ],
+            [
+              "Mount Lookout",
+              "45226"
+            ],
+            [
+              "Madeira and Mariemont",
+              "45227"
+            ],
+            [
+              "Anderson",
+              "45230"
+            ]
+          ]
+        },
+        {
+          "county": "West and north",
+          "list": [
+            [
+              "Westwood",
+              "45211"
+            ],
+            [
+              "Delhi and Price Hill",
+              "45238"
+            ],
+            [
+              "Sayler Park",
+              "45233"
+            ],
+            [
+              "College Hill",
+              "45224"
+            ],
+            [
+              "Colerain",
+              "45251"
+            ]
+          ]
+        }
+      ],
+      "faq": [
+        {
+          "q": "Do you need my water or power?",
+          "a": "No. We can do any detail without them. An outdoor tap or outlet helps if you have one."
+        },
+        {
+          "q": "I live in an apartment near campus. Can you still come?",
+          "a": "Yes, if there's a safe, legal spot beside the car. Tell us about parking when you book."
+        }
+      ]
+    },
+    {
+      "slug": "mobile-detailing-west-chester-mason-oh",
+      "menu": "West Chester / Mason",
+      "state": "OH",
+      "name": "West Chester and Mason",
+      "index": false,
+      "title": "Mobile Detailing in West Chester & Mason | 513 Auto Clean",
+      "meta": "Car detailing at your home or work in West Chester and Mason. Travel is worked out from your address and shown before you book.",
+      "eyebrow": "North of the city",
+      "h1": "Mobile detailing in West Chester and Mason",
+      "sub": "We drive up to West Chester, in Butler County, and Mason, in Warren County, and detail your car where it sits.",
+      "travel": {
+        "zips": [
+          "45069",
+          "45040"
+        ]
+      },
+      "paragraphs": [
+        "These two are a longer drive for us than a city neighborhood, so travel is a real part of the price here and we show it before you book.",
+        "Travel is charged once per visit. Two vehicles at one address on the same visit share the trip, and each one after the first also costs less."
+      ],
+      "towns": [
+        {
+          "county": "Butler County",
+          "list": [
+            [
+              "West Chester",
+              "45069"
+            ]
+          ]
+        },
+        {
+          "county": "Warren County",
+          "list": [
+            [
+              "Mason",
+              "45040"
+            ]
+          ]
+        }
+      ],
+      "faq": [
+        {
+          "q": "Can you do two cars at my house in one visit?",
+          "a": "Yes. Add the second vehicle when you book: you pay travel once and the second car gets a multi-vehicle discount."
+        },
+        {
+          "q": "Do I have to drive to you?",
+          "a": "No. We come to your driveway, garage or work lot."
+        }
+      ]
+    },
+    {
+      "slug": "mobile-detailing-northern-kentucky",
+      "menu": "Northern Kentucky",
+      "state": "KY",
+      "name": "Northern Kentucky",
+      "index": false,
+      "title": "Mobile Detailing in Northern Kentucky | 513 Auto Clean",
+      "meta": "We cross the river to detail cars in Kenton, Campbell and Boone counties. Travel is shown before you book.",
+      "eyebrow": "Across the river",
+      "h1": "Mobile car detailing in Northern Kentucky",
+      "sub": "We cross the Ohio River to work in Kenton, Campbell and Boone counties.",
+      "travel": {
+        "prefix": "410"
+      },
+      "paragraphs": [
+        "River towns like Covington and Newport are a short trip for us. The further south you are, the more the drive adds, so the figure below is wide on purpose.",
+        "Put the address where the car will be, not where you are now. Home and work can price differently."
+      ],
+      "towns": [
+        {
+          "county": "Kenton County",
+          "list": [
+            [
+              "Covington",
+              "41011"
+            ],
+            [
+              "Fort Mitchell",
+              "41017"
+            ],
+            [
+              "Edgewood",
+              null
+            ],
+            [
+              "Crestview Hills",
+              null
+            ],
+            [
+              "Erlanger",
+              "41018"
+            ],
+            [
+              "Independence",
+              "41051"
+            ]
+          ]
+        },
+        {
+          "county": "Campbell County",
+          "list": [
+            [
+              "Newport",
+              "41071"
+            ],
+            [
+              "Bellevue",
+              "41073"
+            ],
+            [
+              "Fort Thomas",
+              "41075"
+            ],
+            [
+              "Cold Spring",
+              "41076"
+            ],
+            [
+              "Highland Heights",
+              null
+            ],
+            [
+              "Alexandria",
+              "41001"
+            ]
+          ]
+        },
+        {
+          "county": "Boone County",
+          "list": [
+            [
+              "Florence",
+              "41042"
+            ],
+            [
+              "Union",
+              "41091"
+            ],
+            [
+              "Burlington",
+              "41005"
+            ],
+            [
+              "Hebron",
+              "41048"
+            ],
+            [
+              "Walton",
+              "41094"
+            ]
+          ]
+        }
+      ],
+      "faq": [
+        {
+          "q": "Do you come to Kentucky for a small job?",
+          "a": "Yes, as long as the work reaches our {minimum} minimum visit. Travel is added on top."
+        },
+        {
+          "q": "How is Kentucky travel priced?",
+          "a": "The same way as in Ohio: from the drive to your address. The booking form works it out."
+        }
+      ]
+    },
+    {
+      "slug": "mobile-detailing-florence-covington-ky",
+      "menu": "Florence / Covington",
+      "state": "KY",
+      "name": "Florence and Covington",
+      "index": false,
+      "title": "Mobile Detailing in Florence & Covington | 513 Auto Clean",
+      "meta": "Interior detailing at your home or work in Florence and Covington, Kentucky. See your travel figure and full price first.",
+      "eyebrow": "Kenton and Boone counties",
+      "h1": "Mobile detailing in Florence and Covington, KY",
+      "sub": "Covington sits right across the river from downtown. Florence is further down the road. We come to both.",
+      "travel": {
+        "zips": [
+          "41011",
+          "41014",
+          "41016",
+          "41042"
+        ]
+      },
+      "paragraphs": [
+        "The two towns price differently: Covington is one of our shorter trips into Kentucky, and Florence takes noticeably longer to reach.",
+        "Leave the car unlocked or hand us the keys, and you can get on with your day while we work."
+      ],
+      "towns": [
+        {
+          "county": "Kenton County",
+          "list": [
+            [
+              "Covington",
+              "41011"
+            ]
+          ]
+        },
+        {
+          "county": "Boone County",
+          "list": [
+            [
+              "Florence",
+              "41042"
+            ]
+          ]
+        }
+      ],
+      "faq": [
+        {
+          "q": "Can you detail my car while I'm at work in Florence?",
+          "a": "Yes, if your lot allows it. Tell us where it's parked and how we get the keys."
+        },
+        {
+          "q": "Do I need to be there?",
+          "a": "No, as long as we can get into the car."
+        }
+      ]
+    },
+    {
+      "slug": "mobile-detailing-southeast-indiana",
+      "menu": "Southeast Indiana",
+      "state": "IN",
+      "name": "Southeast Indiana",
+      "index": false,
+      "title": "Mobile Detailing in Southeast Indiana | 513 Auto Clean",
+      "meta": "Car detailing in Lawrenceburg, Aurora, West Harrison, Brookville and Batesville. A longer drive for us, priced openly before you book.",
+      "eyebrow": "Over the state line",
+      "h1": "Mobile car detailing in Southeast Indiana",
+      "sub": "We take jobs in Lawrenceburg, Aurora, Greendale, West Harrison, Brookville and Batesville.",
+      "travel": {
+        "prefix": "470"
+      },
+      "paragraphs": [
+        "This is a long drive from Cincinnati, and travel here costs more than in the city. We'd rather you see that figure now than at the end.",
+        "If you have a few things that need doing, or more than one vehicle, putting them in one visit means paying for that drive once."
+      ],
+      "towns": [
+        {
+          "county": "Dearborn and Ohio River towns",
+          "list": [
+            [
+              "Lawrenceburg",
+              "47025"
+            ],
+            [
+              "Greendale",
+              null
+            ],
+            [
+              "Aurora",
+              "47001"
+            ],
+            [
+              "West Harrison",
+              "47060"
+            ]
+          ]
+        },
+        {
+          "county": "Further out",
+          "list": [
+            [
+              "Brookville",
+              "47012"
+            ],
+            [
+              "Batesville",
+              "47006"
+            ]
+          ]
+        }
+      ],
+      "faq": [
+        {
+          "q": "Is it worth booking from this far out?",
+          "a": "That depends on the job. The booking form shows travel and the full total first, so you can decide with the numbers in front of you."
+        },
+        {
+          "q": "Do you need water or power on site?",
+          "a": "No. We bring what we need."
+        }
+      ]
+    }
+  ]
+}

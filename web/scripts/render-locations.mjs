@@ -21,6 +21,7 @@ import path from "node:path";
 import { root, loadLocations, loadServices, pageFile, overlap, contained, typedNumbers, configWords, mainText, placeNames, normalWords, reviewFromArea, jobInTown } from "./locations.mjs";
 import { findPackage, findAddon, zipGeo } from "../../netlify/functions/_pricing.mjs";
 import { STATES, stateOf, stateGuides } from "./page-links.mjs";
+import { travelLine } from "./travel-line.mjs";
 
 const SITE = "https://513autoclean.com";
 // docs/SEO-COMPLIANCE.md section 2: Jaccard on word 5-grams of each page's own
@@ -162,6 +163,7 @@ ${loc.reviews.map((r) => { const x = reviews.reviews.find((y) => y.author === r.
   };
   const fill = {
     FILE: loc.file, TITLE: esc(loc.title), META: esc(loc.meta), CANONICAL: url,
+    TRAVEL: travelLine(loc.zips, loc.name),
     ROBOTS: live(loc) ? "" : '<meta name="robots" content="noindex" />\n',
     JSONLD: JSON.stringify(jsonld, null, 2),
     NAME: esc(loc.name), EYEBROW: esc(loc.eyebrow),
@@ -236,4 +238,6 @@ region("sitemap.xml", "LOCATIONS", published.map((l) => `\n  <url>\n    <loc>${S
 // Not a list after the tool: that had no place in its grid and landed below
 // "See your exact price" (docs/CITY-SERVICE-LINKS.md).
 for (const st of STATES) region("service-area.html", `CITYGUIDES:${st}`, stateGuides(locs, st));
+// The area pages follow the city pages in the same build step.
+await import("./render-areas.mjs");
 console.log(`locations: ${locs.length} city pages (${published.length} published, ${locs.length - published.length} draft)`);

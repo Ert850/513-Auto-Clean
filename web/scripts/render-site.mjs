@@ -39,7 +39,8 @@ import {
 } from "../../netlify/functions/_pricing.mjs";
 import { contactCard, contactHead, loadContactForm, bookPageConsent } from "./contact-form.mjs";
 import { quoteBlock } from "./quote.mjs";
-import { isPreviewBuild, loadServices, pageFile } from "./locations.mjs";
+import { SERVICE_MENU, serviceHref } from "./page-links.mjs";
+import { isPreviewBuild, loadAreas, loadServices, pageFile } from "./locations.mjs";
 import { addonGuide } from "./page-links.mjs";
 import { BOOK_PAGE } from "./book-links.mjs";
 
@@ -288,7 +289,8 @@ function addonsHtml() {
   const groups = ["interior", "glass", "exterior"].map((scope) => {
     // addonsFor sorts cheapest first. Going through it rather than filtering
     // ADDONS directly is what keeps this page in the same order as the funnel.
-    const list = offeredAddons(scope, exterior);
+    // Each card once, under its own heading ("alsoOn" is for the booking form).
+    const list = offeredAddons(scope, exterior).filter((a) => a.scope === scope);
     if (!list.length) return "";
     // h3: under the section's h2 ("Add-ons for any package").
     // Exterior is open in the page; script.js folds it on phones.
@@ -550,9 +552,8 @@ for (const f of PAGES) fs.writeFileSync(path.join(root, f), pages[f]);
         <img class="bp-media" src="images/hero-exterior-960.jpg" sizes="${SIZES}" srcset="${HERO("jpg")}"
              alt="Freshly detailed glossy white SUV in a Cincinnati driveway" fetchpriority="high" width="1600" height="1200" />
       </picture>`;
-  const areas = [...read("web/partials/footer.html").matchAll(/<a href="\{\{areas\}\}(#area-[a-z]+)">([^<]+)<\/a>/g)]
-    .map(([, hash, label]) => `          <li><a href="service-area.html${hash}">${label}</a></li>`);
-  if (areas.length < 3) throw new Error("render-site: the footer's area list was not found for the booking page");
+  const areas = loadAreas().map((a) => `          <li><a href="${pageFile(a)}">${esc(a.menu)}</a></li>`);
+  if (areas.length < 3) throw new Error("render-site: the area list was not found for the booking page");
   let html = pages["booking.html"] ?? read("booking.html");
   for (const [name, body] of [["VIDEO", media], ["AREAS", areas.join("\n")], ["CONSENT", bookPageConsent(loadContactForm())]]) {
     const start = `<!-- BOOKPAGE:${name}:START -->\n`;
@@ -563,6 +564,27 @@ for (const f of PAGES) fs.writeFileSync(path.join(root, f), pages[f]);
     html = html.slice(0, i + start.length) + body + "\n" + html.slice(j);
   }
   fs.writeFileSync(path.join(root, "booking.html"), html);
+}
+
+/* ---------------- the Services page chooser ---------------- */
+
+// Elijah, December 22: Services lets people pick. Interior first and biggest,
+// then stains, then headlight and glass correction. A draft page is never
+// linked on the live site (serviceHref).
+{
+  const all = loadServices(), to = (label) => serviceHref(SERVICE_MENU.find((i) => i.label === label), all, isPreviewBuild());
+  const img = (src, alt) => `<img src="${src}" alt="${esc(alt)}" loading="lazy" decoding="async" />`;
+  const body = `    <div class="pick">
+      <a class="pick-card pick-main" href="${to("Interior")}">${img("images/tile-interior-1200.webp", "A clean front seat and dash through the open driver's door")}<span><b>Interior detailing</b><i>Seats, carpet, mats, doors and glass. What we do most.</i></span></a>
+      <a class="pick-card" href="${to("Stains, spills and mold")}">${img("images/tile-stains-1200.webp", "A big stain across a light back seat")}<span><b>Stains, spills and mold</b><i>Got one stain? We can come out for just that.</i></span></a>
+      <div class="pick-card">${img("images/ba-headlight-after-760.webp", "A restored headlight")}<span><b>Headlight and glass correction</b><i>Cloudy headlights, and water spots etched into glass.</i><em><a href="${to("Headlight restoration")}">Headlights</a> <a href="${to("Glass water spots")}">Water spots on glass</a></em></span></div>
+    </div>
+`;
+  let html = read("services.html");
+  const s = "<!-- CHOOSER:START -->\n", e = "<!-- CHOOSER:END -->";
+  const i = html.indexOf(s), j = html.indexOf(e);
+  if (i < 0 || j < 0) throw new Error("render-site: CHOOSER markers not found in services.html");
+  fs.writeFileSync(path.join(root, "services.html"), html.slice(0, i + s.length) + body + html.slice(j));
 }
 
 /* ---------------- the home page's four service buttons, from config/home-services.json ---------------- */
@@ -673,6 +695,13 @@ ${quotes.map((r, i) => `      <figure${i ? ' class="exp-on" data-exp="home-revie
     .filter((p) => p.mainGallery === false || (!exterior && p.services?.length && p.services.every((id) => outside.has(id)))).map((p) => p.slug);
   html = html.replace(/(<div class="ba-track" id="baGrid")(?: data-skip="[^"]*")?/, `$1${skip.length ? ` data-skip="${skip.join(" ")}"` : ""}`);
   fs.writeFileSync(path.join(root, "index.html"), html);
+}
+
+{
+  const html = read("service-area.html"), s = "<!-- AREALINKS:START -->", e = "<!-- AREALINKS:END -->";
+  const i = html.indexOf(s), j = html.indexOf(e);
+  if (i < 0 || j < 0) throw new Error("render-site: AREALINKS markers not found in service-area.html");
+  fs.writeFileSync(path.join(root, "service-area.html"), html.slice(0, i + s.length) + loadAreas().map((a) => `<a href="${pageFile(a)}">${esc(a.menu)}</a>`).join(" &middot; ") + html.slice(j));
 }
 
 // "Get a quote" on the pages written by hand; the service and area pages get it from their templates (quote.mjs).
