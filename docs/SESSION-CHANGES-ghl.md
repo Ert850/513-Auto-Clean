@@ -23,3 +23,14 @@ On top of `elijah-dec21-booking`. Approved to build by Elijah; not merged.
 
 - Branch `elijah-one-site-ghl`: the feed, the job details GoHighLevel needs for reminders, and the team app's "Text ... that you're on the way" button (before the first clock-in and between jobs). All of it is off until `GHL_FEED`, `GHL_PRIVATE_TOKEN` and `GHL_LOCATION_ID` are set.
 - The two text boxes are separate here: texts about the job, and offers. That wording and terms section 11 need the owner's and Emmett's OK before this goes live.
+
+## The final texts (card office-texts-final, December 22, 2026)
+
+- Checkout, beside the terms: a required "How should we reach you about your appointment?" with nothing picked: text me, or call or email me instead. Offers stay their own unticked box. Contact and quote forms keep an optional box in the same words.
+- The feed sends `day_before_kind` (full, interior, exterior) so GoHighLevel can pick the day-before message. Make that custom field with the others.
+- Not changed: the ad pages' checkout keeps its short optional box.
+
+## After-job photos and care guide (off)
+
+- `_aftercare.mjs`, `job-photos.mjs`: two hours after a job is marked done, one email with a private 30-day photo link and the care guide PDF. Off unless `AFTERCARE=on` and `AFTERCARE_SECRET` (32+ characters) are set in Netlify, with `RESEND_API_KEY`. Jobs finished while it is off are never queued.
+- Before switching on: the owner's yes to the words, and one test job on the live site with the owner's own email on the booking.

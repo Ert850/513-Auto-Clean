@@ -16,14 +16,14 @@ const pause = (ms) => new Promise((r) => setTimeout(r, ms));
  * a second, and a Christmas-morning batch would otherwise burn every card's
  * tries in one run (validation pass 3).
  */
-export async function sendMail(apiKey, from, to, { subject, html }, tries = 3) {
+export async function sendMail(apiKey, from, to, { subject, html, attachments }, tries = 3) {
   for (let i = 0; i < tries; i++) {
     let res;
     try {
       res = await fetch("https://api.resend.com/emails", {
         method: "POST",
         headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ from, to: [to], subject, html }),
+        body: JSON.stringify({ from, to: [to], subject, html, ...(attachments ? { attachments } : {}) }),
       });
     } catch (e) {
       console.error("resend network", redact(String(e)).slice(0, 200));

@@ -272,10 +272,16 @@ function toTime(env) {
   click(env, { id: "bkNext" });
 }
 function agreeToReview(env) {
+  answerReach(env);
   change(env, { dataset: { consentbox: "terms" }, checked: true });
   click(env, { dataset: { media: "no" } });
   click(env, { id: "bkNext" });
   return env.lookup("bkBody").innerHTML;
+}
+
+/** "How should we reach you": answered "call or email" wherever it is asked (ad pages don't ask). */
+function answerReach(env) {
+  if (env.lookup("bkBody").innerHTML.includes('data-reach="no"')) change(env, { dataset: { reach: "no" }, checked: true });
 }
 
 /** Ticking or unticking a box, through the funnel's own change handler. */
@@ -485,6 +491,7 @@ describe("the booking funnel opens", () => {
     expect(contact, "texts moved up to Your details (A2P plan T3; contact-form.test.ts)").not.toContain('data-consentbox="sms"');
     expect(contact, "recording is asked here").toContain('data-media="yes"');
     expect(contact, "and where they heard about us, optional").toContain("bkHeard");
+    answerReach(fresh);
     change(fresh, { dataset: { consentbox: "terms" }, checked: true });
     click(fresh, { id: "bkNext" });
     await new Promise((r) => setTimeout(r, 0));
@@ -1864,6 +1871,7 @@ describe("an ad page's one offer (config/ad-offers.json)", () => {
     try {
       click(env, { id: "bkNext" });
       expect(sent.some((r) => r.url.includes("send-confirmation"))).toBe(false);
+      answerReach(env);
       change(env, { dataset: { consentbox: "terms" }, checked: true });
       click(env, { id: "bkNext" });
       await new Promise((ok) => setTimeout(ok, 20));
@@ -1886,6 +1894,7 @@ describe("an ad page's one offer (config/ad-offers.json)", () => {
     const real = Date.now;
     Date.now = () => real() + 5000;
     try {
+      answerReach(env);
       change(env, { dataset: { consentbox: "terms" }, checked: true });
       click(env, { id: "bkNext" });
       await new Promise((ok) => setTimeout(ok, 50));
@@ -1906,6 +1915,7 @@ describe("an ad page's one offer (config/ad-offers.json)", () => {
     Date.now = () => real() + 5000;
     try {
       change(env, { dataset: { consentbox: "marketing" }, checked: true });
+      answerReach(env);
       change(env, { dataset: { consentbox: "terms" }, checked: true });
       click(env, { id: "bkNext" });
       await new Promise((ok) => setTimeout(ok, 20));
@@ -1926,6 +1936,7 @@ describe("an ad page's one offer (config/ad-offers.json)", () => {
     const real = Date.now;
     Date.now = () => real() + 5000;
     try {
+      answerReach(env);
       change(env, { dataset: { consentbox: "terms" }, checked: true });
       click(env, { id: "bkNext" });
       await new Promise((ok) => setTimeout(ok, 20));
@@ -1943,6 +1954,7 @@ describe("an ad page's one offer (config/ad-offers.json)", () => {
     Date.now = () => real() + 5000;
     try {
       change(env, { dataset: { consentbox: "media" }, checked: false });
+      answerReach(env);
       change(env, { dataset: { consentbox: "terms" }, checked: true });
       click(env, { id: "bkNext" });
       await new Promise((ok) => setTimeout(ok, 20));
@@ -2221,6 +2233,7 @@ describe("Book same detail (docs/CUSTOMER-SIGNIN.md)", () => {
     click(env, row("0|size"));
     click(env, pick("size|large"));
     pickTime(env);
+    answerReach(env);
     change(env, { dataset: { consentbox: "terms" }, checked: true });
     click(env, { dataset: { media: "no" } });
     const seen = /class="tot"><td>Total<\/td><td>\$([\d.,]+)</.exec(env.lookup("bkBody").innerHTML)[1];
@@ -2244,6 +2257,7 @@ describe("Book same detail (docs/CUSTOMER-SIGNIN.md)", () => {
     while (new Date(sat).getUTCDay() !== 6) sat += 86_400_000;
     click(env, { dataset: { slot: String(P.localDayStart(sat, TZ) + 13 * 3_600_000) } });
     click(env, { id: "bkNext" });
+    answerReach(env);
     change(env, { dataset: { consentbox: "terms" }, checked: true });
     click(env, { dataset: { media: "no" } });
     const review = env.lookup("bkBody").innerHTML;

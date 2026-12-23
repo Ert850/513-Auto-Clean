@@ -54,6 +54,11 @@ export function jobWords(slotMs, windowMin = 0) {
   };
 }
 
+export function dayBeforeKind(packages) {
+  if (packages.some((n) => /full interior/i.test(n))) return "full";
+  return packages.length && packages.every((n) => /exterior|paint correction|coating/i.test(n)) ? "exterior" : "interior";
+}
+
 export async function feedGhl({ contact, address, consent = {}, title, slotMs, totalCents, detailerName, key, eventId = "", windowMin = 0, packages = [], vehicles = 1, told = false }, { signal, env = process.env } = {}) {
   const locationId = env.GHL_LOCATION_ID;
   const [firstName, ...rest] = contact.name.trim().split(/\s+/);
@@ -110,6 +115,8 @@ export async function feedGhl({ contact, address, consent = {}, title, slotMs, t
       { key: "job_day_text", fieldValue: words.day },
       { key: "arrival_text", fieldValue: words.arrival },
       { key: "package", fieldValue: packages.join(", ") },
+      // Picks the day-before message: a Full Interior one, an exterior-only one, or the other interiors.
+      { key: "day_before_kind", fieldValue: dayBeforeKind(packages) },
       { key: "vehicle_count", fieldValue: String(vehicles) },
       // "confirmed" only when the customer's email said so and went out. Anything else, a person confirms.
       { key: "booking_state", fieldValue: told ? "confirmed" : "needs confirming" },

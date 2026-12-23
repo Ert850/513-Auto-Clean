@@ -10,6 +10,7 @@ import { limited } from "./_ratelimit.mjs";
 import { changeBlob, openStore } from "./_store.mjs";
 import { giftDone, settle, stripeFor } from "./_cards.mjs";
 import { withCard } from "./_giftlock.mjs";
+import { queueAftercare } from "./_aftercare.mjs";
 import { ON_WAY, ghlOn, queueSync, syncOne, syncState, tagCustomer } from "./_sync.mjs";
 import {
   METHODS, Refused, addDays, cents, clean, clockIn, clockOut, closeJob, csv, dayOf, dayStart, endBreak,
@@ -32,6 +33,7 @@ import {
  *   photo/<ref>/<id>            {mime, data}
  *   cards/<ref>                 a payment in Stripe still to hear about (_cards.mjs)
  *   sync/<ref>                  still to pass on (_sync.mjs)
+ *   aftercare/<ref>             the customer's photos and care guide email (_aftercare.mjs)
  *   miles/<day>/<person>/<id>, report/<day>/<id>, settings
  */
 const json = (status, body) => ({
@@ -150,7 +152,12 @@ async function act({ p, env, event, people, owner, me, store, giftStore }) {
   const lastDay = (job) => !job.part || job.part[0] === job.part[1];
   const day = (job, r) => (job.root ? r?.parts?.[job.ref] : r) || {};
   /** Tells GoHighLevel once the work is done, which on a longer job is its last day. */
-  const doneNews = async (job, rec) => { if (workDone(rec)) await passOn(job, { stage: paidUp(job, rec) ? "paid" : "completed" }); };
+  const doneNews = async (job, rec) => {
+    if (!workDone(rec)) return;
+    // The customer's photos and care guide, later (_aftercare.mjs). Never holds up the tap.
+    await queueAftercare(store, env, job, rec, now).catch((e) => console.error("aftercare queue", String(e?.message || e).slice(0, 120)));
+    await passOn(job, { stage: paidUp(job, rec) ? "paid" : "completed" });
+  };
 
   /** A later day whose first day can't be found (deleted, moved, calendar trouble) is what it was when it was started. */
   const whole = async (job) => {

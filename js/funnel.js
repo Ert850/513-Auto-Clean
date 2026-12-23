@@ -5145,11 +5145,6 @@
       '<div class="bk-field"><label for="bkEmail">Email <i>(optional)</i></label>' +
       '<input type="email" id="bkEmail" name="email" data-c="email" value="' + esc(c.email) + '" inputmode="email" autocomplete="email" maxlength="120" data-optional /></div>' +
       '</div>' +
-      // Texts: optional and unticked, in the words texting approval (A2P)
-      // asks for, the same as the Contact form's box (config/contact-form.json
-      // smsBox; contact-form.test.ts keeps the two in step). Moved here from
-      // "Almost done", A2P plan T3, November 12.
-      (OFFER ? '' : consentBox('sms', 'bkSms', SMS_CONSENT, '')) +
       // The Contact form's second box too (Emmett, November 14: parity with
       // Imperion's forms). Optional and unticked; config/contact-form.json
       // marketingBox, kept in step by a2p.test.ts.
@@ -5161,9 +5156,20 @@
       '</form>');
   }
 
-  var SMS_CONSENT = '513 Auto Clean may text me about my quote or appointment: confirmations, reminders, on-the-way alerts and one review request. ' +
-    'Some texts are automated. Message frequency varies. Message &amp; data rates may apply. ' +
-    'Reply STOP to opt out, HELP for help. Not a condition of purchase.';
+  var REACH_WORDS = '513 Auto Clean may text me the necessary alerts about my quote and appointment: confirmation, reminders, on-the-way alerts and one review request. Some texts are automated. Message frequency varies. Message &amp; data rates may apply. Reply STOP to opt out, HELP for help.';
+
+  function reachChoice() {
+    var opt = function (val, id, words) {
+      var on = state.consent.sms === (val === 'yes');
+      return '<label class="bk-check bk-consentbox' + (on ? ' on' : '') + '">' +
+        '<input type="radio" name="bkReach" id="' + id + '" data-reach="' + val + '"' + (on ? ' checked' : '') + ' />' +
+        '<span>' + words + '</span></label>';
+    };
+    return '<fieldset class="bk-reach"><legend>How should we reach you about your appointment? <span class="bk-req" aria-hidden="true">*</span></legend>' +
+      opt('yes', 'bkReachText', '<b>Text me (fastest).</b> ' + REACH_WORDS) +
+      opt('no', 'bkReachOther', 'Call or email me instead.') +
+      '<p class="bk-terms-line">You can book either way.</p></fieldset>';
+  }
   var MARKETING_CONSENT = 'Also text or email me 513 Auto Clean offers and rebooking reminders (some automated). Frequency varies. Msg &amp; data rates may apply. Reply STOP to opt out, HELP for help. Not a condition of purchase.';
 
   /** Where they heard about us: one optional choice, for the owner's ROI. */
@@ -5182,9 +5188,12 @@
       '<option value="">Choose one</option>' +
       HEARD_OPTIONS.map(function (o) { return '<option' + (state.heard === o ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') +
       '</select></div>';
-    return termsBox() +
+    // Texts: a required choice with a no in it, so nobody has to agree to
+    // texts to book (card office-texts-final, December 22). Asked here, which
+    // every way into the checkout passes, a shared link and Book same detail
+    // included. The words are config/contact-form.json reach.
+    return (OFFER ? '' : reachChoice()) + termsBox() +
       mediaQuestion() +
-      // The texts box moved up to "Your details" (A2P plan T3).
       heard;
   }
   function termsBox() {
@@ -5227,6 +5236,7 @@
   /** The terms and the recording question, lower on the checkout. */
   function lAgree() {
     var out = [];
+    if (!OFFER && state.consent.sms === null) out.push(needs('Pick how we should reach you.', '#bkReachText'));
     if (state.consent.terms !== true) out.push(needs('Please tick the box to accept the terms.', '#bkTerms'));
     if (state.consent.media === null) out.push(needs('Please answer yes or no on recording.', '[data-media]'));
     return out;
@@ -7015,6 +7025,11 @@
       return render();
     }
 
+    if (t.dataset.reach) {
+      state.consent.sms = t.dataset.reach === 'yes';
+      t.closest('.bk-reach').querySelectorAll('.bk-check').forEach(function (l) { l.classList.toggle('on', l.contains(t)); });
+      return;
+    }
     if (t.dataset.consentbox) {
       // In place: a render would refocus the name field and jump to the top.
       state.consent[t.dataset.consentbox] = t.checked;

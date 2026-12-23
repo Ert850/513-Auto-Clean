@@ -784,3 +784,19 @@ describe("what the second review found (December 22)", () => {
     expect((await boss({ action: "overview" })).reports).toHaveLength(0);
   });
 });
+
+// The after-job photos and care guide (_aftercare.mjs): queued by marking the job done, and only when switched on.
+describe("after-job email queue", () => {
+  const done = async () => {
+    await kris({ action: "clock_in" }); await kris({ action: "job_start", ref: J1 });
+    expect([...blob.keys()].filter((k) => k.includes("|aftercare/"))).toEqual([]);
+    await payAll(J1); expect((await kris({ action: "job_complete", ref: J1 })).status).toBe(200);
+    return [...blob.keys()].filter((k) => k.includes("|aftercare/"));
+  };
+  afterEach(() => { delete process.env.AFTERCARE; delete process.env.AFTERCARE_SECRET; });
+  it("off by default", async () => { expect(await done()).toEqual([]); });
+  it("on: one entry once the job is marked done, not before", async () => {
+    Object.assign(process.env, { AFTERCARE: "on", AFTERCARE_SECRET: "a".repeat(40) });
+    expect(await done()).toHaveLength(1);
+  });
+});
