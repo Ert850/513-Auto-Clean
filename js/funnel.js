@@ -1252,6 +1252,12 @@
     updatePick();
     syncPressed();
     var focusable = el('bkBody').querySelector('[data-focus]');
+    // The first box still empty, never one already filled in (Elijah, December
+    // 22: name and email came from the first screen, and the cursor went back
+    // to the name). All filled: the heading, as in a section with no boxes.
+    if (focusable && focusable.type === 'text' && String(focusable.value || '').trim()) {
+      focusable = answerables().filter(function (n) { return /^(text|tel|email)$/.test(n.type) && !isAnswered(n); })[0] || null;
+    }
     if (focusable) focusable.focus();
     else if (grew && onCheckout()) {
       // A section opened with no first field to put the cursor in (Time,
@@ -2075,15 +2081,20 @@
   function rStart() {
     // Another vehicle on this booking: they have told us who they are.
     if (state.active > 0 || state.again) return rSize();
-    var c = state.contact;
-    return rememberedNote() + '<div class="bk-row2 bk-start">' +
+    var c = state.contact, v = state.vehicles[0];
+    var sizes = '<h3 class="bk-grp">How big is your vehicle?</h3>' + rSize();
+    // They chose the service on its own page, so the size is the one thing
+    // left about the car: first, with nothing to scroll past (Elijah, December 22).
+    var sizeFirst = !v.size && Boolean(v.intent || v.packageIds.length || state.advice);
+    return rememberedNote() + (sizeFirst ? sizes : '') + '<div class="bk-row2 bk-start' + (sizeFirst ? ' after-size' : '') + '">' +
       '<div class="bk-field"><label for="bkStartName">Your name</label>' +
-      '<input type="text" id="bkStartName" name="name" data-c="name" value="' + esc(c.name) + '" autocomplete="name" maxlength="80" data-focus /></div>' +
+      // Not when the size leads: a phone's keyboard would open over it.
+      '<input type="text" id="bkStartName" name="name" data-c="name" value="' + esc(c.name) + '" autocomplete="name" maxlength="80"' + (sizeFirst ? '' : ' data-focus') + ' /></div>' +
       '<div class="bk-field"><label for="bkStartEmail">Email</label>' +
       '<input type="email" id="bkStartEmail" name="email" data-c="email" value="' + esc(c.email) + '" inputmode="email" autocomplete="email" maxlength="120" /></div>' +
       '</div>' +
       // A size picked earlier in this visit is on the line above, not asked again.
-      (state.recall && state.vehicles[0].size ? '' : '<h3 class="bk-grp">How big is your vehicle?</h3>' + rSize());
+      (sizeFirst || (state.recall && v.size) ? '' : sizes);
   }
   function vStart() {
     if (OFFER) return null;
@@ -6743,9 +6754,6 @@
       if (tlPicking) return;
       selectSlot(Number(t.dataset.slot), t.dataset.via || 'calendar');
       renderTotal();
-      // A part of the day: its arrival window and full price show under it,
-      // and Continue moves on once they have been read (owner, December 22).
-      if (t.dataset.via === 'part') return repaintPicker('[data-slot="' + t.dataset.slot + '"]');
       // Every clock time is one tap (owner, November 10): the chips in the
       // bottom bar, and a start picked on the week (its hover block already
       // showed the whole detail, start to finish). The time is chosen and checked, and the next step opens.
@@ -6774,11 +6782,12 @@
         return;
       }
       if (t.closest('.bk-wk')) return timeChosen();
-      // The multi-day list: mark the choice in place.
-      root.querySelectorAll('[data-slot]').forEach(function (b) {
-        b.classList.toggle('on', b === t);
-      });
-      return;
+      // The short list and the multi-day list: the arrival window and the full
+      // price show under it, and Continue comes up (owner, December 22). This
+      // used to answer only to a "part" of the day, which nothing sends any
+      // more, so a tap marked the time and left no way on until "More times"
+      // redrew the bar (Elijah, December 22).
+      return repaintPicker('[data-slot="' + t.dataset.slot + '"]');
     }
     if (t.id === 'bkWkPrev' || t.id === 'bkWkNext' || t.id === 'bkWkNext2' ||
         t.id === 'bkWkToday' || t.id === 'bkWkBack') {
@@ -6963,7 +6972,7 @@
       return render();
     }
     // Cancelling is a clear no: no follow-up for this booking.
-    if (t.id === 'bkLeaveDrop') { clearDraft(); state.noFollowUp = true; forgetCaptured(); forgetPicks(); close(); reset(); return paintSizeSteps(); }
+    if (t.id === 'bkLeaveDrop') { clearDraft(); state.noFollowUp = true; forgetCaptured(); forgetPicks(); close(); reset(); paintSizeSteps(); return leaveBookPage(); }
     if (t.id === 'bkFresh') { clearDraft(); forgetPicks(); reset(); return render(); }
     if (t.id === 'bkForget') {
       forgetRemembered();
@@ -7160,8 +7169,9 @@
     };
     var fallback = function () {
       setField('line1', text);
-      var city = root.querySelector('[data-addr="city"]');
-      if (city) city.focus();
+      // On to the next box still empty: city, unless it is already in.
+      var street = root.querySelector('[data-addr="line1"]');
+      if (street) focusNext(street);
       measureTravel();
     };
     fetch('https://places.googleapis.com/v1/places/' + encodeURIComponent(placeId) +
@@ -8857,6 +8867,22 @@
     });
     if (sizeSteps.length) { reset(); restore(); }
     paintSizeSteps();
+  }
+
+  /**
+   * After Discard on the booking page: back to the page of ours they came
+   * from, else the home page (Elijah, December 22). On any other page the form
+   * opened over it, so closing it is already back where they were.
+   */
+  function leaveBookPage() {
+    if (!sizeSteps.length) return;
+    var to = '/';
+    try {
+      var from = new URL(document.referrer);
+      // Never the booking page itself, under any of its addresses.
+      if (from.origin === location.origin && !/^\/book(ing)?(\.html)?\/?$/.test(from.pathname)) to = from.pathname + from.search;
+    } catch (e) { /* typed in, a bookmark, or an app: the home page */ }
+    location.assign(to);
   }
 
   /** An ad page's one button opens the form straight at the checkout. */

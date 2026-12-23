@@ -529,32 +529,14 @@ for (const f of PAGES) fs.writeFileSync(path.join(root, f), pages[f]);
 
 /* ---------------- the booking page (/book), from config/booking-page.json ---------------- */
 
-// A2P plan T7. The 9:16 video slot shows the hero photo until a video is set
-// (one value in the config file), and the area pills are the footer's own
-// area list, so the two never disagree.
+// The area pills are the footer's own area list, so the two never disagree.
+// No picture or video on this page since December 22 (Elijah: plain white).
 {
-  const cfg = JSON.parse(read("config/booking-page.json"));
-  const v = cfg.video ?? {};
-  for (const k of ["src", "poster"]) {
-    if (typeof v[k] !== "string") throw new Error(`config/booking-page.json: video.${k} must be text ("" for none)`);
-    if (v[k] && (!/^images\/[A-Za-z0-9._-]+$/.test(v[k]) || !fs.existsSync(path.join(root, v[k])))) {
-      throw new Error(`config/booking-page.json: video.${k} "${v[k]}" is not a file in images/`);
-    }
-  }
-  const HERO = (ext) => [640, 960, 1280].map((w) => `images/hero-exterior-${w}.${ext} ${w}w`).join(", ");
-  const SIZES = "(min-width: 1000px) 320px, 100vw";
-  const media = v.src
-    ? `      <video class="bp-media" src="${v.src}" poster="${v.poster || "images/hero-exterior-960.jpg"}" muted playsinline loop autoplay preload="metadata"></video>`
-    : `      <picture>
-        <source type="image/webp" sizes="${SIZES}" srcset="${HERO("webp")}" />
-        <img class="bp-media" src="images/hero-exterior-960.jpg" sizes="${SIZES}" srcset="${HERO("jpg")}"
-             alt="Freshly detailed glossy white SUV in a Cincinnati driveway" fetchpriority="high" width="1600" height="1200" />
-      </picture>`;
   const areas = [...read("web/partials/footer.html").matchAll(/<a href="\{\{areas\}\}(#area-[a-z]+)">([^<]+)<\/a>/g)]
     .map(([, hash, label]) => `          <li><a href="service-area.html${hash}">${label}</a></li>`);
   if (areas.length < 3) throw new Error("render-site: the footer's area list was not found for the booking page");
   let html = pages["booking.html"] ?? read("booking.html");
-  for (const [name, body] of [["VIDEO", media], ["AREAS", areas.join("\n")], ["CONSENT", bookPageConsent(loadContactForm())]]) {
+  for (const [name, body] of [["AREAS", areas.join("\n")], ["CONSENT", bookPageConsent(loadContactForm())]]) {
     const start = `<!-- BOOKPAGE:${name}:START -->\n`;
     const end = `<!-- BOOKPAGE:${name}:END -->`;
     const i = html.indexOf(start);

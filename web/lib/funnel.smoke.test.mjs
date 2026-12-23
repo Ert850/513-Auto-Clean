@@ -195,6 +195,10 @@ function click(env, attrs) {
       // The consent and access handlers walk up to the group they live in and
       // repaint it. A group stub is enough for them to finish.
       if (/^\.[\w-]+$/.test(s)) {
+        // The week and day calendars handle their own taps: a button is only
+        // inside one when the test says so. Saying yes to all of them hid that
+        // a time on the short list never brought Continue up (December 22).
+        if (/^\.bk-(tl|wk)$/.test(s) && attrs.inside !== s.slice(1)) return null;
         return {
           classList: { add() {}, remove() {}, toggle() {}, contains() { return false; } },
           querySelectorAll() { return []; },
@@ -2376,5 +2380,97 @@ describe("Book same detail (docs/CUSTOMER-SIGNIN.md)", () => {
 
   it("does nothing while sign-in is off", () => {
     expect(arrive({ live: false }).body()).not.toContain("bk-again");
+  });
+});
+
+describe("Elijah's round 2 of the booking form (December 22)", () => {
+  const src = fs.readFileSync(path.join(ROOT, "js/funnel.js"), "utf8");
+  const P0 = loadFunnel().window.ACPricing;
+  const TZ = "America/New_York";
+  const DAY = 86_400_000;
+  const day = (n) => P0.localDayStart(Date.now() + n * DAY, TZ);
+  const at = (n, h) => day(n) + h * 3_600_000;
+  const slots = (env) => env.lookup("bkSlots").innerHTML;
+  const body = (env) => env.lookup("bkBody").innerHTML;
+  const car = (size, pkg) => ({ size, intent: "interior", packageIds: [pkg], addons: [] });
+  /** The checkout's time step, with these cars already chosen. */
+  const withCars = async (vehicles, page = {}) => {
+    const kept = JSON.stringify({ v: 1, at: Date.now(), state: {
+      step: 7, vehicles, active: 0, contact: { name: "Ada", phone: "5135551212", email: "ada@example.com" },
+      address: { line1: "1 Main St", city: "Cincinnati", region: "OH", zip: "45220" }, ...(page.state || {}) } });
+    const env = loadFunnel("", null, { ...page, local: { getItem: (k) => (/draft/.test(k) ? kept : null), setItem() {}, removeItem() {} } });
+    env.window.ACFunnel.open();
+    await settle();
+    return env;
+  };
+
+  it("a time on the short list brings Continue up at once, one car or two, together or apart", async () => {
+    for (const cars of [[car("small", "basic-interior")], [car("small", "basic-interior"), car("medium", "basic-interior")]]) {
+      for (const apart of cars.length > 1 ? [false, true] : [false]) {
+        const env = await withCars(cars);
+        if (apart) { change(env, { id: "bkSplit", checked: true }); await settle(); }
+        expect(env.lookup("bkNext").hidden).toBe(true);
+        await pickTime(env);
+        expect(env.lookup("bkNext").hidden, `${cars.length} cars, apart: ${apart}`).toBe(false);
+        expect(slots(env)).toContain("bk-dp-sum");
+      }
+    }
+  });
+
+  it("so does a start on the list of a job that takes days", async () => {
+    const env = await withCars([car("large", "full-steam-interior"), car("large", "full-steam-interior"), car("large", "full-steam-interior")]);
+    const ms = /class="bk-day" data-slot="(\d+)"/.exec(slots(env))[1];
+    click(env, { dataset: { slot: ms } });
+    expect(env.lookup("bkNext").hidden).toBe(false);
+    expect(slots(env)).toContain(`class="bk-day on" data-slot="${ms}"`);
+  });
+
+  it("a service picked on its own page leaves the size first, above name and email", () => {
+    const picked = loadFunnel("", null, { search: "?package=full-interior", sizeCard: (d) => d.createElement("div") });
+    picked.window.ACFunnel.open();
+    const first = body(picked);
+    expect(first.indexOf("data-size=")).toBeGreaterThan(-1);
+    expect(first.indexOf("data-size="), "the sizes come first").toBeLessThan(first.indexOf("bkStartName"));
+    expect(first, "and no keyboard opens over them").not.toContain("data-focus");
+    const fresh = loadFunnel();
+    fresh.window.ACFunnel.open();
+    expect(body(fresh).indexOf("bkStartName"), "nothing picked: name first, as before").toBeLessThan(body(fresh).indexOf("data-size="));
+  });
+
+  it("a new step puts the cursor in the first empty box, not one already filled in", () => {
+    const focused = [];
+    const box = (id, type, value) => ({ id, type, value, tagName: "INPUT", hasAttribute: () => false, focus: () => focused.push(id) });
+    const filled = (name, phone) => (env) => {
+      const list = [box("bkName", "text", name), box("bkPhone", "tel", phone)];
+      const b = env.lookup("bkBody");
+      b.querySelector = (sel) => (sel === "[data-focus]" ? list[0] : null);
+      b.querySelectorAll = (sel) => (/input\[type="tel"\]/.test(sel) ? list : []);
+    };
+    for (const [name, phone, want] of [["", "", "bkName"], ["Ada", "", "bkPhone"], ["Ada", "5135551212", undefined]]) {
+      const env = loadFunnel();
+      filled(name, phone)(env);
+      focused.length = 0;
+      env.window.ACFunnel.open();
+      expect(focused.at(-1), `${name}/${phone}`).toBe(want);
+    }
+  });
+
+  it("discarding on the booking page goes back to the page they came from, never the booking page", () => {
+    const here = "https://513autoclean.com";
+    const drop = (referrer, onBookPage = true) => {
+      const went = [];
+      const env = loadFunnel("", null, {
+        prep: (w, d) => { d.referrer = referrer; w.location.assign = (to) => went.push(to); },
+        ...(onBookPage ? { sizeCard: (d) => d.createElement("div") } : {}),
+      });
+      env.window.ACFunnel.open();
+      click(env, { id: "bkLeaveDrop" });
+      return went;
+    };
+    expect(drop(here + "/services/full-interior?x=1")).toEqual(["/services/full-interior?x=1"]);
+    for (const from of ["", "https://www.google.com/search", "https://evil.example/book", here + "/book", here + "/book.html?package=a", "junk"]) {
+      expect(drop(from), from || "no page before").toEqual(["/"]);
+    }
+    expect(drop(here + "/services", false), "over another page: closing is enough").toEqual([]);
   });
 });

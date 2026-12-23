@@ -1785,3 +1785,16 @@ html[data-offer] #bookFunnel .bk-terms-line { margin-top: .5rem; }
 #bookFunnel .bk-leave-pair a.bk-leave-go { background: var(--red); border-color: var(--red); color: #fff; }
 #bookFunnel .bk-leave-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 1.2rem; margin: .5rem 0 0; }
 #bookFunnel .bk-leave-links button { min-height: 44px; font-size: .86rem; color: var(--text-soft); }
+
+/* The booking page (/book): plain white, no picture, the size question first
+   (Elijah, December 22). Its parts are laid out in styles.css; these undo the
+   photo layout they were made for. */
+.bk-start.after-size { margin-top: 1.25rem; }
+.page-book .bookpage { background: #fff; }
+.page-book .bp-card { max-width: 60rem; margin-inline: auto; padding: 0; background: none; box-shadow: none; border-radius: 0; }
+.page-book .bp-rating { margin: 0 0 .9rem; padding: 0; background: none; }
+@media (max-width: 719.98px) {
+  .page-book .bp-card { gap: .9rem; }
+  /* White behind the held Book Now too, not a grey fade. */
+  .page-book .bp-cta { background: linear-gradient(rgba(255,255,255,0), #fff 45%); }
+}
