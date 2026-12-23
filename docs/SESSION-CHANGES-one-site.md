@@ -74,3 +74,4 @@ Everything unmerged, joined: booking (#20), team app (#21, with #18), service pa
 ## Handover check (December 23, 2026)
 
 - "Copy my booking link" on the last booking screen turned into "Copy quote link" after copying. It keeps its own words now (`js/funnel.js`).
+- The home headline test is ended (Elijah). No winner, so "Greater Cincinnati" stays. The result is in the test's `note`.

@@ -34,7 +34,7 @@ The new PR holds everything in PRs 18, 20, 21, 22 and 23, and `main` has nothing
 2. **Terms and privacy.** No fee to cancel or move; we may choose not to serve someone again; anonymous test counts; an unfinished booking may get a follow-up.
 3. **Which draft pages go live.** Each is `"status": "draft"` in `config/services/` or `config/locations/`. On the live site today's branch leaves them out.
 4. **Website tests.** `auto.enabled` is `true` in `config/experiments.json`. Suggested: set it to `false` for the first week, so a drop in bookings has one cause.
-5. **Home headline.** The three-way test is still running and is due to stop December 24. Pick the winner from the bookings, then set `hero-headline` to `ended` with that `winner`. The new look would mix into its result, so merge after.
+5. **Home headline: done.** Elijah ended the test on December 23. There was no winner: two online bookings in four weeks, one saw "Greater Cincinnati" and the other was in no test. "Greater Cincinnati" stays, and `hero-headline` is set to `ended`. The live site keeps testing until this is merged. No need to wait for December 24.
 6. **Page titles, search data and redirects** for the new pages (`docs/SEO-COMPLIANCE.md`).
 
 ## 3. What to test
@@ -85,7 +85,7 @@ On the test site the quote form and question form **can't send** (Web3Forms only
 - [ ] **Gift admin.** `/gift-admin`, look up that code with `GIFT_ADMIN_KEY`, then refund it in Stripe.
 - [ ] **Team app.** `/admin`. It needs the sign-in settings and the test site's address allowed in Google (`docs/ADMIN-PORTAL.md`). Without them it says it isn't switched on. With them: your TEST job shows, and a change request is under **Needs you**. To try it with made-up data instead: `node tools/crew-demo/server.mjs`, then http://localhost:4513.
 - [ ] **Redirects.** `/golf`, `/prestige`, `/ig`, `/book`, `/book.html` and `/about.html` each land on a working page.
-- [ ] **Website tests quiet.** Home shows "Get a quote", three reviews and "Book Now". Only the headline can differ (three versions) until that test is ended.
+- [ ] **Website tests quiet.** Home shows "Get a quote", three reviews and "Book Now". The headline is the same on every visit.
 - [ ] **Tracking.** Footer, **Analytics choices**. Decline: no requests to googletagmanager.com or clarity.ms. Accept: they appear, if `GA4_MEASUREMENT_ID` and `CLARITY_PROJECT_ID` are set for previews.
 
 ## 4. Tested and not tested
@@ -119,7 +119,7 @@ On the test site the quote form and question form **can't send** (Web3Forms only
 | All-jobs calendar | `ALL_JOBS_CALENDAR_ID` | off until set |
 | Photo copies to Drive | `DRIVE_CLIENT_ID`, `DRIVE_CLIENT_SECRET`, `DRIVE_REFRESH_TOKEN` | off until set |
 | Website tests queue | `auto.enabled` in `config/experiments.json`, needs `GIFT_REBUILD_HOOK` | on in the file, nothing starts without the hook |
-| Home headline test | `hero-headline` status | running |
+| Home headline test | `hero-headline` status | ended, "Greater Cincinnati" |
 | Card at booking, paying online, automatic texts | `web/lib/site/capabilities.ts` | off |
 | Gift cards | `mode` in `config/gift-cards.json` | sale until December 25 |
 
@@ -128,7 +128,7 @@ A change in a file needs a merge and deploy. A change in Netlify needs a redeplo
 ## 7. Go live, in order
 
 1. Test (section 3) and tell Elijah what you want changed.
-2. End the headline test (section 2, item 5).
+2. The headline test is already ended (section 2, item 5).
 3. Check the Netlify settings. `TEST_SITE_PASSWORD` has no Production value.
 4. Merge on a quiet morning, not a Friday.
 5. On the live site: home, `/services`, `/book`, send one quote, and make one booking on a phone and one on a computer. Check the calendar and emails, then delete those events.
