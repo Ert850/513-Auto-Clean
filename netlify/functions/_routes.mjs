@@ -11,7 +11,7 @@
  * the drive started.
  */
 
-import { priceFromWire, ADVICE_HOLD_MIN } from "./_pricing.mjs";
+import { priceFromWire, adviceMinutes, ADVICE_HOLD_MIN } from "./_pricing.mjs";
 
 /**
  * Rounded so two requests for the same place hit the same cache entry.
@@ -186,6 +186,7 @@ export function jobMinutes(cart) {
   try {
     const priced = priceFromWire(cart, { nowMs: Date.now() });
     // A time per vehicle: the drive is measured for the first one's visit.
+    if (cart.vehicles?.[0]?.stain) return adviceMinutes(cart, 0);
     return (cart.laterSlots?.length ? priced.vehicleMinutes[0] : priced.serviceDurationMin) || ADVICE_HOLD_MIN;
   } catch {
     return 0;

@@ -46,3 +46,19 @@ Elijah: let them change it themselves, but it waits for the owner, so 100 submis
 - **The owner answers in the team app**, Business, Needs you. Yes reads the calendar again, then moves the one event, keeping its length. It refuses if the time was taken since, the booking was moved by hand, or the customer asked for something newer. The customer gets one email with the answer.
 - **Only the time moves.** Services and prices don't change by themselves: a customer types those in the note and the owner handles them. The price isn't worked out again for a weekend, early or late start.
 - **Still a message to us instead:** bookings under 24 hours away, over several days, with a time per vehicle, or that are only a request so far.
+
+## A stain booked on its own
+
+- **Where:** "Just a stain" on the service step, and every Book button on the stain page. Size, how many seats or spots, mold or severe, then an interior if they want one. It holds a real time and shows a range. No card, no total, no promo box.
+- **Every number is in `config/stain-visit.json`.** From Elijah (December 22): floor $100, usually $125, $150 or more for mold or a severe stain, $125 to $250 on the page, 20% off an added interior. The floor shows only in the owner's email and on the calendar.
+- **Our first guess, for Elijah to confirm:** each range is $50 wide. Medium adds $10 and large $25. Two or 3 spots add $25, 4 or more add $50. The start stops at $200, so no range passes $250.
+- **The 20%** comes off the interior's price with its size charge, never the stain work, and nothing else joins it: a stain visit is one vehicle, inside only, with no promo code, no ad offer and no pay-in-full.
+- **Time held:** 4 hours, the Help me decide block. With an interior: that interior plus the longest stain time in the catalog (2 hours), and never under 4.
+- **How it's built:** an `advice` booking with the answers on its vehicle (`stain`), so nothing prices it by accident. `web/lib/pricing/stainVisit.ts` gives the form, the emails and the calendar the same range.
+- **Not changed:** Stain Treatment as an extra on a normal interior, at the catalog's price.
+
+## Headlights on an interior or an exterior
+
+- An extra marked `alsoOn` is listed and charged once when both are booked.
+- It needs only the detailer who does the detail it's on, on the form and the server.
+- On an interior it isn't stopped by the cold. With an exterior package, that package's cold rule still applies.

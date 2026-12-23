@@ -66,7 +66,9 @@
   function newVehicle() {
     return {
       size: null, intent: null, packageIds: [], addons: [], label: '',
-      correctionTier: null, coatingTerm: '3yr', noGarage: false
+      correctionTier: null, coatingTerm: '3yr', noGarage: false,
+      // The stain visit's two answers (config/stain-visit.json).
+      stain: { spots: null, severe: null }
     };
   }
 
@@ -206,7 +208,7 @@
     { id: 'size',     tab: 'Vehicle',  title: 'Let\u2019s get started',      auto: true,  render: rStart,   valid: vStart,   sum: sSize, skip: onOffer },
     { id: 'intent',   tab: 'Service',  title: 'What does it need?',        auto: true,  render: rIntent,  valid: vIntent,  sum: sIntent, skip: onOffer },
     { id: 'package',  tab: 'Package',  title: 'Choose your package',       auto: true,  render: rPackage, valid: vPackage, sum: sPackage, skip: noPackageStep },
-    { id: 'addons',   tab: 'Extras',   title: 'Anything extra?',           auto: false, render: rAddons,  valid: vAddons,  sum: sAddons,  skip: noChoices },
+    { id: 'addons',   tab: 'Extras',   title: 'Anything extra?',           auto: false, render: rAddons,  valid: vAddons,  sum: sAddons,  skip: noExtrasStep },
     // No Vehicles step: adding a second vehicle is one line at the end of the review.
     // WHERE BEFORE TIME (owner, November 10): the times offered depend on the
     // drive there and the weather at that address, so the address comes first.
@@ -241,8 +243,26 @@
 
   /** True while the customer has asked us to pick the package for them. */
   function advising() { return state.advice; }
+  /**
+   * A stain on its own, or with an interior added (Elijah, December 22): a
+   * real time and a price range, like Help me decide with two questions. It
+   * is `state.advice` with a name, so ending one ends the other.
+   */
+  function stainVisit() { return state.advice === 'stain'; }
+  /** The stain visit's price range as the server works it out, or null until both questions are answered. */
+  function stainPrice() { var v = veh(); return P.stainEstimate({ stain: v.stain, sizeId: v.size, packageIds: v.packageIds }); }
+  function rangeText(e) { return $(e.lowCents) + ' to ' + $(e.highCents); }
+  /** "Full Interior, 20% off: $188". */
+  function stainInteriorText(x) { return x.name + ', ' + P.STAIN_VISIT.interiorOffPercent + '% off: ' + $(x.priceCents); }
+  /** The range, the interior with it, and what is still to come. */
+  function stainWords() {
+    var e = stainPrice();
+    return !e ? '' : 'Your stain work: ' + rangeText(e) + '. ' + P.STAIN_NEXT + (e.interior ? ' ' + stainInteriorText(e.interior) + '.' : '') + ' ' + P.STAIN_FEES;
+  }
+  function adviceName() { return stainVisit() ? ['Stain visit'].concat(workNames(state.vehicles[0])).join(' + ') : 'Help me decide'; }
   function onOffer() { return Boolean(OFFER); }
   function noChoices() { return advising() || onOffer(); }
+  function noExtrasStep() { return noChoices() && !stainVisit(); }
   /** Glass has no packages: its windows are picked on the next step. */
   function noPackageStep() { return noChoices() || veh().intent === 'glass'; }
   /** The kinds of work a vehicle's extras come from. Glass goes with any detail. */
@@ -262,7 +282,7 @@
      already answered and jump straight back to it. */
   function sSize() { var z = veh().size ? P.vehicleSize(veh().size) : null; return z ? z.label : ''; }
   function sIntent() {
-    if (state.advice) return 'Help me decide';
+    if (state.advice) return stainVisit() ? 'Stain visit' : 'Help me decide';
     var i = veh().intent;
     return i === 'both' ? 'Inside and out' : i === 'glass' ? 'Glass water spots' : i ? sideName(i) : '';
   }
@@ -270,6 +290,10 @@
     return workNames(veh()).join(' + ');
   }
   function sAddons() {
+    if (stainVisit()) {
+      var e = stainPrice();
+      return e ? rangeText(e) + (e.interior ? ' + ' + e.interior.name : '') : '';
+    }
     var n = state.vehicles.reduce(function (t, v) { return t + v.addons.length; }, 0);
     return n ? n + ' added' : 'None';
   }
@@ -335,7 +359,8 @@
           sizeUpchargeCents: size && !flat ? size.upchargeCents : 0,
           sizeExtraMin: size && !flat ? size.extraMin : 0,
           sizeLabel: size ? size.label : '',
-          packages: v.packageIds.map(function (id) {
+          // A stain visit is an estimate, so nothing on it is in the quote (stainPrice).
+          packages: (stainVisit() ? [] : v.packageIds).map(function (id) {
             var p = P.findPackage(id);
             return {
               id: p.id, name: p.name, category: p.category,
@@ -623,11 +648,14 @@
    * calendar event with, so the block on the calendar is the block the
    * customer was offered.
    */
+  // Help me decide holds at least the advice block, whatever is chosen.
   function holdMinutes() {
     if (separate()) return vehicleMinutes()[state.visitAt];
-    // Help me decide holds at least the advice block, whatever is chosen.
+    if (stainVisit()) return stainHold();
     return state.advice ? Math.max(totalDurationMin(), P.ADVICE_HOLD_MIN) : totalDurationMin() || P.ADVICE_HOLD_MIN;
   }
+
+  function stainHold() { return P.stainMinutes({ sizeId: veh().size, packageIds: veh().packageIds }, P.ADVICE_HOLD_MIN); }
 
   /* ================= dom ================= */
 
@@ -673,7 +701,7 @@
       : STEPS.map(function (st, i) {
           // A step that does not apply gets no tab.
           if (skipped(i) || inCheckout(i)) return '';
-          return seg('data-step="' + i + '"', st.tab, st.sum ? st.sum() : '', i === state.step, i < reach && !st.valid(), i <= reach);
+          return seg('data-step="' + i + '"', tabOf(st), st.sum ? st.sum() : '', i === state.step, i < reach && !st.valid(), i <= reach);
         }).join('');
     var openId = onCheckout() ? ckOpenId() : '';
     var ck = CK_TABS.map(function (t) {
@@ -700,7 +728,7 @@
       : openTab > -1 ? before + openTab + 1 : 0;
     var count = at ? 'Step ' + at + ' of ' + (before + CK_TABS.length) : '';
     el('bkNav').innerHTML =
-      (count && !onCheckout() ? '<p class="bk-navstep"><b>' + count + '</b> ' + esc(step().tab) + '</p>' : '') +
+      (count && !onCheckout() ? '<p class="bk-navstep"><b>' + count + '</b> ' + esc(tabOf(step())) + '</p>' : '') +
       (OFFER ? '' : '<div class="bk-navgrp"><span class="bk-navgrp-l">Your detail</span><div class="bk-navgrp-t">' + build + '</div></div>') +
       '<div class="bk-navgrp bk-navgrp-ck"><span class="bk-navgrp-l">' + (OFFER ? esc(OFFER.name) : 'Checkout' + (count ? '<span class="bk-navstep">, ' + count.toLowerCase() + '</span>' : '')) + '</span>' + (OFFER ? '<p class="bk-callus">Not sure? ' + callLink('Call us: ' + esc(PHONE)) + '</p>' : '<div class="bk-navgrp-t">' + ck + '</div>') + '</div>';
     root.querySelector('.bk-modal').classList.toggle('ck', onCheckout());
@@ -737,7 +765,7 @@
   }
 
   function detailChip() {
-    if (state.advice) return 'Help me decide';
+    if (state.advice) return adviceName();
     // The first vehicle's detail, then "+1 vehicle" (final validation,
     // November 11: veh() is the active vehicle, so it showed the second one's).
     var names = workNames(state.vehicles[0]);
@@ -765,9 +793,14 @@
       if (inner) return '<i class="bk-donerow-ic">' + picSvg(inner) + '</i>';
     }
     var key = id === 'size' ? v.size
-      : id === 'intent' || id === 'package' ? (state.advice ? 'ask' : v.intent)
+      : id === 'intent' || id === 'package' ? (stainVisit() ? 'interior' : state.advice ? 'ask' : v.intent)
       : id === 'addons' ? 'extras' : '';
     return key && PIC[key] ? '<i class="bk-donerow-ic">' + pic(key) + '</i>' : '';
+  }
+
+  /** The extras step under its own name for a job that has none: the glass, or the stain. */
+  function tabOf(st) {
+    return st.id !== 'addons' ? st.tab : stainVisit() ? 'Stain' : veh().intent === 'glass' ? 'Glass' : st.tab;
   }
 
   function rBuild(grew) {
@@ -778,14 +811,14 @@
       var st = STEPS[i];
       // Two packages need the room of the picture on a phone.
       html += '<button type="button" class="bk-donerow' + (st.id === 'package' && veh().packageIds.length > 1 ? ' two' : '') + '" data-step="' + i + '">' +
-        '<span>' + esc(st.id === 'addons' && veh().intent === 'glass' ? 'Glass' : st.tab) + '</span>' + doneIcon(st.id) + '<b>' + esc((st.sum && st.sum()) || 'Not picked yet') + '</b><em>Change</em></button>';
+        '<span>' + esc(tabOf(st)) + '</span>' + doneIcon(st.id) + '<b>' + esc((st.sum && st.sum()) || 'Not picked yet') + '</b><em>Change</em></button>';
     }
     var s = step();
     var glassStep = s.id === 'addons' && veh().intent === 'glass';
     // A package that is gone lands here first (startAgain).
     if (state.again && state.again.note) html = '<p class="bk-resumed" role="status">' + esc(state.again.note) + '</p>' + html;
     return html + '<section class="bk-sec' + (grew ? ' bk-sec-in' : '') + '" data-sec="' + s.id + '">' +
-      '<h3 class="bk-sec-h">' + esc(s.id === 'size' && (state.active > 0 || state.again) ? 'How big is this vehicle?' : glassStep ? 'Which glass?' : s.title) + '</h3>' + s.render() + '</section>';
+      '<h3 class="bk-sec-h">' + esc(s.id === 'size' && (state.active > 0 || state.again) ? 'How big is this vehicle?' : glassStep ? 'Which glass?' : s.id === 'addons' && stainVisit() ? 'About the stain' : s.title) + '</h3>' + s.render() + '</section>';
   }
 
   /*
@@ -1098,7 +1131,7 @@
         ? sumRow('When', tzDay(state.slot, { weekday: 'long', month: 'long', day: 'numeric' }),
           'Arrive ' + arrivalWindow(state.slot) + (holdMinutes() ? ', about ' + fmtDur(holdMinutes()) : ''), 'data-cksec="when"')
         : sumRow('When', 'Your request', preferenceSummary(), 'data-cksec="when"')) +
-      (state.vehicles.length > 1 ? '' : sumRow('Detail', state.advice ? 'Help me decide' : workNames(v).join(' + ') || 'Your detail',
+      (state.vehicles.length > 1 ? '' : sumRow('Detail', state.advice ? adviceName() : workNames(v).join(' + ') || 'Your detail',
         [size ? size.label : '', extras ? extras + (extras > 1 ? ' extras' : ' extra') : ''].filter(Boolean).join(', '),
         OFFER ? '' : 'data-step="' + lastBuildStep() + '"')) +
       sumRow('Where', a.line1 || a.zip, a.line1 ? a.city : '', 'data-cksec="where"') +
@@ -1490,7 +1523,7 @@
     var box = el('bkTotal');
     // An extra chosen before any package (a stains or headlights page): its price
     // alone would read as the whole job's, so no total until there's a package.
-    if (!quote.lines.length || !state.vehicles.some(hasWork)) { box.hidden = true; return; }
+    if (state.advice || !quote.lines.length || !state.vehicles.some(hasWork)) { box.hidden = true; return; }
     box.hidden = false;
     box.querySelector('.bk-total-amt').textContent = $(quote.totalCents);
     var dur = quote.serviceDurationMin;
@@ -2358,7 +2391,11 @@
       // reached back from vehicle 2, it sent vehicle 1's package as an advice
       // request held for the package's length (validation passes, November 16).
       (state.vehicles.length > 1 ? '' :
-      '<button type="button" class="bk-askrow' + (state.advice ? ' on' : '') + '" data-intent="advice">' +
+      '<button type="button" class="bk-askrow' + (stainVisit() ? ' on' : '') + '" data-intent="stain">' +
+        pic('interior') + '<span><b>Just a stain</b><i>Usually ' + dollars(P.STAIN_VISIT.typicalDollars) + ' to ' + dollars(P.STAIN_VISIT.topDollars) + '. We confirm the price after your photos</i></span>' +
+        '<svg class="bk-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 6l6 6-6 6"/></svg>' +
+      '</button>' +
+      '<button type="button" class="bk-askrow' + (state.advice === true ? ' on' : '') + '" data-intent="advice">' +
         pic('ask') + '<span><b>Not sure? Help me decide</b><i>We look at your vehicle and recommend one</i></span>' +
         '<svg class="bk-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 6l6 6-6 6"/></svg>' +
       '</button>') +
@@ -2368,6 +2405,8 @@
         '<svg class="bk-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 6l6 6-6 6"/></svg>' +
       '</button>';
   }
+
+  function dollars(n) { return $(n * 100); }
 
   /* ---- browse everything, with search and a price cap ---- */
 
@@ -2696,13 +2735,21 @@
     var ctx = { packageIds: v.packageIds, addonTiers: v.addons.map(function (a) { return { addonId: a.addonId, tierId: a.tierId }; }) };
     var sides = v.intent === 'both' ? ['interior', 'exterior'] : v.intent === 'glass' ? [] : [v.intent];
     var candidates = {};
-    sides.forEach(function (side) {
-      candidates[side] = P.offeredAddons(side).filter(function (a) {
+    extrasBySide(sides).forEach(function (x) {
+      candidates[x.side] = x.list.filter(function (a) {
         return P.isSelectable(a) && !P.addonBlockedReason(a, ctx);
       }).map(function (a) { return a.id; });
     });
     // `signals` stays empty until analytics can say what gets booked with what.
     return P.recommendAddons({ candidates: candidates, sides: sides }).map(P.findAddon).filter(Boolean);
+  }
+
+  /** Each side's extras, every extra once: headlights go with an interior and an exterior (alsoOn). */
+  function extrasBySide(sides) {
+    var seen = {};
+    return sides.map(function (side) {
+      return { side: side, list: P.offeredAddons(side).filter(function (a) { return !seen[a.id] && (seen[a.id] = true); }) };
+    });
   }
 
   /**
@@ -2767,7 +2814,31 @@
     return html;
   }
 
+  /**
+   * The stain visit's two questions, an interior to go with it, and the range
+   * they come to. Every number is from config/stain-visit.json.
+   */
+  function rStain() {
+    var v = veh(), c = P.STAIN_VISIT, e = stainPrice();
+    var pick = function (attr, on, label, side) {
+      return '<button type="button" class="bk-tier' + (on ? ' on' : '') + '" aria-pressed="' + Boolean(on) + '" ' + attr + '><span class="bk-tier-l">' + label + '</span>' + (side ? '<span class="bk-tier-p">' + side + '</span>' : '') + '</button>';
+    };
+    return '<h4 class="bk-grp">How many seats or spots?</h4><div class="bk-tiers">' +
+      c.spots.map(function (s) { return pick('data-stainspots="' + s.id + '"', v.stain.spots === s.id, esc(s.label)); }).join('') + '</div>' +
+      '<h4 class="bk-grp">Is there mold, or is it a severe stain?</h4><div class="bk-tiers">' +
+      pick('data-stainsevere="0"', v.stain.severe === false, 'No') + pick('data-stainsevere="1"', v.stain.severe === true, 'Yes, or not sure') + '</div>' +
+      '<h4 class="bk-grp">Clean the rest while we\u2019re there? ' + c.interiorOffPercent + '% off</h4><div class="bk-tiers">' +
+      pick('data-stainpkg=""', !v.packageIds.length, 'No, just the stain') +
+      c.interiors.map(function (id) {
+        var x = P.stainInterior(id, v.size);
+        return pick('data-stainpkg="' + id + '"', v.packageIds[0] === id, esc(x.name), '<s>' + $(x.listCents) + '</s> ' + $(x.priceCents));
+      }).join('') + '</div>' +
+      (e ? '<div class="bk-dp-sum" role="status"><b>Your stain work: ' + rangeText(e) + '</b><span>' + esc(P.STAIN_NEXT) + '</span>' +
+        (e.interior ? '<span>' + esc(stainInteriorText(e.interior)) + '</span>' : '') + '<span>' + esc(P.STAIN_FEES) + '</span></div>' : '');
+  }
+
   function rAddons() {
+    if (stainVisit()) return rStain();
     var v = veh();
     var sides = extraSides(v);
     var ctx = { packageIds: v.packageIds, addonTiers: v.addons.map(function (a) { return { addonId: a.addonId, tierId: a.tierId }; }) };
@@ -2792,8 +2863,8 @@
     if (!state.showExtras && !chosenAny) {
       // Only extras this detail can still take: not "coming soon", not
       // already in the package (owner, November 12).
-      var count = sides.reduce(function (n, side) {
-        return n + P.offeredAddons(side).filter(function (a) { return P.isSelectable(a) && !P.addonBlockedReason(a, ctx); }).length;
+      var count = extrasBySide(sides).reduce(function (n, x) {
+        return n + x.list.filter(function (a) { return P.isSelectable(a) && !P.addonBlockedReason(a, ctx); }).length;
       }, 0);
       return html + '<button type="button" class="bk-extras-open" id="bkShowExtras">' +
         '<span><b>View additional options for your detail</b><i>' +
@@ -2810,8 +2881,8 @@
 
     // Everything else, listed in full under the same kind of heading: keep
     // scrolling and it is all there, nothing folded away.
-    sides.forEach(function (side) {
-      var list = P.offeredAddons(side).filter(function (a) { return recIds.indexOf(a.id) < 0; });
+    extrasBySide(sides).forEach(function (x) {
+      var side = x.side, list = x.list.filter(function (a) { return recIds.indexOf(a.id) < 0; });
       if (!list.length) return;
       var label = side === 'glass' ? 'Glass' : v.intent === 'both' ? 'More ' + side + ' extras' : recs.length ? 'More extras' : 'Extras';
       html += '<h3 class="bk-grp">' + label + '</h3>';
@@ -2845,6 +2916,10 @@
   }
   function vAddons() {
     var v = veh();
+    if (stainVisit()) {
+      return !v.stain.spots ? needs('Tell us how many seats or spots.', '[data-stainspots]')
+        : v.stain.severe === null ? needs('Tell us if there is mold, or a severe stain.', '[data-stainsevere]') : null;
+    }
     if (noChoices()) return null;
     if (v.intent === 'glass' && !v.addons.length) return needs('Pick the glass you want done.', '[data-addon]');
     // Our smallest visit (web/lib/pricing/minimum.ts). The server checks it too.
@@ -3219,7 +3294,9 @@
      * real, and the only thing still open is which package it turns out to
      * be, which is exactly the question they asked us.
      */
-    var html = state.advice
+    var html = stainVisit()
+      ? '<p class="bk-sub">Pick a time and we hold it for you (a time within ' + noticeWords() + ' is a request until a detailer accepts it). Your stain work: ' + rangeText(stainPrice()) + '. ' + esc(P.STAIN_NEXT) + '</p>'
+      : state.advice
       // A short-notice time is still a request (final validation, November 11).
       ? '<p class="bk-sub">Pick a time and we hold it for you (a time within ' + noticeWords() + ' is a request until a detailer accepts it). We will work out the right package with you ' +
         'before we start, so nothing is priced yet.</p>' +
@@ -3575,17 +3652,23 @@
     return parsed.crew;
   }
 
+  /** An extra that goes on either kind of detail (alsoOn, headlights) is done by whoever does that detail (wireNeeds). */
+  function onOtherSide(v, def) {
+    return Boolean(def.alsoOn) && v.packageIds.some(function (id) { var p = P.findPackage(id); return p && p.category === def.alsoOn; });
+  }
+
   /**
    * The skills the job needs, for who can take it: a list of words matched
    * against each detailer's `does` (DETAILERS). Help me decide could turn out
    * to be anything, so it needs someone who does everything we sell.
    */
   function jobNeeds() {
+    if (stainVisit()) return ['interior'];
     if (state.advice) return ['interior', 'exterior', 'correction', 'coating', 'restoration'];
     var needs = [];
     var interior = state.vehicles.some(function (v) {
       return v.packageIds.some(function (id) { var p = P.findPackage(id); return p && p.category === 'interior'; }) ||
-        v.addons.some(function (a) { var d = P.findAddon(a.addonId); return d && (d.scope === 'interior' || d.scope === 'glass'); });
+        v.addons.some(function (a) { var d = P.findAddon(a.addonId); return d && (d.scope === 'interior' || d.scope === 'glass') && !onOtherSide(v, d); });
     });
     if (interior) needs.push('interior');
     if (hasExterior()) needs.push('exterior');
@@ -4522,7 +4605,7 @@
       '<b>' + esc(tzDay(ms, { weekday: 'long', month: 'long', day: 'numeric' })) + '</b>' +
       '<span>' + esc((windowMin() ? 'We arrive between ' + arrivalWindow(ms).replace(' to ', ' and ') : 'We arrive at ' + arrivalWindow(ms)) +
         (dur ? '. About ' + fmtDur(dur) + ' of detailing.' : '.')) + '</span>' +
-      '<span>' + (state.advice ? 'Priced once we agree on a package with you.'
+      '<span>' + (stainVisit() ? esc('Stain work ' + rangeText(stainPrice()) + '. ' + P.STAIN_NEXT) : state.advice ? 'Priced once we agree on a package with you.'
         : '<strong>' + $(quote.totalCents) + '</strong> in total' + (quote.travelIsEstimate ? ', before travel' : '') +
           (fee ? ', with the ' + esc(fee.slice(1) + ' ' + feeWhy(ms)) + ' in it' : '') + '.') + '</span>' +
       (shortNotice(ms) ? '<span>This is short notice, so it is a request until a detailer accepts it.</span>' : '') +
@@ -5562,8 +5645,8 @@
     var scopes = extraSides(v);
     var out = [];
 
-    scopes.forEach(function (scope) {
-      P.offeredAddons(scope).forEach(function (a) {
+    extrasBySide(scopes).forEach(function (x) {
+      x.list.forEach(function (a) {
         // Same gates as the extras step: nothing coming soon, nothing whose
         // requirement is unmet, nothing already on this vehicle.
         if (!P.isSelectable(a)) return;
@@ -5851,6 +5934,7 @@
     // the same story. One has a time on the calendar; the other is waiting
     // for us to offer one.
     if (state.advice && state.slot) {
+      if (stainVisit()) out.push('<li><b>Send us a photo or two of the stain</b>, by text or email. We confirm your price from them.</li>');
       // The message above says the rest (Elijah, December 22: no more than that).
       if (!calendar || shortNotice(state.slot)) out.push('<li><b>We confirm the time with you</b>, as fast as we can.</li>');
     } else if (state.advice) {
@@ -6102,7 +6186,15 @@
         '</div>';
     }
 
-    if (state.advice) {
+    if (stainVisit()) {
+      html += '<div class="bk-accbox">' +
+        '<h4>Tell us about the stain</h4>' +
+        '<p class="bk-hint">This helps us price it. Text or email us a photo or two after you book.</p>' +
+        '<div class="bk-field"><label for="bkNotes">What spilled, and how long has it been there? Any smell?</label>' +
+        '<textarea id="bkNotes" data-note="general" rows="3" maxlength="500" placeholder="e.g. coffee on the back seat, about a month ago">' +
+        esc(state.notes) + '</textarea></div>' +
+        '</div>';
+    } else if (state.advice) {
       html += '<div class="bk-accbox">' +
         '<h4>Tell us about the vehicle</h4>' +
         '<p class="bk-hint">' + (state.slot
@@ -6145,7 +6237,7 @@
       // One line (owner, December 22). What happens next is only said when it
       // is more than "you're booked": a request, or short notice.
       html += '<p class="bk-paynote"><b>Nothing to pay today.</b> ' +
-        (state.advice
+        (stainVisit() ? 'We confirm your price first. You pay once the work is finished.' : state.advice
           ? (state.slot ? 'If you go forward, you pay once the detail is finished.' : 'We send a package and a price, and you decide.')
           : 'You pay once the detail is finished.' +
             (state.slot && !isInquiry() && shortNotice(state.slot)
@@ -6340,6 +6432,7 @@
           label: v.label || '',
           sizeId: v.size,
           packageIds: v.packageIds,
+          stain: stainVisit() ? v.stain : undefined,
           addons: v.addons.map(function (a) { return { addonId: a.addonId, tierId: a.tierId }; })
         };
       }),
@@ -6766,7 +6859,7 @@
 
   function onClick(e) {
     var t = e.target.closest(
-      '[data-recall],[data-size],[data-intent],[data-pkg],[data-addon],[data-clear],[data-slot],' +
+      '[data-recall],[data-size],[data-stainspots],[data-stainsevere],[data-stainpkg],[data-intent],[data-pkg],[data-addon],[data-clear],[data-slot],' +
       '[data-pay],[data-delveh],[data-vehback],[data-browsepick],[data-max],[data-sort],[data-pkgfirst],' +
       '[data-kind],[data-paymethod],[data-corr],[data-coating],[data-garage],[data-step],' +
       '[data-pday],[data-interest],[data-interest-only],[data-wkday],[data-steer],[data-wkfold],[data-ckcont],[data-cksec],[data-access],[data-extrarm],[data-againrow],[data-againset],#bkAgainDone,' +
@@ -6842,7 +6935,7 @@
         // category with the add-on already selected.
         var def = P.findAddon(t.dataset.browsepick);
         state.advice = false;
-        v.intent = def.scope;
+        if (!def.alsoOn || !onOtherSide(v, def)) v.intent = def.scope;
         if (def.scope === 'glass') v.packageIds = [];
         v.addons = [{ addonId: def.id, tierId: t.dataset.browsetier }];
         // Shown at its total with a package ("$445+ total with Full
@@ -6874,10 +6967,13 @@
       if (step().id === 'size') el('bkNext').hidden = false;
       return advance();
     }
+    if (t.dataset.stainspots) { v.stain.spots = t.dataset.stainspots; return renderKeepFocus('[data-stainspots="' + v.stain.spots + '"]'); }
+    if (t.dataset.stainsevere) { v.stain.severe = t.dataset.stainsevere === '1'; return renderKeepFocus('[data-stainsevere="' + t.dataset.stainsevere + '"]'); }
+    if (t.dataset.stainpkg !== undefined) { v.packageIds = t.dataset.stainpkg ? [t.dataset.stainpkg] : []; return renderKeepFocus('[data-stainpkg="' + t.dataset.stainpkg + '"]'); }
     if (t.dataset.intent) {
-      if (t.dataset.intent === 'advice') {
+      if (t.dataset.intent === 'advice' || t.dataset.intent === 'stain') {
         if (state.vehicles.length > 1) return;
-        state.advice = true;
+        state.advice = t.dataset.intent === 'stain' ? 'stain' : true;
         v.intent = null;
         v.packageIds = [];
         v.addons = [];
@@ -7676,7 +7772,7 @@
     var fd = new FormData();
     fd.append('access_key', WEB3FORMS_KEY);
     fd.append('subject', (check ? 'CHECK THE CALENDAR, ' : '') + (state.advice
-      ? 'HELP ME DECIDE, ' + state.contact.name + ', ' +
+      ? (stainVisit() ? 'STAIN VISIT, ' : 'HELP ME DECIDE, ') + state.contact.name + ', ' +
         (state.slot ? new Date(state.slot).toLocaleString('en-US', { timeZone: TZ }) : (state.address.zip || 'no zip'))
       : (isInquiry() ? 'REQUEST, ' : anySoon() ? 'SHORT NOTICE REQUEST, ' : 'BOOKING, ') +
         (detailerName() ? detailerName() + ', ' : '') + state.contact.name + ', ' + $(quote.totalCents) +
@@ -7714,7 +7810,7 @@
 
   function buildSummary(quote) {
     var a = state.address;
-    return (state.advice
+    return (stainVisit() ? 'STAIN VISIT, price to confirm from their photos. ' + Math.round(holdMinutes() / 6) / 10 + ' hours held.\n\n' : state.advice
       ? 'HELP ME DECIDE, no package chosen. ' +
         (state.slot
           ? 'TIME IS HELD, ' + Math.round(P.ADVICE_HOLD_MIN / 60) + ' hours blocked. Work out the package with them.'
@@ -7746,7 +7842,7 @@
             return d.name + (tr && d.tiers.length > 1 ? ' (' + tr.label + ')' : '');
           }).join(', ') : '');
       }).join('\n') + '\n\n' +
-      (state.advice ? 'PRICING\n  None yet: no package chosen. Agree the package and price with them first.\n\n' :
+      (stainVisit() ? 'PRICING\n  ' + stainWords() + '\n  Spots: ' + state.vehicles[0].stain.spots + '. Mold or severe: ' + (state.vehicles[0].stain.severe ? 'yes' : 'no') + '\n\n' : state.advice ? 'PRICING\n  None yet: no package chosen. Agree the package and price with them first.\n\n' :
       'PRICING\n' + quote.lines.map(function (l) {
         return '  ' + l.label + ': ' + $(l.amountCents);
       }).join('\n') +
@@ -7787,7 +7883,7 @@
 
     state.vehicles.forEach(function (v, i) {
       var size = v.size ? P.vehicleSize(v.size) : null;
-      var names = OFFER ? [OFFER.name] : v.packageIds.length ? v.packageIds.map(function (id) { return packageName(P.findPackage(id)); }) : workNames(v);
+      var names = OFFER ? [OFFER.name] : stainVisit() ? [adviceName()] : v.packageIds.length ? v.packageIds.map(function (id) { return packageName(P.findPackage(id)); }) : workNames(v);
       var label = state.vehicles.length > 1 ? 'Vehicle ' + (i + 1) : OFFER ? 'Service' : 'Vehicle';
       add(label, [v.label, !OFFER && size && size.label, names.join(' + '), OFFER && size && 'third row'].filter(Boolean).join(', '));
       if (v.addons.length) {
@@ -7818,11 +7914,14 @@
     // Three figures that add up, rather than one that needs explaining.
     // "Total, before travel" was a single number doing two jobs and reading
     // as neither.
+    if (stainVisit()) add('Price', rangeText(stainPrice()) + ' for the stain, to confirm' + (stainPrice().interior ? '. ' + stainInteriorText(stainPrice().interior) : ''));
+    else {
     add('Before travel', $(quote.serviceSubtotalCents + quote.surchargeCents));
     add('Travel', quote.travelIsEstimate ? 'Added once we have measured the drive' : $(quote.travelCents));
     if (quote.payInFullDiscountCents > 0) add('Paid in full, saving', '-' + $(quote.payInFullDiscountCents));
     add('Sales tax', quote.taxIsEstimate ? 'Added with the travel' : $(quote.taxCents));
     add('Total', $(quote.totalCents) + (quote.travelIsEstimate ? ', so far' : ''));
+    }
 
     return '<dl class="bk-receipt">' + rows.map(function (r) {
       return '<dt>' + esc(r[0]) + '</dt><dd>' + esc(String(r[1])) + '</dd>';
@@ -7831,6 +7930,7 @@
 
   /** The Help me decide message: what happens on the day, and what saying no costs. */
   function adviceWords(quote) {
+    if (stainVisit()) return stainWords();
     return P.adviceNext({ measured: state.travel.source === 'routes', travelCents: quote.travelCents });
   }
 
@@ -8093,6 +8193,7 @@
     // Exterior from before the season's switch went off (config/season.json).
     if (!P.SHOW_EXTERIOR && v.intent === 'exterior') v.intent = null;
     if (!P.SHOW_EXTERIOR && v.intent === 'both') v.intent = 'interior';
+    v.stain = P.stainAnswers(v.stain) || newVehicle().stain;
   }
 
   /**
@@ -8165,7 +8266,7 @@
    * browser. Only these fields, never a name, contact detail, address or the
    * free-text vehicle description (privacy.html says so).
    */
-  var PICKS_KEY = 'ac-picks', PICK_FIELDS = ['size', 'intent', 'packageIds', 'addons', 'correctionTier', 'coatingTerm', 'noGarage'];
+  var PICKS_KEY = 'ac-picks', PICK_FIELDS = ['size', 'intent', 'packageIds', 'addons', 'correctionTier', 'coatingTerm', 'noGarage', 'stain'];
   // In memory too, for private windows. `picksFrom` is the /book address
   // whose choice is already in here, so a reload does not undo a change.
   var _picks = null, picksFrom = '';
@@ -8231,7 +8332,7 @@
     });
     state.vehicles = vs;
     state.active = 0;
-    state.advice = Boolean(p.advice) && vs.length < 2;
+    state.advice = vs.length < 2 && (p.advice === 'stain' ? 'stain' : Boolean(p.advice));
     state.promoCode = p.promoCode || '';
     state.interest = Array.isArray(p.interest) ? p.interest.slice() : [];
     state.extrasSeen = Boolean(p.extrasSeen);
@@ -8248,7 +8349,7 @@
       var one = v.addons.length === 1 ? (P.findAddon(v.addons[0].addonId) || {}).name : v.addons.length ? v.addons.length + ' extras' : '';
       return [z && z.label, names || side, one].filter(Boolean).join(', ');
     }).filter(Boolean);
-    if (state.advice) line.push('Help me decide');
+    if (state.advice) line.push(sIntent());
     if (line.length && state.promoCode && P.findPromo(state.promoCode).promo) line.push('Code ' + state.promoCode);
     return line.join(' · ');
   }
@@ -8497,8 +8598,8 @@
   function againExtras(v) {
     var ctx = { packageIds: v.packageIds, addonTiers: v.addons.map(function (a) { return { addonId: a.addonId, tierId: a.tierId }; }) };
     var html = '';
-    extraSides(v).forEach(function (side) {
-      P.offeredAddons(side).forEach(function (a) {
+    extrasBySide(extraSides(v)).forEach(function (x) {
+      x.list.forEach(function (a) {
         if (!P.isSelectable(a) || P.addonBlockedReason(a, ctx)) return;
         var tiers = a.tiers.filter(function (t) { return t.priceCents !== null; });
         html += tiers.map(function (t) {
@@ -9014,6 +9115,15 @@
     if (wanted && !shown(P.findPackage(wanted))) wanted = null;
     if (id && !shown(P.findPackage(id))) id = null;
     if (side === 'exterior' && !P.SHOW_EXTERIOR) side = null;
+    // The stain page books a stain on its own; with a package already chosen it is an extra.
+    if (ex && ex.id === 'stain' && !v.packageIds.length && state.vehicles.length < 2 && !(general && (state.advice || v.intent))) {
+      state.advice = 'stain';
+      v.intent = null;
+      v.addons = [];
+      return firstOpenStep();
+    }
+    // An extra that goes on the exterior they already picked stays with it.
+    if (ex && ex.alsoOn && v.intent === ex.alsoOn) ex = Object.assign({}, ex, { scope: ex.alsoOn });
     if (ex && !(general && (state.advice || (v.intent && v.intent !== ex.scope && v.intent !== 'both')))) {
       // Glass joins a detail already chosen; otherwise it is the job.
       if (v.intent !== ex.scope && v.intent !== 'both' && !(ex.scope === 'glass' && v.packageIds.length)) { v.intent = ex.scope; v.packageIds = []; v.addons = []; }
@@ -9047,6 +9157,11 @@
       return firstOpenStep();
     }
     var picked = id ? P.findPackage(id) : null;
+    // An interior picked during a stain visit joins it, at its discount.
+    if (picked && stainVisit() && P.STAIN_VISIT.interiors.indexOf(picked.id) > -1) {
+      v.packageIds = [picked.id];
+      return firstOpenStep();
+    }
     if (picked) {
       if (v.packageIds.indexOf(picked.id) > -1) return firstOpenStep();
       // The other side of an inside-and-out pair stays; otherwise the last

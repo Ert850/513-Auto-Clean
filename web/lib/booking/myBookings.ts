@@ -140,7 +140,9 @@ export function changeFacts(e: GEvent, nowMs: number): { startMs: number; minute
   const text = plain(e.description);
   if (/\bDay \d+ of \d+\b/.test(title) || /^\s*Day 1 of \d+\. This job runs/m.test(text)) return null;
   const { picks } = vehiclesOf(text.split("\n"));
-  return { startMs, minutes, hasExterior: !picks.length || picks.some((p) => p.i !== "interior"), correction: /correction/i.test(text) };
+  // A stain visit is inside work, with or without a package to say so.
+  const inside = /^\*\* STAIN VISIT\b/m.test(text);
+  return { startMs, minutes, hasExterior: !inside && (!picks.length || picks.some((p) => p.i !== "interior")), correction: /correction/i.test(text) };
 }
 
 /** This address's bookings among these events: upcoming soonest first, past newest first. */

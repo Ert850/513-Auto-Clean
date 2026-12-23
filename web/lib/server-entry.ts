@@ -111,7 +111,8 @@ export function priceFromWire(wire: WireCart, opts: PriceOptions = {}): PricedCa
     if (wv.sizeId && !size) rejected.push(`unknown size ${wv.sizeId}`);
 
     const packages: PackageRef[] = [];
-    for (const id of wv.packageIds ?? []) {
+    // A stain visit is an estimate (stainVisit.ts), so nothing on it is priced here.
+    for (const id of wv.stain ? [] : wv.packageIds ?? []) {
       const p = findPackage(id);
       if (!p) { rejected.push(`unknown package ${id}`); continue; }
       packages.push({
@@ -234,7 +235,8 @@ export function priceFromWire(wire: WireCart, opts: PriceOptions = {}): PricedCa
 import { addonIcon } from "./catalog/icons.js";
 
 export { MAX_ONE_WAY_MINUTES } from "./travel/zipRanges.js";
-export { validateWire, driveTooFar, ADVICE_HOLD_MIN, ADVICE_NEXT, ADVICE_DECLINE, adviceNext } from "./pricing/wire.js";
+export { STAIN_VISIT, STAIN_NEXT, STAIN_FEES, stainEstimate, stainMinutes } from "./pricing/stainVisit.js";
+export { validateWire, driveTooFar, adviceMinutes, ADVICE_HOLD_MIN, ADVICE_NEXT, ADVICE_DECLINE, adviceNext } from "./pricing/wire.js";
 export { MAX_BOOKING_CENTS } from "./pricing/rules.js";
 export { LEGAL, longDate } from "./site/legal.js";
 export { legalFingerprint } from "./site/legalFingerprint.js";
@@ -251,10 +253,16 @@ export { localMinutesOfDay, ARRIVAL_WINDOW_MIN } from "./availability/slots.js";
  * exterior job got his 6pm waiver).
  */
 export function wireNeeds(wire: WireCart): string[] {
-  if ((wire as { kind?: string }).kind === "advice") return ["interior", "exterior", "correction", "coating", "restoration"];
+  if ((wire as { kind?: string }).kind === "advice") return wire.vehicles?.[0]?.stain ? ["interior"] : ["interior", "exterior", "correction", "coating", "restoration"];
   const vs = wire.vehicles ?? [];
   const pkgIn = (cat: string) => vs.some((v) => (v.packageIds ?? []).some((id) => findPackage(id)?.category === cat));
-  const addIn = (scope: string) => vs.some((v) => (v.addons ?? []).some((a) => (findAddon(a.addonId) as { scope?: string } | undefined)?.scope === scope));
+  // An add-on that goes on either kind of detail (headlights) is done by whoever does that detail.
+  const eitherWay = (v: WireVehicle, def: { alsoOn?: string } | undefined) =>
+    Boolean(def?.alsoOn) && (v.packageIds ?? []).some((id) => findPackage(id)?.category === def!.alsoOn);
+  const addIn = (scope: string) => vs.some((v) => (v.addons ?? []).some((a) => {
+    const def = findAddon(a.addonId) as { scope?: string; alsoOn?: string } | undefined;
+    return def?.scope === scope && !eitherWay(v, def);
+  }));
   const addId = (ids: string[]) => vs.some((v) => (v.addons ?? []).some((a) => ids.includes(a.addonId)));
   const needs: string[] = [];
   if (pkgIn("interior") || addIn("interior")) needs.push("interior");

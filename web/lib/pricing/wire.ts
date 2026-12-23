@@ -22,6 +22,7 @@ import { LEGACY_PACKAGES, findPackage, upgradeLegacy, vehicleSize } from "../cat
 import { MAX_ONE_WAY_MINUTES } from "../travel/zipRanges.js";
 import { sourceKey } from "./rush.js";
 import { belowMinimum } from "./minimum.js";
+import { STAIN_VISIT, stainAnswers, stainMinutes, type StainAnswers } from "./stainVisit.js";
 import { SCHEDULING } from "../availability/scheduling.js";
 
 /* ---------------- shapes ---------------- */
@@ -32,6 +33,8 @@ export interface WireVehicle {
   packageIds?: string[];
   addons?: { addonId: string; tierId: string }[];
   correction?: { tierId: string; coatingId: string; noGarage?: boolean };
+  /** A stain visit (stainVisit.ts): only with kind "advice", on its one vehicle. */
+  stain?: StainAnswers;
 }
 
 export interface WireAddress {
@@ -232,6 +235,12 @@ export function adviceNext(travel: { measured: boolean; travelCents: number }): 
   return travel.measured && travel.travelCents === 0 ? ADVICE_NEXT : `${ADVICE_NEXT} ${ADVICE_DECLINE}`;
 }
 
+/** What a held time with no price holds: the stain visit's own length, else the work, and never under the block. */
+export function adviceMinutes(cart: { vehicles?: readonly WireVehicle[] }, workMin: number): number {
+  const v = cart.vehicles?.[0];
+  return v?.stain ? stainMinutes(v, ADVICE_HOLD_MIN) : Math.max(workMin || 0, ADVICE_HOLD_MIN);
+}
+
 export function validateWire(body: unknown, opts: ValidateOptions): WireValidation {
   const fail = (error: string, message: string): WireValidation => ({ ok: false, error, message });
 
@@ -354,6 +363,15 @@ export function validateWire(body: unknown, opts: ValidateOptions): WireValidati
       };
     }
 
+    if (rv["stain"] !== undefined && rv["stain"] !== null) {
+      const stain = stainAnswers(rv["stain"]);
+      if (!stain || kind !== "advice" || rawVehicles.length !== 1 || addons.length || v.correction ||
+          packageIds.length > 1 || packageIds.some((id) => !STAIN_VISIT.interiors.includes(id))) {
+        return fail("bad_stain", "The stain questions were not understood.");
+      }
+      v.stain = stain;
+    }
+
     const has = Boolean(packageIds.length || addons.length || v.correction);
     if (has) anything = true;
     bare.push(!has);
@@ -447,7 +465,8 @@ export function validateWire(body: unknown, opts: ValidateOptions): WireValidati
   if (cart["promoCode"] !== undefined && cart["promoCode"] !== null) {
     const code = str(cart["promoCode"], WIRE_LIMITS.maxPromo);
     if (code === null) return fail("bad_promo", "That promo code is too long to be one of ours.");
-    promoCode = code || null;
+    // The interior is already discounted on a stain visit: one discount, never two.
+    promoCode = vehicles[0]?.stain ? null : code || null;
   }
 
   /* ---- a one-offer ad page ----
