@@ -83,6 +83,8 @@ export interface PricingRules {
   window: BookingWindowRules;
   /** Discount when one vehicle gets both an interior and an exterior package. */
   comboDiscountCents: number;
+  /** The smallest booking we take: the work on every vehicle, before travel, tax and discounts (Elijah, December 22). */
+  minBookingCents: number;
   /**
    * Off each vehicle after the first, from that vehicle's own price (owner,
    * December 21; it was 10% off the whole booking). Where a code is worth
@@ -175,6 +177,7 @@ export const DEFAULT_RULES: PricingRules = {
   window: {
     minLeadDays: rushFee.defaultRushDays,
   },
+  minBookingCents: 10000,
   comboDiscountCents: 2500, // $25 for interior and exterior together
   comboPerVehicle: true,
   additionalVehicleDiscountBp: 2000, // 20% off each vehicle after the first, same visit

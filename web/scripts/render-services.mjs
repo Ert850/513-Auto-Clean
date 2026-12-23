@@ -17,11 +17,12 @@
  */
 import { carouselHero } from "./split-hero.mjs";
 import { workLooks, workWall } from "./work-wall.mjs";
+import { compareTable } from "./compare.mjs";
 import { quoteBlock, quoteButton } from "./quote.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { root, isPreviewBuild, loadServices, loadLocations, pageFile, overlap, contained, typedNumbers, configWords, mainText, normalWords } from "./locations.mjs";
-import { arrivalQuery, findPackage, findAddon, componentsOf, SEED_CATALOG, vehicleSize, tierPriceFor } from "../../netlify/functions/_pricing.mjs";
+import { arrivalQuery, findPackage, findAddon, componentsOf, SEED_CATALOG, vehicleSize, tierPriceFor, DEFAULT_RULES, REPO_PHONE } from "../../netlify/functions/_pricing.mjs";
 import { explainsProblems, tabGuides } from "./page-links.mjs";
 
 const SITE = "https://513autoclean.com";
@@ -38,7 +39,7 @@ const need = (cond, p, msg) => { if (!cond) problems.push(`${p.file}: ${msg}`); 
 
 // {price:<package>} and {addon:<id>} in the words, filled from the catalog.
 function priced(text, where) {
-  return String(text).replace(/\{(price|addon):([a-z0-9-]+)\}/g, (m, kind, id) => {
+  return String(text).replace(/\{minimum\}/g, money(DEFAULT_RULES.minBookingCents)).replace(/\{(price|addon):([a-z0-9-]+)\}/g, (m, kind, id) => {
     const cents = kind === "price" ? findPackage(id)?.priceCents : findAddon(id)?.tiers?.[0]?.priceCents;
     if (typeof cents !== "number") throw new Error(`render-services: ${where}: no ${kind} "${id}"`);
     return money(cents);
@@ -112,7 +113,7 @@ ${p.packages.map((id) => {
         <a class="btn btn-ghost btn-block" href="book.html" data-book-package="${esc(k.id)}">Book ${esc(k.name)}</a>
       </article>`;
 }).join("\n")}
-    </div>
+    </div>${compareTable(p.packages.map(findPackage), { level: 3 })}
   </div>
 </section>
 ` : (p.prices ?? []).length ? `
@@ -130,6 +131,7 @@ ${p.prices.map((id) => {
       </article>`;
 }).join("\n")}
     </div>
+    <p class="cmp-note">Our smallest visit is ${money(DEFAULT_RULES.minBookingCents)}.</p>
   </div>
 </section>
 ` : "";
@@ -170,7 +172,14 @@ ${p.prices.map((id) => {
     CTA_ATTRS: ctaAttrs, PAGE_BOOK: ` data-page-book="${bookKind}:${esc(bookId)}"`,
     RATING: `${Number(reviews.rating).toFixed(1)} on Google (${reviews.count} reviews)`,
     TRUST: (p.trust ?? ["UC student-owned", "We come to you", "Pay when it's done"]).map((t) => `          <li>${esc(t)}</li>`).join("\n"),
-    QUOTE_BTN: quoteButton(), QUOTE: quoteBlock(p.name, { known: true }),
+    // "quoteFirst": a business sends its list; it doesn't book online (fleet page).
+    HERO_BTNS: p.quoteFirst
+      ? `          <a class="btn btn-primary btn-lg" href="#get-quote" data-quote-link>Get a quote <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+          <a class="btn btn-ghost on-dark btn-lg" href="tel:${REPO_PHONE.e164}">Call us</a>`
+      : `          <a class="btn btn-primary btn-lg" href="book.html"${ctaAttrs}>Book Now <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+          ${quoteButton()}`,
+    FINAL_BTN: p.quoteFirst ? `<a class="btn btn-primary btn-lg" href="#get-quote" data-quote-link>Get a quote</a>` : `<a class="btn btn-primary btn-lg" href="book.html"${ctaAttrs}>Book Now</a>`,
+    QUOTE: quoteBlock(p.name, { known: true }),
     HERO: hero, LEVELS: levels,
     LOOKS: workLooks(p, ctaAttrs, isPreviewBuild()), WALL: workWall(p, isPreviewBuild()),
     HOW_H2: esc(p.howH2 ?? "How it works"),
@@ -178,7 +187,7 @@ ${p.prices.map((id) => {
     HONEST: p.honest ? `      <p class="svp-honest"><b>Straight answer:</b> ${esc(p.honest)}</p>` : "",
     ADDONS_H2: esc(p.addonsH2 ?? "Add to it"),
     ADDONS: (p.addons ?? []).map(addonLine).join("\n"),
-    SIZES: p.prices ? "The same price on any size of vehicle. You see your exact total, with travel and tax, before you book." : `Prices are for a small car. ${esc(sizes)}. You see your exact total, with travel and tax, before you book.`,
+    SIZES: p.prices ? `The same price on any size of vehicle. Our smallest visit is ${money(DEFAULT_RULES.minBookingCents)}. You see your exact total, with travel and tax, before you book.` : `Prices are for a small car. ${esc(sizes)}. You see your exact total, with travel and tax, before you book.`,
     FAQ_H2: esc(p.faqH2 ?? "Common questions"),
     FAQ: p.faq.map((q) => `    <details class="loc-q"><summary>${esc(q.q)}</summary><p>${esc(q.a)}</p></details>`).join("\n"),
     WHERE: `    <p class="svp-where">We come to you anywhere in our <a href="service-area.html">service area</a>${cities.length ? `, including ${cities.map((c) => `<a href="${pageFile(c)}">${esc(c.name)}</a>`).join(", ")}` : ""}.</p>`,

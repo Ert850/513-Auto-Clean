@@ -16,7 +16,7 @@
   "packages": [],
   "howH2": "How we restore them",
   "steps": [
-    "We sand off the layer the sun has damaged, moving to finer and finer grits.",
+    "We take off the yellowed layer the sun has damaged, moving to finer and finer grits.",
     "We polish the plastic until it's clear again.",
     "We add a ceramic coating, because sanding leaves the plastic with no protection from the sun."
   ],
@@ -34,7 +34,7 @@
     },
     {
       "q": "Can I book only headlights?",
-      "a": "Online it's an extra on an exterior package, and the smallest one is a quick wash. If headlights are all you need, call or text us and ask."
+      "a": "Online it's an extra on a detail. Our smallest visit is {minimum}, so most people add it to a wash or an interior."
     }
   ],
   "proofServices": ["headlight"]

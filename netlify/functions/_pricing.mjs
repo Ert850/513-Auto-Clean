@@ -135,7 +135,7 @@ var PACKAGES = [
     name: "Full Interior + Steam",
     category: "interior",
     tagline: "Full Interior with the whole cabin steam cleaned.",
-    note: "Everything in Full Interior, then the whole vehicle steamed: every safe surface steam cleaned and scrubbed with heat rather than chemicals, into the vents, seams and seat rails that no cloth reaches. Light stain extraction is included, for stains near the surface. The heat kills many of the bacteria it reaches and most surfaces dry quickly. It does NOT guarantee a stain comes out completely or repair damage. Set-in stains that have soaked into the padding want the Deep stain treatment extra, and lingering smells want the Ozone Odor Reset.",
+    note: "Everything in Full Interior, then the whole vehicle steamed: every safe surface steam cleaned and scrubbed with heat rather than chemicals, into the seams and seat rails that no cloth reaches. Light stain extraction is included, for stains near the surface. The heat kills many of the bacteria it reaches and most surfaces dry quickly. It does NOT guarantee a stain comes out completely or repair damage. Set-in stains that have soaked into the padding want the Deep stain treatment extra, and lingering smells want the Ozone Odor Reset.",
     notIncluded: ["Every stain gone completely: stains usually improve more than with Full Interior, but some still only fade", "Repairing tears, burns or worn out material"],
     tip: "Deep stains or smells? Add the Deep stain treatment or the Ozone Odor Reset.",
     priceCents: 31500,
@@ -302,7 +302,7 @@ var ADDONS = [
     name: "Stain Treatment",
     scope: "interior",
     icon: "droplet",
-    description: "Two levels. Pick the one that matches what you are dealing with.",
+    description: "Breaks down stains that sit deeper than normal cleaning reaches. Two levels.",
     note: "A stain is either sitting on the fibers or has soaked into them. Treatment breaks the bond so it can be agitated loose and wiped away, which deals with what is on the surface. The deep treatment goes further: heat and moisture draw what has soaked in back up out of the padding, and an extractor takes it away rather than pushing it deeper. That is why the deeper option costs more time, not just more product. Full Interior + Steam already includes light stain extraction; this is for the stains that need more than that. How much of a stain lifts depends on what it is, how long it has set and the fabric, so we never promise it all comes out.",
     tiers: [
       {
@@ -330,7 +330,7 @@ var ADDONS = [
     scope: "interior",
     icon: "steam",
     description: "Every safe surface steam cleaned and scrubbed.",
-    note: "Steam cleans with heat rather than chemicals. It softens grease and grime so it wipes off instead of being scrubbed at, gets into vents, seams and seat rails that no cloth reaches, and the heat kills many of the bacteria it reaches. Most surfaces dry quickly because there is very little water involved.",
+    note: "Steam cleans with heat rather than chemicals. It softens grease and grime so it wipes off instead of being scrubbed at, gets into the seams and seat rails that no cloth reaches, and the heat kills many of the bacteria it reaches. Most surfaces dry quickly because there is very little water involved.",
     // $80 with Full Interior (Full + Steam $305 at today's $225), $115 on any
     // other package (Elijah, November 13).
     tiers: [{ id: "std", label: "Full vehicle", priceCents: 11500, withPackage: { "full-interior": 8e3 }, durationMin: 90 }],
@@ -373,7 +373,7 @@ var ADDONS = [
     name: "Ozone Odor Reset",
     scope: "interior",
     icon: "molecule",
-    description: "An ozone treatment for smells that linger, run after the source is cleaned.",
+    description: "Ozone reaches smells other methods can't, like in the vents and headliner.",
     note: "A generator converts the oxygen in the air (O2) into ozone (O3). That extra atom is unstable, so it breaks away and can oxidize odor molecules and smoke residue. Because it works as a gas it reaches the vents and headliner that wiping cannot. It then reverts to ordinary oxygen. The vehicle is closed up while it runs and aired out afterwards. Nobody is in the car while the ozone runs, and we air it out before you get back in. How much it helps depends on the smell and how long it has set in. It has to be paired with a stain treatment, or with a Full Interior or above, because ozone cannot remove what is still soaked into the fabric.",
     tiers: [{ id: "std", label: "Ozone treatment", priceCents: 5e3, durationMin: 60 }],
     // Ozone attacks what is left in the air and the plastics. Running it over
@@ -403,8 +403,8 @@ var ADDONS = [
     name: "Glass Water Spots: Side and Back Windows",
     scope: "glass",
     icon: "glass",
-    description: "Hard water spots treated and polished off the outside of the glass.",
-    note: "Hard water dries and leaves minerals stuck to the glass, which is why washing doesn't shift them. We loosen them with a mild acid made for glass, then polish. If the water has sat long enough to etch the glass itself, some marks can stay, and we tell you before we start.",
+    description: "Hard water spots polished out of the outside of the glass by machine.",
+    note: "Old water spots etch into the glass itself, which is why no cleaner takes them off. We work the glass with a polisher, a glass pad and a very fine paste, which sands the surface smooth again. Very deep marks can stay, and we tell you before we start.",
     work: "restoration",
     tiers: [
       { id: "one", label: "1 door window", priceCents: 5e3, durationMin: 30 },
@@ -419,7 +419,7 @@ var ADDONS = [
     name: "Glass Water Spots: Windshield",
     scope: "glass",
     icon: "windshield",
-    description: "Hard water spots treated and polished off the front glass.",
+    description: "Hard water spots polished out of the front glass by machine.",
     note: "The windshield is the biggest piece of glass on the car and the one you look through, so it takes the most polishing. The price goes up with how bad the spots are, and we agree it with you before we start.",
     work: "restoration",
     tiers: [{ id: "std", label: "Windshield", priceCents: 19500, durationMin: 90, asterisk: "Starting price" }]
@@ -1020,6 +1020,7 @@ var DEFAULT_RULES = {
   window: {
     minLeadDays: rush_fee_default.defaultRushDays
   },
+  minBookingCents: 1e4,
   comboDiscountCents: 2500,
   // $25 for interior and exterior together
   comboPerVehicle: true,
@@ -1984,6 +1985,26 @@ function addonIcon(name) {
   return name && ADDON_ICONS[name] || '<circle cx="12" cy="12" r="8.5"/>';
 }
 
+// lib/pricing/minimum.ts
+function workCents(vehicles) {
+  return vehicles.reduce((sum, v) => {
+    const ids = v.packageIds ?? [];
+    const extras = v.addons ?? [];
+    const flat = glassOnly(ids, extras.map((a) => a.addonId));
+    const size = flat || !v.sizeId ? 0 : vehicleSize(v.sizeId)?.upchargeCents ?? 0;
+    const packages = ids.reduce((s, id) => s + (findPackage(id)?.priceCents ?? 0), 0);
+    const more = extras.reduce((s, a) => {
+      const tier = findAddon(a.addonId)?.tiers.find((t) => t.id === a.tierId);
+      return s + (tier ? tierPriceFor(tier, ids) ?? 0 : 0);
+    }, 0);
+    return sum + size + packages + more;
+  }, 0);
+}
+function belowMinimum(vehicles) {
+  const min = DEFAULT_RULES.minBookingCents;
+  return workCents(vehicles) >= min ? null : `Our smallest visit is $${min / 100}. Add something else to keep going.`;
+}
+
 // lib/pricing/wire.ts
 var WIRE_LIMITS = {
   maxVehicles: 6,
@@ -2135,6 +2156,8 @@ function validateWire(body, opts) {
     vehicles.push(v);
   }
   if (!anything && kind !== "advice") return fail("empty_cart", "Pick at least one service.");
+  const small = kind === "booking" ? belowMinimum(vehicles) : null;
+  if (small) return fail("below_minimum", small);
   const droppedVehicles = [];
   if (anything && kind !== "advice" && bare.some(Boolean)) {
     bare.forEach((b, i) => {

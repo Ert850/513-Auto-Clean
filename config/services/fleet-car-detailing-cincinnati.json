@@ -1,0 +1,59 @@
+{
+  "_read_me": "Service page (draft). Elijah, December 22: company cars, vans and dealers, by the hour or as a set number of vehicles on a schedule, with a page to send people instead of an emailed sheet. No hourly rate or volume discount is named: the owner hasn't set one yet. Business visitors ask for a quote; nobody books a fleet online.",
+  "status": "draft",
+  "quoteFirst": true,
+  "slug": "fleet-car-detailing-cincinnati",
+  "name": "Fleet and Company Vehicles",
+  "serviceType": "Fleet vehicle detailing",
+  "title": "Fleet Detailing in Cincinnati | 513 Auto Clean",
+  "meta": "Company cars, work vans and dealer vehicles cleaned where they're parked in Cincinnati. One visit or a regular schedule. Ask for a quote.",
+  "eyebrow": "For businesses",
+  "h1": "Company cars and work vans, cleaned where they're parked",
+  "sub": "Your vehicles stay at your lot and your team keeps working. We come to you, bring everything we need, and work through them one after another.",
+  "book": {
+    "intent": "interior"
+  },
+  "hero": {
+    "pair": "camry-trunk"
+  },
+  "packages": [],
+  "howH2": "How it works for a business",
+  "steps": [
+    "Tell us how many vehicles you have, what kind, and where they're parked.",
+    "We send a price, by the hour or by the vehicle, whichever fits your list better.",
+    "We agree on the date together. Got a lot of them? We can come back every other week, every month, or whatever keeps you ahead of it.",
+    "Someone from your team looks them over with us before we leave."
+  ],
+  "honest": "not every work van needs a full detail every time. We'll tell you which ones do, and which ones only need a quick reset.",
+  "addonsH2": "Often added for work vehicles",
+  "addons": [
+    "pet-hair",
+    "stain"
+  ],
+  "faq": [
+    {
+      "q": "What kinds of vehicles do you take?",
+      "a": "Company cars, pickups, work vans and vehicles on a dealer's lot. Send us the list and we'll tell you if something on it isn't a fit."
+    },
+    {
+      "q": "Do we need to bring them somewhere?",
+      "a": "No. We come to your lot, office or shop, and we don't need your water or power."
+    },
+    {
+      "q": "Is it cheaper for several vehicles?",
+      "a": "Yes. Doing them in one visit saves us the drive, and the price reflects that. Ask for a quote with your count."
+    },
+    {
+      "q": "Can you come on a regular schedule?",
+      "a": "Yes. Many vehicles or only a few, we can set a repeating visit so nobody has to remember to book it."
+    }
+  ],
+  "proofPairs": [
+    "back-seat-toys",
+    "civic-back-floor"
+  ],
+  "proofServices": [
+    "basic-interior",
+    "full-interior"
+  ]
+}

@@ -58,3 +58,15 @@ Everything unmerged, joined: booking (#20), team app (#21, with #18), service pa
 - Interior and stains pages can show "What does yours look like?" (tap the mess, see one like it before and after) and a wall of before and afters: `web/scripts/work-wall.mjs`, `js/work.js`, `data/work.json`. The stains page picker shows five pairs Elijah approved on December 22. The interior picker and the wall stay hidden until their photos are approved: the repo is public, so each photo gets a yes first.
 
 **To test:** book glass alone; book an interior with glass; two vehicles; close the form early; Services and FAQ show no exterior work.
+
+## Elijah's answers (December 22, 2026, night)
+
+- **$100 minimum on any booking.** The work on every vehicle at list price, before travel, tax, fees and discounts (`web/lib/pricing/minimum.ts`, amount in `rules.ts`). The form says so on the extras step and the server refuses it too (`below_minimum`). Gift offers and Help me decide are not affected. A $75 Express Exterior alone will be too small when exterior comes back.
+- **What's in each package:** packages across, the work down, a check or an X (`web/scripts/compare.mjs`), on Services and the interior page. Only sides being offered show.
+- **38 approved before and afters** on the interior page, strongest first, and the interior picker is on. The home interior card has its new photo.
+- **Glass water spots** now describe what we do: machine polishing, not an acid.
+- **Steam** no longer mentions vents. We never steam them.
+- **New draft page:** `fleet-car-detailing-cincinnati`, for company cars, vans and dealers. The main button asks for a quote (`quoteFirst`). No hourly rate or discount is named until Elijah sets one.
+- **Crew guides:** most of the "not written down yet" lines are filled in from Elijah's answers. What's left is marked in the guide.
+
+**To test:** one door window alone is stopped with the $100 message, two go through; the comparison on a phone; the fleet page's quote button.

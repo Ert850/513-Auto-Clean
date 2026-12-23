@@ -142,7 +142,7 @@ export const ADDONS: Addon[] = [
     name: "Stain Treatment",
     scope: "interior",
     icon: "droplet",
-    description: "Two levels. Pick the one that matches what you are dealing with.",
+    description: "Breaks down stains that sit deeper than normal cleaning reaches. Two levels.",
     note:
       "A stain is either sitting on the fibers or has soaked into them. Treatment breaks the bond so it can be agitated loose and wiped away, which deals with what is on the surface. The deep treatment goes further: heat and moisture draw what has soaked in back up out of the padding, and an extractor takes it away rather than pushing it deeper. That is why the deeper option costs more time, not just more product. Full Interior + Steam already includes light stain extraction; this is for the stains that need more than that. How much of a stain lifts depends on what it is, how long it has set and the fabric, so we never promise it all comes out.",
     tiers: [
@@ -172,7 +172,7 @@ export const ADDONS: Addon[] = [
     icon: "steam",
     description: "Every safe surface steam cleaned and scrubbed.",
     note:
-      "Steam cleans with heat rather than chemicals. It softens grease and grime so it wipes off instead of being scrubbed at, gets into vents, seams and seat rails that no cloth reaches, and the heat kills many of the bacteria it reaches. Most surfaces dry quickly because there is very little water involved.",
+      "Steam cleans with heat rather than chemicals. It softens grease and grime so it wipes off instead of being scrubbed at, gets into the seams and seat rails that no cloth reaches, and the heat kills many of the bacteria it reaches. Most surfaces dry quickly because there is very little water involved.",
     // $80 with Full Interior (Full + Steam $305 at today's $225), $115 on any
     // other package (Elijah, November 13).
     tiers: [{ id: "std", label: "Full vehicle", priceCents: 11500, withPackage: { "full-interior": 8000 }, durationMin: 90 }],
@@ -216,7 +216,7 @@ export const ADDONS: Addon[] = [
     name: "Ozone Odor Reset",
     scope: "interior",
     icon: "molecule",
-    description: "An ozone treatment for smells that linger, run after the source is cleaned.",
+    description: "Ozone reaches smells other methods can't, like in the vents and headliner.",
     note:
       "A generator converts the oxygen in the air (O2) into ozone (O3). That extra atom is unstable, so it breaks away and can oxidize odor molecules and smoke residue. Because it works as a gas it reaches the vents and headliner that wiping cannot. It then reverts to ordinary oxygen. The vehicle is closed up while it runs and aired out afterwards. Nobody is in the car while the ozone runs, and we air it out before you get back in. How much it helps depends on the smell and how long it has set in. It has to be paired with a stain treatment, or with a Full Interior or above, because ozone cannot remove what is still soaked into the fabric.",
     tiers: [{ id: "std", label: "Ozone treatment", priceCents: 5000, durationMin: 60 }],
@@ -250,9 +250,9 @@ export const ADDONS: Addon[] = [
     name: "Glass Water Spots: Side and Back Windows",
     scope: "glass",
     icon: "glass",
-    description: "Hard water spots treated and polished off the outside of the glass.",
+    description: "Hard water spots polished out of the outside of the glass by machine.",
     note:
-      "Hard water dries and leaves minerals stuck to the glass, which is why washing doesn't shift them. We loosen them with a mild acid made for glass, then polish. If the water has sat long enough to etch the glass itself, some marks can stay, and we tell you before we start.",
+      "Old water spots etch into the glass itself, which is why no cleaner takes them off. We work the glass with a polisher, a glass pad and a very fine paste, which sands the surface smooth again. Very deep marks can stay, and we tell you before we start.",
     work: "restoration",
     tiers: [
       { id: "one", label: "1 door window", priceCents: 5000, durationMin: 30 },
@@ -267,7 +267,7 @@ export const ADDONS: Addon[] = [
     name: "Glass Water Spots: Windshield",
     scope: "glass",
     icon: "windshield",
-    description: "Hard water spots treated and polished off the front glass.",
+    description: "Hard water spots polished out of the front glass by machine.",
     note:
       "The windshield is the biggest piece of glass on the car and the one you look through, so it takes the most polishing. The price goes up with how bad the spots are, and we agree it with you before we start.",
     work: "restoration",

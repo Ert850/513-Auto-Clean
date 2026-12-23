@@ -21,6 +21,7 @@ import { THIRD_ROW_SIZE, liveOffer } from "../catalog/offers.js";
 import { LEGACY_PACKAGES, findPackage, upgradeLegacy, vehicleSize } from "../catalog/seed.js";
 import { MAX_ONE_WAY_MINUTES } from "../travel/zipRanges.js";
 import { sourceKey } from "./rush.js";
+import { belowMinimum } from "./minimum.js";
 import { SCHEDULING } from "../availability/scheduling.js";
 
 /* ---------------- shapes ---------------- */
@@ -356,6 +357,8 @@ export function validateWire(body: unknown, opts: ValidateOptions): WireValidati
   // The one cart that is allowed to be empty. Everything else with nothing
   // in it is a bug or a poke at the endpoint.
   if (!anything && kind !== "advice") return fail("empty_cart", "Pick at least one service.");
+  const small = kind === "booking" ? belowMinimum(vehicles) : null;
+  if (small) return fail("below_minimum", small);
   // A vehicle with nothing on it beside one that has something still counted
   // as a second vehicle, so it took the multi-vehicle discount off the real
   // one (validation pass 1, November 16). The booking form no longer sends

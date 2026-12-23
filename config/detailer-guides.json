@@ -333,9 +333,12 @@
               "src": "plain"
             },
             {
-              "text": "How many cloths and how much of each bottle to carry isn't written down yet. Ask the owner what full looks like.",
-              "src": "gap",
-              "gap": true
+              "text": "Every bottle topped up. A slow hour is a good time to do it.",
+              "src": "answers-2026-12"
+            },
+            {
+              "text": "Count your cloths, glass towels most of all. Leave time to wash them before you run out.",
+              "src": "answers-2026-12"
             }
           ]
         },
@@ -740,8 +743,8 @@
           "title": "Tips",
           "steps": [
             {
-              "text": "Don't ask for a tip. If they offer, say thank you.",
-              "src": "plain"
+              "text": "Never ask for a tip. If they offer, say thank you.",
+              "src": "answers-2026-12"
             },
             {
               "text": "A tip always goes in the app, cash too, so it shows up in your week. Tips under **My week** are yours.",
@@ -1343,9 +1346,14 @@
               "warn": true
             },
             {
-              "text": "Which materials to skip isn't written down yet. If you're not sure a surface is safe, don't steam it. Ask.",
-              "src": "gap",
-              "gap": true
+              "text": "Never steam vents, seat belt parts, or thin or brittle plastic. It can warp or turn white.",
+              "src": "answers-2026-12",
+              "warn": true
+            },
+            {
+              "text": "Never use the steamer with APC.",
+              "src": "answers-2026-12",
+              "warn": true
             }
           ]
         },
@@ -1808,7 +1816,11 @@
               ]
             },
             {
-              "text": "The iron remover and water spot product, and how long each sits, aren't written down yet. Read the label and ask before your first one.",
+              "text": "Iron remover goes on straight, no water. Wear gloves, a mask and glasses.",
+              "src": "answers-2026-12"
+            },
+            {
+              "text": "How long it sits, and which water spot product to use, aren't written down yet. Read the label and ask before your first one.",
               "src": "gap",
               "gap": true
             }
@@ -1838,9 +1850,8 @@
               ]
             },
             {
-              "text": "Which degreaser, how long it sits and how cool the engine should be aren't written down yet. Ask before your first one.",
-              "src": "gap",
-              "gap": true
+              "text": "The degreaser is **APC**. Let the engine cool first.",
+              "src": "answers-2026-12"
             }
           ]
         },
@@ -1929,9 +1940,14 @@
               "warn": true
             },
             {
-              "text": "Which materials to skip isn't written down yet. If you're not sure a surface is safe, don't steam it. Ask.",
-              "src": "gap",
-              "gap": true
+              "text": "Never steam vents, seat belt parts, or thin or brittle plastic. It can warp or turn white.",
+              "src": "answers-2026-12",
+              "warn": true
+            },
+            {
+              "text": "Never use the steamer with APC.",
+              "src": "answers-2026-12",
+              "warn": true
             }
           ]
         },
@@ -2031,7 +2047,11 @@
               "src": "job-2026-06-30"
             },
             {
-              "text": "Which stain remover goes on which stain, how it's mixed and how long it sits aren't written down yet. Read the label and ask.",
+              "text": "The stain remover is about 3 or 4 parts water to 1 part product. Check the label on yours.",
+              "src": "answers-2026-12"
+            },
+            {
+              "text": "How long it sits isn't written down yet. Read the label and ask.",
               "src": "gap",
               "gap": true
             }
@@ -2054,9 +2074,9 @@
               "src": "terms"
             },
             {
-              "text": "What to wear for these isn't written down yet. Don't start one until the owner has told you.",
-              "src": "gap",
-              "gap": true
+              "text": "Any time you use chemicals: gloves, a mask and glasses. Most of all with iron remover and APC, and always for mold or vomit.",
+              "src": "answers-2026-12",
+              "warn": true
             }
           ]
         }
@@ -2113,8 +2133,8 @@
               "warn": true
             },
             {
-              "text": "Get the number from the owner first.",
-              "src": "plain"
+              "text": "Pet hair removal has a website price. Use it, and get their OK before you start.",
+              "src": "answers-2026-12"
             }
           ]
         }
@@ -2151,9 +2171,12 @@
               "src": "catalog"
             },
             {
-              "text": "The grits, the polish and how long the coating needs before rain aren't written down yet. Do your first set with the owner.",
-              "src": "gap",
-              "gap": true
+              "text": "We use the **Cerakote** headlight kit. Follow the steps and the drying time printed in the kit.",
+              "src": "answers-2026-12"
+            },
+            {
+              "text": "Do your first set with the owner.",
+              "src": "answers-2026-12"
             }
           ]
         },
@@ -2196,6 +2219,10 @@
               "note": true
             },
             {
+              "text": "Extracting the same day? Use as little water as you can, so the car is dry.",
+              "src": "answers-2026-12"
+            },
+            {
               "text": "Too much of it can damage plastics. Only run it when it's booked or the owner says so.",
               "src": "job-2026-07-14",
               "warn": true
@@ -2220,9 +2247,8 @@
               "link": true
             },
             {
-              "text": "The owner's last written times: 30 minutes for a moderate smell, 60 for a heavy one. It depends on the car, so check with the owner.",
-              "src": "job-2026-07-14",
-              "note": true
+              "text": "Turn the knob to set the time, usually 20 to 30 minutes, then plug it in. When it's done, unplug it from outside the car.",
+              "src": "answers-2026-12"
             },
             {
               "text": "If the smell is in the vents too, the owner runs the car so the air goes through them. Call the owner before you do this. Don't do it on your own.",
@@ -2244,9 +2270,8 @@
               "src": "answers-2026-12"
             },
             {
-              "text": "How long to air it out isn't written down yet. Ask the owner.",
-              "src": "gap",
-              "gap": true
+              "text": "Let the car air out, for a few hours if you can.",
+              "src": "answers-2026-12"
             },
             {
               "text": "How much it helps depends on the smell and how long it's been there. Don't promise it's gone.",
@@ -2397,9 +2422,12 @@
               "note": true
             },
             {
-              "text": "The products and the steps aren't written down yet. Ask the owner before you treat any glass.",
-              "src": "gap",
-              "gap": true
+              "text": "Old spots are etched into the glass, so no cleaner takes them off. A **dual action polisher** with a glass pad and a very fine polishing paste sands the surface smooth again.",
+              "src": "answers-2026-12"
+            },
+            {
+              "text": "Cold is fine for glass, down to about 15 degrees. Watch for the paste or your water freezing on the glass.",
+              "src": "answers-2026-12"
             }
           ]
         },
@@ -2451,7 +2479,11 @@
               "src": "catalog"
             },
             {
-              "text": "The iron remover and water spot product, and how long each sits, aren't written down yet. Read the label and ask before your first one.",
+              "text": "Iron remover goes on straight, no water. Wear gloves, a mask and glasses.",
+              "src": "answers-2026-12"
+            },
+            {
+              "text": "How long it sits, and which water spot product to use, aren't written down yet. Read the label and ask before your first one.",
               "src": "gap",
               "gap": true
             }
@@ -2478,9 +2510,8 @@
               "src": "catalog"
             },
             {
-              "text": "Which degreaser, how long it sits and how cool the engine should be aren't written down yet. Ask before your first one.",
-              "src": "gap",
-              "gap": true
+              "text": "The degreaser is **APC**. Let the engine cool first.",
+              "src": "answers-2026-12"
             }
           ]
         },
@@ -2523,6 +2554,22 @@
               "src": "answers-2026-12"
             },
             {
+              "text": "**Interior detailer and leather (P&S Express):** 2 parts water to 1 part product.",
+              "src": "answers-2026-12"
+            },
+            {
+              "text": "**Stain remover:** about 3 or 4 parts water to 1 part product. Check the label on yours.",
+              "src": "answers-2026-12"
+            },
+            {
+              "text": "**Iron remover:** straight, no water.",
+              "src": "answers-2026-12"
+            },
+            {
+              "text": "**Engine degreaser:** that's the APC.",
+              "src": "answers-2026-12"
+            },
+            {
               "text": "**New car scent:** 50 mL in a 1 liter (32 oz) bottle, then fill it with water.",
               "src": "answers-2026-12"
             },
@@ -2537,6 +2584,11 @@
             },
             {
               "text": "Put the name on every bottle you fill. Work with the doors open. If it gets in your eyes, rinse for several minutes and get help if it still hurts.",
+              "src": "answers-2026-12",
+              "warn": true
+            },
+            {
+              "text": "Any time you use chemicals: gloves, a mask and glasses. Most of all with iron remover and APC, and always for mold or vomit.",
               "src": "answers-2026-12",
               "warn": true
             }
@@ -2634,7 +2686,7 @@
               "src": "plain"
             },
             {
-              "text": "The mixes for interior detailer, stain remover, leather cleaner, engine degreaser and iron remover aren't written down yet. Until they are, use what the owner mixed for you.",
+              "text": "The mix for the car wash soap isn't written down yet. Ask the owner.",
               "src": "gap",
               "gap": true
             }
@@ -2761,8 +2813,8 @@
               "src": "terms"
             },
             {
-              "text": "Call the owner before you tell the customer it's off.",
-              "src": "plain"
+              "text": "Call the owner before you tell the customer it's off. If it isn't safe, stop. That's always your call.",
+              "src": "answers-2026-12"
             },
             {
               "text": "Storm on the way? Stop, get inside, then call the owner.",
@@ -2857,9 +2909,8 @@
               "src": "plain"
             },
             {
-              "text": "How late is too late, and who offers to move the job, isn't decided yet. Ask the owner each time.",
-              "src": "gap",
-              "gap": true
+              "text": "How late is too late is your call. Tell the customer and the owner as soon as you know.",
+              "src": "answers-2026-12"
             }
           ]
         }
@@ -2893,8 +2944,8 @@
               ]
             },
             {
-              "text": "Call the owner now, before you talk about cost.",
-              "src": "plain"
+              "text": "Call the owner now, before you talk about cost. They'll help you with what to say.",
+              "src": "answers-2026-12"
             }
           ]
         },
@@ -3082,13 +3133,16 @@
               "src": "app"
             },
             {
-              "text": "Call the owner for the number before you say one.",
-              "src": "plain"
+              "text": "Know the number before you say one.",
+              "src": "answers-2026-12"
             },
             {
-              "text": "Whether you can quote the website's prices for extras yourself isn't decided yet. Until it is, call.",
-              "src": "gap",
-              "gap": true
+              "text": "A normal package or extra: use the website price and go ahead once they agree. No need to call.",
+              "src": "answers-2026-12"
+            },
+            {
+              "text": "Something unusual: text the owner. No answer? Use your best judgment.",
+              "src": "answers-2026-12"
             },
             {
               "text": "If they say no, nothing changes. Or they can book it for another day.",
@@ -3128,9 +3182,8 @@
               "src": "terms"
             },
             {
-              "text": "How long to wait isn't decided yet. Call the owner before you leave.",
-              "src": "gap",
-              "gap": true
+              "text": "Text and call them. Wait at least 30 minutes before you leave, and tell the owner.",
+              "src": "answers-2026-12"
             },
             {
               "text": "Take a photo that shows you were there. Leave out the house number.",
@@ -3244,8 +3297,8 @@
               "src": "plain"
             },
             {
-              "text": "Don't run a machine or do headlights alone until you've done it with the owner.",
-              "src": "plain"
+              "text": "Don't use anything alone until you've done it once with the owner: steamer, extractor, ozone, drill brush, and the chemicals too.",
+              "src": "answers-2026-12"
             },
             {
               "text": "At the end of each day, check your hours under **My week**. If one is wrong, say so.",

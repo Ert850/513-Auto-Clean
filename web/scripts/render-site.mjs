@@ -12,6 +12,7 @@
  *
  * Run by `npm run build`.
  */
+import { compareTable } from "./compare.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -237,7 +238,13 @@ ${exterior ? `\n${panel("exterior")}\n` : ""}
       <a class="svc-next" href="#addons">Add-ons for any package <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg></a>`
           : ""
       }
-    </div>`;
+    </div>${fold ? compared() : ""}`;
+}
+
+/** Services page: a check or an X for every part of each package (compare.mjs). */
+function compared() {
+  return ["interior", ...(exterior ? ["exterior"] : [])]
+    .map((c) => compareTable(offeredPackages(c, exterior), { level: 3, name: exterior ? `What's in each ${c} package` : "" })).join("");
 }
 
 /* ---------------- add-ons ---------------- */

@@ -5,10 +5,10 @@
   "name": "Glass Water Spot Removal",
   "serviceType": "Hard water spot treatment for car glass",
   "title": "Car Glass Water Spots in Cincinnati | 513 Auto Clean",
-  "meta": "Hard water spots on your car's windows or windshield, treated and polished at your home or work in Cincinnati. Windows from {addon:glass-windows}.",
+  "meta": "Hard water spots on your car's windows or windshield, polished by machine at your home or work in Cincinnati. Windows from {addon:glass-windows}.",
   "eyebrow": "Hard water on glass",
   "h1": "Water spots on your car's glass, treated in Cincinnati",
-  "sub": "Sprinklers and hard water leave marks a car wash won't shift. We loosen them, then polish the glass, wherever your car is parked.",
+  "sub": "Sprinklers and hard water leave marks no cleaner takes off. We polish the glass by machine, wherever your car is parked.",
   "book": {
     "intent": "glass"
   },
@@ -21,10 +21,10 @@
   "howH2": "How we treat it",
   "steps": [
     "We clean the glass and check each window, so you know what to expect before we start.",
-    "We loosen the minerals with a mild acid made for glass, keeping it off the paint and trim.",
-    "We polish the glass, then rinse and dry it."
+    "We work the marks with a dual action polisher, a glass pad and a very fine paste. It sands the surface smooth, a little at a time.",
+    "We wipe it down and check it with you in good light."
   ],
-  "honest": "if hard water has sat long enough to etch the glass itself, some marks can stay. We tell you which windows look etched before we start.",
+  "honest": "very deep marks can stay. We tell you which windows look the worst before we start.",
   "addonsH2": "While we're there",
   "addons": [
     "pet-hair",
@@ -33,11 +33,11 @@
   "faq": [
     {
       "q": "Why won't the spots wash off?",
-      "a": "When hard water dries, the water goes and the minerals stay stuck to the glass. Soap doesn't dissolve them."
+      "a": "Left long enough, the minerals in hard water etch the glass. The mark is in the surface, not on it, so there's nothing for a cleaner to lift."
     },
     {
       "q": "Can I get just one window done?",
-      "a": "Yes. You pick the windows when you book, and you don't need to book a detail with it."
+      "a": "Yes, with something else to reach our {minimum} minimum visit: a second window, the windshield, or a detail."
     },
     {
       "q": "Why is the windshield a starting price?",

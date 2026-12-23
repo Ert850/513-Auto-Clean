@@ -2626,7 +2626,11 @@
   }
   function vAddons() {
     var v = veh();
-    return !noChoices() && v.intent === 'glass' && !v.addons.length ? needs('Pick the glass you want done.', '[data-addon]') : null;
+    if (noChoices()) return null;
+    if (v.intent === 'glass' && !v.addons.length) return needs('Pick the glass you want done.', '[data-addon]');
+    // Our smallest visit (web/lib/pricing/minimum.ts). The server checks it too.
+    var small = OFFER ? null : P.belowMinimum(pricedVehicles().map(function (x) { return { sizeId: x.size, packageIds: x.packageIds, addons: x.addons }; }));
+    return small ? needs(small, '[data-addon]') : null;
   }
   /** "Vehicle 1: Small, Full Interior", for the title line while another vehicle is built. */
   function vehicleLine(v, i) {

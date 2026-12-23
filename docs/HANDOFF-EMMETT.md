@@ -6,9 +6,11 @@ Everything Elijah asked for is in one draft, `elijah-one-site`. Nothing is live.
 
 ## Done
 - One design on every page. A short menu. "Get a quote" next to Book Now.
+- 38 approved before and afters, and a package comparison with checks and X's.
+- A $100 minimum on any booking, checked by the form and the server.
 - Booking: two times first on each day, a short last step, "How did you hear about us?" required, no cancellation fee.
 - Exterior is hidden until spring (`config/season.json`). Paint correction, coatings and scratch work are hidden until Elijah says they're ready.
-- New pages: interior, stains and odor, glass water spots, exterior, headlights, West Price Hill, Indian Hill and Madeira.
+- New pages: interior, stains and odor, glass water spots, exterior, headlights, company vehicles, West Price Hill, Indian Hill and Madeira.
 - Team app, team admin, gift cards, sales tax by county, follow-up emails, website tests.
 - Tests: 1,274 pass. One fails on Windows only (backslashes in a file path, `seo-audit.test.ts`).
 
@@ -30,10 +32,10 @@ Everything Elijah asked for is in one draft, `elijah-one-site`. Nothing is live.
 **Off on purpose, each needs its own yes from Elijah:** ad offers (`config/ad-offers.json`), customer sign-in (`config/signin.json`), and paying in full online.
 
 ## Still coming from Elijah
-- A yes on 72 more interior photos. The picker and photo wall are built and stay hidden until then (`data/work.json`).
-- His own words for the common questions.
-- Photos of a glass job, and his steps for it. The crew guide says to call him until then.
-- Newer job photos, and a yes on which dog hair picture to use.
+- Their own words for the common questions.
+- Photos of a glass job.
+- Newer job photos, and an hourly rate for the company vehicles page.
+- Videos for the service pages.
 
 ## Suggestions
 - Keep the automatic website tests off for the first week, so a drop in bookings has one cause.

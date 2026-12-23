@@ -63,6 +63,7 @@ import { LEGAL } from "./site/legal.js";
 import { SIGNIN } from "./booking/myBookings.js";
 import { DRAFT_KEEP_DAYS, IN_PERSON, isLive } from "./site/capabilities.js";
 import { DEFAULT_RULES } from "./pricing/rules.js";
+import { belowMinimum } from "./pricing/minimum.js";
 import {
   computeSurcharge,
   earliestBookableDate,
@@ -129,6 +130,7 @@ const api = {
   offeredAddons,
   isOffered,
   SHOW_EXTERIOR,
+  belowMinimum,
   glassOnly,
   findPackage,
   findOffer,
