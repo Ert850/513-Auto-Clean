@@ -1873,18 +1873,30 @@ function quote(cart, r, taxTable = SEED_TAX_TABLE, year = (/* @__PURE__ */ new D
   const payInFullDiscountCents = cart.payInFull ? discount("pay_in_full_discount", "Paid in full, " + r.payInFullDiscountBp / 100 + "% off", payInFullSavingsCents) : 0;
   const serviceSubtotalCents = lines.reduce((s, l) => s + l.amountCents, 0);
   const serviceDurationMin = lines.reduce((s, l) => s + l.durationMin, 0);
-  const fee = cart.surchargeContext ? surchargeCharge(serviceSubtotalCents, cart.surchargeContext, r.surcharge) : { cents: 0, weekend: false, bd: { timeOfDayBp: 0, priorityBp: 0, appliedBp: 0, capped: false } };
+  const vehicleMinutes = cart.vehicles.map((_, vi) => lines.reduce((s, l) => l.vehicleIndex === vi ? s + l.durationMin : s, 0));
+  const vehicleNetCents = vehicleList.map((cents) => cents - percentOf(cents, Math.max(extraBp, promoBp)));
+  if (vehicleNetCents.length) vehicleNetCents[0] = serviceSubtotalCents - vehicleNetCents.slice(1).reduce((s, c2) => s + c2, 0);
+  const later = cart.laterContexts;
+  const visitFee = (cents, ctx, tag) => {
+    if (!ctx) return { cents: 0, weekend: false, bd: { timeOfDayBp: 0, priorityBp: 0, appliedBp: 0, capped: false } };
+    const f = surchargeCharge(cents, ctx, r.surcharge);
+    if (f.cents > 0) {
+      lines.push({
+        kind: "surcharge",
+        label: (f.weekend ? weekendLabel(f.bd.priorityBp) : surchargeLabel(f.bd, ctx.startMinutesLocal)) + tag,
+        vehicleIndex: null,
+        amountCents: f.cents,
+        durationMin: 0
+      });
+    }
+    return f;
+  };
+  const fee = visitFee(later ? vehicleNetCents[0] ?? 0 : serviceSubtotalCents, cart.surchargeContext, later ? " (vehicle 1)" : "");
   const bd = fee.bd;
-  const surchargeCents = fee.cents;
-  if (surchargeCents > 0) {
-    lines.push({
-      kind: "surcharge",
-      label: fee.weekend ? weekendLabel(bd.priorityBp) : surchargeLabel(bd, cart.surchargeContext?.startMinutesLocal),
-      vehicleIndex: null,
-      amountCents: surchargeCents,
-      durationMin: 0
-    });
-  }
+  const surchargeCents = (later ?? []).reduce(
+    (s, ctx, i) => s + visitFee(vehicleNetCents[i + 1] ?? 0, ctx, " (vehicle " + (i + 2) + ")").cents,
+    fee.cents
+  );
   const travelIsEstimate = cart.oneWayMinutes === null;
   const visits = Math.max(1, cart.visits ?? 1);
   const perVisit = travelIsEstimate ? 0 : mileageFeeCents(cart.oneWayMinutes, r.mileage);
@@ -1919,6 +1931,8 @@ function quote(cart, r, taxTable = SEED_TAX_TABLE, year = (/* @__PURE__ */ new D
     promoRejected: promoLookup.rejected,
     lines,
     serviceSubtotalCents,
+    vehicleNetCents,
+    vehicleMinutes,
     surchargeCents,
     surchargeBp: fee.weekend ? bd.priorityBp : bd.appliedBp,
     surchargeCapped: bd.capped,
@@ -1984,6 +1998,80 @@ var ADDON_ICONS = {
 function addonIcon(name) {
   return name && ADDON_ICONS[name] || '<circle cx="12" cy="12" r="8.5"/>';
 }
+
+// ../config/stain-visit.json
+var stain_visit_default = {
+  _read_me: [
+    "THE STAIN VISIT: a stain booked on its own, or with an interior added (Elijah, December 22). Every number the booking form, the emails and the calendar use for it is here.",
+    "The price is always a range, never a total: the customer is told we confirm it from their photos.",
+    "What moves it, in Elijah's words: size, how many seats, and mold.",
+    "floorDollars: we never quote under this. Only the owner's email and the calendar say it; customers never see it.",
+    "typicalDollars: where the range starts for one spot in a small vehicle. severeDollars: where it starts for mold or a severe stain. topDollars: the top of the usual range.",
+    "rangeDollars: how wide the range shown is. sizeDollars and spots: what each answer adds to the start of the range. These steps are a first guess, for Elijah to confirm.",
+    "interiorOffPercent: off the interior package added to the visit, its size charge included. Never off the stain work, and never with another discount or promo code.",
+    "The service page's own range (config/services/car-stain-odor-treatment-cincinnati.json) must match typicalDollars and topDollars: a test checks it."
+  ],
+  floorDollars: 100,
+  typicalDollars: 125,
+  severeDollars: 150,
+  topDollars: 250,
+  rangeDollars: 50,
+  sizeDollars: { small: 0, medium: 10, large: 25 },
+  spots: [
+    { id: "one", label: "1 seat or spot", dollars: 0 },
+    { id: "few", label: "2 or 3", dollars: 25 },
+    { id: "many", label: "4 or more", dollars: 50 }
+  ],
+  interiorOffPercent: 20,
+  interiors: ["basic-interior", "full-interior"]
+};
+
+// lib/pricing/stainVisit.ts
+function readStainVisit(cfg) {
+  const bad = (why) => {
+    throw new Error(`config/stain-visit.json: ${why}`);
+  };
+  const { floorDollars: floor, typicalDollars: typical, severeDollars: severe, topDollars: top, rangeDollars: range } = cfg;
+  for (const n of [floor, typical, severe, top, range, ...cfg.spots.map((s) => s.dollars), ...VEHICLE_SIZES.map((z) => cfg.sizeDollars[z.id])]) {
+    if (!Number.isInteger(n) || n < 0) bad("every price must be a whole number of dollars, and every vehicle size needs one");
+  }
+  if (!(floor <= typical && typical <= severe && severe + range <= top && range > 0)) bad("floor, typical, severe and top must go up, with room for the range");
+  if (!cfg.spots.length || new Set(cfg.spots.map((s) => s.id)).size !== cfg.spots.length) bad("spots need an id each");
+  if (!(cfg.interiorOffPercent >= 0 && cfg.interiorOffPercent <= 100)) bad("interiorOffPercent must be 0 to 100");
+  for (const id of cfg.interiors) if (findPackage(id)?.category !== "interior") bad(`"${id}" is not an interior package`);
+  return cfg;
+}
+var STAIN_VISIT = readStainVisit(stain_visit_default);
+function stainAnswers(x) {
+  const a = x;
+  return a && STAIN_VISIT.spots.some((s) => s.id === a.spots) && typeof a.severe === "boolean" ? { spots: a.spots, severe: a.severe } : null;
+}
+function stainInterior(packageId, sizeId) {
+  const p = findPackage(packageId);
+  if (!p || !STAIN_VISIT.interiors.includes(p.id)) return null;
+  const listCents = p.priceCents + (sizeId ? vehicleSize(sizeId)?.upchargeCents ?? 0 : 0);
+  return { id: p.id, name: p.name, listCents, priceCents: listCents - Math.round(listCents * STAIN_VISIT.interiorOffPercent / 100) };
+}
+function stainEstimate(job) {
+  const a = stainAnswers(job.stain);
+  if (!a) return null;
+  const c2 = STAIN_VISIT;
+  const adds = (vehicleSize(job.sizeId ?? "") ? c2.sizeDollars[job.sizeId] : 0) + c2.spots.find((s) => s.id === a.spots).dollars;
+  const low = Math.min((a.severe ? c2.severeDollars : c2.typicalDollars) + adds, c2.topDollars - c2.rangeDollars);
+  return {
+    lowCents: low * 100,
+    highCents: (low + c2.rangeDollars) * 100,
+    interior: job.packageIds?.[0] ? stainInterior(job.packageIds[0], job.sizeId) : null
+  };
+}
+function stainMinutes(job, holdMin) {
+  const p = job.packageIds?.[0] ? findPackage(job.packageIds[0]) : void 0;
+  if (!p) return holdMin;
+  const stain = Math.max(...findAddon("stain").tiers.map((t) => t.durationMin));
+  return Math.max(holdMin, p.durationMin + (vehicleSize(job.sizeId ?? "")?.extraMin ?? 0) + stain);
+}
+var STAIN_NEXT = "We\u2019ll confirm the price after your photos, before we start.";
+var STAIN_FEES = "Any travel, weekend or rush fee, and sales tax, are added.";
 
 // lib/pricing/minimum.ts
 function workCents(vehicles) {
@@ -2054,6 +2142,10 @@ var ADVICE_NEXT = "We\u2019re looking forward to your detail. We\u2019ll give yo
 var ADVICE_DECLINE = "If you decide not to, you only pay the travel fee, plus tax.";
 function adviceNext(travel) {
   return travel.measured && travel.travelCents === 0 ? ADVICE_NEXT : `${ADVICE_NEXT} ${ADVICE_DECLINE}`;
+}
+function adviceMinutes(cart, workMin) {
+  const v = cart.vehicles?.[0];
+  return v?.stain ? stainMinutes(v, ADVICE_HOLD_MIN) : Math.max(workMin || 0, ADVICE_HOLD_MIN);
 }
 function validateWire(body, opts) {
   const fail = (error, message) => ({ ok: false, error, message });
@@ -2150,6 +2242,13 @@ function validateWire(body, opts) {
         ...rc["noGarage"] === true ? { noGarage: true } : {}
       };
     }
+    if (rv["stain"] !== void 0 && rv["stain"] !== null) {
+      const stain = stainAnswers(rv["stain"]);
+      if (!stain || kind !== "advice" || rawVehicles.length !== 1 || addons.length || v.correction || packageIds.length > 1 || packageIds.some((id) => !STAIN_VISIT.interiors.includes(id))) {
+        return fail("bad_stain", "The stain questions were not understood.");
+      }
+      v.stain = stain;
+    }
     const has = Boolean(packageIds.length || addons.length || v.correction);
     if (has) anything = true;
     bare.push(!has);
@@ -2167,14 +2266,10 @@ function validateWire(body, opts) {
   }
   let slot = null;
   const rawSlot = cart["slot"];
+  const badTime = (t) => typeof t !== "number" || !Number.isFinite(t) ? fail("bad_slot", "That time was not understood.") : t <= opts.nowMs ? fail("slot_in_past", "That time has already passed. Pick another.") : t > opts.nowMs + WIRE_LIMITS.maxDaysAhead * DAY ? fail("slot_too_far", "That is further ahead than we book online. Ask us.") : null;
   if (rawSlot !== void 0 && rawSlot !== null) {
-    if (typeof rawSlot !== "number" || !Number.isFinite(rawSlot)) {
-      return fail("bad_slot", "That time was not understood.");
-    }
-    if (rawSlot <= opts.nowMs) return fail("slot_in_past", "That time has already passed. Pick another.");
-    if (rawSlot > opts.nowMs + WIRE_LIMITS.maxDaysAhead * DAY) {
-      return fail("slot_too_far", "That is further ahead than we book online. Ask us.");
-    }
+    const bad = badTime(rawSlot);
+    if (bad) return bad;
     slot = Math.round(rawSlot);
   }
   if (kind === "inquiry" && slot !== null) {
@@ -2203,11 +2298,23 @@ function validateWire(body, opts) {
     }
     visits = n;
   }
+  let laterSlots;
+  const rawLater = cart["laterSlots"];
+  if (rawLater !== void 0 && rawLater !== null) {
+    if (!Array.isArray(rawLater) || !rawLater.length || kind !== "booking" || slot === null || rawLater.length !== vehicles.length - 1 || visits !== vehicles.length) {
+      return fail("bad_visits", "Separate visits were not understood.");
+    }
+    for (const t of rawLater) {
+      const bad = badTime(t);
+      if (bad) return bad;
+    }
+    laterSlots = rawLater.map((t) => Math.round(t));
+  }
   let promoCode = null;
   if (cart["promoCode"] !== void 0 && cart["promoCode"] !== null) {
     const code = str(cart["promoCode"], WIRE_LIMITS.maxPromo);
     if (code === null) return fail("bad_promo", "That promo code is too long to be one of ours.");
-    promoCode = code || null;
+    promoCode = vehicles[0]?.stain ? null : code || null;
   }
   let offer;
   let thirdRow = false;
@@ -2285,6 +2392,7 @@ function validateWire(body, opts) {
     kind,
     ...arrivalLateMin ? { arrivalLateMin } : {},
     ...visits !== void 0 ? { visits } : {},
+    ...laterSlots ? { laterSlots } : {},
     ...promoCode ? { promoCode } : {},
     ...offer ? { offer, thirdRow } : {},
     ...source ? { source } : {},
@@ -3632,10 +3740,15 @@ function slotStillFree(job, win) {
     });
     return { free, lateMin: 0 };
   }
-  const buffer = travelBufferMin(job.driveMin);
   const late = /* @__PURE__ */ new Map();
-  const slots = computeSlots({
-    lateBy: late,
+  const slots = freeStarts(job, win, range, late);
+  const hit = slots.find((ms) => Math.abs(ms - job.slotMs) < 6e4);
+  return { free: hit !== void 0, lateMin: hit !== void 0 ? late.get(hit) ?? 0 : 0 };
+}
+function freeStarts(job, win, range, late) {
+  const buffer = travelBufferMin(job.driveMin);
+  return computeSlots({
+    ...late ? { lateBy: late } : {},
     openBlocks: win.open,
     busy: win.busy,
     serviceDurationMin: job.serviceMin,
@@ -3655,8 +3768,6 @@ function slotStillFree(job, win) {
       allowedWeekdays: SCHEDULING.correctionWeekdays
     } : {}
   });
-  const hit = slots.find((ms) => Math.abs(ms - job.slotMs) < 6e4);
-  return { free: hit !== void 0, lateMin: hit !== void 0 ? late.get(hit) ?? 0 : 0 };
 }
 
 // ../config/master-calendar.json
@@ -3922,17 +4033,10 @@ function phoneTrace(text, p) {
 var booking_page_default = {
   _read_me: [
     "The booking page at 513autoclean.com/book (booking.html), the link on the Google Business Profile.",
-    'video.src: the 9:16 video beside the booking card, a path such as "images/book-montage.mp4" (put the file in images/). Empty: the slot shows the hero photo, cropped to 9:16.',
-    'video.poster: the still shown before the video plays, such as "images/book-montage-poster.jpg". Empty: the hero photo.',
-    "The video plays muted, looping, inline, on its own; only its first frames load until it plays.",
     'bookLinks: "page" sends every Book link on the other pages to /book, where the consent boxes are, and the form opens from there (Imperion, November 14, for the toll-free verification). "inline": Book links open the form in place on every page, as before. Switching back is this one word.',
     "bookLinkParams: the address words a Book link uses to carry what it started with into /book: package (a package id), interest (a coming-soon package id), addon (an extra's id, such as stain: its side and that extra are chosen, the package is still theirs to pick), intent (interior or exterior, the catalog's own categories) and browse (the full list). Change a word here and every link, the booking form and the build follow; the values themselves always come from the catalog.",
     "A mistake in this file fails the build."
   ],
-  video: {
-    src: "",
-    poster: ""
-  },
   bookLinks: "page",
   bookLinkParams: {
     package: "package",
@@ -4289,7 +4393,19 @@ function vehiclesOf(lines) {
   return { shown, picks, gone };
 }
 var hadPromo = (lines) => lines.some((l) => /^ {2}.+: -\$/.test(l) && !/^ {2}(Interior \+ exterior discount|Vehicle \d+, )/.test(l));
-function bookingsFor(events, email, { nowMs }) {
+function changeFacts(e, nowMs) {
+  const startMs = Date.parse(e.start?.dateTime ?? "");
+  const minutes = (Date.parse(e.end?.dateTime ?? "") - startMs) / 6e4;
+  const title = String(e.summary ?? "").trim();
+  if (!(minutes > 0 && fitsOneDay(minutes, LONGEST_DAY, 0, 0)) || !(startMs - nowMs >= SCHEDULING.shortNoticeHours * 36e5)) return null;
+  if (!isJob(e) || e.status === "cancelled" || /^cancel/i.test(title)) return null;
+  const text = plain(e.description);
+  if (/\bDay \d+ of \d+\b/.test(title) || /^\s*Day 1 of \d+\. This job runs/m.test(text)) return null;
+  const { picks } = vehiclesOf(text.split("\n"));
+  const inside = /^\*\* STAIN VISIT\b/m.test(text);
+  return { startMs, minutes, hasExterior: !inside && (!picks.length || picks.some((p) => p.i !== "interior")), correction: /correction/i.test(text) };
+}
+function bookingsFor(events, email, { nowMs, idOf }) {
   const me = cleanEmail(email);
   const upcoming = [];
   const past = [];
@@ -4306,7 +4422,8 @@ function bookingsFor(events, email, { nowMs }) {
       requested: endMs > nowMs && /^SHORT NOTICE/.test(String(e.summary ?? "")),
       vehicles: shown,
       total: /^\s*TOTAL:\s*(\$[\d,]+(?:\.\d\d)?)/m.exec(text)?.[1] ?? "",
-      again: { vs: picks, gone, promo: hadPromo(lines) }
+      again: { vs: picks, gone, promo: hadPromo(lines) },
+      ...idOf && endMs > nowMs ? { id: idOf(e), canChange: changeFacts(e, nowMs) !== null } : {}
     });
   }
   upcoming.sort((a, b) => a.startMs - b.startMs);
@@ -4506,7 +4623,7 @@ function priceFromWire(wire, opts = {}) {
     const size = wv.sizeId ? vehicleSize(wv.sizeId) : void 0;
     if (wv.sizeId && !size) rejected.push(`unknown size ${wv.sizeId}`);
     const packages = [];
-    for (const id of wv.packageIds ?? []) {
+    for (const id of wv.stain ? [] : wv.packageIds ?? []) {
       const p = findPackage(id);
       if (!p) {
         rejected.push(`unknown package ${id}`);
@@ -4575,6 +4692,13 @@ function priceFromWire(wire, opts = {}) {
     nowMs
   );
   const priority = wire.slot ? slotNeedsPriority(wire.slot, nowMs, rushWin) : false;
+  const feesAt = (slot, by) => ({
+    startMinutesLocal: localMinutesOfDay(slot),
+    priorityBooking: slotNeedsPriority(slot, nowMs, rushWin),
+    weekend: isWeekendStart(slot, vehicles.some((v) => "correction" in v)),
+    ...by.timeOfDayWaived ? { timeOfDayWaived: true } : {},
+    ...typeof by.blockFeeBp === "number" ? { blockFeeBp: by.blockFeeBp } : {}
+  });
   const payInFull = opts.payInFull ?? false;
   const cart = {
     vehicles,
@@ -4585,13 +4709,8 @@ function priceFromWire(wire, opts = {}) {
     // Priority is DERIVED from the slot. The browser used to send a boolean
     // and this trusted it, which was a 20% discount for anyone who edited one
     // word of the request. Without a slot there is no window to be inside.
-    surchargeContext: wire.slot ? {
-      startMinutesLocal: localMinutesOfDay(wire.slot),
-      priorityBooking: priority,
-      weekend: isWeekendStart(wire.slot, vehicles.some((v) => "correction" in v)),
-      ...opts.timeOfDayWaived ? { timeOfDayWaived: true } : {},
-      ...typeof opts.blockFeeBp === "number" ? { blockFeeBp: opts.blockFeeBp } : {}
-    } : null,
+    surchargeContext: wire.slot ? feesAt(wire.slot, opts) : null,
+    ...wire.laterSlots?.length ? { laterContexts: wire.laterSlots.map((s, i) => feesAt(s, opts.later?.[i] ?? {})) } : {},
     zip: wire.zip ?? null,
     ...payInFull ? { payInFull: true } : {},
     ...wire.promoCode ? { promoCode: wire.promoCode } : {},
@@ -4604,6 +4723,7 @@ function priceFromWire(wire, opts = {}) {
     serviceSubtotalCents: q.serviceSubtotalCents,
     surchargeBp: q.surchargeBp,
     serviceDurationMin: q.serviceDurationMin,
+    vehicleMinutes: q.vehicleMinutes,
     oneWayMinutes: cart.oneWayMinutes,
     priority,
     travelSource: opts.measuredOneWayMinutes != null ? "routes" : cart.oneWayMinutes != null ? "estimate" : "none",
@@ -4615,10 +4735,14 @@ function priceFromWire(wire, opts = {}) {
   };
 }
 function wireNeeds(wire) {
-  if (wire.kind === "advice") return ["interior", "exterior", "correction", "coating", "restoration"];
+  if (wire.kind === "advice") return wire.vehicles?.[0]?.stain ? ["interior"] : ["interior", "exterior", "correction", "coating", "restoration"];
   const vs = wire.vehicles ?? [];
   const pkgIn = (cat) => vs.some((v) => (v.packageIds ?? []).some((id) => findPackage(id)?.category === cat));
-  const addIn = (scope) => vs.some((v) => (v.addons ?? []).some((a) => findAddon(a.addonId)?.scope === scope));
+  const eitherWay = (v, def) => Boolean(def?.alsoOn) && (v.packageIds ?? []).some((id) => findPackage(id)?.category === def.alsoOn);
+  const addIn = (scope) => vs.some((v) => (v.addons ?? []).some((a) => {
+    const def = findAddon(a.addonId);
+    return def?.scope === scope && !eitherWay(v, def);
+  }));
   const addId = (ids) => vs.some((v) => (v.addons ?? []).some((a) => ids.includes(a.addonId)));
   const needs = [];
   if (pkgIn("interior") || addIn("interior")) needs.push("interior");
@@ -4669,17 +4793,23 @@ export {
   SHOW_EXTERIOR,
   SIGNIN,
   SIZE_WORDS,
+  STAIN_FEES,
+  STAIN_NEXT,
+  STAIN_VISIT,
   VEHICLE_SIZES,
   addonIcon,
   addonsFor,
+  adviceMinutes,
   adviceNext,
   arrivalQuery,
   blockFeeAt,
+  bookedEmail,
   bookingsFor,
   businessPhone,
   busyCalendars,
   canDo,
   cancelledPatch,
+  changeFacts,
   checkMasterCalendar,
   checkRange,
   cincinnatiDay,
@@ -4698,6 +4828,7 @@ export {
   findAddon,
   findPackage,
   finishLink,
+  freeStarts,
   giftCardProblems,
   giftOffer,
   greetingName,
@@ -4711,6 +4842,7 @@ export {
   legalFingerprint,
   liveProcessors,
   loadWindow,
+  localDayStart,
   localMinutesOfDay,
   longDate,
   masterCopy,
@@ -4740,6 +4872,8 @@ export {
   slotStillFree,
   sourceIdOf,
   splitSourceId,
+  stainEstimate,
+  stainMinutes,
   swapPhone,
   tierPriceFor,
   titleDetailer,
