@@ -26,7 +26,7 @@ import { routeDist } from "./book-links.mjs";
 import { distPages, isPreviewBuild, unreviewedPairs } from "./locations.mjs";
 import { signinPages } from "./signin.mjs";
 import { GIFT_TOOL_PAGES, giftPages, loadGiftCards } from "./gift-cards.mjs";
-import { offerDistPages } from "./offers.mjs";
+import { choicesDistPages, offerDistPages } from "./offers.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const dist = path.join(root, "dist");
@@ -70,6 +70,8 @@ const FILES = [
   "admin-sw.js",
   // Ad offer pages: only the ones switched on, plus the rest on previews.
   ...offerDistPages(),
+  // Every offer on one page, whenever any offer page is published.
+  ...choicesDistPages(),
   // Customer sign-in, while config/signin.json has it on.
   ...signinPages(),
 ];

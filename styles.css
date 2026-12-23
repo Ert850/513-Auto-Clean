@@ -2225,6 +2225,23 @@ html.nav-burger:has(.mobile-bar.show) .gift-note.in { opacity: 0; transform: tra
 .lo-pair img { width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--r-sm); display: block; }
 .lo-pair figcaption, .lo-cap { font-size: .85rem; color: var(--text-soft); margin: .3rem 0 0; }
 .lo-pair figcaption { font-weight: 600; }
+/* Every offer on one page (lp-offers.html). */
+.lc { display: grid; gap: 2.2rem; padding-block: clamp(20px, 4vw, 48px) 48px; }
+.lc h2 { font-size: 1.4rem; margin: 0 0 1rem; }
+.lc-cards { display: grid; gap: 1.2rem; }
+.lc-cards article { display: flex; flex-direction: column; gap: .8rem; background: var(--paper-2); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 1.2rem; box-shadow: var(--shadow-md); }
+.lc-cards h3 { font-size: 1.3rem; margin: 0; }
+.lc-cards .lo-price { margin: 0; flex-wrap: wrap; column-gap: .8rem; }
+.lc-cards .lo-usual { white-space: nowrap; }
+.lc-cards .lo-cap { margin: -.5rem 0 0; }
+.lc-cards ul { margin: 0; padding: 0; list-style: none; display: grid; gap: .35rem; }
+.lc-cards li { position: relative; padding-left: 1.5rem; }
+.lc-cards li::before { position: absolute; left: 0; font-weight: 700; }
+.lc-cards summary, .lc-faq summary { cursor: pointer; min-height: 44px; display: list-item; align-content: center; font-weight: 600; }
+.lc-faq { max-width: 44rem; }
+.lc-faq details { border-bottom: 1px solid var(--line); padding-block: .3rem; }
+.lc-faq details p { margin: .2rem 0 .8rem; color: var(--text-soft); }
+@media (min-width: 900px) { .lc-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; } }
 .lo-foot { border-top: 1px solid var(--line); padding-block: 1.2rem; font-size: .85rem; color: var(--text-soft); }
 .lo-foot .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem 1rem; }
 .lo-foot a { color: inherit; text-decoration: underline; }

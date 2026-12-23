@@ -22,8 +22,8 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 import { generatedPages } from "./locations.mjs";
 import { signinPages } from "./signin.mjs";
 import { GIFT_TOOL_PAGES, giftPages } from "./gift-cards.mjs";
-import { offerPages } from "./offers.mjs";
-const PAGES = ["index.html", "terms.html", "privacy.html", "404.html", "services.html", "about.html", "service-area.html", "faq.html", "contact.html", "lp-golf.html", "lp-prestige.html", "lp-instagram.html", "booking.html", ...generatedPages(), ...giftPages(), ...GIFT_TOOL_PAGES, "admin.html", ...offerPages(), ...signinPages()];
+import { CHOICES_PAGE, offerPages } from "./offers.mjs";
+const PAGES = ["index.html", "terms.html", "privacy.html", "404.html", "services.html", "about.html", "service-area.html", "faq.html", "contact.html", "lp-golf.html", "lp-prestige.html", "lp-instagram.html", "booking.html", ...generatedPages(), ...giftPages(), ...GIFT_TOOL_PAGES, "admin.html", ...offerPages(), CHOICES_PAGE, ...signinPages()];
 
 // The phone number and the clean-address rewrite both change dist/js after
 // this hash is taken (site-urls.mjs), so both fold into it.
