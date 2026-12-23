@@ -1,6 +1,6 @@
 # 513 Auto Clean: price list
 
-Generated from the website's own catalog on December 22, 2026 (`web/scripts/price-list.mjs`). These are the prices 513autoclean.com shows and charges. Quote only these.
+Generated from the website's own catalog on December 23, 2026 (`web/scripts/price-list.mjs`). These are the prices 513autoclean.com shows and charges. Quote only these.
 
 - **Prices are per vehicle, before Ohio or Kentucky sales tax and before travel.**
 - **Vehicle size:** Small (sedan, coupe, hatchback) no extra; Medium (SUV, truck, crossover) +$10; Large (3 row SUV, 7+ passenger van) +$25.
@@ -13,7 +13,7 @@ Generated from the website's own catalog on December 22, 2026 (`web/scripts/pric
 
 | Package | Price (small vehicle) | Time on site | Note |
 |---|---|---|---|
-| Maintenance | $115 | about 1 h 45 min | Returning customers only, not shown on the website: leave it off Google |
+| Maintenance | $145 | about 1 h 45 min | Returning customers only, not shown on the website: leave it off Google |
 | Basic Interior | $145 | about 2 h |  |
 | Full Interior | $235 | about 4 h |  |
 | Full Interior + Steam | $315 | about 5 h |  |
@@ -37,6 +37,12 @@ Generated from the website's own catalog on December 22, 2026 (`web/scripts/pric
 | Showroom Ready Restoration | $445+ total with Full Interior | about 3 h |
 | Ozone Odor Reset | $50 | about 1 h |
 | Seat Removal | $100 | about 2 h |
+| Glass Water Spots: Side and Back Windows: 1 door window | $50 | about 30 min |
+| Glass Water Spots: Side and Back Windows: 2 door windows | $100 | about 1 h |
+| Glass Water Spots: Side and Back Windows: 3 door windows | $150 | about 1 h 15 min |
+| Glass Water Spots: Side and Back Windows: 4 door windows | $200 | about 1 h 45 min |
+| Glass Water Spots: Side and Back Windows: 4 door windows and the back glass | $250 | about 2 h |
+| Glass Water Spots: Windshield | $195 | about 1 h 30 min |
 | Headlight Restoration | $75 | about 1 h 30 min |
 | Tire and Rim Shine | $45 | about 30 min |
 | Paint Decontamination | $45 | about 45 min |
