@@ -55,7 +55,8 @@ export const LEGAL = {
   // not exist, and the record of what was agreed names the terms' date.
   // 2026-11-11 (later): A/B tests (config/experiments.json) remember which
   // version a visitor saw and send it with a booking. Same day, nothing live.
-  privacyEffective: "2026-12-22",
+  privacyEffective: "2026-12-23",
+  // 2026-12-23: the Meta Pixel, for Facebook and Instagram ads, behind the banner (adPixel).
   // 2026-12-22 (with the GoHighLevel feed): the customer management provider also gets bookings, contact details and texting choices (the GoHighLevel feed).
   // 2026-12-22: picks remembered for the visit; what an unfinished booking sends, and that we may call; the text boxes; the ad pages' third row.
   // 2026-12-21: name and email are asked at the start of booking, and an unfinished booking gets one email to the customer (checkoutFollowUp).

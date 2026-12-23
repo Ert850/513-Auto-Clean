@@ -33,6 +33,8 @@ const OUT = path.join(root, "js/config.js");
 const DEFAULTS = {
   GOOGLE_CALENDAR_ID:
     "75726fed82aa92a27201386beda7b3a15f550a3a5691e5e6cfc51382f0f0b9cf@group.calendar.google.com",
+  // Public, like the other analytics ids.
+  META_PIXEL_ID: "2707924966392828",
 };
 
 /** What a missing value costs, so the build log says something useful. */
@@ -44,6 +46,7 @@ const COSTS = {
   TURNSTILE_SITE_KEY: "no bot check",
   GA4_MEASUREMENT_ID: "no Google Analytics",
   CLARITY_PROJECT_ID: "no Clarity heatmaps or recordings",
+  META_PIXEL_ID: "no Meta Pixel",
   GOOGLE_API_KEY: null, // legacy fallback, absence is normal
 };
 
@@ -53,7 +56,9 @@ const found = [];
 const missing = [];
 
 const out = template.replace(/\{\{([A-Z0-9_]+)\}\}/g, (_m, name) => {
-  const raw = process.env[name] ?? DEFAULTS[name] ?? "";
+  // The Meta Pixel is for the live site only: a preview or local build would
+  // count test visits and test bookings against the ads.
+  const raw = name === "META_PIXEL_ID" && process.env.CONTEXT !== "production" ? "" : process.env[name] ?? DEFAULTS[name] ?? "";
   const value = String(raw).trim();
 
   if (value) found.push(name);

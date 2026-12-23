@@ -185,6 +185,16 @@ export const CAPABILITIES: Capability[] = [
     blockedBy: "GA4_MEASUREMENT_ID and CLARITY_PROJECT_ID in Netlify",
   },
   {
+    /*
+     * THE META PIXEL, behind the same banner (js/analytics.js). It is for
+     * advertising, so the policy and the banner say so while this is on. The
+     * id is set on production builds only (web/scripts/render-config.mjs).
+     */
+    id: "adPixel",
+    what: "Meta Pixel for Facebook and Instagram ads, loaded only after the visitor accepts",
+    live: true,
+  },
+  {
     id: "botCheck",
     what: "Cloudflare Turnstile in front of the payment step",
     live: false,
@@ -287,6 +297,7 @@ export const PROCESSORS: Processor[] = [
   { name: "Netlify Real User Monitoring", does: "measures how quickly pages load for real visitors. A small script times the page and sends those timings to Netlify. It uses no cookie and carries nothing that identifies you.", capability: "performanceMonitoring" },
   { name: "Google Analytics", does: "counts visits, the pages viewed, and how people found us, only if you accept analytics. It sets cookies to tell one visit from the next. We have turned off Google's advertising features for it.", capability: "siteAnalytics" },
   { name: "Microsoft Clarity", does: "records how pages are used, such as clicks, scrolling and where people leave, only if you accept analytics. It sets cookies to do so. What you type into forms is hidden from it, and we have told it not to use anything for advertising.", capability: "siteAnalytics" },
+  { name: "Meta Pixel", does: "tells Meta, the company behind Facebook and Instagram, which pages were viewed and when a question or quote request was sent, a booking was made or a call button was tapped, only if you accept in the banner, so we can measure and improve our ads. We do not send it your name, phone number, email or address. It sets cookies, and Meta may connect the visit to your Facebook or Instagram account.", capability: "adPixel" },
   { name: "Neon", does: "stores bookings in our database so your booking link works.", capability: "bookingLink" },
   { name: "Cloudflare Turnstile", does: "checks that a booking is being made by a person, before payment. It may set a cookie to do so.", capability: "botCheck" },
   { name: "National Weather Service", does: "provides the forecast we check before offering times and offers for weather-affected work. Your browser sends it the approximate location of the detail, rounded to within about a kilometre, never your name, contact details or street address. Like any website, it receives your IP address.", capability: "weatherCheck" },

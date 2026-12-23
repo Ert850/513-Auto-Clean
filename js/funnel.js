@@ -1921,8 +1921,8 @@
   }
 
   /** js/analytics.js, which does nothing without consent. Never in the way. */
-  function track(name, params) {
-    if (window.AC_TRACK) window.AC_TRACK(name, params);
+  function track(name, params, eventId) {
+    if (window.AC_TRACK) window.AC_TRACK(name, params, eventId);
   }
   function source() { return window.AC_SOURCE ? window.AC_SOURCE() : ''; }
   /** Which A/B test versions this visitor saw, "golf-code: code" (config/experiments.json). */
@@ -7863,7 +7863,7 @@
       value: Math.round(quote.totalCents) / 100,
       currency: 'USD',
       source: source() || '(none)'
-    });
+    }, bookingKey());
     // Start at the top. Everything else in the funnel keeps its place on
     // purpose, but this is a different screen with a different job, and
     // landing halfway down a receipt is not reading it.
