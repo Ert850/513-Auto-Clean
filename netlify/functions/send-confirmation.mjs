@@ -87,6 +87,10 @@ function whenLabel(slot) {
   return `${day} at ${clock(slot)}`;
 }
 
+/** Every start in the booking, in vehicle order: more than one only when each vehicle has its own. */
+const starts = (cart) => (cart?.slot ? [cart.slot, ...(cart.laterSlots ?? [])] : []);
+const soonest = (cart) => Math.min(...starts(cart));
+
 /* ------------------------------------------------------------------ */
 /* The emails                                                          */
 /* ------------------------------------------------------------------ */
@@ -179,7 +183,8 @@ export function durationText(minutes, days = 1) {
  * (travelAllowanceMin), and the correction start times.
  */
 function planDays({ cart, kind, minutes, measuredMin }) {
-  if (kind !== "booking" || !cart?.slot) return null;
+  // A time each: every visit is a day's work or less.
+  if (kind !== "booking" || !cart?.slot || cart.laterSlots?.length) return null;
   const corr = (cart.vehicles ?? []).some((v) => v.correction);
   return multiDayEvents({
     slotMs: cart.slot,
@@ -222,7 +227,8 @@ ${receiptRows(priced)}`,
    * leave. That gets a line saying so rather than a blanket hedge on every
    * booking.
    */
-  const soon = slot !== null && slot - Date.now() < SHORT_NOTICE_MS;
+  const later = cart?.laterSlots ?? [];
+  const soon = slot !== null && Math.min(slot, ...later) - Date.now() < SHORT_NOTICE_MS;
   // Short notice is a request until a detailer accepts it, as the booking
   // form says (owner, November 10; session audit, November 11: this email
   // used to tell the same customer it was "confirmed and booked in").
@@ -259,11 +265,10 @@ ${receiptRows(priced)}`,
   const minutes = priced?.serviceDurationMin || 0;
   const days = advice ? null : planDays({ cart, kind, minutes, measuredMin: measured });
   const windowMin = detailer?.arrivalWindowMin ?? ARRIVAL_WINDOW_MIN;
+  const between = (ms) => windowMin > 0 ? `between ${clock(ms)} and ${clock(ms + windowMin * 60_000)}` : `at ${clock(ms)}`;
   const arrival = slot === null
     ? ""
-    : windowMin > 0
-      ? `We ${confirmed ? "will" : "would"} arrive between ${clock(slot)} and ${clock(slot + windowMin * 60_000)}.`
-      : `We ${confirmed ? "will" : "would"} arrive at ${clock(slot)}.`;
+    : `We ${confirmed ? "will" : "would"} arrive ${[slot, ...later].map((ms, i) => between(ms) + (later.length ? ` for vehicle ${i + 1}` : "")).join(", and ")}.`;
 
   const shortNotice = soon && !advice
     ? `<p style="margin:0 0 14px;padding:10px 12px;background:#fdf3e3;border-radius:8px;font-size:14px">` +
@@ -290,7 +295,7 @@ ${receiptRows(priced)}`,
       `${opening}${shortNotice}${label("Arrival time")}
 <p style="margin:0 0 16px;font-size:18px;font-weight:700">${esc(when)}</p>
 ${advice ? "" : `${label("Duration")}
-<p style="margin:0 0 16px;font-size:18px;font-weight:700">${durationText(minutes, days?.length ?? 1)}</p>`}
+<p style="margin:0 0 16px;font-size:18px;font-weight:700">${durationText(minutes, days?.length ?? 1)}${later.length ? `, over ${later.length + 1} visits` : ""}</p>`}
 <p style="margin:0 0 14px">${arrival} ${textsOk ? "We will text you an ETA before we set off." : "If anything changes we will call or email you."}</p>
 ${receiptRows(priced)}`,
     ),
@@ -324,7 +329,7 @@ export function askedFor(prefer) {
 export function ownerEmail({ contact, when, priced, kind, cart, detailer, asked, notes, consent = {}, calendarFail = "", unchecked = "", extras = {}, dropped = [] }) {
   const a = cart?.address ?? {};
   const where = [a.line1, a.city, a.region, a.zip].filter(Boolean).join(", ");
-  const soon = kind === "booking" && cart?.slot && cart.slot - Date.now() < SHORT_NOTICE_MS;
+  const soon = kind === "booking" && cart?.slot && soonest(cart) - Date.now() < SHORT_NOTICE_MS;
   return {
     subject:
       // "HELP ME DECIDE" first, because it is the one that needs something
@@ -476,7 +481,7 @@ export function eventTitle({ kind, slotMs, nowMs, detailer, names, contactName }
  * JobsSync reads; days 2 and on are titled "Day N of M" and carry no TOTAL,
  * so the job is counted once (jobs-sync-contract.test.ts).
  */
-export function bookingEvents({ contact, cart, priced, extras, payInFull, kind, detailer, nowMs, measuredMin }) {
+export function bookingEvents({ contact, cart, priced, extras, payInFull, kind, detailer, nowMs, measuredMin, lates = [] }) {
   const names = jobNames(cart);
   /*
    * A "help me decide" visit has no package, so it has no duration, and
@@ -490,8 +495,29 @@ export function bookingEvents({ contact, cart, priced, extras, payInFull, kind, 
   const location = [cart.address?.line1, cart.address?.city, cart.address?.region, cart.address?.zip]
     .filter(Boolean)
     .join(", ");
-  const title = eventTitle({ kind, slotMs: cart.slot, nowMs, detailer, names, contactName: contact.name });
+  const title = eventTitle({ kind, slotMs: soonest(cart), nowMs, detailer, names, contactName: contact.name });
   const description = eventDescription({ contact, cart, priced, extras, payInFull, kind });
+
+  // A time per vehicle: one event each, in the same "Day N of M" form as a
+  // job of days, so the total is counted once (JobsSync) and My bookings
+  // shows one booking.
+  if (cart.laterSlots?.length) {
+    const all = starts(cart), n = all.length;
+    const who = detailer ? `${detailer.name}: ` : "";
+    return all.map((startMs, i) => {
+      const own = jobNames({ vehicles: [cart.vehicles[i]] }).join(" + ") || "Detail";
+      const plan = all.map((ms, j) => `  Vehicle ${j + 1}: ${whenLabel(ms)}`).join("\n");
+      return {
+        summary: i === 0 ? title : `${who}Day ${i + 1} of ${n}, ${own}, ${contact.name}`,
+        description: i === 0
+          ? `${description}\n\nDAYS\n  Day 1 of ${n}. This job runs over ${n} separate visits, one vehicle each. This one is vehicle 1 only, and only this one carries the total.\n${plan}`
+          : `Day ${i + 1} of ${n} of ${contact.name}'s booking. This visit is vehicle ${i + 1}: ${own}. The total, the contact details and the notes are on day 1.`,
+        location,
+        startMs,
+        endMs: startMs + ((lates[i] || 0) + priced.vehicleMinutes[i]) * 60_000,
+      };
+    });
+  }
 
   // The same plan the booking form showed.
   const days = planDays({ cart, kind, minutes, measuredMin });
@@ -557,7 +583,8 @@ export function stillFreeJob({ cart, priced, kind, measuredMin }) {
  */
 async function firstChoice({ cart, priced, kind, requested, key }) {
   // Help me decide could turn out to be any job, so it stays with whoever does all of them.
-  if (!cart.slot || kind !== "booking" || !gcalConfigured()) return null;
+  // Two or more times were picked from one person's calendar: they keep them.
+  if (!cart.slot || cart.laterSlots?.length || kind !== "booking" || !gcalConfigured()) return null;
   const able = crewFor(cart);
   if (able.length < 2) return null;
   const mine = requested?.id ?? "owner";
@@ -611,16 +638,25 @@ async function writeCalendar({ contact, cart, priced, extras, payInFull, key, ki
    * onto the taken time either: it goes through as a request, the customer is
    * told we will confirm, and the owner email says why. Never a second job.
    */
-  const st = await slotStatus(detailer, stillFreeJob({ cart, priced, kind, measuredMin }), process.env,
-    () => measureRoundTrip({ dest: { address: addressLine(cart.address), ...(homeFor(detailer) ? { origin: homeFor(detailer) } : {}) } })
-      .then((d) => (d?.reachable ? d.minutes : null)));
+  const formDrive = () => measureRoundTrip({ dest: { address: addressLine(cart.address), ...(homeFor(detailer) ? { origin: homeFor(detailer) } : {}) } })
+    .then((d) => (d?.reachable ? d.minutes : null));
+  const job = stillFreeJob({ cart, priced, kind, measuredMin });
+  const slots = starts(cart), apart = slots.length > 1;
+  // A time each: every one is checked before any is written, with the others
+  // as time already taken, so nobody ends up with half their booking.
+  const checks = await Promise.all(slots.map((slotMs, i) => slotStatus(detailer, !apart ? job : {
+    ...job, slotMs, serviceMin: priced.vehicleMinutes[i],
+    otherVisits: slots.flatMap((ms, j) => (j === i ? [] : [{ start: ms, end: ms + priced.vehicleMinutes[j] * 60_000 }])),
+  }, process.env, formDrive)));
+  const bad = Math.max(0, checks.findIndex((c) => c.status === "taken"));
+  const st = checks[bad].status === "taken" ? checks[bad] : checks.find((c) => c.status !== "free") ?? checks[0];
   if (st.tight) console.log("still free: only with the form's drive", cart.slot);
   if (st.status === "taken") {
     const why = payInFull ? "they have already paid"
       : standardHours ? "their browser could not read the calendar, so they chose from standard hours"
       : lookupFailed ? "we could not check whether this was a repeat of a booking they had just made"
       : "";
-    if (!why) return { ok: false, reason: "taken", taken: true };
+    if (!why) return { ok: false, reason: "taken", taken: true, ...(apart ? { visit: bad } : {}) };
     return { ok: false, reason: `this time is already taken (${why}). Nothing was put on the calendar: offer them another time` };
   }
   // Not read at all (no key set) is no more a free time than a failed read.
@@ -631,7 +667,7 @@ async function writeCalendar({ contact, cart, priced, extras, payInFull, key, ki
   // form's figure is from minutes ago, and a job booked since can push the
   // arrival later (validation cycle 2, November 16: the next job spaced short).
   const late = Math.max(Number(cart.arrivalLateMin) || 0, st.lateMin || 0);
-  const events = bookingEvents({ contact, cart: { ...cart, arrivalLateMin: late }, priced, extras, payInFull, kind, detailer, nowMs: Date.now(), measuredMin });
+  const events = bookingEvents({ contact, cart: { ...cart, arrivalLateMin: late }, priced, extras, payInFull, kind, detailer, nowMs: Date.now(), measuredMin, lates: checks.map((c) => c.lateMin || 0) });
   const first = await createBookingEvent({ ...events[0], key, phone, calendarId });
   if (!first.ok) return first;
   written.push({ ...events[0], key, id: first.id });
@@ -775,6 +811,9 @@ export async function handler(event) {
     payInFull,
     timeOfDayWaived: timeFeeWaived(who, cart.slot),
     blockFeeBp: await blockFeeFor(who, cart.slot, payload?.timeFeeBp),
+    later: await Promise.all((cart.laterSlots ?? []).map(async (ms, i) => ({
+      timeOfDayWaived: timeFeeWaived(who, ms), blockFeeBp: await blockFeeFor(who, ms, payload?.laterFeesBp?.[i]),
+    }))),
   });
   let priced = await priceFor(detailer, measured);
   const first = await firstChoice({ cart, priced, kind, requested: detailer, key: text(payload?.idempotencyKey, 120) });
@@ -784,7 +823,7 @@ export async function handler(event) {
     const theirs = await priceFor(detailer, measured);
     if (!payInFull && theirs.totalCents < priced.totalCents) priced = theirs;
   }
-  const when = whenLabel(cart.slot);
+  const when = starts(cart).map(whenLabel).join(" and ") || null;
   const ctx = { contact, when, priced, kind, cart, slot: cart.slot ?? null, detailer, measured, consent, textsOk: consent.sms === true };
 
   const rawCart = payload?.cart ?? {};
@@ -841,7 +880,7 @@ export async function handler(event) {
   // Someone else has the time now: no event, no emails. The form reopens
   // Time with the times still open (js/funnel.js record).
   if (calendar.taken) {
-    return json(409, { error: "slot_taken", taken: true });
+    return json(409, { error: "slot_taken", taken: true, ...(calendar.visit === undefined ? {} : { visit: calendar.visit }) });
   }
   const key = text(payload?.idempotencyKey, 120);
   const done = async (mail) => {

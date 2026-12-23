@@ -2473,4 +2473,80 @@ describe("Elijah's round 2 of the booking form (December 22)", () => {
     }
     expect(drop(here + "/services", false), "over another page: closing is enough").toEqual([]);
   });
+
+  /** Confirm, and the cart that was sent. */
+  const book = async (env, sent) => {
+    const review = agreeToReview(env);
+    const now = Date.now; Date.now = () => now() + 2000;
+    try { click(env, { id: "bkNext" }); for (let i = 0; i < 8; i++) await settle(); } finally { Date.now = now; }
+    return { review, cart: sent[0]?.cart };
+  };
+  const catching = (sent) => (url, o) => {
+    if (String(url).includes("send-confirmation")) {
+      sent.push(JSON.parse(o.body));
+      return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ owner: true, calendar: { ok: true } }) });
+    }
+    return Promise.resolve({ ok: false, status: 500, json: () => Promise.resolve({}) });
+  };
+
+  it("separate times: a time for each vehicle, one after the other, priced as the server prices it", async () => {
+    const sent = [];
+    const env = await withCars([car("small", "basic-interior"), car("medium", "maintenance-interior")], { fetch: catching(sent) });
+    change(env, { id: "bkSplit", checked: true }); await settle();
+    expect(body(env)).toMatch(/Vehicle 1<\/span><b>Basic Interior<\/b><em>Pick a time/);
+    const one = await pickTime(env);
+    click(env, { id: "bkNext" }); await settle();
+    expect(body(env), "on to the second car").toMatch(/Vehicle 2<\/span><b>Maintenance<\/b><em>Pick a time/);
+    expect(env.lookup("bkNext").hidden, "no way on without its time").toBe(true);
+    expect(slots(env), "a time already given to the first car isn't offered").not.toContain(`data-slot="${one}"`);
+    const two = await pickTime(env);
+    click(env, { id: "bkNext" }); await settle();
+    const { review, cart } = await book(env, sent);
+    expect(cart.slot).toBe(one);
+    expect(cart.laterSlots).toEqual([two]);
+    expect(cart.visits).toBe(2);
+    expect(review, "both times are on the last page").toMatch(/Vehicle 1<[\s\S]*Vehicle 2</);
+    const total = "$" + (priceFromWire(cart).totalCents / 100).toLocaleString("en-US", { minimumFractionDigits: priceFromWire(cart).totalCents % 100 ? 2 : 0 });
+    expect(review).toContain(total);
+    expect(body(env), "and on Done").toContain("Vehicle 2 time");
+  }, 30_000);
+
+  it("a second car that won't fit that day: a short question, and the choices that match the answer", async () => {
+    // Two short days, then a long one.
+    const hours = [[2, 9, 16], [3, 9, 16], [4, 8, 24]];
+    const patch = (P) => ({ ...P, calendarConfigured: () => true,
+      loadWindow: () => Promise.resolve({ open: hours.map(([n, a, z]) => ({ start: at(n, a), end: at(n, z) })), busy: [], mode: "calendar" }) });
+    const start = async () => {
+      const env = await withCars([car("large", "full-steam-interior")], { patch, fetch: catching([]) });
+      const one = await pickTime(env);
+      click(env, { id: "bkNext" }); await settle();
+      agreeToReview(env);
+      click(env, { id: "bkAddVeh" });
+      click(env, { dataset: { size: "large" } });
+      click(env, { dataset: { intent: "interior" } });
+      click(env, { dataset: { pkg: "full-steam-interior", cat: "interior" } });
+      for (let i = 0; i < 3 && !env.lookup("bkLeave").innerHTML; i++) { click(env, { id: "bkNext" }); for (let k = 0; k < 4; k++) await settle(); }
+      return { env, one };
+    };
+    const offered = (env) => [...slots(env).matchAll(/data-pday="(\d+)"/g)].map((m) => Number(m[1]));
+    const { env, one } = await start();
+    expect(P0.localDayStart(one, TZ)).toBe(day(2));
+    const popup = env.lookup("bkLeave").innerHTML;
+    expect(popup).toMatch(/Both cars won\u2019t fit that day/);
+    expect(popup).toMatch(/Two days[\s\S]*One longer day/);
+    expect(body(env), "not the old message").not.toContain("no longer fits");
+
+    click(env, { id: "bkTwoDays" }); await settle(); await settle();
+    expect(body(env), "the first car keeps its time").toMatch(/data-visit="0"/);
+    expect(offered(env), "and its whole day is out for the second").toEqual([day(3), day(4)]);
+    expect(env.lookup("bkNext").hidden).toBe(true);
+    await pickTime(env);
+    expect(env.lookup("bkNext").hidden).toBe(false);
+    click(env, { dataset: { visit: "0" } }); await settle();
+    expect(body(env), "Change on one car's time keeps the other's").toMatch(/data-visit="1"/);
+
+    const other = (await start()).env;
+    click(other, { id: "bkLeaveStay" }); await settle();
+    expect(offered(other), "only the day long enough for both").toEqual([day(4)]);
+  }, 30_000);
 });

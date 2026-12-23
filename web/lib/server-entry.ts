@@ -64,6 +64,8 @@ export interface PriceOptions {
    * a request body.
    */
   timeOfDayWaived?: boolean;
+  /** The same two for each of `laterSlots`, in order. */
+  later?: { timeOfDayWaived?: boolean; blockFeeBp?: number | null }[];
   /**
    * The fee the detailer's calendar sets for this start (the OPEN block's
    * "+N%"), read by the server itself (_detailers.mjs). Null: clock rule.
@@ -76,6 +78,8 @@ export interface PricedCart {
   serviceSubtotalCents: number;
   surchargeBp: number;
   serviceDurationMin: number;
+  /** Each vehicle's own minutes, for vehicles with a time each. */
+  vehicleMinutes: number[];
   /** Minutes each way actually used to price travel. */
   oneWayMinutes: number | null;
   /** "routes" when measured from the address, "estimate" when from ZIP bands. */
@@ -176,6 +180,12 @@ export function priceFromWire(wire: WireCart, opts: PriceOptions = {}): PricedCa
     nowMs,
   );
   const priority = wire.slot ? slotNeedsPriority(wire.slot, nowMs, rushWin) : false;
+  const feesAt = (slot: number, by: { timeOfDayWaived?: boolean; blockFeeBp?: number | null }) => ({
+    startMinutesLocal: localMinutesOfDay(slot), priorityBooking: slotNeedsPriority(slot, nowMs, rushWin),
+    weekend: isWeekendStart(slot, vehicles.some((v) => "correction" in v)),
+    ...(by.timeOfDayWaived ? { timeOfDayWaived: true } : {}),
+    ...(typeof by.blockFeeBp === "number" ? { blockFeeBp: by.blockFeeBp } : {}),
+  });
   const payInFull = opts.payInFull ?? false;
 
   const cart: CartInput = {
@@ -188,12 +198,8 @@ export function priceFromWire(wire: WireCart, opts: PriceOptions = {}): PricedCa
     // Priority is DERIVED from the slot. The browser used to send a boolean
     // and this trusted it, which was a 20% discount for anyone who edited one
     // word of the request. Without a slot there is no window to be inside.
-    surchargeContext: wire.slot
-      ? { startMinutesLocal: localMinutesOfDay(wire.slot), priorityBooking: priority,
-          weekend: isWeekendStart(wire.slot, vehicles.some((v) => "correction" in v)),
-          ...(opts.timeOfDayWaived ? { timeOfDayWaived: true } : {}),
-          ...(typeof opts.blockFeeBp === "number" ? { blockFeeBp: opts.blockFeeBp } : {}) }
-      : null,
+    surchargeContext: wire.slot ? feesAt(wire.slot, opts) : null,
+    ...(wire.laterSlots?.length ? { laterContexts: wire.laterSlots.map((s, i) => feesAt(s, opts.later?.[i] ?? {})) } : {}),
     zip: wire.zip ?? null,
     ...(payInFull ? { payInFull: true } : {}),
     ...(wire.promoCode ? { promoCode: wire.promoCode } : {}),
@@ -208,6 +214,7 @@ export function priceFromWire(wire: WireCart, opts: PriceOptions = {}): PricedCa
     serviceSubtotalCents: q.serviceSubtotalCents,
     surchargeBp: q.surchargeBp,
     serviceDurationMin: q.serviceDurationMin,
+    vehicleMinutes: q.vehicleMinutes,
     oneWayMinutes: cart.oneWayMinutes,
     priority,
     travelSource:

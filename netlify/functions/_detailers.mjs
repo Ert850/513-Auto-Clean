@@ -151,7 +151,7 @@ export async function slotStatus(detailer, job, env = process.env, plainDrive = 
       // a booking, but the time is then one to check, not a free one (below).
       detailer ? { body: { busy: [] } } : inTime(readPersonal()).catch(() => ({ error: "timeout" })),
     ]);
-    const cal = { open: win.open, busy: [...(win.busy || []), ...(personal.body?.busy || [])] };
+    const cal = { open: win.open, busy: [...(win.busy || []), ...(personal.body?.busy || []), ...(job.otherVisits || [])] };
     const res = slotStillFree(job, cal);
     const unsure = Boolean(personal.error) && personal.error !== "unconfigured";
     if (res.free && unsure) return { status: "unread", priority: win.priority ?? null };

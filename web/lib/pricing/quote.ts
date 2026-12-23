@@ -89,6 +89,12 @@ export interface CartInput {
    * is charged twice.
    */
   visits?: number;
+  /**
+   * Vehicles 2 and on, each at a time of its own (null: not picked yet). Each
+   * fee is then on that vehicle's own price, `surchargeContext` being vehicle
+   * 1's. Absent: one time for everything.
+   */
+  laterContexts?: (SurchargeContext | null)[];
 }
 
 export type LineKind =
@@ -118,6 +124,10 @@ export interface QuoteLine {
 export interface Quote {
   lines: QuoteLine[];
   serviceSubtotalCents: number;
+  /** Each vehicle's share of serviceSubtotalCents, its discounts off. */
+  vehicleNetCents: number[];
+  /** Each vehicle's own minutes on site. */
+  vehicleMinutes: number[];
   surchargeCents: number;
   /** The code that actually applied, normalised. Null when none did. */
   promoCode: string | null;
@@ -341,18 +351,27 @@ export function quote(
   const serviceSubtotalCents = lines.reduce((s, l) => s + l.amountCents, 0);
   const serviceDurationMin = lines.reduce((s, l) => s + l.durationMin, 0);
 
-  const fee = cart.surchargeContext
-    ? surchargeCharge(serviceSubtotalCents, cart.surchargeContext, r.surcharge)
-    : { cents: 0, weekend: false, bd: { timeOfDayBp: 0, priorityBp: 0, appliedBp: 0, capped: false } };
-  const bd = fee.bd;
+  const vehicleMinutes = cart.vehicles.map((_, vi) => lines.reduce((s, l) => (l.vehicleIndex === vi ? s + l.durationMin : s), 0));
+  // Vehicle 1 takes what is left, so the shares always add up to the subtotal.
+  const vehicleNetCents = vehicleList.map((cents) => cents - percentOf(cents, Math.max(extraBp, promoBp)));
+  if (vehicleNetCents.length) vehicleNetCents[0] = serviceSubtotalCents - vehicleNetCents.slice(1).reduce((s, c) => s + c, 0);
 
-  const surchargeCents = fee.cents;
-  if (surchargeCents > 0) {
-    lines.push({
-      kind: "surcharge", label: fee.weekend ? weekendLabel(bd.priorityBp) : surchargeLabel(bd, cart.surchargeContext?.startMinutesLocal),
-      vehicleIndex: null, amountCents: surchargeCents, durationMin: 0,
-    });
-  }
+  const later = cart.laterContexts;
+  const visitFee = (cents: number, ctx: SurchargeContext | null, tag: string) => {
+    if (!ctx) return { cents: 0, weekend: false, bd: { timeOfDayBp: 0, priorityBp: 0, appliedBp: 0, capped: false } };
+    const f = surchargeCharge(cents, ctx, r.surcharge);
+    if (f.cents > 0) {
+      lines.push({
+        kind: "surcharge", label: (f.weekend ? weekendLabel(f.bd.priorityBp) : surchargeLabel(f.bd, ctx.startMinutesLocal)) + tag,
+        vehicleIndex: null, amountCents: f.cents, durationMin: 0,
+      });
+    }
+    return f;
+  };
+  const fee = visitFee(later ? vehicleNetCents[0] ?? 0 : serviceSubtotalCents, cart.surchargeContext, later ? " (vehicle 1)" : "");
+  const bd = fee.bd;
+  const surchargeCents = (later ?? []).reduce(
+    (s, ctx, i) => s + visitFee(vehicleNetCents[i + 1] ?? 0, ctx, " (vehicle " + (i + 2) + ")").cents, fee.cents);
 
   const travelIsEstimate = cart.oneWayMinutes === null;
   const visits = Math.max(1, cart.visits ?? 1);
@@ -402,7 +421,7 @@ export function quote(
     promoCode: promoLookup.promo ? promoLookup.promo.code : null,
     promoDiscountCents,
     promoRejected: promoLookup.rejected,
-    lines, serviceSubtotalCents, surchargeCents,
+    lines, serviceSubtotalCents, vehicleNetCents, vehicleMinutes, surchargeCents,
     surchargeBp: fee.weekend ? bd.priorityBp : bd.appliedBp, surchargeCapped: bd.capped,
     travelCents, travelIsEstimate,
     taxCents: t.taxCents, taxRateBp: t.rateBp, taxIsEstimate, taxCounty: t.county,

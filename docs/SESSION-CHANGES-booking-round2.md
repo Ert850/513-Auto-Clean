@@ -26,3 +26,11 @@ Elijah tried the test copy and sent notes. Branch `elijah-one-site-booking`.
 - **A service picked on its own page** puts the size question first, above name and email, and no keyboard opens over it.
 - **The cursor skips boxes already filled in** when a step opens, and after an address is picked.
 - **Discard on `/book`** goes back to the page of ours they came from, else the home page. Never `/book`.
+
+## Two cars: two days, or one longer day
+
+- **The popup:** when a second car no longer fits the chosen day, a short question replaces "the time you picked no longer fits": "Both cars won't fit that day", then **Two days** or **One longer day**, each with what it costs or how long it takes. If the day still works at another time, there's no popup, only a line saying to pick a new time.
+- **Two days** keeps the first car's time and asks for the second car's, on another day. **One longer day** shows only days long enough for both. Work too long for any one day offers "Days in a row" instead.
+- **"My vehicles need separate times" now does what it says.** It used to charge the drive twice and still take one time for both cars. Now each car gets its own time, its own fee and its own calendar event, all with the same detailer.
+- **On the server:** `laterSlots` on the booking. Every time is checked before any is written, so nobody ends up with half a booking. The total is on the first event only, and the others are titled "Day 2 of 2", which the Accounting sheet and the team app already read as one booking.
+- **Not offered** for paint correction, Help me decide, an ad page, or a car that needs more than a day on its own.

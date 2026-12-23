@@ -184,7 +184,9 @@ export async function measureRoundTrip({ dest, slotMs, serviceMin }) {
  */
 export function jobMinutes(cart) {
   try {
-    return priceFromWire(cart, { nowMs: Date.now() }).serviceDurationMin || ADVICE_HOLD_MIN;
+    const priced = priceFromWire(cart, { nowMs: Date.now() });
+    // A time per vehicle: the drive is measured for the first one's visit.
+    return (cart.laterSlots?.length ? priced.vehicleMinutes[0] : priced.serviceDurationMin) || ADVICE_HOLD_MIN;
   } catch {
     return 0;
   }

@@ -182,6 +182,14 @@
       // November 10): packages, then add-ons, each in that order.
       browsePkgFirst: true,
       separateTimes: false,
+      // A time per vehicle (separate()): what was picked for each, and whose
+      // is on screen. `slot`, `detailer` and the rest are always the one at visitAt.
+      visitTimes: [],
+      visitAt: 0,
+      twoDays: false,
+      // A time that no longer fits, kept for vehicle 1, and the day to ask about (offerDays).
+      keepTime: null,
+      askDays: null,
       payMethod: 'card',
       payState: null
     };
@@ -317,9 +325,8 @@
     var some = state.vehicles.some(hasWork);
     return some ? state.vehicles.filter(hasWork) : state.vehicles;
   }
-  function cart() {
-    return {
-      vehicles: pricedVehicles().map(function (v) {
+  function cartVehicles() {
+    return pricedVehicles().map(function (v) {
         var size = v.size ? P.vehicleSize(v.size) : null;
         // Glass alone is the same price and time on any vehicle (server-entry.ts).
         var flat = P.glassOnly(v.packageIds, v.addons.map(function (a) { return a.addonId; }));
@@ -338,7 +345,90 @@
           addons: v.addons.map(function (a) { return addonRef(a, v); }).filter(Boolean),
           correction: correctionRef(v)
         };
-      }),
+      });
+  }
+  /** Each vehicle's own minutes on site. */
+  var minsKey = '', minsVal = [];
+  function vehicleMinutes() {
+    // Asked for on every fee the picker draws, so worked out once per change.
+    var key = JSON.stringify(state.vehicles);
+    if (key === minsKey) return minsVal;
+    minsKey = key;
+    return minsVal = P.quote({ vehicles: cartVehicles(), oneWayMinutes: null, surchargeContext: null, zip: null, offer: OFFER }, RULES).vehicleMinutes;
+  }
+
+  /*
+   * A TIME PER VEHICLE ("My vehicles need separate times", or "Two days" on
+   * the popup; Elijah, December 22). It used to be a tick that charged the
+   * drive twice and still asked for one time. Each vehicle is now its own
+   * visit: picked one after the other, by the same detailer, each with its own
+   * fee, and written as its own event.
+   */
+  /** Whether a time each is possible: every vehicle a job that fits one day. */
+  function canSplit() {
+    if (OFFER || state.advice || hasCorrection() || pricedVehicles().length < 2) return false;
+    var drive = travelAllowanceMin();
+    return vehicleMinutes().every(function (m) { return m > 0 && P.fitsOneDay(m, P.LONGEST_DAY, drive, drive); });
+  }
+  function separate() { return state.separateTimes && canSplit(); }
+  /** The visit on screen, kept with its fee as the calendar has it now. */
+  function saveVisit() {
+    state.visitTimes[state.visitAt] = !state.slot ? null : {
+      slot: state.slot, detailer: state.detailer, dur: state.slotDur, late: state.slotLateMin,
+      checked: state.checkedSlot === state.slot, fee: blockFee(state.slot, state.detailer)
+    };
+  }
+  function loadVisit(i) {
+    var t = state.visitTimes[i] || null;
+    state.visitAt = i;
+    state.slot = t ? t.slot : null;
+    state.detailer = t ? t.detailer : 'owner';
+    state.slotDur = t ? t.dur : 0;
+    state.slotLateMin = t ? t.late : 0;
+    state.checkedSlot = t && t.checked ? t.slot : null;
+    state.day = state.moreDay = 0;
+    state.showAll = false;
+    state.weekStart = 0;
+  }
+  /** The first vehicle still without a time, or -1. */
+  function nextVisit() {
+    for (var i = 0, n = pricedVehicles().length; i < n; i++) if (!state.visitTimes[i]) return i;
+    return -1;
+  }
+  function otherVisits() {
+    return !separate() ? [] : state.visitTimes.filter(function (t, i) { return t && i !== state.visitAt; });
+  }
+  /** The other vehicles' times, as time already taken: the whole day when they asked for two days. */
+  function otherVisitsBusy() {
+    return otherVisits().map(function (t) {
+      var day = P.localDayStart(t.slot, TZ);
+      return state.twoDays ? { start: day, end: P.localDayStart(day + 36 * 3600000, TZ) }
+        : { start: t.slot, end: t.slot + ((t.late || 0) + t.dur) * 60000 };
+    });
+  }
+  function visitCtx(t) {
+    return t ? Object.assign(feeCtx(t.slot, t.detailer), { blockFeeBp: t.fee }) : null;
+  }
+  /** Every start in this booking, in vehicle order. */
+  function times() {
+    if (!separate()) return state.slot ? [state.slot] : [];
+    return state.visitTimes.filter(Boolean).map(function (t) { return t.slot; });
+  }
+  function anySoon() { return times().some(shortNotice); }
+  /** "Monday, November 16 at 10am", with every visit's time. */
+  function whenWords() { return times().map(function (ms) { return longWhen(ms); }).join(' and '); }
+  /** Back to one time for everything. */
+  function forgetVisits() {
+    state.visitTimes = [];
+    state.visitAt = 0;
+    state.twoDays = false;
+  }
+
+  function cart() {
+    var apart = separate();
+    var fees = apart ? pricedVehicles().map(function (_, i) { return visitCtx(state.visitTimes[i]); }) : null;
+    return {
+      vehicles: cartVehicles(),
       // Priced from the ZIP band via the SAME estimator the payment function
       // uses, so what is shown is what gets charged. A real address lookup
       // replaces this at confirmation.
@@ -347,12 +437,13 @@
       oneWayMinutes: state.travel.source === 'routes'
         ? state.travel.minutes
         : (state.address.zip ? P.estimateOneWayMinutes(state.address.zip) : null),
-      surchargeContext: surchargeCtx(),
+      surchargeContext: apart ? fees[0] : surchargeCtx(),
+      laterContexts: apart ? fees.slice(1) : undefined,
       zip: state.address.zip || null,
       payInFull: state.payInFull,
       promoCode: state.promoCode || null,
       offer: OFFER,
-      visits: state.separateTimes ? pricedVehicles().length : 1
+      visits: apart ? fees.length : 1
     };
   }
 
@@ -533,6 +624,7 @@
    * customer was offered.
    */
   function holdMinutes() {
+    if (separate()) return vehicleMinutes()[state.visitAt];
     // Help me decide holds at least the advice block, whatever is chosen.
     return state.advice ? Math.max(totalDurationMin(), P.ADVICE_HOLD_MIN) : totalDurationMin() || P.ADVICE_HOLD_MIN;
   }
@@ -717,6 +809,7 @@
         // window, aimed at its start).
         // One format everywhere (checkout review, November 10): "10am to
         // 12pm" beside "arrive 10 to 11am" read as two different promises.
+        if (separate()) return times().map(function (ms) { return tzDay(ms, { weekday: 'short', month: 'short', day: 'numeric' }) + ', ' + tzTime(ms); }).join(' and ');
         if (state.slot) return whenLine(state.slot);
         return isInquiry() ? preferenceSummary() : '';
       },
@@ -960,6 +1053,14 @@
   /** Continue in a section: check it, fold it, and open the next one. */
   function ckAdvance(id) {
     if (!closeAgain()) return;
+    // A time each: on to the next vehicle without one, then back to the first.
+    if (id === 'when' && separate() && state.slot) {
+      saveVisit();
+      state.whenNote = '';
+      var next = nextVisit();
+      loadVisit(Math.max(0, next));
+      if (next > -1) { ckGrew = true; return render(); }
+    }
     var c = CK[ckIndex(id)];
     if (c.all) {
       var list = c.all();
@@ -990,7 +1091,10 @@
     var extras = v.packageIds.length ? v.addons.length : 0;
     var size = v.size ? P.vehicleSize(v.size) : null;
     return '<div class="bk-sumcard">' +
-      (state.slot
+      (separate() ? state.visitTimes.map(function (t, i) {
+        return !t ? '' : sumRow('Vehicle ' + (i + 1), tzDay(t.slot, { weekday: 'long', month: 'long', day: 'numeric' }),
+          'Arrive ' + arrivalWindow(t.slot) + ', about ' + fmtDur(t.dur), 'data-visit="' + i + '"');
+      }).join('') : state.slot
         ? sumRow('When', tzDay(state.slot, { weekday: 'long', month: 'long', day: 'numeric' }),
           'Arrive ' + arrivalWindow(state.slot) + (holdMinutes() ? ', about ' + fmtDur(holdMinutes()) : ''), 'data-cksec="when"')
         : sumRow('When', 'Your request', preferenceSummary(), 'data-cksec="when"')) +
@@ -1057,16 +1161,45 @@
    * someone else had booked it (checkout review, November 10).
    */
   var slotCheckFor = null;
-  function dropSlot(note) {
+  /** No time chosen, and nothing left over from the one that was. */
+  function clearTime() {
     state.slot = null;
     state.checkedSlot = null;
-    state.slotDur = 0;
+    state.slotDur = state.slotLateMin = 0;
+    state.whenNote = '';
     state.ckDone.when = false;
+    if (state.visitTimes[state.visitAt]) state.visitTimes[state.visitAt] = null;
+  }
+  function dropSlot(note) {
+    clearTime();
     state.ckOpen = 'when';
     state.whenNote = note;
     ckGrew = true;
   }
+  /** A vehicle added, removed or changed since its time was picked: that time is picked again. */
+  function syncVisits() {
+    var mins = vehicleMinutes(), lost = state.visitTimes.length > mins.length;
+    var doer = state.visitTimes.filter(Boolean).map(function (t) { return t.detailer; })[0];
+    var given = crew().filter(function (d) { return d.id === doer; })[0];
+    if (lost || (given && !P.canDo(given, jobNeeds()))) { lost = true; state.visitTimes = []; }
+    state.visitTimes = mins.map(function (m, i) {
+      var t = state.visitTimes[i];
+      if (t && (t.dur !== m || t.slot < Date.now())) { lost = true; return null; }
+      return t || null;
+    });
+    var next = nextVisit();
+    if (lost || state.visitAt >= mins.length) loadVisit(Math.max(0, next));
+    if (next > -1 && state.ckDone.when) {
+      loadVisit(next);
+      dropSlot(lost ? 'Your detail has changed, so pick this time again.' : '');
+    }
+    // Off the time step, the first vehicle's is the booking's own time.
+    if (next < 0 && state.visitAt && state.ckOpen !== 'when') loadVisit(0);
+  }
   function slotStillFits() {
+    if (separate()) return syncVisits();
+    // One time again (a vehicle removed, or changed to a job of days).
+    if (state.visitTimes.length) forgetVisits();
     if (!state.slot) return;
     if (state.slot < Date.now()) return dropSlot('The time you picked has passed. Pick a new one below.');
     // The job now needs work the person given this time does not do (Kris,
@@ -1081,6 +1214,9 @@
     if (!state.slotDur) { state.slotDur = dur; return; }
     var key = state.slot + ':' + dur;
     if (state.slotDur === dur || slotCheckFor === key) return;
+    // Past a day's work no start on the calendar can hold it: days, not a time.
+    var drive = travelAllowanceMin();
+    if (state.vehicles.length > 1 && !P.fitsOneDay(dur, P.LONGEST_DAY, drive, drive)) return noLongerFits(dur);
     slotCheckFor = key;
     // Not checked for this length yet: Confirm asks again if this hasn't answered.
     state.checkedSlot = null;
@@ -1089,9 +1225,70 @@
       slotCheckFor = null;
       if (!state.slot || state.slot + ':' + holdMinutes() !== key) return;
       if (free) { state.slotDur = dur; state.checkedSlot = state.slot; return; }
-      dropSlot('Your detail now takes about ' + fmtDur(dur) + ', so the time you picked no longer fits. These times do.');
+      noLongerFits(dur);
       render();
     });
+  }
+  /**
+   * More work than the chosen time holds. With another vehicle in it, the
+   * picker first sees whether that day still works, and if not asks "Two days
+   * or one longer day?" (offerDays; Elijah, December 22).
+   */
+  function noLongerFits(dur) {
+    if (!canSplit()) return dropSlot('Your detail now takes about ' + fmtDur(dur) + ', so the time you picked no longer fits. These times do.');
+    state.keepTime = { slot: state.slot, detailer: state.detailer, dur: state.slotDur, late: state.slotLateMin, checked: false, fee: blockFee(state.slot, state.detailer) };
+    state.askDays = P.localDayStart(state.slot, TZ);
+    dropSlot('');
+  }
+  function carsWord() {
+    var n = pricedVehicles().length;
+    return n === 2 ? 'Both cars' : 'All ' + n + ' cars';
+  }
+  /** `starts`: every start the whole job has, as the picker just worked them out. */
+  function offerDays(starts, to) {
+    var day = state.askDays;
+    if (!day) return;
+    state.askDays = null;
+    // Picked further ahead than these starts reach: nothing to say about that day.
+    if (day >= to) return sayWhen(carsWord() + ' take about ' + fmtDur(holdMinutes()) + ', so pick a new time.');
+    if (starts.some(function (ms) { return P.localDayStart(ms, TZ) === day; })) {
+      state.day = day;
+      return sayWhen(carsWord() + ' take about ' + fmtDur(holdMinutes()) + '. Pick a new time that day.');
+    }
+    state.leaving = 'days';
+    // After the screen under it is drawn, so the cursor stays in the popup.
+    setTimeout(renderLeave, 0);
+  }
+  /** Two days: vehicle 1 keeps the time already picked, when it still can. */
+  function chooseTwoDays() {
+    var keep = state.keepTime;
+    var who = keep && crew().filter(function (d) { return d.id === keep.detailer; })[0];
+    clearTime();
+    forgetVisits();
+    state.separateTimes = state.twoDays = true;
+    if (keep && keep.dur === vehicleMinutes()[0] && keep.slot > Date.now() && (!who || P.canDo(who, jobNeeds()))) state.visitTimes[0] = keep;
+    state.keepTime = null;
+    loadVisit(state.visitTimes[0] ? 1 : 0);
+    track('two_days', { choice: 'two' });
+    render();
+  }
+  /** What two visits add to the bill, before any time's own fee. */
+  function twoDaysCost() {
+    var c = Object.assign(cart(), { surchargeContext: null, laterContexts: undefined });
+    var at = function (n) { return P.quote(Object.assign({}, c, { visits: n }), RULES).totalCents; };
+    return at(c.vehicles.length) - at(1);
+  }
+  function daysCard() {
+    var drive = travelAllowanceMin(), dur = totalDurationMin(), more = twoDaysCost();
+    var oneDay = P.fitsOneDay(dur, P.LONGEST_DAY, drive, drive), n = pricedVehicles().length;
+    return '<div class="bk-leave-card" role="dialog" aria-modal="true" aria-labelledby="bkLeaveT">' +
+      '<h3 id="bkLeaveT">' + carsWord() + ' won\u2019t fit ' + (oneDay ? 'that day' : 'in one day') + '</h3>' +
+      '<div class="bk-leave-acts bk-days2">' +
+        '<button type="button" id="bkTwoDays"><b>' + (n === 2 ? 'Two days' : n + ' separate days') + '</b>' +
+          '<i>One car each day' + (more > 0 ? ', ' + $(more) + ' more' : '') + '</i></button>' +
+        '<button type="button" id="bkLeaveStay"><b>' + (oneDay ? 'One longer day' : 'Days in a row') + '</b>' +
+          '<i>About ' + fmtDur(dur) + (oneDay ? ', one visit' : ' in all') + '</i></button>' +
+      '</div></div>';
   }
 
   /** "Fri, Nov 13 · arrive 10 to 11am · about 2 hrs" */
@@ -1835,13 +2032,24 @@
    */
   /** When verifySlot last found the chosen time free, and how stale that may get before booking. */
   var lastFreeCheck = 0, RECHECK_MS = 5 * 60 * 1000;
+  /** Every time in the booking, or the one on screen while they're still picking. */
   function verifySlot() {
-    var slot = state.slot;
+    if (separate() && nextVisit() < 0) {
+      var all = state.visitTimes.slice();
+      return Promise.all(all.map(function (t) { return verifyOne(t.slot, t.detailer, t.dur); })).then(function (free) {
+        var bad = free.indexOf(false);
+        if (bad > -1) loadVisit(bad);
+        return bad < 0;
+      });
+    }
+    return verifyOne(state.slot, state.detailer, holdMinutes());
+  }
+  function verifyOne(slot, detailer, hold) {
     if (!slot) return Promise.resolve(true);
 
     // The calendars of whoever the time was given to: Kris's, or Elijah's
     // with his personal calendar on top.
-    var who = crew().filter(function (d) { return d.id === state.detailer; })[0] ||
+    var who = crew().filter(function (d) { return d.id === detailer; })[0] ||
       crew().filter(function (d) { return d.owner; })[0];
     var cfg = calendarCfgFor(who);
     // Nothing authoritative to check against, so nothing to contradict.
@@ -1852,7 +2060,7 @@
     // A job past one day is offered from travelAllowanceMin() (paintSlotsInner),
     // so it's checked with the same drive, or the plan could differ and a free
     // time read as taken (validation cycle 1, November 16).
-    var hold = holdMinutes(), d1 = driveFor(who.id);
+    var d1 = driveFor(who.id);
     var job = {
       slotMs: slot,
       serviceMin: hold,
@@ -2619,7 +2827,7 @@
    * is more than one. The saving is in the price table above.
    */
   function moreVehicles() {
-    var pct = pctOf(state.separateTimes ? RULES.additionalVehicleSeparateVisitBp : RULES.additionalVehicleDiscountBp);
+    var pct = pctOf(separate() ? RULES.additionalVehicleSeparateVisitBp : RULES.additionalVehicleDiscountBp);
     if (state.vehicles.length > 1) {
       return '<div class="bk-morevehs many">' +
         '<div class="bk-vehs">' + state.vehicles.map(function (v, i) {
@@ -2811,7 +3019,10 @@
     // different drive, and that is the whole point of measuring it. So is
     // who drives it.
     var who = state.detailer && state.detailer !== 'owner' ? state.detailer : '';
-    var key = addressLine().toUpperCase() + '@' + (state.slot || 0) + '+' + holdMinutes() + '#' + who;
+    // With a time each, the first vehicle's: the server measures that one.
+    var v0 = separate() ? state.visitTimes[0] : null;
+    var at = v0 ? v0.slot : state.slot, mins = v0 ? v0.dur : holdMinutes();
+    var key = addressLine().toUpperCase() + '@' + (at || 0) + '+' + mins + '#' + who;
     if (state.travel.forKey === key && !state.travel.pending) return;
 
     state.travel.pending = true;
@@ -2820,10 +3031,10 @@
 
     travelTimer = setTimeout(function () {
       fetch('/api/travel?address=' + encodeURIComponent(addressLine()) +
-            (state.slot ? '&at=' + encodeURIComponent(state.slot) : '') +
+            (at ? '&at=' + encodeURIComponent(at) : '') +
             // The job's length, so the drive home is measured at the finish
             // (calendar fix 3: sent as `service`, which the server never read).
-            '&serviceMin=' + encodeURIComponent(holdMinutes()) +
+            '&serviceMin=' + encodeURIComponent(mins) +
             '&zip=' + encodeURIComponent(state.address.zip || '') +
             (who ? '&detailer=' + encodeURIComponent(who) : ''), { cache: 'default' })
         .then(function (r) { return r.ok ? r.json() : Promise.reject(new Error(String(r.status))); })
@@ -3018,7 +3229,7 @@
         'finish earlier and you pay less. If it needs more, we will say so before the day.</p>'
       : '';
 
-    if (state.vehicles.length > 1) {
+    if (canSplit()) {
       var againCents = P.mileageFeeCents(state.address.zip ? P.estimateOneWayMinutes(state.address.zip) || 0 : 0, RULES.mileage);
       html += '<label class="bk-check bk-split' + (state.separateTimes ? ' on' : '') + '">' +
         '<input type="checkbox" id="bkSplit"' + (state.separateTimes ? ' checked' : '') + ' />' +
@@ -3026,6 +3237,18 @@
         '<i>Only if one visit won\u2019t work. We\u2019d drive out twice, so travel is ' +
         (againCents ? $(againCents) + ' more' : 'charged twice') + ', and the next vehicle is ' +
         pctOf(RULES.additionalVehicleSeparateVisitBp) + ' off instead of ' + pctOf(RULES.additionalVehicleDiscountBp) + '.</i></span></label>';
+    }
+    if (separate()) {
+      html += '<div class="bk-visits">' + pricedVehicles().map(function (v, i) {
+        var t = state.visitTimes[i], here = i === state.visitAt;
+        var name = '<span>Vehicle ' + (i + 1) + '</span><b>';
+        if (t && !here) {
+          return '<button type="button" class="bk-donerow" data-visit="' + i + '">' + name +
+            esc(tzDay(t.slot, { weekday: 'short', month: 'short', day: 'numeric' }) + ', arrive ' + arrivalWindow(t.slot)) + '</b><em>Change</em></button>';
+        }
+        return '<div class="bk-donerow' + (here ? ' on' : '') + '"' + (here ? ' aria-current="step"' : '') + '>' + name +
+          esc(workNames(v).join(' + ')) + '</b>' + (here ? '<em>Pick a time</em>' : '') + '</div>';
+      }).join('') + '</div>';
     }
 
     // No "I need it soon" box: the rush days are marked on the
@@ -3063,7 +3286,7 @@
   var repaintAfterRender = false;
   function slotsKey() {
     var a = state.address;
-    return [holdMinutes(), a.line1, a.city, a.zip, state.covered, jobNeeds().join(','), state.separateTimes, state.advice,
+    return [holdMinutes(), a.line1, a.city, a.zip, state.covered, jobNeeds().join(','), separate(), state.visitAt, JSON.stringify(otherVisitsBusy()), state.advice,
       JSON.stringify(travelBy)].join('|');
   }
 
@@ -3114,7 +3337,8 @@
 
     if (a.line1 || a.city || a.zip) payload.ad = [a.line1 || '', a.city || '', a.region || 'OH', a.zip || ''];
     if (c.name || c.phone || c.email) payload.ct = [c.name || '', c.phone || '', c.email || ''];
-    if (state.slot) payload.sl = state.slot;
+    // A time each doesn't travel in a link: they're picked again.
+    if (state.slot && !separate()) payload.sl = state.slot;
     if (state.promoCode) payload.pc = state.promoCode;
     if (OFFER) payload.of = OFFER.id;
     if (state.interest.length) payload.in = state.interest.slice();
@@ -3780,6 +4004,7 @@
 
     // Past a day's work this stops being a slot search and becomes a plan.
     if (!P.fitsOneDay(dur, P.LONGEST_DAY, drive, drive)) {
+      offerDays([], Infinity);
       var plan = P.planDays({
         serviceMinutes: dur,
         travelBeforeMin: drive,
@@ -3802,6 +4027,7 @@
     var buffer = P.travelBufferMin(drive);
     var needs = jobNeeds();
 
+    var apart = otherVisitsBusy();
     // Planned late arrivals per detailer (P.computeSlots lateBy), for the event's end.
     var lateBy = {};
     var startsFor = function (win, id) {
@@ -3814,7 +4040,7 @@
         // (owner, November 11; DETAILERS arrivalWindow, 60 by default).
         arrivalWindowMin: me ? me.arrivalWindowMin : P.ARRIVAL_WINDOW_MIN,
         openBlocks: win.open,
-        busy: win.busy,
+        busy: apart.length ? (win.busy || []).concat(apart) : win.busy,
         serviceDurationMin: dur,
         travelBeforeMin: myBuffer,
         travelAfterMin: myBuffer,
@@ -3846,6 +4072,9 @@
     // description (docs/CALENDAR-SETUP.md); unset keeps the DETAILERS order.
     var rankOf = function (m) { return m.win && typeof m.win.priority === 'number' ? m.win.priority : 999; };
     able = able.slice().sort(function (a, b) { return rankOf(a) - rankOf(b); });
+    // Every vehicle in a booking goes to one person, whoever has the first time picked.
+    var same = otherVisits()[0];
+    if (same) able = able.filter(function (m) { return m.d.id === same.detailer; });
     // Why times were dropped, as 'kind:reason', for the note under the legend.
     var reasons = {};
     var free = able.map(function (m) {
@@ -3896,6 +4125,7 @@
     }
 
     if (errMsg && window.console) console.warn('[513] calendar:', errMsg);
+    offerDays(slots, to);
     if (state.showAll) paintWeek(box, lastCalc, dur);
     else paintPicker(box, lastCalc, dur);
   }
@@ -4049,6 +4279,7 @@
     state.slotLateMin = (lateMap && lateMap.get(ms)) || 0;
     // The address came first, so the drive can be measured for this time
     // (traffic matters) while they carry on.
+    if (separate()) saveVisit();
     if (addressComplete()) measureTravel();
     if (via) {
       track('time_pick', {
@@ -4245,7 +4476,8 @@
 
     var html = unconfiguredNote(calc) + weatherLine(calc);
     if (!days.length) {
-      html += '<p class="bk-wk-none">Nothing open in the next two weeks for this detail.</p>';
+      html += '<p class="bk-wk-none">Nothing open in the next two weeks for this detail.</p>' +
+        (!separate() && canSplit() ? '<button type="button" class="bk-dp-open" id="bkTwoDays">Book each car on its own day' + CHEV_R + '</button>' : '');
     } else {
       html += '<h4 class="bk-dp-q">Pick a day</h4><div class="bk-dp-days">' + days.map(function (d) {
         var fee = dayFee(d.times);
@@ -4318,7 +4550,7 @@
    */
   function steerFor(ms) {
     // Chosen with our two times beside it: nothing to steer them to.
-    if (state.steerUsed || state.picked || !ms) return null;
+    if (state.steerUsed || state.picked || !ms || separate()) return null;
     if (timeFeeApplies(ms)) return null;
     var sug = suggestionsOnDay(ms);
     if (!sug.length || sug.some(function (s) { return sameMinute(s, ms); })) return null;
@@ -5115,10 +5347,12 @@
    * at. They are capped together, so a 7am slot tomorrow is +30%, not +40%.
    */
   function feeOn(ms) {
-    return P.surchargeCharge(q().serviceSubtotalCents, feeCtx(ms), RULES.surcharge);
+    var quote = q();
+    return P.surchargeCharge(separate() ? quote.vehicleNetCents[state.visitAt] : quote.serviceSubtotalCents, feeCtx(ms), RULES.surcharge);
   }
 
   function vTime() {
+    if (separate()) return nextVisit() < 0 ? null : needs('Pick a time for each vehicle.', '[data-pday],[data-slot]');
     if (state.slot) return null;
     if (isInquiry()) return null;
     return needs('Pick a day, then a time.', '[data-pday],[data-slot]');
@@ -6099,6 +6333,8 @@
       // travel twice on screen while the server, never told, charged it once
       // and the booking never said two visits (validation pass 4).
       visits: cart().visits,
+      // Each vehicle after the first, when they have a time each. `slot` is the first's.
+      laterSlots: separate() ? times().slice(1) : undefined,
       vehicles: pricedVehicles().map(function (v) {
         return {
           label: v.label || '',
@@ -6537,7 +6773,7 @@
       '#bkWkPrev,#bkWkNext,#bkWkNext2,#bkWkToday,#bkWkBack,#bkShowAll,#bkShowRecs,#bkMoreTimes,#bkFeeWhy,' +
       '#bkAddVeh,#bkNext,#bkBack,#bkClose,#bkScrim,#bkBrowse,#bkBrowseBack,' +
       '#bkPickChange,#bkShowExtras,' +
-      '[data-thirdrow],#bkLeaveClose,#bkLeaveStay,#bkLeaveKeep,#bkLeaveAsk,#bkLeaveDrop,#bkFresh,#bkForget,' +
+      '[data-visit],#bkTwoDays,[data-thirdrow],#bkLeaveClose,#bkLeaveStay,#bkLeaveKeep,#bkLeaveAsk,#bkLeaveDrop,#bkFresh,#bkForget,' +
       '#bkDoneClose,#bkDoneAsk,#bkDoneCopy,#bkDoneAgain,#bkPrepSend,[data-media],' +
       '#bkPromoApply,#bkPromoClear,' +
       '#bkQClear,#bkReset'
@@ -6734,6 +6970,13 @@
         if (said) said.classList.add('bk-okmsg');
       });
     }
+    if (t.id === 'bkTwoDays') { state.leaving = false; renderLeave(); return chooseTwoDays(); }
+    if (t.dataset.visit !== undefined) {
+      // Change on one vehicle's time: the others keep theirs.
+      if (separate() && ckOpenId() === 'when') saveVisit();
+      loadVisit(Number(t.dataset.visit));
+      return ckOpenId() === 'when' ? render() : ckOpenSection('when');
+    }
     if (t.id === 'bkPickChange') {
       track('time_change', { step: step().id });
       return ckOpenSection('when');
@@ -6741,7 +6984,7 @@
     if (t.dataset.pday) {
       state.day = Number(t.dataset.pday);
       // Another day is another time: the old one is not carried along unseen.
-      if (state.slot && P.localDayStart(state.slot, TZ) !== state.day) { state.slot = null; state.checkedSlot = null; }
+      if (state.slot && P.localDayStart(state.slot, TZ) !== state.day) clearTime();
       state.whenNote = '';
       return repaintPicker('[data-pday="' + state.day + '"]');
     }
@@ -6913,6 +7156,8 @@
       // The vehicles after the removed one move up one place, the active one included.
       if (gone < state.active) state.active--;
       state.active = Math.min(state.active, state.vehicles.length - 1);
+      // Whose time is whose has moved, so with a time each they're picked again.
+      if (separate() || state.visitTimes.length) { clearTime(); forgetVisits(); }
       if (state.vehicles.length < 2) state.separateTimes = false;
       return render();
     }
@@ -6931,7 +7176,11 @@
     }
     if (t.id === 'bkBack') return goBack();
     if (t.id === 'bkClose' || t.id === 'bkScrim') return requestClose();
-    if (t.id === 'bkLeaveStay') { state.leaving = false; return renderLeave(); }
+    if (t.id === 'bkLeaveStay') {
+      if (state.leaving === 'days') track('two_days', { choice: 'one' });
+      state.leaving = false;
+      return renderLeave();
+    }
     if (t.id === 'bkLeaveClose') { state.kept = true; return close(); }
     if (t.id === 'bkLeaveKeep') {
       var kept = saveDraft();
@@ -7006,8 +7255,9 @@
     // In place: nothing on this screen changes, only the times offered next.
     if (t.id === 'bkCovered') { state.covered = t.checked; state.checkedSlot = null; return; }
     if (t.id === 'bkSplit') {
+      clearTime();
+      forgetVisits();
       state.separateTimes = t.checked;
-      state.slot = null;
       return render();
     }
     if (t.dataset.extraadd !== undefined) {
@@ -7337,13 +7587,17 @@
           detailer: detailerParam(),
           // The early or late fee shown, used by the server only if it cannot read the calendar.
           timeFeeBp: shownTimeFeeBp(),
+          laterFeesBp: separate() ? state.visitTimes.slice(1).map(function (v) { return P.computeSurcharge(visitCtx(v), RULES.surcharge).timeOfDayBp; }) : undefined,
           // The times were standard hours, because this browser could not read
           // the calendar: a clash then goes to the owner as a request.
           standardHours: Boolean(lastCalc && lastCalc.mode === 'unconfigured')
         })
       })
         .then(function (r) {
-          if (r.status === 409) return { taken: true, saved: false, confirmed: false };
+          if (r.status === 409) {
+            // Which vehicle's time went, when they have one each.
+            return r.json().catch(function () { return {}; }).then(function (j) { return { taken: true, visit: j && j.visit, saved: false, confirmed: false }; });
+          }
           return r.json().then(function (j) {
             var ok = Boolean(r.ok && j);
             // The offer is off, or no longer what this page says. The server
@@ -7389,6 +7643,7 @@
       state.sending = false;
       el('bkNext').disabled = false;
       track('time_taken_at_confirm', {});
+      if (separate() && state.visitTimes[res.visit]) loadVisit(res.visit);
       slotTaken();
     });
   }
@@ -7423,9 +7678,9 @@
     fd.append('subject', (check ? 'CHECK THE CALENDAR, ' : '') + (state.advice
       ? 'HELP ME DECIDE, ' + state.contact.name + ', ' +
         (state.slot ? new Date(state.slot).toLocaleString('en-US', { timeZone: TZ }) : (state.address.zip || 'no zip'))
-      : (isInquiry() ? 'REQUEST, ' : shortNotice(state.slot) ? 'SHORT NOTICE REQUEST, ' : 'BOOKING, ') +
+      : (isInquiry() ? 'REQUEST, ' : anySoon() ? 'SHORT NOTICE REQUEST, ' : 'BOOKING, ') +
         (detailerName() ? detailerName() + ', ' : '') + state.contact.name + ', ' + $(quote.totalCents) +
-        (state.slot ? ', ' + new Date(state.slot).toLocaleString('en-US', { timeZone: TZ }) : '')));
+        times().map(function (ms) { return ', ' + new Date(ms).toLocaleString('en-US', { timeZone: TZ }); }).join('')));
     fd.append('from_name', '513 Auto Clean Booking');
     fd.append('name', state.contact.name);
     fd.append('phone', state.contact.phone);
@@ -7468,10 +7723,12 @@
       'WHO\n  ' + state.contact.name + '\n  ' + state.contact.phone +
       (state.contact.email ? '\n  ' + state.contact.email : '') + '\n\n' +
       (detailerName() ? 'DETAILER\n  ' + detailerName() + '\n\n' : '') +
-      'WHEN\n  ' + (state.slot ? new Date(state.slot).toLocaleString('en-US', { timeZone: TZ }) : 'not selected') +
-      (state.slot && shortNotice(state.slot) ? '\n  SHORT NOTICE: not confirmed until a detailer accepts. Reply to them.' : '') +
+      'WHEN\n  ' + (separate()
+        ? times().map(function (ms, i) { return 'Vehicle ' + (i + 1) + ': ' + new Date(ms).toLocaleString('en-US', { timeZone: TZ }); }).join('\n  ')
+        : state.slot ? new Date(state.slot).toLocaleString('en-US', { timeZone: TZ }) : 'not selected') +
+      (anySoon() ? '\n  SHORT NOTICE: not confirmed until a detailer accepts. Reply to them.' : '') +
       (state.slot && coatingMoves(state.slot, holdMinutes()) ? '\n  COATING: too cold or wet on this date. Do the rest, book the coating for a warmer day.' : '') +
-      (state.slot && needsPriority(state.slot) ? '\n  RUSH, within ' + rushWin().minLeadDays + (rushWin().minLeadDays === 1 ? ' day' : ' days') : '') +
+      (times().some(needsPriority) ? '\n  RUSH, within ' + rushWin().minLeadDays + (rushWin().minLeadDays === 1 ? ' day' : ' days') : '') +
       // The days a request asks for (validation, November 11: the email said
       // only "not selected", so nobody could reply with a time).
       (!state.slot && preferenceSummary() ? '\n  ' + preferenceSummary().replace(/^You asked for /, 'ASKED FOR: ') : '') +
@@ -7542,7 +7799,8 @@
       }
     });
 
-    add('When', state.slot
+    if (separate()) times().forEach(function (ms, i) { add('Vehicle ' + (i + 1) + ' time', longWhen(ms)); });
+    else add('When', state.slot
       ? longWhen(state.slot)
       : (isInquiry() ? preferenceSummary() || 'Times requested' : ''));
     add('Where', [state.address.line1, state.address.city, state.address.region, state.address.zip]
@@ -7596,7 +7854,7 @@
     // landing halfway down a receipt is not reading it.
     lastRenderedStep = null;
     el('bkBar').style.width = '100%';
-    var asked = isInquiry() || (state.slot && shortNotice(state.slot)) || state.unconfirmed;
+    var asked = isInquiry() || anySoon() || state.unconfirmed;
     el('bkTitle').textContent = asked ? 'Request sent' : "You're fully confirmed";
     // The checkout's own line ("... and you are booked") would contradict a request.
     if (OFFER) el('bkTitleSub').hidden = true;
@@ -7644,17 +7902,17 @@
           ? (shortNotice(state.slot) || state.unconfirmed
               ? 'We got your request for <b>' + longWhen(state.slot) + '</b>. It\u2019s not confirmed yet. We\u2019ll let you know as fast as we can. '
               : 'Your time is held for <b>' + longWhen(state.slot) + '</b>. ') + esc(adviceWords(quote))
-          : shortNotice(state.slot)
+          : anySoon()
           ? 'We got your request for <b>' +
-              longWhen(state.slot) +
+              whenWords() +
               '</b>. It\u2019s not confirmed yet. We\u2019ll let you know as fast as we can. Your total is <b>' + $(quote.totalCents) + '</b>' + travelWord(quote) + '.'
           : state.unconfirmed
           // The calendar could not be confirmed (validation cycle 1, November
           // 16): the title says "Request sent", so the body says request too.
-          ? 'We have your request for <b>' + longWhen(state.slot) + '</b>. We will confirm the time with you shortly. ' +
+          ? 'We have your request for <b>' + whenWords() + '</b>. We will confirm the time with you shortly. ' +
               'Your total is <b>' + $(quote.totalCents) + '</b>' + travelWord(quote) + '.'
           : 'We have your booking' + (state.slot ? ' for <b>' +
-              longWhen(state.slot) +
+              whenWords() +
               '</b>' : '') + '. Your total is <b>' + $(quote.totalCents) + '</b>' + travelWord(quote) + '.') +
       '</p>' +
 
@@ -7796,7 +8054,7 @@
   var DRAFT_FIELDS = [
     'step', 'vehicles', 'active', 'address', 'noGoodLocation', 'covered', 'locationNote',
     'priority', 'slot', 'detailer', 'contact', 'consent', 'interest',
-    'promoCode', 'notes', 'separateTimes', 'payInFull', 'access', 'heard',
+    'promoCode', 'notes', 'separateTimes', 'visitTimes', 'visitAt', 'twoDays', 'payInFull', 'access', 'heard',
     'advice', 'part'
   ];
 
@@ -8353,6 +8611,7 @@
         if (!Array.isArray(state.vehicles) || !state.vehicles.length || !state.vehicles[0]) {
           throw new Error('draft shape');
         }
+        if (!Array.isArray(state.visitTimes)) forgetVisits();
         state.vehicles.forEach(function (v) {
           if (!Array.isArray(v.packageIds) || !Array.isArray(v.addons)) throw new Error('draft shape');
           // A draft kept from before a package was retired opens as its
@@ -8440,6 +8699,11 @@
     }
 
     box.hidden = false;
+    if (state.leaving === 'days') {
+      box.innerHTML = daysCard();
+      box.querySelector('#bkTwoDays').focus();
+      return;
+    }
     if (OFFER) {
       box.innerHTML =
         '<div class="bk-leave-card" role="dialog" aria-modal="true" aria-labelledby="bkLeaveT">' +

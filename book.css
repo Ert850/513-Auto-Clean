@@ -1789,6 +1789,16 @@ html[data-offer] #bookFunnel .bk-terms-line { margin-top: .5rem; }
 /* The booking page (/book): plain white, no picture, the size question first
    (Elijah, December 22). Its parts are laid out in styles.css; these undo the
    photo layout they were made for. */
+/* A time per vehicle, and "Two days or one longer day?" (December 22). */
+.bk-visits { display: grid; gap: .5rem; margin: .8rem 0; }
+.bk-visits .bk-donerow { margin: 0; }
+.bk-visits div.bk-donerow { cursor: default; }
+.bk-visits .bk-donerow.on { border-color: var(--text); }
+.bk-visits div.bk-donerow em { text-decoration: none; }
+.bk-leave-acts.bk-days2 button { flex-direction: column; gap: .15rem; padding: .95rem .9rem; }
+.bk-days2 b { font-size: 1.05rem; }
+.bk-days2 i { font-style: normal; font-weight: 500; color: var(--text-soft); }
+
 .bk-start.after-size { margin-top: 1.25rem; }
 .page-book .bookpage { background: #fff; }
 .page-book .bp-card { max-width: 60rem; margin-inline: auto; padding: 0; background: none; box-shadow: none; border-radius: 0; }

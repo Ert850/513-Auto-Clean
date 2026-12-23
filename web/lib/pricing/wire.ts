@@ -62,6 +62,11 @@ export interface WireCart {
   priority?: boolean;
   /** Separate trips, when two vehicles could not share a slot. */
   visits?: number;
+  /**
+   * The start of each vehicle after the first, when every vehicle has a time
+   * of its own. `slot` is vehicle 1's. Only with `visits` = the vehicles.
+   */
+  laterSlots?: number[];
   /** IGNORED on the server. Derived from the payment mode. */
   payInFull?: boolean;
   promoCode?: string | null;
@@ -378,15 +383,15 @@ export function validateWire(body: unknown, opts: ValidateOptions): WireValidati
   /* ---- slot ---- */
   let slot: number | null = null;
   const rawSlot = cart["slot"];
+  const badTime = (t: unknown) =>
+    typeof t !== "number" || !Number.isFinite(t) ? fail("bad_slot", "That time was not understood.")
+      : t <= opts.nowMs ? fail("slot_in_past", "That time has already passed. Pick another.")
+      : t > opts.nowMs + WIRE_LIMITS.maxDaysAhead * DAY ? fail("slot_too_far", "That is further ahead than we book online. Ask us.")
+      : null;
   if (rawSlot !== undefined && rawSlot !== null) {
-    if (typeof rawSlot !== "number" || !Number.isFinite(rawSlot)) {
-      return fail("bad_slot", "That time was not understood.");
-    }
-    if (rawSlot <= opts.nowMs) return fail("slot_in_past", "That time has already passed. Pick another.");
-    if (rawSlot > opts.nowMs + WIRE_LIMITS.maxDaysAhead * DAY) {
-      return fail("slot_too_far", "That is further ahead than we book online. Ask us.");
-    }
-    slot = Math.round(rawSlot);
+    const bad = badTime(rawSlot);
+    if (bad) return bad;
+    slot = Math.round(rawSlot as number);
   }
   if (kind === "inquiry" && slot !== null) {
     return fail("inquiry_has_slot", "A request cannot carry a fixed time.");
@@ -420,6 +425,21 @@ export function validateWire(body: unknown, opts: ValidateOptions): WireValidati
       return fail("bad_visits", "Separate visits were not understood.");
     }
     visits = n;
+  }
+  let laterSlots: number[] | undefined;
+  const rawLater = cart["laterSlots"];
+  if (rawLater !== undefined && rawLater !== null) {
+    // Every vehicle has a time or none of them do. A vehicle left out above
+    // leaves the count wrong, so it is refused rather than booked half right.
+    if (!Array.isArray(rawLater) || !rawLater.length || kind !== "booking" || slot === null ||
+        rawLater.length !== vehicles.length - 1 || visits !== vehicles.length) {
+      return fail("bad_visits", "Separate visits were not understood.");
+    }
+    for (const t of rawLater) {
+      const bad = badTime(t);
+      if (bad) return bad;
+    }
+    laterSlots = rawLater.map((t) => Math.round(t as number));
   }
 
   /* ---- promo ---- */
@@ -520,6 +540,7 @@ export function validateWire(body: unknown, opts: ValidateOptions): WireValidati
     kind,
     ...(arrivalLateMin ? { arrivalLateMin } : {}),
     ...(visits !== undefined ? { visits } : {}),
+    ...(laterSlots ? { laterSlots } : {}),
     ...(promoCode ? { promoCode } : {}),
     ...(offer ? { offer, thirdRow } : {}),
     ...(source ? { source } : {}),
