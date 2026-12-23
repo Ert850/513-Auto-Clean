@@ -229,7 +229,7 @@ describe("the pages", () => {
   });
 
   it("are in no sitemap and linked from no page", () => {
-    const others = fs.readdirSync(ROOT).filter((f) => /\.(html|xml)$/.test(f) && !OFFERS.some((o) => f === `${o.page}.html`));
+    const others = fs.readdirSync(ROOT).filter((f) => /\.(html|xml)$/.test(f) && f !== "lp-offers.html" && !OFFERS.some((o) => f === `${o.page}.html`));
     for (const f of others) for (const o of OFFERS) expect(read(f).includes(o.page), `${f} names ${o.page}`).toBe(false);
   });
 
@@ -240,5 +240,17 @@ describe("the pages", () => {
     expect(offerDistPages({}, off)).toEqual([]);
     expect(offerDistPages({ CONTEXT: "deploy-preview" }, off)).toHaveLength(3);
     expect(offerDistPages({ CONTEXT: "production" }, [{ ...off[0], active: true }, off[1]])).toEqual([`${off[0]!.page}.html`]);
+  });
+
+  it("one page offers each of them, with a button to that offer's own form", async () => {
+    const { choicesHtml, choicesDistPages } = (await import(`../scripts/${"offers"}.mjs`)) as any;
+    const off = OFFERS.map((o) => ({ ...o, active: false }));
+    expect(choicesDistPages({ CONTEXT: "production" }, off)).toEqual([]);
+    const all = choicesHtml({ CONTEXT: "deploy-preview" }, off);
+    for (const o of OFFERS) expect(all).toContain(`href="${o.page}.html#book"`);
+    const one = choicesHtml({ CONTEXT: "production" }, [{ ...off[0]!, active: true }, off[1]!]);
+    expect(one).toContain(`href="${OFFERS[0]!.page}.html#book"`);
+    expect(one).not.toContain(`href="${OFFERS[1]!.page}.html#book"`);
+    expect(all).toContain('name="robots" content="noindex"');
   });
 });

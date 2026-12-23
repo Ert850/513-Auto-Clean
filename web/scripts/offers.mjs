@@ -15,6 +15,15 @@ import { isPreviewBuild } from "./locations.mjs";
 
 const fileOf = (o) => `${o.page}.html`;
 
+/** The one page with every offer as a choice (web/templates/offer-choices.html). */
+export const CHOICES_PAGE = "lp-offers.html";
+/** It offers what is switched on; with nothing on (and on previews), everything, and then it is never live. */
+const choices = (env, offers) => {
+  const on = offers.filter((o) => o.active);
+  return isPreviewBuild(env) || !on.length ? offers : on;
+};
+export const choicesDistPages = (env = process.env, offers = OFFERS) => (offerDistPages(env, offers).length ? [CHOICES_PAGE] : []);
+
 /** Every offer's page, on or off: what the build writes and stamps. */
 export const offerPages = () => OFFERS.map(fileOf);
 /** What goes into dist/: an offer that is off reaches previews only, like a draft page (locations.mjs). */
@@ -43,13 +52,13 @@ export function checkTerms(cover = AD_TERMS_COVER, terms = fs.readFileSync(path.
   }
 }
 
-export function offerHtml(offer) {
-  checkTerms();
+/** What one offer says, wherever it is shown. */
+function offerValues(offer) {
   const pkg = findPackage(offer.packageId);
   const gallery = JSON.parse(fs.readFileSync(path.join(root, "data/gallery.json"), "utf8"));
   const pair = gallery.pairs.find((p) => p.slug === offer.photo && p.reviewed !== false);
   if (!pair) throw new Error(`config/ad-offers.json: ${offer.id}: no checked photo pair called "${offer.photo}" in data/gallery.json`);
-  const values = {
+  return {
     id: offer.id,
     name: esc(offer.name),
     phone: REPO_PHONE.display,
@@ -68,8 +77,66 @@ export function offerHtml(offer) {
     head: renderPart("HEAD", {}),
     scripts: renderPart("SCRIPTS", {}),
   };
-  return fs.readFileSync(path.join(root, "web/templates/offer.html"), "utf8").replace(/\{\{(\w+)\}\}/g, (m, k) => {
-    if (!(k in values)) throw new Error(`offer.html: no value for ${m}`);
+}
+
+function fill(template, values) {
+  return fs.readFileSync(path.join(root, "web/templates", template), "utf8").replace(/\{\{(\w+)\}\}/g, (m, k) => {
+    if (!(k in values)) throw new Error(`${template}: no value for ${m}`);
     return values[k];
+  });
+}
+
+export function offerHtml(offer) {
+  checkTerms();
+  return fill("offer.html", offerValues(offer));
+}
+
+/** The FAQ page's own answers to these, in this order: the ones that hold for every offer. */
+const QUESTIONS = ["Do you really come", "What do you need from me", "without my water or power", "not happy with the result", "Are you insured"];
+function faq() {
+  const html = fs.readFileSync(path.join(root, "faq.html"), "utf8");
+  const items = [...html.matchAll(/<summary>([\s\S]*?)<span class="q-ic">[\s\S]*?<div class="faq-a">([\s\S]*?)<\/div>/g)];
+  return QUESTIONS.map((q) => {
+    const m = items.find((i) => i[1].includes(q));
+    if (!m) throw new Error(`offer-choices.html: faq.html has no question with "${q}"`);
+    return `<details>\n          <summary>${m[1].trim()}</summary>\n          <p>${m[2].trim()}</p>\n        </details>`;
+  }).join("\n        ");
+}
+
+/** One card per offer; its button opens that offer's own booking form (funnel.js, #book). */
+export function choicesHtml(env = process.env, offers = OFFERS) {
+  checkTerms();
+  const shown = choices(env, offers);
+  const cards = shown.map((o) => {
+    const v = offerValues(o);
+    return `<article class="lc-card">
+        <h3>${v.name}</h3>
+        <p class="lo-lead">${v.lead}</p>
+        <p class="lo-price"><strong>${v.price}</strong>${v.usual}</p>
+        <a class="btn btn-primary btn-lg btn-block" href="${o.page}.html#book">Book for ${v.price}</a>
+        <div class="lo-pair">
+          ${v.before}
+          ${v.after}
+        </div>
+        <p class="lo-cap">${v.caption}</p>
+        <ul class="lo-yes">
+          ${v.included}
+        </ul>
+        <details>
+          <summary>Not included</summary>
+          <ul class="lo-no">
+          ${v.notincluded}
+          </ul>
+        </details>
+      </article>`;
+  }).join("\n      ");
+  return fill("offer-choices.html", {
+    cards,
+    adds,
+    faq: faq(),
+    phone: REPO_PHONE.display,
+    tel: REPO_PHONE.e164,
+    head: renderPart("HEAD", {}),
+    scripts: renderPart("SCRIPTS", {}),
   });
 }
