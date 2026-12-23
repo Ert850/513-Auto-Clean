@@ -20,7 +20,7 @@
 <link rel="manifest" href="manifest.webmanifest" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link rel="stylesheet" href="styles.css?v=4de4874d32" />
+<link rel="stylesheet" href="styles.css?v=b7a088857b" />
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -74,9 +74,9 @@
      analytics.js loads nothing until the visitor accepts the banner. It is
      not deferred, so an A/B test's words are in place before the first paint
      (docs/AB-TESTING.md); its own work waits until the page is parsed. -->
-<script src="js/config.js?v=e01e9b3576"></script>
-<script src="js/vendors.js?v=22f2d19191"></script>
-<script src="js/analytics.js?v=8bb03daa40"></script>
+<script src="js/config.js?v=4b602e9db2"></script>
+<script src="js/vendors.js?v=4c74431770"></script>
+<script src="js/analytics.js?v=9b144c337e"></script>
 <!-- CHROME:HEAD:END -->
 </head>
 <body>
@@ -108,8 +108,8 @@
          end and in the same order, into More. script.js does the fitting. -->
     <div class="nav-mid">
       <nav class="nav-links" aria-label="Primary">
-        <a href="services.html">Services</a>
-        <a href="service-area.html">Areas</a>
+        <a href="services.html" data-menu="dropServices">Services</a>
+        <a href="service-area.html" data-menu="dropAreas">Areas</a>
         <a href="about.html#reviews">Reviews</a>
         <a href="gift-cards.html">Gift Cards</a>
       </nav>
@@ -117,6 +117,23 @@
         <button type="button" id="navMoreBtn" aria-expanded="false" aria-controls="navMoreMenu">More<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
         <div class="nav-more-menu" id="navMoreMenu" hidden></div>
       </div>
+    </div>
+    <!-- Services and Areas open into their pages (Elijah, December 22). Without
+         JavaScript the two words are plain links. script.js opens these. -->
+    <div class="nav-drop" id="dropServices" hidden>
+      <a href="services.html#services">Interior</a>
+      <a href="services.html#addons">Stains, spills and mold</a>
+      <a href="services.html#addons">Headlight restoration</a>
+      <a href="services.html#addons">Glass water spots</a>
+      <a href="services.html">All packages and prices</a>
+    </div>
+    <div class="nav-drop" id="dropAreas" hidden>
+      <a href="mobile-detailing-cincinnati-oh.html">Cincinnati, OH</a>
+      <a href="mobile-detailing-west-chester-mason-oh.html">West Chester / Mason</a>
+      <a href="mobile-detailing-northern-kentucky.html">Northern Kentucky</a>
+      <a href="mobile-detailing-florence-covington-ky.html">Florence / Covington</a>
+      <a href="mobile-detailing-southeast-indiana.html">Southeast Indiana</a>
+      <a href="service-area.html">Travel price by ZIP</a>
     </div>
     <div class="nav-cta">
       <a class="btn btn-ghost" href="tel:+15132792915">
@@ -139,8 +156,21 @@
     <span class="brand"><img class="mark-img" src="images/logo-mark.png" alt="" width="40" height="40" /><span class="b-name" style="color:#fff">513 Auto Clean</span></span>
     <button class="mm-close" id="mmClose" aria-label="Close menu">&times;</button>
   </div>
-  <a class="mm-link" href="services.html">Services</a>
-  <a class="mm-link" href="service-area.html">Areas</a>
+  <details class="mm-sub"><summary class="mm-link">Services</summary>
+      <a href="services.html#services">Interior</a>
+      <a href="services.html#addons">Stains, spills and mold</a>
+      <a href="services.html#addons">Headlight restoration</a>
+      <a href="services.html#addons">Glass water spots</a>
+      <a href="services.html">All packages and prices</a>
+  </details>
+  <details class="mm-sub"><summary class="mm-link">Areas</summary>
+      <a href="mobile-detailing-cincinnati-oh.html">Cincinnati, OH</a>
+      <a href="mobile-detailing-west-chester-mason-oh.html">West Chester / Mason</a>
+      <a href="mobile-detailing-northern-kentucky.html">Northern Kentucky</a>
+      <a href="mobile-detailing-florence-covington-ky.html">Florence / Covington</a>
+      <a href="mobile-detailing-southeast-indiana.html">Southeast Indiana</a>
+      <a href="service-area.html">Travel price by ZIP</a>
+  </details>
   <a class="mm-link" href="about.html#reviews">Reviews</a>
   <a class="mm-link" href="gift-cards.html">Gift Cards</a>
   <div class="mm-cta">
@@ -299,11 +329,11 @@
       <div>
         <h2>Service Areas</h2>
         <div class="f-links">
-          <a href="service-area.html#area-oh">Cincinnati, OH</a>
-          <a href="service-area.html#area-ky">Northern Kentucky</a>
-          <a href="service-area.html#area-in">Southeast Indiana</a>
-          <a href="service-area.html#area-oh">West Chester / Mason</a>
-          <a href="service-area.html#area-ky">Florence / Covington</a>
+          <a href="mobile-detailing-cincinnati-oh.html">Cincinnati, OH</a>
+          <a href="mobile-detailing-west-chester-mason-oh.html">West Chester / Mason</a>
+          <a href="mobile-detailing-northern-kentucky.html">Northern Kentucky</a>
+          <a href="mobile-detailing-florence-covington-ky.html">Florence / Covington</a>
+          <a href="mobile-detailing-southeast-indiana.html">Southeast Indiana</a>
         </div>
       </div>
       <div>
@@ -337,14 +367,14 @@
      promises. Balanced masking alone hides inputs, not the Review screen. -->
 <div id="bookFunnel" hidden data-clarity-mask="true"></div>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700;12..96,800&family=Hanken+Grotesk:wght@400;500;600;700&display=swap" />
-<link rel="stylesheet" href="book.css?v=5532774a0d" />
+<link rel="stylesheet" href="book.css?v=ce7046c69d" />
 <!-- Deferred, so they run in this order: the pricing bundle before the
      booking form and before any page script that prices (travel.js). -->
-<script src="js/pricing.bundle.js?v=7cc0421116" defer></script>
-<script src="js/funnel.js?v=5f0efa6c49" defer></script>
-<script src="script.js?v=7e720f35af" defer></script>
+<script src="js/pricing.bundle.js?v=6d8c2b1969" defer></script>
+<script src="js/funnel.js?v=9db8a32823" defer></script>
+<script src="script.js?v=c48b7cd4a6" defer></script>
 <!-- CHROME:SCRIPTS:END -->
-<script src="js/gallery.js?v=8414f71af4" defer></script>
-<script src="js/work.js?v=e694f58cbd" defer></script>
+<script src="js/gallery.js?v=8fc585396c" defer></script>
+<script src="js/work.js?v=9781a5870c" defer></script>
 </body>
 </html>

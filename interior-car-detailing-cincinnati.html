@@ -20,7 +20,7 @@
 <link rel="manifest" href="manifest.webmanifest" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link rel="stylesheet" href="styles.css?v=4de4874d32" />
+<link rel="stylesheet" href="styles.css?v=b7a088857b" />
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -103,9 +103,9 @@
      analytics.js loads nothing until the visitor accepts the banner. It is
      not deferred, so an A/B test's words are in place before the first paint
      (docs/AB-TESTING.md); its own work waits until the page is parsed. -->
-<script src="js/config.js?v=e01e9b3576"></script>
-<script src="js/vendors.js?v=22f2d19191"></script>
-<script src="js/analytics.js?v=8bb03daa40"></script>
+<script src="js/config.js?v=4b602e9db2"></script>
+<script src="js/vendors.js?v=4c74431770"></script>
+<script src="js/analytics.js?v=9b144c337e"></script>
 <!-- CHROME:HEAD:END -->
 </head>
 <body>
@@ -137,8 +137,8 @@
          end and in the same order, into More. script.js does the fitting. -->
     <div class="nav-mid">
       <nav class="nav-links" aria-label="Primary">
-        <a href="services.html">Services</a>
-        <a href="service-area.html">Areas</a>
+        <a href="services.html" data-menu="dropServices">Services</a>
+        <a href="service-area.html" data-menu="dropAreas">Areas</a>
         <a href="about.html#reviews">Reviews</a>
         <a href="gift-cards.html">Gift Cards</a>
       </nav>
@@ -146,6 +146,23 @@
         <button type="button" id="navMoreBtn" aria-expanded="false" aria-controls="navMoreMenu">More<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
         <div class="nav-more-menu" id="navMoreMenu" hidden></div>
       </div>
+    </div>
+    <!-- Services and Areas open into their pages (Elijah, December 22). Without
+         JavaScript the two words are plain links. script.js opens these. -->
+    <div class="nav-drop" id="dropServices" hidden>
+      <a href="services.html#services">Interior</a>
+      <a href="services.html#addons">Stains, spills and mold</a>
+      <a href="services.html#addons">Headlight restoration</a>
+      <a href="services.html#addons">Glass water spots</a>
+      <a href="services.html">All packages and prices</a>
+    </div>
+    <div class="nav-drop" id="dropAreas" hidden>
+      <a href="mobile-detailing-cincinnati-oh.html">Cincinnati, OH</a>
+      <a href="mobile-detailing-west-chester-mason-oh.html">West Chester / Mason</a>
+      <a href="mobile-detailing-northern-kentucky.html">Northern Kentucky</a>
+      <a href="mobile-detailing-florence-covington-ky.html">Florence / Covington</a>
+      <a href="mobile-detailing-southeast-indiana.html">Southeast Indiana</a>
+      <a href="service-area.html">Travel price by ZIP</a>
     </div>
     <div class="nav-cta">
       <a class="btn btn-ghost" href="tel:+15132792915">
@@ -168,8 +185,21 @@
     <span class="brand"><img class="mark-img" src="images/logo-mark.png" alt="" width="40" height="40" /><span class="b-name" style="color:#fff">513 Auto Clean</span></span>
     <button class="mm-close" id="mmClose" aria-label="Close menu">&times;</button>
   </div>
-  <a class="mm-link" href="services.html">Services</a>
-  <a class="mm-link" href="service-area.html">Areas</a>
+  <details class="mm-sub"><summary class="mm-link">Services</summary>
+      <a href="services.html#services">Interior</a>
+      <a href="services.html#addons">Stains, spills and mold</a>
+      <a href="services.html#addons">Headlight restoration</a>
+      <a href="services.html#addons">Glass water spots</a>
+      <a href="services.html">All packages and prices</a>
+  </details>
+  <details class="mm-sub"><summary class="mm-link">Areas</summary>
+      <a href="mobile-detailing-cincinnati-oh.html">Cincinnati, OH</a>
+      <a href="mobile-detailing-west-chester-mason-oh.html">West Chester / Mason</a>
+      <a href="mobile-detailing-northern-kentucky.html">Northern Kentucky</a>
+      <a href="mobile-detailing-florence-covington-ky.html">Florence / Covington</a>
+      <a href="mobile-detailing-southeast-indiana.html">Southeast Indiana</a>
+      <a href="service-area.html">Travel price by ZIP</a>
+  </details>
   <a class="mm-link" href="about.html#reviews">Reviews</a>
   <a class="mm-link" href="gift-cards.html">Gift Cards</a>
   <div class="mm-cta">
@@ -185,9 +215,9 @@
     <nav class="loc-crumbs" aria-label="Breadcrumb"><a href="index.html">Home</a> <span aria-hidden="true">&rsaquo;</span> <a href="services.html">Services</a> <span aria-hidden="true">&rsaquo;</span> <span aria-current="page">Interior Car Detailing</span></nav>
     <div class="loc-hero-grid">
       <div class="loc-hero-copy">
-        <span class="eyebrow">Interior detailing</span>
-        <h1>Interior car detailing in Cincinnati, done in your driveway</h1>
-        <p class="loc-sub">Seats, carpet, mats and every crack and crevice, cleaned at your house by our UC student-owned crew. Pick a level below and see your price before you book.</p>
+        <span class="eyebrow">Interior detailing in Cincinnati</span>
+        <h1>Enjoy sitting in your car again</h1>
+        <p class="loc-sub">A Full Interior makes a drastic improvement in stains, so you can enjoy sitting in your car again. We clean it at your house: seats, carpet, mats, doors and glass.</p>
         <div class="loc-cta">
           <a class="btn btn-primary btn-lg" href="book.html" data-book-intent="interior" data-book-general>Book Now <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
           <a class="btn btn-ghost on-dark btn-lg" href="#get-quote" data-quote-link>Get a quote</a>
@@ -212,37 +242,47 @@
   <div class="wrap">
     <h2 id="wkLookH">What does yours look like?</h2>
     <p class="wk-sub">Tap the closest one to see a car like it once we were done.</p>
-    <div class="wk-tiles wk-n6" role="tablist" aria-label="Pick the closest one">
-      <button type="button" role="tab" class="wk-tile" id="wkT0" aria-controls="wkP0" aria-selected="true"><img src="images/work-02-before-420.webp" alt="" width="420" height="560" loading="lazy" decoding="async" /><span>Crumbs and wrappers</span></button>
-      <button type="button" role="tab" class="wk-tile" id="wkT1" aria-controls="wkP1" aria-selected="false" tabindex="-1"><img src="images/work-01-before-420.webp" alt="" width="420" height="560" loading="lazy" decoding="async" /><span>Mud and dirt</span></button>
-      <button type="button" role="tab" class="wk-tile" id="wkT2" aria-controls="wkP2" aria-selected="false" tabindex="-1"><img src="images/work-03-before-420.webp" alt="" width="420" height="560" loading="lazy" decoding="async" /><span>Dog hair</span></button>
-      <button type="button" role="tab" class="wk-tile" id="wkT3" aria-controls="wkP3" aria-selected="false" tabindex="-1"><img src="images/work-04-before-420.webp" alt="" width="420" height="560" loading="lazy" decoding="async" /><span>Stained seats</span></button>
-      <button type="button" role="tab" class="wk-tile" id="wkT4" aria-controls="wkP4" aria-selected="false" tabindex="-1"><img src="images/work-06-before-420.webp" alt="" width="420" height="560" loading="lazy" decoding="async" /><span>Sticky console</span></button>
-      <button type="button" role="tab" class="wk-tile" id="wkT5" aria-controls="wkP5" aria-selected="false" tabindex="-1"><img src="images/work-05-before-420.webp" alt="" width="420" height="560" loading="lazy" decoding="async" /><span>Messy trunk</span></button>
+    <div class="wk-tiles wk-n8" role="tablist" aria-label="Pick the closest one">
+      <button type="button" role="tab" class="wk-tile" id="wkT0" aria-controls="wkP0" aria-selected="true"><img src="images/work-119-before-420.webp" alt="" width="420" height="560" loading="lazy" decoding="async" /><span>Muddy mats</span></button>
+      <button type="button" role="tab" class="wk-tile" id="wkT1" aria-controls="wkP1" aria-selected="false" tabindex="-1"><img src="images/work-122-before-420.webp" alt="" width="420" height="560" loading="lazy" decoding="async" /><span>Sand</span></button>
+      <button type="button" role="tab" class="wk-tile" id="wkT2" aria-controls="wkP2" aria-selected="false" tabindex="-1"><img src="images/work-113-before-420.webp" alt="" width="420" height="560" loading="lazy" decoding="async" /><span>Wrappers and crumbs</span></button>
+      <button type="button" role="tab" class="wk-tile" id="wkT3" aria-controls="wkP3" aria-selected="false" tabindex="-1"><img src="images/work-117-before-420.webp" alt="" width="420" height="560" loading="lazy" decoding="async" /><span>Dog hair</span></button>
+      <button type="button" role="tab" class="wk-tile" id="wkT4" aria-controls="wkP4" aria-selected="false" tabindex="-1"><img src="images/work-04-before-420.webp" alt="" width="420" height="560" loading="lazy" decoding="async" /><span>Stained seats</span></button>
+      <button type="button" role="tab" class="wk-tile" id="wkT5" aria-controls="wkP5" aria-selected="false" tabindex="-1"><img src="images/work-114-before-420.webp" alt="" width="420" height="560" loading="lazy" decoding="async" /><span>Console</span></button>
+      <button type="button" role="tab" class="wk-tile" id="wkT6" aria-controls="wkP6" aria-selected="false" tabindex="-1"><img src="images/work-23-before-420.webp" alt="" width="420" height="560" loading="lazy" decoding="async" /><span>Doors and glass</span></button>
+      <button type="button" role="tab" class="wk-tile" id="wkT7" aria-controls="wkP7" aria-selected="false" tabindex="-1"><img src="images/work-112-before-420.webp" alt="" width="420" height="560" loading="lazy" decoding="async" /><span>Cargo area</span></button>
     </div>
     <div class="wk-panel" id="wkP0" role="tabpanel" aria-labelledby="wkT0">
-      <div class="wk-pair"><figure><img src="images/work-02-before-900.webp" alt="Before: Crumbs and wrappers on the back floor" width="900" height="1200" loading="lazy" decoding="async" /><figcaption>Before</figcaption></figure><figure><img src="images/work-02-after-900.webp" alt="After: Crumbs and wrappers on the back floor" width="900" height="1200" loading="lazy" decoding="async" /><figcaption>After</figcaption></figure></div>
-      <div class="wk-say"><h3>Crumbs and wrappers</h3><p>A full vacuum, under the seats and down in the tracks, then the mats and plastics wiped down.</p><a class="btn btn-primary" href="book.html" data-book-intent="interior" data-book-general>Book Now</a><a class="wk-call" href="tel:+15132792915">Or call (513) 279-2915</a></div>
+      <div class="wk-pair"><figure><img src="images/work-119-before-900.webp" alt="Before: A muddy driver floor mat" width="900" height="1200" loading="lazy" decoding="async" /><figcaption>Before</figcaption></figure><figure><img src="images/work-119-after-900.webp" alt="After: A muddy driver floor mat" width="900" height="1200" loading="lazy" decoding="async" /><figcaption>After</figcaption></figure></div>
+      <div class="wk-say"><h3>Muddy mats</h3><p>Mats come out and get washed and dressed with a Full Interior.</p><a class="btn btn-primary" href="book.html" data-book-intent="interior" data-book-general>Book Now</a><a class="wk-call" href="tel:+15132792915">Or call (513) 279-2915</a></div>
     </div>
     <div class="wk-panel" id="wkP1" role="tabpanel" aria-labelledby="wkT1" hidden>
-      <div class="wk-pair"><figure><img src="images/work-01-before-900.webp" alt="Before: A muddy truck floor mat" width="900" height="1200" loading="lazy" decoding="async" /><figcaption>Before</figcaption></figure><figure><img src="images/work-01-after-900.webp" alt="After: A muddy truck floor mat" width="900" height="1200" loading="lazy" decoding="async" /><figcaption>After</figcaption></figure></div>
-      <div class="wk-say"><h3>Mud and dirt</h3><p>Mats come out and get scrubbed. We brush the dirt loose from the floor, then vacuum it up.</p><a class="btn btn-primary" href="book.html" data-book-intent="interior" data-book-general>Book Now</a><a class="wk-call" href="tel:+15132792915">Or call (513) 279-2915</a></div>
+      <div class="wk-pair"><figure><img src="images/work-122-before-900.webp" alt="Before: Sand on a back floor" width="900" height="1200" loading="lazy" decoding="async" /><figcaption>Before</figcaption></figure><figure><img src="images/work-122-after-900.webp" alt="After: Sand on a back floor" width="900" height="1200" loading="lazy" decoding="async" /><figcaption>After</figcaption></figure></div>
+      <div class="wk-say"><h3>Sand</h3><p>Sand gets vacuumed out of the carpet, under the seats and along the tracks.</p><a class="btn btn-primary" href="book.html" data-book-intent="interior" data-book-general>Book Now</a><a class="wk-call" href="tel:+15132792915">Or call (513) 279-2915</a></div>
     </div>
     <div class="wk-panel" id="wkP2" role="tabpanel" aria-labelledby="wkT2" hidden>
-      <div class="wk-pair"><figure><img src="images/work-03-before-900.webp" alt="Before: Dog hair and dirt in the carpet" width="900" height="1200" loading="lazy" decoding="async" /><figcaption>Before</figcaption></figure><figure><img src="images/work-03-after-900.webp" alt="After: Dog hair and dirt in the carpet" width="900" height="1200" loading="lazy" decoding="async" /><figcaption>After</figcaption></figure></div>
-      <div class="wk-say"><h3>Dog hair</h3><p>We brush and pull hair out of the carpet and seats before the vacuum. Heavy hair takes longer and has its own price.</p><a class="btn btn-primary" href="book.html" data-book-intent="interior" data-book-general>Book Now</a><a class="wk-call" href="tel:+15132792915">Or call (513) 279-2915</a></div>
+      <div class="wk-pair"><figure><img src="images/work-113-before-900.webp" alt="Before: Wrappers and litter on a back floor" width="900" height="1200" loading="lazy" decoding="async" /><figcaption>Before</figcaption></figure><figure><img src="images/work-113-after-900.webp" alt="After: Wrappers and litter on a back floor" width="900" height="1200" loading="lazy" decoding="async" /><figcaption>After</figcaption></figure></div>
+      <div class="wk-say"><h3>Wrappers and crumbs</h3><p>The litter goes, then a full vacuum under the seats and down in the tracks.</p><a class="btn btn-primary" href="book.html" data-book-intent="interior" data-book-general>Book Now</a><a class="wk-call" href="tel:+15132792915">Or call (513) 279-2915</a></div>
     </div>
     <div class="wk-panel" id="wkP3" role="tabpanel" aria-labelledby="wkT3" hidden>
-      <div class="wk-pair"><figure><img src="images/work-04-before-900.webp" alt="Before: Stains on a cream front seat" width="900" height="1200" loading="lazy" decoding="async" /><figcaption>Before</figcaption></figure><figure><img src="images/work-04-after-900.webp" alt="After: Stains on a cream front seat" width="900" height="1200" loading="lazy" decoding="async" /><figcaption>After</figcaption></figure></div>
-      <div class="wk-say"><h3>Stained seats</h3><p>We shampoo and extract the seats. Most stains lighten a lot. Some old ones don't come out all the way.</p><a class="btn btn-primary" href="book.html" data-book-intent="interior" data-book-general>Book Now</a><a class="wk-call" href="tel:+15132792915">Or call (513) 279-2915</a></div>
+      <div class="wk-pair"><figure><img src="images/work-117-before-900.webp" alt="Before: Dog hair on a back floor" width="900" height="1200" loading="lazy" decoding="async" /><figcaption>Before</figcaption></figure><figure><img src="images/work-117-after-900.webp" alt="After: Dog hair on a back floor" width="900" height="1200" loading="lazy" decoding="async" /><figcaption>After</figcaption></figure></div>
+      <div class="wk-say"><h3>Dog hair</h3><p>Dog hair works into carpet. Add pet hair removal when there is a lot of it.</p><a class="btn btn-primary" href="book.html" data-book-intent="interior" data-book-general>Book Now</a><a class="wk-call" href="tel:+15132792915">Or call (513) 279-2915</a></div>
     </div>
     <div class="wk-panel" id="wkP4" role="tabpanel" aria-labelledby="wkT4" hidden>
-      <div class="wk-pair"><figure><img src="images/work-06-before-900.webp" alt="Before: Sticky, dusty cup holders" width="900" height="1200" loading="lazy" decoding="async" /><figcaption>Before</figcaption></figure><figure><img src="images/work-06-after-900.webp" alt="After: Sticky, dusty cup holders" width="900" height="1200" loading="lazy" decoding="async" /><figcaption>After</figcaption></figure></div>
-      <div class="wk-say"><h3>Sticky console</h3><p>Cup holders, buttons and seams get brushed out and wiped clean.</p><a class="btn btn-primary" href="book.html" data-book-intent="interior" data-book-general>Book Now</a><a class="wk-call" href="tel:+15132792915">Or call (513) 279-2915</a></div>
+      <div class="wk-pair"><figure><img src="images/work-04-before-900.webp" alt="Before: Stains on a cream front seat" width="900" height="1200" loading="lazy" decoding="async" /><figcaption>Before</figcaption></figure><figure><img src="images/work-04-after-900.webp" alt="After: Stains on a cream front seat" width="900" height="1200" loading="lazy" decoding="async" /><figcaption>After</figcaption></figure></div>
+      <div class="wk-say"><h3>Stained seats</h3><p>Drastic improvement in stains, so you can enjoy sitting in your car again. We shampoo and extract the seats.</p><p class="wk-note">* Some old stains don't come all the way out.</p><a class="btn btn-primary" href="book.html" data-book-intent="interior" data-book-general>Book Now</a><a class="wk-call" href="tel:+15132792915">Or call (513) 279-2915</a></div>
     </div>
     <div class="wk-panel" id="wkP5" role="tabpanel" aria-labelledby="wkT5" hidden>
-      <div class="wk-pair"><figure><img src="images/work-05-before-900.webp" alt="Before: Leaves and spills in the trunk" width="900" height="1200" loading="lazy" decoding="async" /><figcaption>Before</figcaption></figure><figure><img src="images/work-05-after-900.webp" alt="After: Leaves and spills in the trunk" width="900" height="1200" loading="lazy" decoding="async" /><figcaption>After</figcaption></figure></div>
-      <div class="wk-say"><h3>Messy trunk</h3><p>Vacuumed edge to edge, with spills treated where we find them.</p><a class="btn btn-primary" href="book.html" data-book-intent="interior" data-book-general>Book Now</a><a class="wk-call" href="tel:+15132792915">Or call (513) 279-2915</a></div>
+      <div class="wk-pair"><figure><img src="images/work-114-before-900.webp" alt="Before: Dust and grit around a center console" width="900" height="1200" loading="lazy" decoding="async" /><figcaption>Before</figcaption></figure><figure><img src="images/work-114-after-900.webp" alt="After: Dust and grit around a center console" width="900" height="1200" loading="lazy" decoding="async" /><figcaption>After</figcaption></figure></div>
+      <div class="wk-say"><h3>Console</h3><p>The center console, cup holders and glove box are cleaned with a Full Interior.</p><a class="btn btn-primary" href="book.html" data-book-intent="interior" data-book-general>Book Now</a><a class="wk-call" href="tel:+15132792915">Or call (513) 279-2915</a></div>
+    </div>
+    <div class="wk-panel" id="wkP6" role="tabpanel" aria-labelledby="wkT6" hidden>
+      <div class="wk-pair"><figure><img src="images/work-23-before-900.webp" alt="Before: Smears on the inside glass" width="900" height="1200" loading="lazy" decoding="async" /><figcaption>Before</figcaption></figure><figure><img src="images/work-23-after-900.webp" alt="After: Smears on the inside glass" width="900" height="1200" loading="lazy" decoding="async" /><figcaption>After</figcaption></figure></div>
+      <div class="wk-say"><h3>Doors and glass</h3><p>A Full Interior cleans the inside glass and the door jambs, so the smears go along with the dust.</p><a class="btn btn-primary" href="book.html" data-book-intent="interior" data-book-general>Book Now</a><a class="wk-call" href="tel:+15132792915">Or call (513) 279-2915</a></div>
+    </div>
+    <div class="wk-panel wk-wide" id="wkP7" role="tabpanel" aria-labelledby="wkT7" hidden>
+      <div class="wk-pair"><figure><img src="images/work-112-before-900.webp" alt="Before: Loose floor mats piled in a cargo liner" width="1200" height="900" loading="lazy" decoding="async" /><figcaption>Before</figcaption></figure><figure><img src="images/work-112-after-900.webp" alt="After: Loose floor mats piled in a cargo liner" width="1200" height="900" loading="lazy" decoding="async" /><figcaption>After</figcaption></figure></div>
+      <div class="wk-say"><h3>Cargo area</h3><p>The loose floor mats were lifted out and the cargo liner cleaned.</p><a class="btn btn-primary" href="book.html" data-book-intent="interior" data-book-general>Book Now</a><a class="wk-call" href="tel:+15132792915">Or call (513) 279-2915</a></div>
     </div>
   </div>
 </section>
@@ -263,7 +303,7 @@
         <span class="svc-tag">Most Popular</span><h3>Full Interior</h3>
         <p class="svp-price"><b>from $235</b> <span>about 4 hrs</span></p>
         <p class="svp-tag">A deep, top to bottom detail that makes it feel new again.</p>
-        <ul><li>Thorough vacuum of seats, carpet and trunk</li><li>Remove engrained particles</li><li>Scrub upholstery</li><li>Treat and reduce minor stains</li><li>Wash and dress floor mats</li><li>Condition leather</li><li>Clean glass</li><li>Clean door jambs</li><li>Brush detail crevices</li></ul>
+        <ul><li>Thorough vacuum of seats, carpet and trunk</li><li>Remove engrained particles</li><li>Scrub upholstery</li><li>Treat and reduce minor stains</li><li>Wash and dress floor mats</li><li>Condition leather</li><li>Clean glass</li><li>Clean door jambs</li><li>Clean glove box and center console</li><li>Brush detail crevices</li></ul>
         <p class="svp-not"><b>Not included:</b> Every set-in stain gone completely: some only fade; Steam cleaning the whole vehicle.</p>
         <a class="btn btn-ghost btn-block" href="book.html" data-book-package="full-interior">Book Full Interior</a>
       </article>
@@ -271,7 +311,7 @@
         <span class="svc-tag">Most thorough package</span><h3>Full Interior + Steam</h3>
         <p class="svp-price"><b>from $315</b> <span>about 5 hrs</span></p>
         <p class="svp-tag">Full Interior with the whole cabin steam cleaned.</p>
-        <ul><li>Thorough vacuum of seats, carpet and trunk</li><li>Remove engrained particles</li><li>Scrub upholstery</li><li>Treat and reduce minor stains</li><li>Wash and dress floor mats</li><li>Condition leather</li><li>Clean glass</li><li>Clean door jambs</li><li>Brush detail crevices</li><li>Full upholstery and applicable trim steam treatment</li><li>Light stain extraction</li></ul>
+        <ul><li>Thorough vacuum of seats, carpet and trunk</li><li>Remove engrained particles</li><li>Scrub upholstery</li><li>Treat and reduce minor stains</li><li>Wash and dress floor mats</li><li>Condition leather</li><li>Clean glass</li><li>Clean door jambs</li><li>Clean glove box and center console</li><li>Brush detail crevices</li><li>Full upholstery and applicable trim steam treatment</li><li>Light stain extraction</li></ul>
         <p class="svp-not"><b>Not included:</b> Every stain gone completely: stains usually improve more than with Full Interior, but some still only fade; Repairing tears, burns or worn out material.</p>
         <a class="btn btn-ghost btn-block" href="book.html" data-book-package="full-steam-interior">Book Full Interior + Steam</a>
       </article>
@@ -292,6 +332,7 @@
           <tr><th scope="row">Leather conditioned</th><td><svg class="cmp-n" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg><span class="cmp-sr">Not included</span></td><td><svg class="cmp-y" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.6 4.6L19.5 7"/></svg><span class="cmp-sr">Included</span></td><td><svg class="cmp-y" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.6 4.6L19.5 7"/></svg><span class="cmp-sr">Included</span></td></tr>
           <tr><th scope="row">Inside glass cleaned</th><td><svg class="cmp-n" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg><span class="cmp-sr">Not included</span></td><td><svg class="cmp-y" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.6 4.6L19.5 7"/></svg><span class="cmp-sr">Included</span></td><td><svg class="cmp-y" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.6 4.6L19.5 7"/></svg><span class="cmp-sr">Included</span></td></tr>
           <tr><th scope="row">Door jambs cleaned</th><td><svg class="cmp-n" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg><span class="cmp-sr">Not included</span></td><td><svg class="cmp-y" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.6 4.6L19.5 7"/></svg><span class="cmp-sr">Included</span></td><td><svg class="cmp-y" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.6 4.6L19.5 7"/></svg><span class="cmp-sr">Included</span></td></tr>
+          <tr><th scope="row">Glove box and center console cleaned</th><td><svg class="cmp-n" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg><span class="cmp-sr">Not included</span></td><td><svg class="cmp-y" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.6 4.6L19.5 7"/></svg><span class="cmp-sr">Included</span></td><td><svg class="cmp-y" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.6 4.6L19.5 7"/></svg><span class="cmp-sr">Included</span></td></tr>
           <tr><th scope="row">Every crevice brushed out</th><td><svg class="cmp-n" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg><span class="cmp-sr">Not included</span></td><td><svg class="cmp-y" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.6 4.6L19.5 7"/></svg><span class="cmp-sr">Included</span></td><td><svg class="cmp-y" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.6 4.6L19.5 7"/></svg><span class="cmp-sr">Included</span></td></tr>
           <tr><th scope="row">Whole cabin steam cleaned</th><td><svg class="cmp-n" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg><span class="cmp-sr">Not included</span></td><td><svg class="cmp-n" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg><span class="cmp-sr">Not included</span></td><td><svg class="cmp-y" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.6 4.6L19.5 7"/></svg><span class="cmp-sr">Included</span></td></tr>
           <tr><th scope="row">Light stain extraction</th><td><svg class="cmp-n" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg><span class="cmp-sr">Not included</span></td><td><svg class="cmp-n" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg><span class="cmp-sr">Not included</span></td><td><svg class="cmp-y" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.6 4.6L19.5 7"/></svg><span class="cmp-sr">Included</span></td></tr>
@@ -305,10 +346,14 @@
 
 <section class="wk-wall" id="work" aria-labelledby="wkWallH">
   <div class="wrap">
-    <h2 id="wkWallH">38 before and afters from real customers</h2>
+    <h2 id="wkWallH">49 before and afters from real customers</h2>
     <p class="wk-sub">Before on the left, after on the right. Tap one to see it bigger.</p>
-    <div class="wk-chips" role="group" aria-label="Show"><button type="button" aria-pressed="true" data-wk="">All</button><button type="button" aria-pressed="false" data-wk="seats">Seats</button><button type="button" aria-pressed="false" data-wk="floors">Floors and mats</button><button type="button" aria-pressed="false" data-wk="trunks">Trunks</button><button type="button" aria-pressed="false" data-wk="console">Dash and console</button></div>
+    <div class="wk-chips" role="group" aria-label="Show"><button type="button" aria-pressed="true" data-wk="">All</button><button type="button" aria-pressed="false" data-wk="seats">Seats</button><button type="button" aria-pressed="false" data-wk="floors">Floors and mats</button><button type="button" aria-pressed="false" data-wk="trunks">Trunks</button><button type="button" aria-pressed="false" data-wk="console">Dash and console</button><button type="button" aria-pressed="false" data-wk="doors">Doors and glass</button></div>
     <div class="wk-grid" data-first="12">
+      <button type="button" class="wk-card" data-g="floors" data-id="119" aria-label="See it bigger: A muddy driver floor mat"><img src="images/work-119-before-420.webp" alt="Before: A muddy driver floor mat" width="420" height="560" loading="lazy" decoding="async" /><img src="images/work-119-after-420.webp" alt="After: A muddy driver floor mat" width="420" height="560" loading="lazy" decoding="async" /></button>
+      <button type="button" class="wk-card" data-g="floors" data-id="122" aria-label="See it bigger: Sand on a back floor"><img src="images/work-122-before-420.webp" alt="Before: Sand on a back floor" width="420" height="560" loading="lazy" decoding="async" /><img src="images/work-122-after-420.webp" alt="After: Sand on a back floor" width="420" height="560" loading="lazy" decoding="async" /></button>
+      <button type="button" class="wk-card" data-g="floors" data-id="120" aria-label="See it bigger: Leaves and grit on a driver floor"><img src="images/work-120-before-420.webp" alt="Before: Leaves and grit on a driver floor" width="420" height="560" loading="lazy" decoding="async" /><img src="images/work-120-after-420.webp" alt="After: Leaves and grit on a driver floor" width="420" height="560" loading="lazy" decoding="async" /></button>
+      <button type="button" class="wk-card" data-g="floors" data-id="121" aria-label="See it bigger: Crumbs on a back floor"><img src="images/work-121-before-420.webp" alt="Before: Crumbs on a back floor" width="420" height="560" loading="lazy" decoding="async" /><img src="images/work-121-after-420.webp" alt="After: Crumbs on a back floor" width="420" height="560" loading="lazy" decoding="async" /></button>
       <button type="button" class="wk-card" data-g="floors" data-id="01" aria-label="See it bigger: A muddy truck floor mat"><img src="images/work-01-before-420.webp" alt="Before: A muddy truck floor mat" width="420" height="560" loading="lazy" decoding="async" /><img src="images/work-01-after-420.webp" alt="After: A muddy truck floor mat" width="420" height="560" loading="lazy" decoding="async" /></button>
       <button type="button" class="wk-card" data-g="floors" data-id="03" aria-label="See it bigger: Dog hair and dirt in the carpet"><img src="images/work-03-before-420.webp" alt="Before: Dog hair and dirt in the carpet" width="420" height="560" loading="lazy" decoding="async" /><img src="images/work-03-after-420.webp" alt="After: Dog hair and dirt in the carpet" width="420" height="560" loading="lazy" decoding="async" /></button>
       <button type="button" class="wk-card" data-g="seats" data-id="56" aria-label="See it bigger: Mud and sand on a cloth back seat"><img src="images/work-56-before-420.webp" alt="Before: Mud and sand on a cloth back seat" width="420" height="560" loading="lazy" decoding="async" /><img src="images/work-56-after-420.webp" alt="After: Mud and sand on a cloth back seat" width="420" height="560" loading="lazy" decoding="async" /></button>
@@ -317,10 +362,10 @@
       <button type="button" class="wk-card" data-g="floors" data-id="02" aria-label="See it bigger: Crumbs and wrappers on the back floor"><img src="images/work-02-before-420.webp" alt="Before: Crumbs and wrappers on the back floor" width="420" height="560" loading="lazy" decoding="async" /><img src="images/work-02-after-420.webp" alt="After: Crumbs and wrappers on the back floor" width="420" height="560" loading="lazy" decoding="async" /></button>
       <button type="button" class="wk-card" data-g="seats" data-id="59" aria-label="See it bigger: Stains on a cloth seat"><img src="images/work-59-before-420.webp" alt="Before: Stains on a cloth seat" width="420" height="560" loading="lazy" decoding="async" /><img src="images/work-59-after-420.webp" alt="After: Stains on a cloth seat" width="420" height="560" loading="lazy" decoding="async" /></button>
       <button type="button" class="wk-card" data-g="trunks" data-id="05" aria-label="See it bigger: Leaves and spills in the trunk"><img src="images/work-05-before-420.webp" alt="Before: Leaves and spills in the trunk" width="420" height="560" loading="lazy" decoding="async" /><img src="images/work-05-after-420.webp" alt="After: Leaves and spills in the trunk" width="420" height="560" loading="lazy" decoding="async" /></button>
-      <button type="button" class="wk-card" data-g="trunks" data-id="65" aria-label="See it bigger: Leaves in the trunk carpet"><img src="images/work-65-before-420.webp" alt="Before: Leaves in the trunk carpet" width="420" height="560" loading="lazy" decoding="async" /><img src="images/work-65-after-420.webp" alt="After: Leaves in the trunk carpet" width="420" height="560" loading="lazy" decoding="async" /></button>
-      <button type="button" class="wk-card" data-g="floors" data-id="20" aria-label="See it bigger: A muddy truck floor"><img src="images/work-20-before-420.webp" alt="Before: A muddy truck floor" width="420" height="560" loading="lazy" decoding="async" /><img src="images/work-20-after-420.webp" alt="After: A muddy truck floor" width="420" height="560" loading="lazy" decoding="async" /></button>
-      <button type="button" class="wk-card" data-g="seats" data-id="62" aria-label="See it bigger: Crumbs down in the seat"><img src="images/work-62-before-420.webp" alt="Before: Crumbs down in the seat" width="420" height="560" loading="lazy" decoding="async" /><img src="images/work-62-after-420.webp" alt="After: Crumbs down in the seat" width="420" height="560" loading="lazy" decoding="async" /></button>
-      <button type="button" class="wk-card" data-g="console" data-id="23" aria-label="See it bigger: Smears on the inside glass"><img src="images/work-23-before-420.webp" alt="Before: Smears on the inside glass" width="420" height="560" loading="lazy" decoding="async" /><img src="images/work-23-after-420.webp" alt="After: Smears on the inside glass" width="420" height="560" loading="lazy" decoding="async" /></button>
+      <button type="button" class="wk-card" data-g="trunks" data-id="65" hidden aria-label="See it bigger: Leaves in the trunk carpet"><img src="images/work-65-before-420.webp" alt="Before: Leaves in the trunk carpet" width="420" height="560" loading="lazy" decoding="async" /><img src="images/work-65-after-420.webp" alt="After: Leaves in the trunk carpet" width="420" height="560" loading="lazy" decoding="async" /></button>
+      <button type="button" class="wk-card" data-g="floors" data-id="20" hidden aria-label="See it bigger: A muddy truck floor"><img src="images/work-20-before-420.webp" alt="Before: A muddy truck floor" width="420" height="560" loading="lazy" decoding="async" /><img src="images/work-20-after-420.webp" alt="After: A muddy truck floor" width="420" height="560" loading="lazy" decoding="async" /></button>
+      <button type="button" class="wk-card" data-g="seats" data-id="62" hidden aria-label="See it bigger: Crumbs down in the seat"><img src="images/work-62-before-420.webp" alt="Before: Crumbs down in the seat" width="420" height="560" loading="lazy" decoding="async" /><img src="images/work-62-after-420.webp" alt="After: Crumbs down in the seat" width="420" height="560" loading="lazy" decoding="async" /></button>
+      <button type="button" class="wk-card" data-g="doors" data-id="23" hidden aria-label="See it bigger: Smears on the inside glass"><img src="images/work-23-before-420.webp" alt="Before: Smears on the inside glass" width="420" height="560" loading="lazy" decoding="async" /><img src="images/work-23-after-420.webp" alt="After: Smears on the inside glass" width="420" height="560" loading="lazy" decoding="async" /></button>
       <button type="button" class="wk-card" data-g="seats" data-id="04" hidden aria-label="See it bigger: Stains on a cream front seat"><img src="images/work-04-before-420.webp" alt="Before: Stains on a cream front seat" width="420" height="560" loading="lazy" decoding="async" /><img src="images/work-04-after-420.webp" alt="After: Stains on a cream front seat" width="420" height="560" loading="lazy" decoding="async" /></button>
       <button type="button" class="wk-card" data-g="floors" data-id="70" hidden aria-label="See it bigger: Dirt on a minivan's carpet"><img src="images/work-70-before-420.webp" alt="Before: Dirt on a minivan's carpet" width="420" height="560" loading="lazy" decoding="async" /><img src="images/work-70-after-420.webp" alt="After: Dirt on a minivan's carpet" width="420" height="560" loading="lazy" decoding="async" /></button>
       <button type="button" class="wk-card" data-g="floors" data-id="55" hidden aria-label="See it bigger: Leaves and crumbs on the carpet"><img src="images/work-55-before-420.webp" alt="Before: Leaves and crumbs on the carpet" width="420" height="560" loading="lazy" decoding="async" /><img src="images/work-55-after-420.webp" alt="After: Leaves and crumbs on the carpet" width="420" height="560" loading="lazy" decoding="async" /></button>
@@ -347,12 +392,19 @@
       <button type="button" class="wk-card" data-g="trunks" data-id="80" hidden aria-label="See it bigger: Dog hair and dust on the cargo liner"><img src="images/work-80-before-420.webp" alt="Before: Dog hair and dust on the cargo liner" width="420" height="560" loading="lazy" decoding="async" /><img src="images/work-80-after-420.webp" alt="After: Dog hair and dust on the cargo liner" width="420" height="560" loading="lazy" decoding="async" /></button>
       <button type="button" class="wk-card" data-g="floors" data-id="14" hidden aria-label="See it bigger: Mud and leaves on the back mats"><img src="images/work-14-before-420.webp" alt="Before: Mud and leaves on the back mats" width="420" height="560" loading="lazy" decoding="async" /><img src="images/work-14-after-420.webp" alt="After: Mud and leaves on the back mats" width="420" height="560" loading="lazy" decoding="async" /></button>
       <button type="button" class="wk-card" data-g="floors" data-id="44" hidden aria-label="See it bigger: Crumbs under the pedals"><img src="images/work-44-before-420.webp" alt="Before: Crumbs under the pedals" width="420" height="560" loading="lazy" decoding="async" /><img src="images/work-44-after-420.webp" alt="After: Crumbs under the pedals" width="420" height="560" loading="lazy" decoding="async" /></button>
+      <button type="button" class="wk-card" data-g="floors" data-id="109" hidden aria-label="See it bigger: Dirt on a back floor mat"><img src="images/work-109-before-420.webp" alt="Before: Dirt on a back floor mat" width="420" height="560" loading="lazy" decoding="async" /><img src="images/work-109-after-420.webp" alt="After: Dirt on a back floor mat" width="420" height="560" loading="lazy" decoding="async" /></button>
+      <button type="button" class="wk-card" data-g="floors" data-id="110" hidden aria-label="See it bigger: Leaves on a back floor mat"><img src="images/work-110-before-420.webp" alt="Before: Leaves on a back floor mat" width="420" height="560" loading="lazy" decoding="async" /><img src="images/work-110-after-420.webp" alt="After: Leaves on a back floor mat" width="420" height="560" loading="lazy" decoding="async" /></button>
+      <button type="button" class="wk-card" data-g="floors" data-id="111" hidden aria-label="See it bigger: Straw and grit on a driver floor"><img src="images/work-111-before-420.webp" alt="Before: Straw and grit on a driver floor" width="420" height="560" loading="lazy" decoding="async" /><img src="images/work-111-after-420.webp" alt="After: Straw and grit on a driver floor" width="420" height="560" loading="lazy" decoding="async" /></button>
+      <button type="button" class="wk-card" data-g="floors" data-id="113" hidden aria-label="See it bigger: Wrappers and litter on a back floor"><img src="images/work-113-before-420.webp" alt="Before: Wrappers and litter on a back floor" width="420" height="560" loading="lazy" decoding="async" /><img src="images/work-113-after-420.webp" alt="After: Wrappers and litter on a back floor" width="420" height="560" loading="lazy" decoding="async" /></button>
+      <button type="button" class="wk-card" data-g="console" data-id="114" hidden aria-label="See it bigger: Dust and grit around a center console"><img src="images/work-114-before-420.webp" alt="Before: Dust and grit around a center console" width="420" height="560" loading="lazy" decoding="async" /><img src="images/work-114-after-420.webp" alt="After: Dust and grit around a center console" width="420" height="560" loading="lazy" decoding="async" /></button>
+      <button type="button" class="wk-card" data-g="floors" data-id="117" hidden aria-label="See it bigger: Dog hair on a back floor"><img src="images/work-117-before-420.webp" alt="Before: Dog hair on a back floor" width="420" height="560" loading="lazy" decoding="async" /><img src="images/work-117-after-420.webp" alt="After: Dog hair on a back floor" width="420" height="560" loading="lazy" decoding="async" /></button>
+      <button type="button" class="wk-card" data-g="floors" data-id="118" hidden aria-label="See it bigger: Dog hair in back floor carpet"><img src="images/work-118-before-420.webp" alt="Before: Dog hair in back floor carpet" width="420" height="560" loading="lazy" decoding="async" /><img src="images/work-118-after-420.webp" alt="After: Dog hair in back floor carpet" width="420" height="560" loading="lazy" decoding="async" /></button>
     </div>
     <button type="button" class="btn btn-ghost wk-more">Show more</button>
   </div>
   <dialog class="wk-big" aria-label="Before and after"><button type="button" class="wk-x" aria-label="Close">&times;</button><div class="wk-pair"><figure><img alt="" width="900" height="1200" /><figcaption>Before</figcaption></figure><figure><img alt="" width="900" height="1200" /><figcaption>After</figcaption></figure></div><div class="wk-nav"><button type="button" class="wk-prev">&larr; Back</button><button type="button" class="wk-next">Next &rarr;</button></div></dialog>
 </section>
-<!-- The big view's photos, so the build ships them: images/work-01-before-900.webp images/work-01-after-900.webp images/work-03-before-900.webp images/work-03-after-900.webp images/work-56-before-900.webp images/work-56-after-900.webp images/work-12-before-900.webp images/work-12-after-900.webp images/work-08-before-900.webp images/work-08-after-900.webp images/work-02-before-900.webp images/work-02-after-900.webp images/work-59-before-900.webp images/work-59-after-900.webp images/work-05-before-900.webp images/work-05-after-900.webp images/work-65-before-900.webp images/work-65-after-900.webp images/work-20-before-900.webp images/work-20-after-900.webp images/work-62-before-900.webp images/work-62-after-900.webp images/work-23-before-900.webp images/work-23-after-900.webp images/work-04-before-900.webp images/work-04-after-900.webp images/work-70-before-900.webp images/work-70-after-900.webp images/work-55-before-900.webp images/work-55-after-900.webp images/work-61-before-900.webp images/work-61-after-900.webp images/work-73-before-900.webp images/work-73-after-900.webp images/work-22-before-900.webp images/work-22-after-900.webp images/work-46-before-900.webp images/work-46-after-900.webp images/work-09-before-900.webp images/work-09-after-900.webp images/work-43-before-900.webp images/work-43-after-900.webp images/work-06-before-900.webp images/work-06-after-900.webp images/work-51-before-900.webp images/work-51-after-900.webp images/work-11-before-900.webp images/work-11-after-900.webp images/work-66-before-900.webp images/work-66-after-900.webp images/work-48-before-900.webp images/work-48-after-900.webp images/work-25-before-900.webp images/work-25-after-900.webp images/work-34-before-900.webp images/work-34-after-900.webp images/work-21-before-900.webp images/work-21-after-900.webp images/work-67-before-900.webp images/work-67-after-900.webp images/work-79-before-900.webp images/work-79-after-900.webp images/work-68-before-900.webp images/work-68-after-900.webp images/work-19-before-900.webp images/work-19-after-900.webp images/work-41-before-900.webp images/work-41-after-900.webp images/work-18-before-900.webp images/work-18-after-900.webp images/work-80-before-900.webp images/work-80-after-900.webp images/work-14-before-900.webp images/work-14-after-900.webp images/work-44-before-900.webp images/work-44-after-900.webp -->
+<!-- The big view's photos, so the build ships them: images/work-119-before-900.webp images/work-119-after-900.webp images/work-122-before-900.webp images/work-122-after-900.webp images/work-120-before-900.webp images/work-120-after-900.webp images/work-121-before-900.webp images/work-121-after-900.webp images/work-01-before-900.webp images/work-01-after-900.webp images/work-03-before-900.webp images/work-03-after-900.webp images/work-56-before-900.webp images/work-56-after-900.webp images/work-12-before-900.webp images/work-12-after-900.webp images/work-08-before-900.webp images/work-08-after-900.webp images/work-02-before-900.webp images/work-02-after-900.webp images/work-59-before-900.webp images/work-59-after-900.webp images/work-05-before-900.webp images/work-05-after-900.webp images/work-65-before-900.webp images/work-65-after-900.webp images/work-20-before-900.webp images/work-20-after-900.webp images/work-62-before-900.webp images/work-62-after-900.webp images/work-23-before-900.webp images/work-23-after-900.webp images/work-04-before-900.webp images/work-04-after-900.webp images/work-70-before-900.webp images/work-70-after-900.webp images/work-55-before-900.webp images/work-55-after-900.webp images/work-61-before-900.webp images/work-61-after-900.webp images/work-73-before-900.webp images/work-73-after-900.webp images/work-22-before-900.webp images/work-22-after-900.webp images/work-46-before-900.webp images/work-46-after-900.webp images/work-09-before-900.webp images/work-09-after-900.webp images/work-43-before-900.webp images/work-43-after-900.webp images/work-06-before-900.webp images/work-06-after-900.webp images/work-51-before-900.webp images/work-51-after-900.webp images/work-11-before-900.webp images/work-11-after-900.webp images/work-66-before-900.webp images/work-66-after-900.webp images/work-48-before-900.webp images/work-48-after-900.webp images/work-25-before-900.webp images/work-25-after-900.webp images/work-34-before-900.webp images/work-34-after-900.webp images/work-21-before-900.webp images/work-21-after-900.webp images/work-67-before-900.webp images/work-67-after-900.webp images/work-79-before-900.webp images/work-79-after-900.webp images/work-68-before-900.webp images/work-68-after-900.webp images/work-19-before-900.webp images/work-19-after-900.webp images/work-41-before-900.webp images/work-41-after-900.webp images/work-18-before-900.webp images/work-18-after-900.webp images/work-80-before-900.webp images/work-80-after-900.webp images/work-14-before-900.webp images/work-14-after-900.webp images/work-44-before-900.webp images/work-44-after-900.webp images/work-109-before-900.webp images/work-109-after-900.webp images/work-110-before-900.webp images/work-110-after-900.webp images/work-111-before-900.webp images/work-111-after-900.webp images/work-113-before-900.webp images/work-113-after-900.webp images/work-114-before-900.webp images/work-114-after-900.webp images/work-117-before-900.webp images/work-117-after-900.webp images/work-118-before-900.webp images/work-118-after-900.webp -->
 
 <section class="loc-local">
   <div class="wrap loc-grid">
@@ -364,7 +416,7 @@
         <li>We work through the car top to bottom: vacuum and blowout, then scrubbing, surfaces, mats and the small details.</li>
         <li>You look it over, then pay on site.</li>
       </ol>
-      <p class="svp-honest"><b>Straight answer:</b> a Full Interior lifts most dirt, hair and staining, but it doesn't repair tears, burns or worn fabric, and some old stains never fully come out. We tell you what to expect before we start.</p>
+      <p class="svp-sizes">* Some old stains don't come all the way out, and a detail doesn't repair tears, burns or worn fabric.</p>
     </div>
     <aside class="loc-what" aria-labelledby="svpAddH">
       <h2 id="svpAddH">Add to any interior</h2>
@@ -372,6 +424,7 @@
         <li><b>Pet Hair Removal</b>, $50: Seats, carpets, and every crevice it has worked its way into.</li>
         <li><b>Stain Treatment</b>, $50 to $100: Breaks down stains that sit deeper than normal cleaning reaches. Two levels.</li>
         <li><b>Ozone Odor Reset</b>, $50: Ozone reaches smells other methods can't, like in the vents and headliner.</li>
+        <li><b>Headlight Restoration</b>, $75: Yellowing sanded off, clarity polished back, then ceramic coated.</li>
         <li><b>Showroom Ready Restoration</b>, $445+ total with Full Interior: Everything in Full, taken as far as an interior goes.</li>
       </ul>
       <p class="svp-sizes">Prices are for a small car. Medium (SUV, truck, crossover) +$10, Large (3 row SUV, 7+ passenger van) +$25. You see your exact total, with travel and tax, before you book.</p>
@@ -461,11 +514,11 @@
       <div>
         <h2>Service Areas</h2>
         <div class="f-links">
-          <a href="service-area.html#area-oh">Cincinnati, OH</a>
-          <a href="service-area.html#area-ky">Northern Kentucky</a>
-          <a href="service-area.html#area-in">Southeast Indiana</a>
-          <a href="service-area.html#area-oh">West Chester / Mason</a>
-          <a href="service-area.html#area-ky">Florence / Covington</a>
+          <a href="mobile-detailing-cincinnati-oh.html">Cincinnati, OH</a>
+          <a href="mobile-detailing-west-chester-mason-oh.html">West Chester / Mason</a>
+          <a href="mobile-detailing-northern-kentucky.html">Northern Kentucky</a>
+          <a href="mobile-detailing-florence-covington-ky.html">Florence / Covington</a>
+          <a href="mobile-detailing-southeast-indiana.html">Southeast Indiana</a>
         </div>
       </div>
       <div>
@@ -499,14 +552,14 @@
      promises. Balanced masking alone hides inputs, not the Review screen. -->
 <div id="bookFunnel" hidden data-clarity-mask="true"></div>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700;12..96,800&family=Hanken+Grotesk:wght@400;500;600;700&display=swap" />
-<link rel="stylesheet" href="book.css?v=5532774a0d" />
+<link rel="stylesheet" href="book.css?v=ce7046c69d" />
 <!-- Deferred, so they run in this order: the pricing bundle before the
      booking form and before any page script that prices (travel.js). -->
-<script src="js/pricing.bundle.js?v=7cc0421116" defer></script>
-<script src="js/funnel.js?v=5f0efa6c49" defer></script>
-<script src="script.js?v=7e720f35af" defer></script>
+<script src="js/pricing.bundle.js?v=6d8c2b1969" defer></script>
+<script src="js/funnel.js?v=9db8a32823" defer></script>
+<script src="script.js?v=c48b7cd4a6" defer></script>
 <!-- CHROME:SCRIPTS:END -->
-<script src="js/gallery.js?v=8414f71af4" defer></script>
-<script src="js/work.js?v=e694f58cbd" defer></script>
+<script src="js/gallery.js?v=8fc585396c" defer></script>
+<script src="js/work.js?v=9781a5870c" defer></script>
 </body>
 </html>
