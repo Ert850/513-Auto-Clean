@@ -17,7 +17,7 @@
     "addon": "stain"
   },
   "hero": {
-    "work": "103"
+    "work": "115"
   },
   "packages": [],
   "howH2": "What happens at the visit",
@@ -36,7 +36,7 @@
     },
     {
       "q": "Can you get rid of smoke or pet smells?",
-      "a": "Most notice a drastic improvement for the smell reduction. We can't promise it's all gone."
+      "a": "We always do our best, and most people notice a drastic improvement. We clean the source first, and an Ozone Odor Reset can help with what lingers."
     },
     {
       "q": "Can I add a detail to my stain work?",
@@ -51,67 +51,73 @@
     {
       "pair": "101",
       "label": "Water rings",
-      "text": "Treated with all-purpose cleaner (APC), scrubbed, extracted, sometimes steamed, then scrubbed and wiped down. A faint shadow is left where the worst ring was."
+      "text": "Treated with all-purpose cleaner (APC), scrubbed, extracted, sometimes steamed, then scrubbed and wiped down. A faint shadow is left where the worst ring was.",
+      "stain": "water-rings"
     },
     {
       "pair": "102",
       "label": "Caked-on dirt",
-      "text": "Scrubbed, extracted, treated with all-purpose cleaner, steamed, extracted again, then wiped. Some marks are still there on dark cloth like this."
+      "text": "Scrubbed, extracted, treated with all-purpose cleaner, steamed, extracted again, then wiped. Some marks are still there on dark cloth like this.",
+      "stain": "caked-dirt"
     },
     {
       "pair": "103",
       "label": "Mold and mildew",
-      "text": "The big one. Done in several rounds: a bio-enzyme cleaner, scrubbing, wiping, steam, extraction and all-purpose cleaner. A faint line is left where the edge was."
+      "text": "The big one. Done in several rounds: a bio-enzyme cleaner, scrubbing, wiping, steam, extraction and all-purpose cleaner. A faint line is left where the edge was.",
+      "stain": "mold"
     },
     {
       "pair": "115",
       "label": "Mold on a seat",
-      "text": "Mold across a front seat, before and after."
-    },
-    {
-      "pair": "116",
-      "label": "Mold, side view",
-      "text": "Mold down the side of a front seat, before and after."
+      "text": "Mold across a front seat, before and after.",
+      "stain": "mold"
     },
     {
       "pair": "104",
       "label": "Dark spots",
-      "text": "Scrubbed, extracted, steamed and wiped."
+      "text": "Scrubbed, extracted, steamed and wiped.",
+      "stain": "dark-spots"
     },
     {
       "pair": "105",
       "label": "One stain",
-      "text": "Scrubbed, treated with all-purpose cleaner, extracted and wiped. Some need steam and another wipe."
+      "text": "Scrubbed, treated with all-purpose cleaner, extracted and wiped. Some need steam and another wipe.",
+      "stain": "one-stain"
     },
     {
       "pair": "123",
       "label": "Water stain",
-      "text": "A water stain on a front seat, before and after."
+      "text": "A water stain on a front seat, before and after.",
+      "stain": "water-stain"
     },
     {
       "pair": "124",
       "label": "Seat marks",
-      "text": "Marks across a cloth and leather seat, before and after."
+      "text": "Marks across a cloth and leather seat, before and after.",
+      "stain": "seat-marks"
     },
     {
       "pair": "106",
       "label": "Head rest",
-      "text": "A dark mark on a white head rest, before and after."
+      "text": "A dark mark on a white head rest, before and after.",
+      "stain": "head-rest"
     },
     {
       "pair": "107",
       "label": "Cargo floor",
-      "text": "A cargo floor with debris and ground-in dirt. Some staining is still there in the after photo."
+      "text": "A cargo floor with debris and ground-in dirt. Some staining is still there in the after photo.",
+      "stain": "cargo-floor"
     },
     {
       "pair": "108",
       "label": "Under the seat",
-      "text": "Debris under a rear seat, cleared with the seat tipped up."
+      "text": "Debris under a rear seat, cleared with the seat tipped up.",
+      "stain": "under-seat"
     }
   ],
   "proofPairs": [],
   "visit": {
-    "lowDollars": 125,
+    "lowDollars": 100,
     "highDollars": 250,
     "discountPercent": 20,
     "h2": "What a stain visit costs",
@@ -126,11 +132,32 @@
     ],
     "button": "Get my stain price",
     "packagesH2": "Get the rest of your vehicle touched up while we are here",
-    "packagesLine": "Add a Basic or Full Interior to your stain visit at {visit:off} off. Pick one below and the discount comes off when you book.",
+    "packagesLine": "Add a Basic or Full Interior to your stain visit at {visit:off} off. The prices below already have the discount.",
     "packages": [
       "basic-interior",
       "full-interior"
     ]
   },
-  "looksSub": "Tap the one closest to yours. These are real before and afters, with what we did."
+  "looksSub": "Tap the one closest to yours. These are real before and afters, with what we did.",
+  "extra": {
+    "addon": "ozone",
+    "h2": "Ozone odor treatment",
+    "forH": "What it's for",
+    "for": [
+      "Smoke smell",
+      "Strong smells that stay after a cleaning",
+      "Musty or mildew smells"
+    ],
+    "text": [
+      "Ozone is a gas, so it gets into the vents and the headliner where wiping can't reach. We run it with the car closed up and empty, then air it out before you get back in.",
+      "It goes with a stain treatment or a Full Interior, because the source of the smell has to be cleaned first. How much it helps depends on the smell and how long it has been there."
+    ],
+    "button": "Ask about ozone"
+  },
+  "quote": {
+    "heading": "Get a custom quote",
+    "intro": "Send us a few details and we'll reply with a price for your vehicle. A real person answers.",
+    "label": "Tell us more about your car",
+    "placeholder": "What you drive, what spilled, and how long it has been there"
+  }
 }

@@ -2011,12 +2011,13 @@ var stain_visit_default = {
     "THE STAIN VISIT: a stain booked on its own, or with an interior added (Elijah, December 22). Every number the booking form, the emails and the calendar use for it is here.",
     "The price is always a range, never a total: the customer is told we confirm it from their photos.",
     "What moves it: how many seats or spots, and mold or a severe stain. The size of the vehicle doesn't (Elijah, December 22).",
-    "floorDollars: we never quote under this. Only the owner's email and the calendar say it; customers never see it.",
+    'floorDollars: we never quote under this, and where the usual range people see starts ("usually $100 to $250", Elijah, December 22).',
     'typicalDollars: where the range starts for one spot. severeDollars: where it starts for mold or a severe stain. topDollars: the top of the usual range. Answers that reach it get "from" and customText instead of a top price.',
+    "types: the kinds of stain on the stain page, in its order. Book Now under one carries it into the form and the booking details. flatDollars: one set price, no range and no questions (a head rest, Elijah, December 22). severe, spots: the answers that kind already gives. Only Elijah sets a flatDollars; every other kind keeps the range.",
     "rangeDollars: how wide the range shown is. spots: what each answer adds to the start of the range. These steps are a first guess, for Elijah to confirm.",
     "interiorOffPercent: off the interior package added to the visit, its size charge included. Never off the stain work, and never with another discount or promo code.",
     "talk: said on the stain page and on the stain step. customText: said on the biggest jobs; {phone} is the business number. Never promise a stain comes out.",
-    "The service page's own range (config/services/car-stain-odor-treatment-cincinnati.json) must match typicalDollars and topDollars: a test checks it."
+    "The service page's own range (config/services/car-stain-odor-treatment-cincinnati.json) must match floorDollars and topDollars: a test checks it."
   ],
   floorDollars: 100,
   typicalDollars: 125,
@@ -2027,6 +2028,18 @@ var stain_visit_default = {
     { id: "one", label: "1 seat or spot", dollars: 0 },
     { id: "few", label: "2 or 3", dollars: 25 },
     { id: "many", label: "4 or more", dollars: 50 }
+  ],
+  types: [
+    { id: "water-rings", label: "Water rings" },
+    { id: "caked-dirt", label: "Caked-on dirt" },
+    { id: "mold", label: "Mold or mildew", severe: true },
+    { id: "dark-spots", label: "Dark spots" },
+    { id: "one-stain", label: "One stain", spots: "one" },
+    { id: "water-stain", label: "Water stain" },
+    { id: "seat-marks", label: "Seat marks" },
+    { id: "head-rest", label: "Head rest", flatDollars: 100 },
+    { id: "cargo-floor", label: "Cargo floor" },
+    { id: "under-seat", label: "Under the seat" }
   ],
   talk: "Every stain is different, and we're flexible. Talk to us and we'll work out the best result we can get you, at a price that makes sense.",
   customText: "This one may need a custom quote. Call or text us at {phone} and we'll work it out.",
@@ -2046,14 +2059,26 @@ function readStainVisit(cfg) {
   if (!(floor <= typical && typical <= severe && severe + range <= top && range > 0)) bad("floor, typical, severe and top must go up, with room for the range");
   if (!cfg.talk || !cfg.customText.includes("{phone}")) bad("talk needs words, and customText needs {phone}");
   if (!cfg.spots.length || new Set(cfg.spots.map((s) => s.id)).size !== cfg.spots.length) bad("spots need an id each");
+  const types = cfg.types;
+  if (new Set(types.map((t) => t.id)).size !== types.length) bad("types need an id each");
+  for (const t of types) {
+    if (!/^[a-z][a-z0-9-]*$/.test(t.id) || !t.label) bad(`type "${t.id}" needs a lowercase id and a label`);
+    if (t.flatDollars !== void 0 && !(Number.isInteger(t.flatDollars) && t.flatDollars >= floor && t.flatDollars <= top)) bad(`type "${t.id}": flatDollars must be between floor and top`);
+    if (t.spots !== void 0 && !cfg.spots.some((s) => s.id === t.spots)) bad(`type "${t.id}": no spots answer "${t.spots}"`);
+  }
   if (!(cfg.interiorOffPercent >= 0 && cfg.interiorOffPercent <= 100)) bad("interiorOffPercent must be 0 to 100");
   for (const id of cfg.interiors) if (findPackage(id)?.category !== "interior") bad(`"${id}" is not an interior package`);
   return cfg;
 }
 var STAIN_VISIT = readStainVisit(stain_visit_default);
+var stainType = (id) => STAIN_VISIT.types.find((t) => t.id === id);
 function stainAnswers(x) {
   const a = x;
-  return a && STAIN_VISIT.spots.some((s) => s.id === a.spots) && typeof a.severe === "boolean" ? { spots: a.spots, severe: a.severe } : null;
+  if (!a) return null;
+  const type = stainType(a.type);
+  if (a.type !== void 0 && a.type !== null && !type) return null;
+  if (type?.flatDollars) return { spots: STAIN_VISIT.spots[0].id, severe: false, type: type.id };
+  return STAIN_VISIT.spots.some((s) => s.id === a.spots) && typeof a.severe === "boolean" ? { spots: a.spots, severe: a.severe, ...type ? { type: type.id } : {} } : null;
 }
 function stainInterior(packageId, sizeId) {
   const p = findPackage(packageId);
@@ -2065,12 +2090,17 @@ function stainEstimate(job) {
   const a = stainAnswers(job.stain);
   if (!a) return null;
   const c2 = STAIN_VISIT;
-  const low = (a.severe ? c2.severeDollars : c2.typicalDollars) + c2.spots.find((s) => s.id === a.spots).dollars;
+  const type = stainType(a.type), flat = type?.flatDollars;
+  const low = flat ?? (a.severe ? c2.severeDollars : c2.typicalDollars) + c2.spots.find((s) => s.id === a.spots).dollars;
+  const high = flat ?? low + c2.rangeDollars;
   return {
     lowCents: low * 100,
-    highCents: (low + c2.rangeDollars) * 100,
+    highCents: high * 100,
+    /** One set price (a head rest), not a range. */
+    flat: flat !== void 0,
+    type: type?.label ?? null,
     /** It can pass the usual range, so there is no top price to show: they talk to us. */
-    custom: low + c2.rangeDollars >= c2.topDollars,
+    custom: flat === void 0 && high >= c2.topDollars,
     interior: job.packageIds?.[0] ? stainInterior(job.packageIds[0], job.sizeId) : null
   };
 }
@@ -2081,7 +2111,8 @@ function stainMinutes(job, holdMin) {
   return Math.max(holdMin, p.durationMin + (vehicleSize(job.sizeId ?? "")?.extraMin ?? 0) + stain);
 }
 var STAIN_NEXT = "We\u2019ll confirm the price after your photos, before we start.";
-var stainNext = (e, phone) => e.custom ? STAIN_VISIT.customText.replace("{phone}", phone) : STAIN_NEXT;
+var STAIN_FLAT_NEXT = "That\u2019s a set price for the stain work.";
+var stainNext = (e, phone) => e.flat ? STAIN_FLAT_NEXT : e.custom ? STAIN_VISIT.customText.replace("{phone}", phone) : STAIN_NEXT;
 var STAIN_FEES = "Any travel, weekend or rush fee, and sales tax, are added.";
 
 // lib/pricing/minimum.ts
@@ -4082,6 +4113,8 @@ function load() {
   return out;
 }
 var BOOK_LINK_PARAMS = load();
+var STAIN_TYPE_PARAM = "stain";
+if (Object.values(BOOK_LINK_PARAMS).includes(STAIN_TYPE_PARAM)) throw new Error(`config/booking-page.json: bookLinkParams can't use "${STAIN_TYPE_PARAM}"`);
 var BOOK_INTENTS = [...new Set(SEED_CATALOG.packages.map((p) => p.category)), "glass"];
 function arrivalValueOk(kind, id) {
   if (kind === "browse") return id === "1";
@@ -4096,11 +4129,16 @@ function arrivalQuery(kind, id = "1") {
 function arrivalStainWith(packageId) {
   return `${arrivalQuery("package", packageId)}&${BOOK_LINK_PARAMS.addon}=stain`;
 }
+function arrivalStainType(id) {
+  return `${arrivalQuery("addon", "stain")}${stainType(id) ? `&${STAIN_TYPE_PARAM}=${id}` : ""}`;
+}
 function parseArrival(search) {
   const q = new URLSearchParams(search || "");
   for (const k of KINDS2) {
     const v = q.get(BOOK_LINK_PARAMS[k]);
     if (v !== null && arrivalValueOk(k, v)) {
+      const stain = k === "addon" && v === "stain" ? stainType(q.get(STAIN_TYPE_PARAM))?.id : void 0;
+      if (stain) return { kind: k, id: v, stain };
       return k === "package" && q.get(BOOK_LINK_PARAMS.addon) === "stain" ? { kind: k, id: v, addon: "stain" } : { kind: k, id: v };
     }
   }
@@ -4824,6 +4862,7 @@ export {
   adviceMinutes,
   adviceNext,
   arrivalQuery,
+  arrivalStainType,
   arrivalStainWith,
   blockFeeAt,
   bookedEmail,
@@ -4897,8 +4936,10 @@ export {
   sourceIdOf,
   splitSourceId,
   stainEstimate,
+  stainInterior,
   stainMinutes,
   stainNext,
+  stainType,
   swapPhone,
   tierPriceFor,
   titleDetailer,

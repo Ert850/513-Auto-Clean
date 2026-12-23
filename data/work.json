@@ -401,6 +401,66 @@
       "alt": "Marks on a cloth and leather seat",
       "reviewed": true,
       "stainsOnly": true
+    },
+    {
+      "id": "126",
+      "group": "console",
+      "alt": "Clutter and dirt around a shifter and front floor",
+      "reviewed": true
+    },
+    {
+      "id": "127",
+      "group": "doors",
+      "alt": "Dust and crumbs in a door handle",
+      "reviewed": true
+    },
+    {
+      "id": "128",
+      "group": "doors",
+      "alt": "Leaf bits and specks along a door armrest",
+      "reviewed": true
+    },
+    {
+      "id": "129",
+      "group": "doors",
+      "alt": "Smears on the inside of a rear window",
+      "reviewed": true
+    },
+    {
+      "id": "130",
+      "group": "trunks",
+      "alt": "Hair and lint across a cargo area",
+      "reviewed": true
+    },
+    {
+      "id": "131",
+      "group": "trunks",
+      "alt": "Hair and lint on the back of a third row seat",
+      "reviewed": true
+    },
+    {
+      "id": "132",
+      "group": "trunks",
+      "alt": "Hair and lint across an open trunk",
+      "reviewed": true
+    },
+    {
+      "id": "133",
+      "group": "floors",
+      "alt": "Hair and crumbs beside a folded seat",
+      "reviewed": true
+    },
+    {
+      "id": "135",
+      "group": "doors",
+      "alt": "Used wipes left in a dusty door panel",
+      "reviewed": true
+    },
+    {
+      "id": "136",
+      "group": "doors",
+      "alt": "A bottle and dust in a door pocket",
+      "reviewed": true
     }
   ]
 }

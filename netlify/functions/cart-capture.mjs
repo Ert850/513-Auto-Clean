@@ -70,7 +70,7 @@ export function captureFrom(payload) {
     picked: text(payload?.summary, 1200),
     left: text(payload?.reason, 40),
     source: text(payload?.source, 120),
-    heard: text(payload?.heard, 60),
+    heard: text(payload?.heard, 70).replace(/\s+/g, " "),
   };
 }
 

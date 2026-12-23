@@ -225,9 +225,11 @@ async function settle() {
   await new Promise((r) => setTimeout(r, 0));
 }
 /** The first day offered, then the first of its two times. Returns the start picked. */
-async function pickTime(env) {
+/** The first day with a time; `later`: the last one shown, past short notice. */
+async function pickTime(env, later) {
   await settle();
-  click(env, { dataset: { pday: /data-pday="(\d+)"/.exec(env.lookup("bkSlots").innerHTML)[1] } });
+  const days = [...env.lookup("bkSlots").innerHTML.matchAll(/data-pday="(\d+)"/g)];
+  click(env, { dataset: { pday: days[later ? days.length - 1 : 0][1] } });
   const ms = /data-slot="(\d+)" data-via="top"/.exec(env.lookup("bkSlots").innerHTML)[1];
   click(env, { dataset: { slot: ms, via: "top" } });
   return Number(ms);
@@ -1662,7 +1664,7 @@ describe("booking remembers everything they tapped this visit (owner, December 2
     click(env, { dataset: { stainspots: "one" } });
     click(env, { dataset: { stainpkg: "full-interior" } });
     expect(body(env)).toContain("Full Interior, 20% off: $188");
-    expect(body(env), "the $100 floor is ours to know").not.toMatch(/\$100\b/);
+    expect(body(env), "the $100 floor is never this stain's price").not.toMatch(/Your stain work: \$100\b/);
     expect(env.lookup("bkTotal").hidden, "never a total").toBe(true);
     // Another service takes it off.
     click(env, { dataset: { intent: "interior" } });
@@ -1691,18 +1693,20 @@ describe("booking remembers everything they tapped this visit (owner, December 2
     startDetails(env);
     click(env, { dataset: { size: "medium" } });
     expect(body(env)).toContain('data-intent="stain"');
-    expect(body(env)).toContain("Usually $125 to $250");
+    expect(body(env)).toContain("Usually $100 to $250");
     click(env, { dataset: { intent: "stain" } });
     click(env, { dataset: { stainspots: "few" } });
     click(env, { dataset: { stainsevere: "0" } });
     click(env, { id: "bkNext" });
     toTime(env);
     expect(body(env)).toContain("Your stain work: $150 to $200");
-    await pickTime(env);
+    await pickTime(env, true);
     expect(env.lookup("bkSlots").innerHTML).toContain("Stain work $150 to $200");
     click(env, { id: "bkNext" });
     const review = agreeToReview(env);
     expect(review).toContain("Tell us about the stain");
+    expect(review, "confirmed, not held (Elijah, December 22)").toContain("Confirm below and your time is confirmed");
+    expect(review).not.toMatch(/\bheld\b/);
     expect(review).toContain("$150 to $200");
     expect(review).not.toMatch(/bkPromo|bk-review|on-site inspection|Help me decide/);
     const now = Date.now; Date.now = () => now() + 2000;
@@ -1710,6 +1714,94 @@ describe("booking remembers everything they tapped this visit (owner, December 2
     expect(sent[0].cart).toMatchObject({ kind: "advice", vehicles: [{ sizeId: "medium", packageIds: [], stain: { spots: "few", severe: false } }] });
     expect(body(env)).toContain("$150 to $200");
     expect(body(env)).not.toContain("Before travel");
+    expect(env.lookup("bkTitle").textContent).toBe("You're fully confirmed");
+    expect(body(env)).toMatch(/You\u2019re confirmed for/);
+    expect(body(env)).not.toMatch(/\bheld\b|Nothing is settled/);
+  });
+  it("Book Now under one kind of stain books that kind: picked, priced and sent (Elijah, December 22)", () => {
+    const link = (id) => ({ "data-book-addon": "stain", "data-book-stain": id, href: "/book?addon=stain&stain=" + id });
+    const at = (id, fresh) => {
+      const session = store();
+      if (!fresh) tapPage(loadFunnel("", null, { patch: spring, session }), link(id));
+      const env = bookNow(session, "?addon=stain&stain=" + id);
+      expect(picked(env)).toBe("Stain visit: " + { "head-rest": "Head rest", mold: "Mold or mildew" }[id]);
+      startDetails(env);
+      click(env, { dataset: { size: "small" } });
+      return env;
+    };
+    // By a tap on the page, and by the address alone.
+    for (const fresh of [false, true]) {
+      const env = at("head-rest", fresh);
+      expect(body(env)).toContain('<option value="head-rest" selected>');
+      expect(body(env)).toContain("Your stain work (Head rest): $100 flat");
+      expect(body(env), "nothing left to ask").not.toContain("How many seats or spots?");
+      // A different kind asks its questions again.
+      change(env, { id: "bkStainType", dataset: { staintype: "" }, value: "seat-marks" }, "input");
+      expect(body(env)).toContain("How many seats or spots?");
+      expect(body(env)).not.toContain("Your stain work");
+      click(env, { dataset: { stainspots: "one" } });
+      click(env, { dataset: { stainsevere: "0" } });
+      expect(body(env)).toContain("Your stain work (Seat marks): $125 to $175");
+    }
+    const mold = at("mold");
+    click(mold, { dataset: { stainspots: "one" } });
+    expect(body(mold), "mold is already answered").toContain("Your stain work (Mold or mildew): $150 to $200");
+  });
+  it("a kind of stain joins an interior already chosen; a bigger job keeps it as a note", () => {
+    const link = { "data-book-addon": "stain", "data-book-stain": "seat-marks", href: "/book?addon=stain&stain=seat-marks" };
+    let session = store();
+    tapPage(loadFunnel("", null, { patch: spring, session }), { "data-book-package": "full-interior", href: "/book?package=full-interior" });
+    tapPage(loadFunnel("", null, { patch: spring, session }), link);
+    expect(picked(bookNow(session, link.href.slice(5)))).toBe("Full Interior \u00b7 Stain visit: Seat marks");
+    session = store();
+    tapPage(loadFunnel("", null, { patch: spring, session }), { "data-book-package": "full-steam-interior", href: "/book?package=full-steam-interior" });
+    tapPage(loadFunnel("", null, { patch: spring, session }), link);
+    expect(picked(bookNow(session, link.href.slice(5)))).toContain("Stain Treatment");
+    expect(JSON.parse(session.getItem("ac-picks")).notes).toContain("Stain: Seat marks");
+  });
+  it("leaving a stain visit says stains differ from car to car, with call and text", () => {
+    const env = bookNow(store(), "?addon=stain");
+    env.window.ACFunnel.open();
+    click(env, { id: "bkClose" });
+    const card = env.lookup("bkLeave").innerHTML;
+    expect(card).toContain("Stains are usually unique to each vehicle");
+    expect(card).toMatch(/href="tel:[^"]+">Call<[\s\S]*href="sms:[^"]+">Text</);
+  });
+  it("Other lets them say where they heard about us; it goes with the booking and never needs an answer", async () => {
+    for (const typed of ["", "  a <b>golf</b>\n outing " + "x".repeat(80)]) {
+      const sent = [];
+      const env = loadFunnel("", null, {
+        fetch: (url, o) => {
+          const conf = String(url).includes("send-confirmation");
+          if (conf) sent.push(JSON.parse(o.body));
+          return Promise.resolve(conf ? { ok: true, status: 200, json: () => Promise.resolve({ ok: true, owner: true, calendar: { ok: true } }) } : { ok: false, status: 500, json: () => Promise.resolve({}) });
+        },
+      });
+      env.window.ACFunnel.open();
+      startDetails(env);
+      click(env, { dataset: { size: "medium" } });
+      click(env, { dataset: { intent: "stain" } });
+      change(env, { dataset: { staintype: "" }, value: "head-rest" }, "input");
+      click(env, { id: "bkNext" });
+      toTime(env);
+      await pickTime(env);
+      expect(body(env), "one Continue, the red one in the bar").not.toMatch(/ckcont|>Continue</);
+      click(env, { id: "bkNext" });
+      answerReach(env);
+      change(env, { dataset: { consentbox: "terms" }, checked: true });
+      click(env, { dataset: { media: "no" } });
+      change(env, { dataset: { heard: "" }, value: "Other" }, "input");
+      if (typed) change(env, { dataset: { heardother: "" }, value: typed }, "input");
+      click(env, { id: "bkNext" });
+      const now = Date.now; Date.now = () => now() + 2000;
+      try { click(env, { id: "bkNext" }); for (let i = 0; i < 6; i++) await settle(); } finally { Date.now = now; }
+      expect(sent[0].cart.vehicles[0].stain).toMatchObject({ type: "head-rest" });
+      if (!typed) expect(sent[0].heard).toBe("Other");
+      else {
+        expect(sent[0].heard).toMatch(/^Other: a <b>golf<\/b> outing x+$/);
+        expect(sent[0].heard.length).toBeLessThanOrEqual(67);
+      }
+    }
   });
   it("headlights, on an interior or an exterior, are listed once for both", () => {
     const either = (P) => {

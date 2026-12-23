@@ -26,7 +26,9 @@
       "altBefore": "Before: leaves, crumbs and a dried spill on a Toyota Camry trunk mat",
       "altAfter": "After: the same trunk mat, cleaned",
       "services": [
-        "full-interior", "stain"],
+        "full-interior",
+        "stain"
+      ],
       "video": null,
       "widths": [
         420,
@@ -186,6 +188,24 @@
         1120
       ],
       "source": "West Price Hill job folder, IMG_1193 and IMG_1195; approved by Elijah December 22",
+      "reviewed": true,
+      "mainGallery": false
+    },
+    {
+      "slug": "headlight-hood",
+      "caption": "Headlight restoration",
+      "altBefore": "Before: a cloudy, yellowed headlight on a blue car",
+      "altAfter": "After: the same headlight, much clearer",
+      "services": [
+        "headlight"
+      ],
+      "video": null,
+      "widths": [
+        420,
+        760,
+        1120
+      ],
+      "source": "headlights-1, late December 22 set; approved by Elijah December 22",
       "reviewed": true,
       "mainGallery": false
     }

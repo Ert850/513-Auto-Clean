@@ -17,9 +17,15 @@ const fill = (s) => s.replace(/\{phone\}/g, REPO_PHONE.display);
 export const quoteButton = (dark = true, inner = "Get a quote") =>
   `<a class="btn btn-ghost${dark ? " on-dark" : ""} btn-lg" href="#get-quote" data-quote-link>${inner}</a>`;
 
-/** `known`: the page already says which job (a service page), so the box is optional. */
-export function quoteBlock(about = "", { known = false } = {}, cfg = loadContactForm()) {
-  const w = cfg.quick, c = cfg.consent;
+/**
+ * `known`: the page already says which job (a service page), so the box is optional.
+ * `words`: a page's own heading, intro, label and placeholder, plain text (the
+ * stain page asks for a custom quote, so "Not ready to book?" was wrong there;
+ * Elijah, December 22).
+ */
+export function quoteBlock(about = "", { known = false, words } = {}, cfg = loadContactForm()) {
+  const own = Object.fromEntries(["heading", "intro", "label", "placeholder"].filter((k) => words?.[k]).map((k) => [k, k === "placeholder" ? words[k] : esc(words[k])]));
+  const w = { ...cfg.quick, ...own }, c = cfg.consent;
   return `<section class="quick" id="get-quote" aria-labelledby="quickH">
   <div class="wrap">
     <div class="form-card quick-card">
@@ -43,8 +49,8 @@ export function quoteBlock(about = "", { known = false } = {}, cfg = loadContact
           </div>
         </div>
         <div class="field">
-          <label for="qq-message">${known ? "Anything we should know? (optional)" : "What does your car need?"}</label>
-          <textarea id="qq-message" name="message" rows="3" maxlength="1500"${known ? "" : " required"} placeholder="${esc(w.placeholder)}"></textarea>
+          <label for="qq-message">${w.label ? w.label : known ? "Anything we should know? (optional)" : "What does your car need?"}</label>
+          <textarea id="qq-message" name="message" rows="3" maxlength="1500"${known && !w.label ? "" : " required"} placeholder="${esc(w.placeholder)}"></textarea>
         </div>
         <details class="quick-opts"><summary>Texts and offers (optional)</summary>
         <div class="inq-ticks">

@@ -2474,10 +2474,12 @@ html.nav-burger:has(.mobile-bar.show) .gift-note.in { opacity: 0; transform: tra
 .svp-hero-work b { position: absolute; left: 8px; bottom: 8px; padding: 3px 9px; border-radius: 999px; background: rgba(11,14,19,.72); color: #fff; font-size: .72rem; }
 .svp-visit-price { font-size: 1.3rem; font-weight: 700; margin: 0 0 1rem; }
 .svp-ask { margin: 0 0 1.2rem; padding-left: 1.2rem; line-height: 1.7; list-style: disc; }
+.svp-visit .svp-price b { white-space: nowrap; }
 .svp-more-h { margin-top: 2.2rem !important; }
 .svp-visit p, .svp-visit h3 { margin-bottom: 1rem; }
 .svp-visit p a { color: var(--red-deep); font-weight: 700; text-decoration: underline; }
 .page-top .pick { margin-top: 1.4rem; }
 .wk-note { font-size: .82rem; color: var(--text-soft); }
+.wk-flat { font-size: 1.2rem; font-weight: 800; }
 .wk-tiles.wk-n8 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 @media (min-width: 1000px) { .wk-tiles.wk-n8 { grid-template-columns: repeat(8, minmax(0, 1fr)); } }

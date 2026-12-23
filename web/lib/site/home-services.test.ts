@@ -75,7 +75,7 @@ describe("showExterior, the home page's exterior switch (Elijah, December 22)", 
     expect(text).not.toMatch(/exterior|register interest|paint correction|ceramic/i);
     expect(text.match(/student-owned team you can trust/g)).toHaveLength(1);
     expect(text).toContain("We detail your car inside and out, at your home or work.");
-    expect(off["index.html"]).toMatch(/id="baGrid" data-skip="infiniti-floor muddy-back-floor rusty-wheel"/);
+    expect(off["index.html"]).toMatch(/id="baGrid" data-skip="infiniti-floor muddy-back-floor rusty-wheel headlight-hood"/);
     expect(text).toContain("See all add-ons");
     expect(text).toContain("Book Full Interior");
   });
@@ -85,7 +85,7 @@ describe("showExterior, the home page's exterior switch (Elijah, December 22)", 
     // Not ready to sell: it shows in neither position (owner, December 22).
     for (const h of [on, off]) for (const f of Object.keys(h)) expect(body(h[f]!), f).not.toMatch(/Register interest|Paint Correction and Protection|Paint Correction \+|coming soon/i);
     // The pairs only an area page uses, or held back, stay out. The two pairs only an area page uses stay out ("mainGallery": false).
-    expect(text).toMatch(/id="baGrid" data-skip="infiniti-floor muddy-back-floor rusty-wheel"/);
+    expect(text).toMatch(/id="baGrid" data-skip="infiniti-floor muddy-back-floor rusty-wheel headlight-hood"/);
     expect(text.match(/See all add-ons/g)).toHaveLength(1);
     expect(offAgain).toEqual(off);
   });

@@ -77,6 +77,9 @@ function text(v, max) {
     .slice(0, max);
 }
 
+/** "Other: " and up to 60 typed characters (js/funnel.js HEARD_OTHER_MAX), on one line. */
+const HEARD_MAX = 70;
+
 const ACCESS = { yes: "yes", no: "no", unsure: "not sure" };
 
 /** "Monday, November 16 at 10am": the booking form's clock style (review, November 13: emails said "10:00 AM"). */
@@ -171,9 +174,10 @@ function stainOf(cart) {
   const e = v?.stain ? stainEstimate(v) : null;
   return e && {
     ...e,
-    range: e.custom ? `from ${$(e.lowCents)}` : `${$(e.lowCents)} to ${$(e.highCents)}`,
+    range: e.flat ? `${$(e.lowCents)} flat` : e.custom ? `from ${$(e.lowCents)}` : `${$(e.lowCents)} to ${$(e.highCents)}`,
     next: stainNext(e, PHONE.display),
-    asked: `${STAIN_VISIT.spots.find((s) => s.id === v.stain.spots).label}${v.stain.severe ? ", mold or severe (or not sure)" : ", no mold, not severe"}`,
+    toConfirm: e.flat ? "" : " to confirm",
+    asked: e.flat ? e.type : `${e.type ? `${e.type}, ` : ""}${STAIN_VISIT.spots.find((s) => s.id === v.stain.spots).label}${v.stain.severe ? ", mold or severe (or not sure)" : ", no mold, not severe"}`,
     interiorLine: e.interior ? `${e.interior.name}, ${STAIN_VISIT.interiorOffPercent}% off: ${$(e.interior.priceCents)} (was ${$(e.interior.listCents)})` : "",
   };
 }
@@ -271,7 +275,7 @@ ${receiptRows(priced)}`,
   const opening = advice
     ? (confirmed ? "" : `<p style="margin:0 0 14px">We will confirm the time with you as fast as we can. Treat it as requested until you hear back.</p>`) +
       (stain
-        ? `<p style="margin:0 0 14px"><strong>Your stain work: ${stain.range}.</strong> ${esc(stain.next)} Reply to this email with a photo or two${textsOk ? ", or text them to us" : ""}.</p>` +
+        ? `<p style="margin:0 0 14px"><strong>Your stain work${stain.type ? ` (${esc(stain.type)})` : ""}: ${stain.range}.</strong> ${esc(stain.next)} Reply to this email with a photo or two${textsOk ? ", or text them to us" : ""}.</p>` +
           (stain.interiorLine ? `<p style="margin:0 0 14px">${esc(stain.interiorLine)}</p>` : "") +
           `<p style="margin:0 0 14px;font-size:14px;color:#5a6069">${STAIN_FEES}</p>`
         : `<p style="margin:0 0 14px">${adviceNext({ measured: priced?.travelSource === "routes", travelCents: priced?.travelCents })}</p>`)
@@ -298,7 +302,8 @@ ${receiptRows(priced)}`,
 
   return {
     subject: advice
-      ? confirmed ? `Your time is held for ${when}` : `We have your request for ${when}`
+      // A stain visit is confirmed like any booking; only its price can still move (Elijah, December 22).
+      ? confirmed ? `${stain ? "Confirmed: your stain visit on" : "Your time is held for"} ${when}` : `We have your request for ${when}`
       : soon
         ? `We have your short-notice request for ${when}`
         : confirmed
@@ -306,7 +311,7 @@ ${receiptRows(priced)}`,
           : `We have your booking for ${when}`,
     html: SHELL(
       advice
-        ? confirmed ? `Thanks ${name}, your time is held` : `Thanks ${name}, we have your request`
+        ? confirmed ? `Thanks ${name}, ${stain ? "you're fully confirmed for your stain visit with 513 Auto Clean." : "your time is held"}` : `Thanks ${name}, we have your request`
         : soon
           ? `Thanks ${name}, we have your request`
           : confirmed
@@ -356,7 +361,7 @@ export function ownerEmail({ contact, when, priced, kind, cart, detailer, asked,
       // "HELP ME DECIDE" first, because it is the one that needs something
       // from him before the day rather than just turning up.
       `${calendarFail ? "NOT ON THE CALENDAR, " : unchecked ? "CHECK THE TIME, " : dropped.length ? "CHECK THE PRICE, " : ""}${stain ? "STAIN VISIT" : kind === "advice" ? "HELP ME DECIDE" : kind === "inquiry" ? "REQUEST" : soon ? "SHORT NOTICE REQUEST" : "BOOKING"}, ${contact.name}, ` +
-      `${stain ? `${stain.range} to confirm` : kind === "advice" ? "no package yet" : $(priced?.totalCents ?? 0)}${when ? `, ${when}` : ""}`,
+      `${stain ? `${stain.range}${stain.toConfirm}` : kind === "advice" ? "no package yet" : $(priced?.totalCents ?? 0)}${when ? `, ${when}` : ""}`,
     // Elijah's inbox preview (November 13): price, job, date and time, place.
     html: ((title, inner) => SHELL(title, inner, [
       stain ? `Stain visit, ${stain.range}` : kind === "advice" ? "Help me decide" : $(priced?.totalCents ?? 0),
@@ -365,7 +370,7 @@ export function ownerEmail({ contact, when, priced, kind, cart, detailer, asked,
       when || (asked ? `asked for ${asked}` : "no time yet"),
       [a.city, a.zip].filter(Boolean).join(" "),
     ].filter(Boolean).join(" · ")))(
-      stain ? "Stain visit, price to confirm" : kind === "advice"
+      stain ? stain.flat ? "Stain visit" : "Stain visit, price to confirm" : kind === "advice"
         ? cart?.slot ? "Time held, package to work out" : "Help me decide, no time yet"
         : kind === "inquiry" ? "New request" : soon ? "Short-notice request, not confirmed until you accept it" : "New booking",
       (calendarFail
@@ -390,8 +395,8 @@ ${extras.experiments ? `<tr><td style="padding:4px 0;color:#5a6069">A/B tests</t
 </table>
 ${
   stain
-    ? `<p style="margin:16px 0 0;padding:10px 12px;background:#fdf3e3;border-radius:8px;font-size:14px"><strong>They were shown ${stain.range} for the stain work</strong> (${esc(stain.asked)}). Never under $${STAIN_VISIT.floorDollars}. ` +
-      `Ask for photos and send them the price before the day.${stain.interiorLine ? ` With it: ${esc(stain.interiorLine)}.` : ""} ${STAIN_FEES}${cart?.slot ? ` ${Math.round(adviceMinutes(cart, 0) / 60 * 10) / 10} hours are held.` : ""}</p>`
+    ? `<p style="margin:16px 0 0;padding:10px 12px;background:#fdf3e3;border-radius:8px;font-size:14px"><strong>They were shown ${stain.range} for the stain work</strong> (${esc(stain.asked)}). ` +
+      `${stain.flat ? "That price is set." : `Never under $${STAIN_VISIT.floorDollars}. Ask for photos and send them the price before the day.`}${stain.interiorLine ? ` With it: ${esc(stain.interiorLine)}.` : ""} ${STAIN_FEES}${cart?.slot ? ` ${Math.round(adviceMinutes(cart, 0) / 60 * 10) / 10} hours are held.` : ""}</p>`
     : kind === "advice"
     ? `<p style="margin:16px 0 0;padding:10px 12px;background:#fdf3e3;border-radius:8px;font-size:14px">` +
       `<strong>They have not picked a package.</strong> ` +
@@ -427,7 +432,7 @@ export function eventDescription({ contact, cart, priced, extras, payInFull, kin
 
   const stain = stainOf(cart);
   if (kind === "advice") {
-    lines.push(stain ? "** STAIN VISIT. Price to confirm from their photos before starting. **" : "** HELP ME DECIDE. No package chosen. Price to agree before starting. **");
+    lines.push(stain ? stain.flat ? `** STAIN VISIT. Set price, ${stain.range}. **` : "** STAIN VISIT. Price to confirm from their photos before starting. **" : "** HELP ME DECIDE. No package chosen. Price to agree before starting. **");
     lines.push("");
   }
 
@@ -455,7 +460,7 @@ export function eventDescription({ contact, cart, priced, extras, payInFull, kin
   lines.push("");
   lines.push("PRICE");
   if (stain) {
-    lines.push(`  Stain work: they were shown ${stain.range}. Never under $${STAIN_VISIT.floorDollars}.`);
+    lines.push(`  Stain work: they were shown ${stain.range}.${stain.flat ? "" : ` Never under $${STAIN_VISIT.floorDollars}.`}`);
     if (stain.interiorLine) lines.push(`  ${stain.interiorLine}`);
     lines.push(`  ${STAIN_FEES}`);
     lines.push(`  Holding ${Math.round(adviceMinutes(cart, 0) / 60 * 10) / 10} hours.`);
@@ -907,7 +912,7 @@ export async function handler(event) {
     // Which A/B test versions they saw (config/experiments.json), "golf-code: code".
     experiments: text(payload?.experiments, 200),
     // Their answer to "Where did you hear about us?" on the checkout.
-    heard: text(payload?.heard, 60),
+    heard: text(payload?.heard, HEARD_MAX).replace(/\s+/g, " "),
   };
   ctx.asked = cart.slot ? "" : askedFor(rawCart.prefer);
   ctx.flex = !cart.slot && rawCart.prefer?.flex === true;

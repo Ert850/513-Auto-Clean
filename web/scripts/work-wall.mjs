@@ -13,6 +13,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { root } from "./locations.mjs";
+import { stainType } from "../../netlify/functions/_pricing.mjs";
 
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const FIRST = 12;
@@ -39,7 +40,10 @@ export function workLooks(page, ctaAttrs, preview) {
   const { pairs } = workPairs(preview);
   const looks = (page.looks ?? []).map((l) => {
     for (const k of ["pair", "label", "text"]) if (!l[k]) throw new Error(`${page.file}: looks: ${k} is missing`);
-    return { ...l, p: pairs.find((x) => x.id === l.pair) };
+    // "stain": Book Now under this one books that kind of stain (config/stain-visit.json types).
+    const kind = l.stain === undefined ? null : stainType(l.stain);
+    if (l.stain !== undefined && !kind) throw new Error(`${page.file}: looks: no stain type "${l.stain}"`);
+    return { ...l, kind, p: pairs.find((x) => x.id === l.pair) };
   }).filter((l) => l.p);
   if (looks.length < 2) return "";
   return `
@@ -52,7 +56,7 @@ ${looks.map((l, i) => `      <button type="button" role="tab" class="wk-tile" id
     </div>
 ${looks.map((l, i) => `    <div class="wk-panel${l.p.wide ? " wk-wide" : ""}" id="wkP${i}" role="tabpanel" aria-labelledby="wkT${i}"${i ? " hidden" : ""}>
       <div class="wk-pair"><figure>${pic(l.p, "before", true)}<figcaption>Before</figcaption></figure><figure>${pic(l.p, "after", true)}<figcaption>After</figcaption></figure></div>
-      <div class="wk-say"><h3>${esc(l.label)}</h3><p>${esc(l.text)}</p>${l.note ? `<p class="wk-note">* ${esc(l.note)}</p>` : ""}<a class="btn btn-primary" href="book.html"${ctaAttrs}>Book Now</a><a class="wk-call" href="tel:+15132792915">Or call (513) 279-2915</a></div>
+      <div class="wk-say"><h3>${esc(l.label)}</h3><p>${esc(l.text)}</p>${l.note ? `<p class="wk-note">* ${esc(l.note)}</p>` : ""}${l.kind?.flatDollars ? `<p class="wk-flat">$${l.kind.flatDollars} flat</p>` : ""}<a class="btn btn-primary" href="book.html"${l.kind ? ` data-book-addon="stain" data-book-stain="${l.kind.id}"` : ctaAttrs}>Book Now</a><a class="wk-call" href="tel:+15132792915">Or call (513) 279-2915</a></div>
     </div>`).join("\n")}
   </div>
 </section>

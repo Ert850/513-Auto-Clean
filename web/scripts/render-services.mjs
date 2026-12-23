@@ -22,7 +22,7 @@ import { quoteBlock, quoteButton } from "./quote.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { root, isPreviewBuild, loadServices, loadLocations, pageFile, overlap, contained, typedNumbers, configWords, mainText, normalWords } from "./locations.mjs";
-import { arrivalQuery, findPackage, findAddon, componentsOf, SEED_CATALOG, vehicleSize, tierPriceFor, DEFAULT_RULES, REPO_PHONE, STAIN_VISIT } from "../../netlify/functions/_pricing.mjs";
+import { arrivalQuery, findPackage, findAddon, componentsOf, SEED_CATALOG, vehicleSize, tierPriceFor, DEFAULT_RULES, REPO_PHONE, STAIN_VISIT, stainInterior } from "../../netlify/functions/_pricing.mjs";
 import { explainsProblems, tabGuides } from "./page-links.mjs";
 
 const SITE = "https://513autoclean.com";
@@ -57,6 +57,7 @@ for (const p of pages) {
   p.steps = (p.steps ?? []).map((s) => priced(s, p.file, p));
   p.faq = (p.faq ?? []).map((q) => ({ q: priced(q.q, p.file, p), a: priced(q.a, p.file, p) }));
   if (p.visit) for (const k of ["line", "packagesLine"]) p.visit[k] = priced(p.visit[k], p.file, p);
+  if (p.extra) p.extra.text = p.extra.text.map((x) => priced(x, p.file, p));
 }
 const proofOf = (p) => (p.proofPairs ?? gallery.filter((g) => (g.services ?? []).some((s) => (p.proofServices ?? []).includes(s))).map((g) => g.slug))
   .map((slug) => gallery.find((g) => g.slug === slug)).filter(Boolean).slice(0, p.proofMax ?? 4);
@@ -70,6 +71,7 @@ for (const p of pages) {
   for (const id of [...(p.addons ?? []), ...(p.prices ?? [])]) need(findAddon(id), p, `no add-on "${id}"`);
   const bk = Object.entries(p.book ?? {});
   need(bk.length === 1 && ["package", "addon", "intent"].includes(bk[0][0]) && arrivalQuery(bk[0][0], bk[0][1]), p, 'book must be one of "package", "addon" or "intent", with something that can be booked today');
+  if (p.extra) need(findAddon(p.extra.addon) && p.extra.h2 && p.extra.text.length && p.extra.for?.length, p, "extra needs an addon, an h2, text and what it is for");
   if (p.hero?.image) need(/^images\/[A-Za-z0-9._-]+\.webp$/.test(p.hero.image) && fs.existsSync(path.join(root, p.hero.image)) && p.hero.alt, p, "hero.image must be a .webp in images/, with hero.alt");
   need((p.steps ?? []).length >= 3, p, "at least 3 steps");
   need((p.faq ?? []).length >= 3, p, "at least 3 questions");
@@ -106,7 +108,7 @@ for (const p of pages) {
   // No before/after of this work yet: one photo of the finished work instead.
   // "hero.work": one approved before and after from data/work.json, side by side.
   const work = p.hero?.work && workPairs(isPreviewBuild()).pairs.find((x) => x.id === p.hero.work);
-  const hero = work ? `      <figure class="loc-hero-pic svp-hero-work">${["before", "after"].map((s) => `<span><img src="images/work-${work.id}-${s}-900.webp" alt="${s === "before" ? "Before" : "After"}: ${esc(work.alt)}" width="900" height="675" fetchpriority="high" decoding="async" /><b>${s === "before" ? "Before" : "After"}</b></span>`).join("")}</figure>`
+  const hero = work ? `      <figure class="loc-hero-pic svp-hero-work">${["before", "after"].map((s) => `<span><img src="images/work-${work.id}-${s}-900.webp" alt="${s === "before" ? "Before" : "After"}: ${esc(work.alt)}" width="${work.wide ? 1200 : 900}" height="${work.wide ? 900 : 1200}" fetchpriority="high" decoding="async" /><b>${s === "before" ? "Before" : "After"}</b></span>`).join("")}</figure>`
     : shown.length ? carouselHero(shown)
     : p.hero?.image ? `      <figure class="loc-hero-pic"><img src="${esc(p.hero.image)}" alt="${esc(p.hero.alt)}" width="960" height="720" fetchpriority="high" decoding="async" /></figure>` : "";
 
@@ -166,8 +168,24 @@ ${p.prices.map((id) => {
     <h2 class="svp-more-h">${esc(v.packagesH2)}</h2>
     <p>${esc(v.packagesLine)}</p>
     <div class="svp-levels-grid svp-prices">
-${v.packages.map((id) => { const k = findPackage(id); return `      <article class="svp-level"><h3>${esc(k.name)}</h3><p class="svp-price"><b>from ${money(k.priceCents)}</b> <span>before the discount</span></p><p class="svp-tag">${esc(k.tagline)}</p><a class="btn btn-ghost btn-block" href="book.html" data-book-package="${esc(k.id)}" data-book-addon="stain">Book ${esc(k.name)}</a></article>`; }).join("\n")}
+${v.packages.map((id) => { const k = findPackage(id); return `      <article class="svp-level"><h3>${esc(k.name)}</h3><p class="svp-price"><b>from ${money(stainInterior(k.id).priceCents)}</b> <span>with a stain visit, <s>${money(k.priceCents)}</s></span></p><p class="svp-tag">${esc(k.tagline)}</p><a class="btn btn-ghost btn-block" href="book.html" data-book-package="${esc(k.id)}" data-book-addon="stain">Book ${esc(k.name)}</a></article>`; }).join("\n")}
     </div>
+  </div>
+</section>
+` : "";
+
+  // "extra": one add-on with its own section on a page about something else
+  // (ozone on the stain page). Its name and price come from the catalog.
+  const x = p.extra;
+  const extra = x ? `
+<section class="svp-levels svp-visit svp-extra" id="${esc(x.addon)}">
+  <div class="wrap">
+    <h2>${esc(x.h2)}</h2>
+    <p class="svp-visit-price">${esc(findAddon(x.addon).name)}, ${money(findAddon(x.addon).tiers[0].priceCents)}</p>
+    <h3>${esc(x.forH)}</h3>
+    <ul class="svp-ask">${x.for.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>
+${x.text.map((t) => `    <p>${esc(t)}</p>`).join("\n")}
+    <div class="loc-cta"><a class="btn btn-primary btn-lg" href="#get-quote" data-quote-link>${esc(x.button)}</a><a class="btn btn-ghost btn-lg" href="tel:${REPO_PHONE.e164}">Call us</a></div>
   </div>
 </section>
 ` : "";
@@ -214,8 +232,8 @@ ${v.packages.map((id) => { const k = findPackage(id); return `      <article cla
       : `          <a class="btn btn-primary btn-lg" href="book.html"${ctaAttrs}>Book Now <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
           ${quoteButton()}`,
     FINAL_BTN: p.quoteFirst ? `<a class="btn btn-primary btn-lg" href="#get-quote" data-quote-link>Get a quote</a>` : `<a class="btn btn-primary btn-lg" href="book.html"${ctaAttrs}>Book Now</a>`,
-    QUOTE: quoteBlock(p.name, { known: true }),
-    HERO: hero, LEVELS: visit || levels,
+    QUOTE: quoteBlock(p.name, { known: true, words: p.quote }),
+    HERO: hero, LEVELS: visit ? visit + extra : levels,
     LOOKS: workLooks(p, ctaAttrs, isPreviewBuild()), WALL: workWall(p, isPreviewBuild()),
     HOW_H2: esc(p.howH2 ?? "How it works"),
     STEPS: p.steps.map((s) => `        <li>${esc(s)}</li>`).join("\n"),

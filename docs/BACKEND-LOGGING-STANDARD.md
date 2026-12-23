@@ -123,6 +123,7 @@ Written by `writeCalendar()` in `send-confirmation.mjs` through `createBookingEv
 ```
 ** HELP ME DECIDE. No package chosen. Price to agree before starting. **   (help me decide only)
 ** STAIN VISIT. Price to confirm from their photos before starting. **   (stain visit only)
+** STAIN VISIT. Set price, $100 flat. **   (a kind of stain with one set price)
 WHO  <name>  <phone>  <email>
 WHERE  <street, city, state, ZIP>
 

@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import raw from "../../../config/stain-visit.json" with { type: "json" };
-import { STAIN_VISIT, readStainVisit, stainEstimate, stainMinutes } from "./stainVisit.js";
+import { STAIN_VISIT, readStainVisit, stainAnswers, stainEstimate, stainMinutes } from "./stainVisit.js";
 import { VEHICLE_SIZES } from "../catalog/seed.js";
 import { REPO_PHONE } from "../site/business.js";
 import { validateWire, ADVICE_HOLD_MIN } from "./wire.js";
@@ -56,13 +56,27 @@ describe("the stain visit's price", () => {
     expect(both.lowCents).toBe(alone.lowCents);
     expect(both.interior).toMatchObject({ listCents: 15500, priceCents: 12400 });
   });
+  it("a head rest is $100 flat with nothing to ask; every other kind keeps the range (Elijah, December 22)", () => {
+    expect(STAIN_VISIT.types.filter((t) => "flatDollars" in t).map((t) => t.id)).toEqual(["head-rest"]);
+    // Nothing answered, or anything answered: the same set price.
+    for (const stain of [{ type: "head-rest" }, { type: "head-rest", spots: "many", severe: true }]) {
+      expect(stainEstimate({ stain: stain as never })).toMatchObject({ lowCents: 10000, highCents: 10000, flat: true, custom: false, type: "Head rest" });
+    }
+    for (const t of STAIN_VISIT.types.filter((x) => !("flatDollars" in x))) {
+      const plain = stainEstimate({ stain: { spots: "few", severe: false } })!;
+      expect(stainEstimate({ stain: { spots: "few", severe: false, type: t.id } })).toEqual({ ...plain, type: t.label });
+      expect(stainAnswers({ type: t.id }), "still asks its questions").toBeNull();
+    }
+    expect(stainAnswers({ spots: "few", severe: false, type: "made-up" })).toBeNull();
+  });
   it("refuses a config that can't be right", () => {
+    expect(() => readStainVisit({ ...raw, types: [{ id: "x", label: "X", flatDollars: 90 }] })).toThrow(/between floor and top/);
     expect(() => readStainVisit({ ...raw, severeDollars: 90 })).toThrow(/go up/);
     expect(() => readStainVisit({ ...raw, interiors: ["basic-exterior"] })).toThrow(/interior package/);
   });
   it("matches the range on the service page", () => {
     const page = JSON.parse(fs.readFileSync(path.resolve(__dirname, "../../../config/services/car-stain-odor-treatment-cincinnati.json"), "utf8"));
-    if (page.visit) expect([page.visit.lowDollars, page.visit.highDollars]).toEqual([raw.typicalDollars, raw.topDollars]);
+    if (page.visit) expect([page.visit.lowDollars, page.visit.highDollars]).toEqual([raw.floorDollars, raw.topDollars]);
     if (page.visit) expect([page.visit.discountPercent, page.visit.packages]).toEqual([raw.interiorOffPercent, raw.interiors]);
   });
 });
@@ -73,6 +87,37 @@ describe("the stain visit on the server", () => {
     expect(r.ok && r.booking.cart.vehicles?.[0]?.stain).toEqual({ spots: "few", severe: false });
     expect(r.ok && r.booking.cart.promoCode).toBeUndefined();
     expect(priceFromWire(cart({ packageIds: ["full-interior"] })).lines.map((l) => l.label).join()).not.toMatch(/Interior/);
+  });
+  it("the kind picked is on every booking detail, and a set price is said as one, never to confirm", () => {
+    const send = (stain: object) => {
+      const r = check(cart({ stain }));
+      if (!r.ok) throw new Error(r.error);
+      const c = r.booking.cart as WireCart, priced = priceFromWire(c);
+      return {
+        mail: customerEmail({ contact: { name: "Ada" }, when: "Sunday", priced, kind: "advice", slot: SLOT, cart: c, detailer: null, measured: null, textsOk: true }),
+        own: ownerEmail({ contact: { name: "Ada", phone: "+15135551212" }, when: "Sunday", priced, kind: "advice", cart: c, detailer: null, asked: "", notes: "" }),
+        ev: bookingEvents({ contact: { name: "Ada" }, cart: c, priced, extras: {}, payInFull: false, kind: "advice", detailer: null, nowMs: NOW, measuredMin: null })[0],
+      };
+    };
+    const seat = send({ spots: "one", severe: false, type: "seat-marks" });
+    expect(text(seat.mail.html)).toContain("Your stain work (Seat marks): $125 to $175.");
+    expect(text(seat.own.html)).toContain("(Seat marks, 1 seat or spot, no mold, not severe)");
+    expect(seat.ev.description).toContain("Stain work: Seat marks");
+    const head = send({ type: "head-rest" });
+    expect(text(head.mail.html)).toContain("Your stain work (Head rest): $100 flat.");
+    expect(head.own.subject).toMatch(/^STAIN VISIT, Ada, \$100 flat, Sunday/);
+    expect(head.ev.description).toMatch(/^\*\* STAIN VISIT\. Set price, \$100 flat/);
+    for (const x of [text(head.mail.html), text(head.own.html), head.ev.description]) expect(x).not.toMatch(/to confirm|confirm the price|Never under/i);
+  });
+  it("the customer's email says the visit is confirmed, never held (Elijah, December 22)", () => {
+    const c = cart(), priced = priceFromWire(c);
+    const say = (more: object) => customerEmail({ contact: { name: "Ada" }, when: "Sunday", priced, kind: "advice", slot: SLOT, cart: c, detailer: null, measured: null, textsOk: true, ...more });
+    const ok = say({ calendarOk: true });
+    expect(ok.subject).toBe("Confirmed: your stain visit on Sunday");
+    expect(text(ok.html)).toContain("fully confirmed for your stain visit");
+    expect(ok.subject + text(ok.html)).not.toMatch(/\bheld\b/);
+    // Only when it really is on the calendar.
+    expect(say({ calendarOk: false }).subject).toBe("We have your request for Sunday");
   });
   it("refuses made-up answers, an exterior, extras, a second vehicle or another kind", () => {
     for (const bad of [

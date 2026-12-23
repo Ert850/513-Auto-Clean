@@ -64,7 +64,7 @@ import { SIGNIN } from "./booking/myBookings.js";
 import { DRAFT_KEEP_DAYS, IN_PERSON, isLive } from "./site/capabilities.js";
 import { DEFAULT_RULES } from "./pricing/rules.js";
 import { belowMinimum } from "./pricing/minimum.js";
-import { STAIN_FEES, STAIN_VISIT, stainNext, stainAnswers, stainEstimate, stainInterior, stainMinutes } from "./pricing/stainVisit.js";
+import { STAIN_FEES, STAIN_VISIT, stainNext, stainType, stainAnswers, stainEstimate, stainInterior, stainMinutes } from "./pricing/stainVisit.js";
 import {
   computeSurcharge,
   earliestBookableDate,
@@ -135,6 +135,7 @@ const api = {
   belowMinimum,
   STAIN_VISIT,
   stainNext,
+  stainType,
   STAIN_FEES,
   stainAnswers,
   stainEstimate,

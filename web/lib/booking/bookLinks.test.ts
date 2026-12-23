@@ -1,6 +1,6 @@
 /** Book link words come from config/booking-page.json bookLinkParams; values from the catalog. */
 import { describe, expect, it } from "vitest";
-import { BOOK_INTENTS, BOOK_LINK_PARAMS, arrivalQuery, arrivalStainWith, parseArrival } from "./bookLinks.js";
+import { BOOK_INTENTS, BOOK_LINK_PARAMS, arrivalQuery, arrivalStainType, arrivalStainWith, parseArrival } from "./bookLinks.js";
 
 describe("Book link parameters", () => {
   it("round-trip every kind through the address", () => {
@@ -21,6 +21,10 @@ describe("Book link parameters", () => {
     expect(arrivalQuery("package", "no-such-package")).toBe("");
     expect(parseArrival(`?${BOOK_LINK_PARAMS.package}=no-such-package`)).toBeNull();
     expect(parseArrival("?utm_source=gbp")).toBeNull();
+    expect(arrivalStainType("head-rest")).toBe("?addon=stain&stain=head-rest");
+    expect(parseArrival(arrivalStainType("head-rest"))).toEqual({ kind: "addon", id: "stain", stain: "head-rest" });
+    expect(parseArrival("?addon=stain&stain=made-up")).toEqual({ kind: "addon", id: "stain" });
+    expect(arrivalStainType("made-up")).toBe("?addon=stain");
     expect(parseArrival(arrivalStainWith("full-interior")), "an interior with a stain visit").toEqual({ kind: "package", id: "full-interior", addon: "stain" });
   });
 });

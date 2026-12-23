@@ -50,7 +50,7 @@ Elijah: let them change it themselves, but it waits for the owner, so 100 submis
 ## A stain booked on its own
 
 - **Where:** "Just a stain" on the service step, and every Book button on the stain page. How many seats or spots, mold or severe, then an interior if they want one. It holds a real time and shows a range. No card, no total, no promo box.
-- **Every number is in `config/stain-visit.json`.** From Elijah (December 22): floor $100, usually $125, $150 or more for mold or a severe stain, $125 to $250 on the page, 20% off an added interior. The floor shows only in the owner's email and on the calendar.
+- **Every number is in `config/stain-visit.json`.** From Elijah (December 22): floor $100, usually $125, $150 or more for mold or a severe stain, $100 to $250 as the usual range people see, 20% off an added interior.
 - **The price depends on the stain, never the vehicle** (Elijah). Our steps: each range is $50 wide, 2 or 3 spots add $25, 4 or more add $50.
 - **The biggest jobs** (4 or more spots with mold or a severe stain) show "from $200" with no top price, and say to call or text for a custom quote.
 - **"Talk to us"** is one line in the same file (`talk`), on the stain page and the stain step.
@@ -59,6 +59,19 @@ Elijah: let them change it themselves, but it waits for the owner, so 100 submis
 - **Time held:** 4 hours, the Help me decide block. With an interior: that interior plus the longest stain time in the catalog (2 hours), and never under 4.
 - **How it's built:** an `advice` booking with the answers on its vehicle (`stain`), so nothing prices it by accident. `web/lib/pricing/stainVisit.ts` gives the form, the emails and the calendar the same range.
 - **Not changed:** Stain Treatment as an extra on a normal interior, at the catalog's price.
+
+## Elijah's 13 notes on the stain page and booking (December 22, late)
+
+- **One Continue.** The small dark one inside the checkout's sections is gone (`fitCkCont`, `ckGoState` and their styles with it). The red one in the bar does the checks, the errors and the focus, as it always did. The rule about the small one in `CLAUDE.md` ("Checkout continues from the bottom bar, plus a small in-section Continue") is out of date and still needs its edit.
+- **Other, for how they heard about us,** opens a short optional box. It goes where the answer already went, as "Other: ...": owner email, calendar, unfinished-booking email. 60 characters, one line, escaped. Analytics still gets only "Other".
+- **A stain visit is confirmed, not held:** the time step, review, last screen and customer email. A short-notice time, or one the calendar couldn't save or check, is still a request. Help me decide still says held.
+- **Kinds of stain** are `types` in `config/stain-visit.json`. Book Now under a photo carries its kind (`data-book-stain`, `/book?addon=stain&stain=head-rest`), and it shows in the form, the review, both emails and the calendar. A head rest is $100 flat (`flatDollars`) and asks nothing more. Every other kind keeps the range until Elijah gives a price. Mold starts with "mold" answered, One stain with "1 seat or spot".
+- **A kind picked after an interior** joins it as a stain visit at 20% off. With a bigger job (steam, extras, two vehicles) the stain is the normal extra and the kind goes in the notes.
+- **The page:** mold on a seat is the first photo, the side view is gone, the cargo floor pair is cropped to match, interiors show the price after the 20%, and ozone has its own section (`extra` in the page's config, price from the catalog).
+- **The quote form** on this page says "Get a custom quote" and "Tell us more about your car" (`quote` in the page's config). Other pages keep "Not ready to book?".
+- **Leaving a stain visit** says stains are unique to each vehicle, with call and text.
+- **Photos:** ten more pairs on the interior wall (126 to 133, 135, 136) and one headlight pair. Two approved pairs were already on the site (06 and 103), so they weren't added again.
+- **The care guide** customers get by email is now two pages, like the printed card.
 
 ## Headlights on an interior or an exterior
 
