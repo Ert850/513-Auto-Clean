@@ -3,9 +3,16 @@
  * for, and what the customer does on it. It never touches the network and no
  * money exists in it.
  */
+import { GIFT_KIND, codeFor, codeHash } from "../../netlify/functions/_giftcards.mjs";
+
 const sessions = (globalThis.__demoStripe ||= new Map());
 const usd = (c) => `$${(c / 100).toFixed(2)}`;
 const esc = (x) => String(x).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+
+/** One $120 gift card. Its code is at /codes. */
+const SECRET = (process.env.GIFT_CODE_SECRET ||= "demo ".repeat(8));
+export const demoGift = codeFor("demo", SECRET);
+const card = (globalThis.__demoGift ||= { id: "pi_demogift1", amount: 12000, metadata: { kind: GIFT_KIND, gift_code_hash: codeHash(demoGift, SECRET), gift_value_cents: "12000", gift_balance_cents: "12000", gift_status: "active", gift_last4: demoGift.slice(-4) } });
 
 export default class Stripe {
   checkout = { sessions: {
@@ -26,7 +33,7 @@ export default class Stripe {
       return { ...s };
     },
   } };
-  paymentIntents = { search: async () => ({ data: [] }), retrieve: async () => null, update: async () => null };
+  paymentIntents = { search: async ({ query }) => ({ data: query.includes(card.metadata.gift_code_hash) ? [card] : [] }), retrieve: async () => structuredClone(card), update: async (_, o) => { Object.assign(card.metadata, o.metadata); return structuredClone(card); } };
 }
 
 /** `do`: pay or decline. Without it, the page itself. `here` turns the real site's address into this computer's. */

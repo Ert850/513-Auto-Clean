@@ -6,7 +6,7 @@ import { SALES_TAX, cincinnatiDay, parseDetailers, taxPlace } from "./_pricing.m
 import { cardFromMeta, giftSecret, isExpired, requestHost, siteUrl } from "./_giftcards.mjs";
 import { findCard, takeOff } from "./gift-admin.mjs";
 import { sendMail } from "./_giftmail.mjs";
-import { mustUnlock } from "./_lock.mjs";
+import { mustCheck, mustUnlock } from "./_lock.mjs";
 import { limited } from "./_ratelimit.mjs";
 import { changeBlob, openStore, siteEnv } from "./_store.mjs";
 import { dropSession, giftDone, makeSession, settle, stripeFor, waiting } from "./_cards.mjs";
@@ -57,6 +57,8 @@ export const personKey = (email) => crypto.createHash("sha256").update(email).di
 const MAX_PHOTOS = 40;
 const OWNER_LOCKED = ["settings_save", "tax_save", "tax_month", "tax_fix", "shift_fix", "export"];
 /** This week is the day's work. Older ones hold the same as the downloads do. */
+/** Looking at the day needs no more than the sign-in. Everything else in here takes the one quick face check. */
+const LOOKING = ["day", "history", "overview", "week", "photo"];
 const oldWeek = (p) => p?.action === "week" && /^\d{4}-\d\d-\d\d$/.test(p.day || "") && weekOf(p.day) < weekOf(dayOf(Date.now()));
 const LATE_DAYS = 7; // a phone that was off or out of signal: the real time still counts, marked as sent late
 const MAX_PHOTO_BYTES = 2_500_000;
@@ -117,6 +119,7 @@ export async function handle(event) {
   if (p?.who && normEmail(p.who) !== s.email) return json(409, { error: "wrong_person" });
   // Where customers' payments go, tax, paid hours, older weeks and the downloads take the second lock (docs/OWNER-LOCK.md).
   if (s.person.role === "owner" && (OWNER_LOCKED.includes(p?.action) || oldWeek(p)) && await mustUnlock(event, s, env, secret, openStore("admin-team", { live: event.live }))) return json(403, { error: "unlock" });
+  if (!LOOKING.includes(p?.action) && await mustCheck(event, s, env, secret, openStore("admin-team", { live: event.live }))) return json(403, { error: "quick" });
   try {
     return json(200, await act({ p: p || {}, env, event, people, owner, giftStore: openStore("gift-locks", { live: event.live }), me: { ...s.person, email: s.email, key: personKey(s.email) }, store: openStore("crew", { live: event.live }), changes: openStore(CHANGES_STORE, { live: event.live }), feed: openStore(FEED_STORE, { live: event.live }) }));
   } catch (e) {
@@ -276,7 +279,7 @@ async function act({ p, env, event, people, owner, me, store, giftStore, changes
     if (!isLate || now - tapped < 15 * 60_000) return;
     const t = (ms) => new Date(ms).toLocaleString("en-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", minute: "2-digit" });
     const id = newId();
-    await store.setJSON(`report/${today}/${id}`, { id, type: "time", words: `${label} at ${t(at)} reached us ${t(now)} (no signal). Check it looks right.`, at: now, by: me.name || me.email, person: me.key, ref: "", job: "", done: false });
+    await store.setJSON(`report/${today}/${id}`, { id, type: "time", words: `${label} at ${t(at)} reached us ${t(now)} (sent late). Check it looks right.`, at: now, by: me.name || me.email, person: me.key, ref: "", job: "", done: false });
   };
   const finishShift = async (shift) => {
     // Saved before the clock is cleared: if the second write fails, the next try saves the same one again.

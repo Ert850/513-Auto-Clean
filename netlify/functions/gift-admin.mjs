@@ -2,7 +2,7 @@ import Stripe from "stripe";
 import { cincinnatiDay } from "./_pricing.mjs";
 import { GIFT_KIND, appendLog, cardFromMeta, codeFor, codeHash, dollars, giftSecret, isExpired, requestHost, sameSecret, sendDeadline, sendRefusal, siteUrl } from "./_giftcards.mjs";
 import { buyerEmail, recipientEmail, sendMail } from "./_giftmail.mjs";
-import { mustUnlock } from "./_lock.mjs";
+import { mustCheck, mustUnlock } from "./_lock.mjs";
 import { limited } from "./_ratelimit.mjs";
 import { normEmail, readCookie, SESSION_COOKIE, sessionPerson, teamRequest, withOwner } from "./_admin.mjs";
 import { openStore, siteEnv } from "./_store.mjs";
@@ -72,12 +72,13 @@ const view = (pi) => {
   return { ...c, expired: isExpired(c, cincinnatiDay(Date.now())), last4: pi.metadata.gift_last4 || "", issued: pi.metadata.gift_issued || "", toEmail: pi.metadata.gift_to_email || "", deliver: pi.metadata.gift_deliver || "" };
 };
 
-/** Signed in to the team app as an owner: "" when not, "unlock" when the second lock is shut (docs/OWNER-LOCK.md). */
-async function ownerSignedIn(event, env = process.env) {
+/** Signed in to the team app as an owner: "" when not, or which check is needed first (docs/OWNER-LOCK.md). Using a card is the day's work; cancelling or resending one isn't. */
+async function ownerSignedIn(event, action, env = process.env) {
   const sealed = env.ADMIN_SESSION_SECRET || "", owner = normEmail(env.ADMIN_OWNER_EMAIL);
   if (!readCookie(event, SESSION_COOKIE) || sealed.length < 32 || !owner) return "";
   const store = openStore("admin-team", { live: event.live }), s = sessionPerson(event, withOwner(await store.get("people", { type: "json" }), owner), sealed);
   if (s?.person.role !== "owner") return "";
+  if (action === "lookup" || action === "redeem") return await mustCheck(event, s, env, sealed, store) ? "quick" : "yes";
   return await mustUnlock(event, s, env, sealed, store) ? "unlock" : "yes";
 }
 
@@ -98,8 +99,8 @@ export async function handle(event) {
     return json(400, { error: "bad_json" });
   }
   const keyOk = adminKey?.length >= 16 && sameSecret(p?.key, adminKey);
-  const who = keyOk ? "yes" : await ownerSignedIn(event);
-  if (who === "unlock") return json(403, { error: "unlock" });
+  const who = keyOk ? "yes" : await ownerSignedIn(event, p?.action);
+  if (who === "unlock" || who === "quick") return json(403, { error: who });
   if (!who) return json(401, { error: "wrong_key" });
 
   const stripe = new Stripe(key);

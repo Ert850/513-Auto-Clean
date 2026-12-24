@@ -139,3 +139,12 @@ Everything unmerged, joined: booking (#20), team app (#21, with #18), service pa
 - **To test:** `node tools/crew-demo/server.mjs`, open `/as/owner`, tap Growth; `/codes` shows the codes. On the Deploy Preview it needs the settings in both docs.
 - **Found in the security review, before it was pushed:** the lock's cookies were signed with the sign-in's key and had its fields, so one left behind after signing out worked as a sign-in. Root cause: `sessionPerson` never checked what kind of cookie it had. Lock cookies now have their own key, and a sign-in has to be a finished one.
 - Also from the review: tax fixes, paid hours, older weeks and `/gift-admin` now need the lock; a new phone replaces the old one; the lock won't take the code someone signed in with; more ways of typing an address or phone number are blanked before anything goes to Claude.
+
+## December 24 (later): all four checks, a quick one for the day's work, and stage advice
+
+- **Owner's pages** (Elijah): every unlock asks for all four: authenticator code, texted code, password, phone. No device is remembered. An authenticator app gives a code; it has no button to approve.
+- **The day's work** (Elijah): the clock, jobs, payments and gift cards take one face check on the phone, good for 12 hours, for everyone on the team. The first time it asks for an authenticator code. A tap made before the check, or with no signal, keeps its own time and is sent after. On with the same `ADMIN_PHONES` setting. `docs/OWNER-LOCK.md`.
+- **Gift cards for detailers** (Elijah): they could already type a code on a job's payment screen, but scanning a card led to the owner's page, which asked them for a key. A scan now opens the app on their job with the balance checked.
+- **Growth** (Elijah): two more lists, "What this stage needs" and "What we stopped doing", and every list weighs both. `docs/GROWTH.md`.
+- **Bug found on the way:** after a gift card was used, the "Paid" screen said "Card". It says "Gift card" now.
+- **To test:** `node tools/crew-demo/server.mjs`, `/as/alex`, clock in (`/codes` has the code and a gift card), start a job, then open `/gift-admin.html#c=<gift>`.

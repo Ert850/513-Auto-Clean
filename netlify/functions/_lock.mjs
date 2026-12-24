@@ -5,8 +5,8 @@ import { cookieHeader, normEmail, readCookie, readToken, signToken } from "./_ad
 /**
  * The second lock, on the owner's pages (docs/OWNER-LOCK.md). Being signed in
  * (Google, then the authenticator app) isn't enough to open Books or Growth, or
- * to change who is on the team. That also takes the owner's own password and a
- * face check on their phone, and a texted code on a device it hasn't seen.
+ * to change who is on the team. Every unlock also takes a new authenticator code, a
+ * texted code, the owner's own password and a face check on their phone.
  *
  * It's on when ADMIN_PHONES is set in Netlify: "one@gmail.com=5135550100, ...".
  * Anything in there turns it on, so a typing mistake shuts the pages, never
@@ -14,11 +14,11 @@ import { cookieHeader, normEmail, readCookie, readToken, signToken } from "./_ad
  * key and is told "the phone's owner was checked".
  *
  * One record a person, in the team store at lock/<hash of their address>:
- *   { pw: {salt, hash}, keys: [{id, pub, counter, rp, at}], lv, bad, sms, sends, ch, appStep }
+ *   { pw: {salt, hash}, keys: [{id, pub, counter, rp, at}], lv, bad, sms, sends, ch, appStep, q: {keys, ch} }
  * `lv` changes with the password or a new phone, which shuts every open page.
  */
-export const LOCK_COOKIE = "ac_lock", STEP_COOKIE = "ac_step", DEVICE_COOKIE = "ac_dev";
-export const OPEN_MINUTES = 30, STEP_MINUTES = 10, DEVICE_DAYS = 90;
+export const LOCK_COOKIE = "ac_lock", STEP_COOKIE = "ac_step", QUICK_COOKIE = "ac_quick", ADD_COOKIE = "ac_add";
+export const OPEN_MINUTES = 30, STEP_MINUTES = 10, QUICK_HOURS = 12;
 
 export const lockOn = (env) => Boolean(String(env.ADMIN_PHONES || "").trim());
 export function phoneFor(env, email) {
@@ -32,7 +32,7 @@ export const lockKey = (email) => `lock/${crypto.createHash("sha256").update(nor
 
 /** What each way in asks for, in order. The next one is never accepted before the last. */
 export const STEPS = {
-  open: ["pw", "face"], // and "text" in between on a device it hasn't seen
+  open: ["app", "text", "pw", "face"],
   setup: ["app", "text", "newpw", "newface"],
   addkey: ["app", "text", "pw", "newface"],
   newpw: ["app", "text", "face", "newpw"],
@@ -57,6 +57,13 @@ export async function openUntil(event, s, secret, store) {
 }
 /** True when an owner has to unlock first. */
 export const mustUnlock = async (event, s, env, secret, store) => lockOn(env) && !(await openUntil(event, s, secret, store));
+
+/**
+ * The day's work (clocking in and out, jobs, payments, gift cards) for everyone
+ * on the team: one face check on their phone, good for 12 hours. Nothing is
+ * read from storage for it, so it adds no wait. It never opens an owner's page.
+ */
+export const mustCheck = async (event, s, env, secret, store) => lockOn(env) && !readLock(event, QUICK_COOKIE, "quick", s, secret) && !(s.person.role === "owner" && await openUntil(event, s, secret, store));
 
 // ---- the password ----
 const scrypt = promisify(crypto.scrypt), COST = { N: 32768, r: 8, p: 3, maxmem: 96 * 1024 * 1024 };

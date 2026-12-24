@@ -63,9 +63,10 @@ window.TeamGrowth = (k) => {
   const money = (r, unit) => (r[0] === r[1] ? '$' + r[0].toLocaleString('en-US') : '$' + r[0].toLocaleString('en-US') + ' to $' + r[1].toLocaleString('en-US')) + (unit || '');
   const HARD = { easy: 'Easy', medium: 'Some work', hard: 'Hard' }, SURE = { low: 'A guess', medium: 'Fairly sure', high: 'Strong evidence' };
   const proof = (list, facts) => '<details class="gproof"><summary>What this is based on</summary><ul>' + list.map((id) => '<li>' + esc(facts[id]) + '</li>').join('') + '</ul></details>';
+  const FROM = { stage: 'General advice for this stage', both: 'Your numbers and this stage', faded: 'Done less than before' };
   function item(x, i, a) {
     const cells = [['Difficulty', HARD[x.difficulty] + (x.time ? '<small>' + esc(x.time) + '</small>' : '')], ['Cost', x.cost ? (x.cost[1] === 0 ? 'Free' : money(x.cost)) : 'Not known'], ['More revenue', x.revenue ? (x.revenue[1] === 0 ? 'None by itself' : money(x.revenue, '<small>a month</small>')) : 'Can’t say yet'], ['More leads', x.leads ? (x.leads[0] === x.leads[1] ? x.leads[0] : x.leads[0] + ' to ' + x.leads[1]) + '<small>a month</small>' : 'Can’t say yet']];
-    return '<li class="card gitem"><h4><i>' + (i + 1) + '</i><span>' + esc(x.title) + '</span></h4><p>' + esc(x.why) + '</p><dl>' + cells.map((c) => '<div><dt>' + c[0] + '</dt><dd>' + c[1] + '</dd></div>').join('') + '</dl>' + (x.big ? '<p class="gwarn">That gain is bigger than a normal month. Don’t count on it.</p>' : '') + (x.next ? '<p class="gnext"><b>First step:</b> ' + esc(x.next) + '</p>' : '') + '<p class="hint" style="margin:8px 0 0">' + (SURE[x.confidence] || SURE.low) + (x.basis ? '. How the numbers were made: ' + esc(x.basis) : '') + '</p>' + proof(x.evidence, a.facts) + '<div class="center"><button type="button" class="link" data-do="grow_mean" data-v="' + i + '">What does this mean?</button></div></li>';
+    return '<li class="card gitem"><h4><i>' + (i + 1) + '</i><span>' + esc(x.title) + '</span></h4>' + (FROM[x.from] ? '<span class="tag" style="margin:0 0 8px">' + FROM[x.from] + '</span>' : '') + '<p>' + esc(x.why) + '</p><dl>' + cells.map((c) => '<div><dt>' + c[0] + '</dt><dd>' + c[1] + '</dd></div>').join('') + '</dl>' + (x.big ? '<p class="gwarn">That gain is bigger than a normal month. Don’t count on it.</p>' : '') + (x.next ? '<p class="gnext"><b>First step:</b> ' + esc(x.next) + '</p>' : '') + '<p class="hint" style="margin:8px 0 0">' + (SURE[x.confidence] || SURE.low) + (x.basis ? '. How the numbers were made: ' + esc(x.basis) : '') + '</p>' + proof(x.evidence, a.facts) + '<div class="center"><button type="button" class="link" data-do="grow_mean" data-v="' + i + '">What does this mean?</button></div></li>';
   }
   function reply(a) {
     const name = a.list ? (G.lists.find((l) => l.id === a.list) || {}).name : a.question;
@@ -96,7 +97,7 @@ window.TeamGrowth = (k) => {
   }
 
   const OFF = { off: 'Not connected yet', key: 'Needs the Google key in Netlify', share: 'Google says it isn’t shared with the site', api: 'Turn on this Google API first', wrong: 'The tab or its top row was changed', down: 'Didn’t answer just now' };
-  const SHUT = { unlock: ['Locked', 'Your password and a face check open it.'], lock_off: ['Finish the lock first', 'This page stays shut until your phone number is in Netlify. That turns on the password, text and face check.'] };
+  const SHUT = { unlock: ['Locked', 'Four quick checks open it: your authenticator, a text, your password and your phone.'], lock_off: ['Finish the lock first', 'This page stays shut until your phone number is in Netlify. That turns on the password, text and face check.'] };
   function draw() {
     const h = k.head('Owner only', 'Growth', G ? '<button type="button" class="round" data-do="lock_now" aria-label="Lock">' + icon('lock') + '</button>' : '');
     if (!G) return h + (busy ? k.skeleton() : bad ? empty(SHUT[bad.error] ? 'lock' : 'help', ...(SHUT[bad.error] || ['Couldn’t open it', k.words(bad)])) + (bad.error === 'lock_off' ? '' : '<div style="height:12px"></div>' + btn(bad.error === 'unlock' ? 'Unlock' : 'Try again', 'grow_load', { cls: 'go' })) : k.skeleton());

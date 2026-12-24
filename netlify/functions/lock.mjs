@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse } from "@simplewebauthn/server";
 import { cookieHeader, newSessionVersion, normEmail, sessionPerson, teamRequest, totpStep, unseal, withOwner } from "./_admin.mjs";
-import { DEVICE_COOKIE, DEVICE_DAYS, LOCK_COOKIE, OPEN_MINUTES, STEPS, STEP_COOKIE, STEP_MINUTES, checkPassword, hashPassword, lockCookie, lockKey, lockOn, openUntil, phoneFor, readLock, weakPassword } from "./_lock.mjs";
+import { ADD_COOKIE, LOCK_COOKIE, OPEN_MINUTES, QUICK_COOKIE, QUICK_HOURS, STEPS, STEP_COOKIE, STEP_MINUTES, checkPassword, hashPassword, lockCookie, lockKey, lockOn, openUntil, phoneFor, readLock, weakPassword } from "./_lock.mjs";
 import { requestHost } from "./_giftcards.mjs";
 import { client } from "./_ghl.mjs";
 import { limited } from "./_ratelimit.mjs";
@@ -15,6 +15,11 @@ import { changeBlob, openStore, siteEnv } from "./_store.mjs";
  *   text_send                    texts a code to the number in Netlify
  *   app {code} | text {code} | pw {password} | newpw {password}
  *   face_options | face {response}
+ * And for everyone on the team, the one quick check before the day's work:
+ *   quick                        what this phone can do, with the face check ready to go
+ *   quick_face {response}        opens it
+ *   quick_code {code}            the authenticator instead: a first time, a computer, or a face check that won't work
+ *   quick_add {response}         saves this phone's face check, right after a code
  * Each answer says which step is next. The steps done so far are in a signed
  * cookie that lasts ten minutes, and only the next one is ever accepted.
  */
@@ -37,12 +42,13 @@ export async function handle(event) {
   const store = openStore("admin-team", { live: event.live });
   const s = sessionPerson(event, withOwner(await store.get("people", { type: "json" }), owner), secret);
   if (!s) return json(401, { error: "signed_out" });
-  if (s.person.role !== "owner") return json(403, { error: "owner_only" });
   let p;
   try { p = JSON.parse(event.body || "{}") || {}; } catch { return json(400, { error: "bad_json" }); }
+  const quick = /^quick(_|$)/.test(p.action);
+  if (!quick && s.person.role !== "owner") return json(403, { error: "owner_only" });
   if (p.who && normEmail(p.who) !== s.email) return json(409, { error: "wrong_person" });
   try {
-    return await act({ p, event, env, secret, store, s });
+    return await (quick ? quickly : act)({ p, event, env, secret, store, s });
   } catch (e) {
     if (e instanceof No) return json(e.status, { error: e.code });
     if (e?.code === "busy") return json(409, { error: "busy" });
@@ -51,13 +57,94 @@ export async function handle(event) {
   }
 }
 
+const site = (event) => { const host = requestHost(event), rp = host.split(":")[0].replace(/^www\./, ""); return { host, rp, origin: `${rp === "localhost" ? "http" : "https"}://${host}` }; };
+const changing = (store, key, fn) => changeBlob(store, key, (x) => { const l = structuredClone(x || {}); fn(l); return l; });
+/** Counted before it's checked, so guesses sent together each count. Each kind has its own count. */
+async function tryOnce(change, step) {
+  if (!await change((l) => {
+    const b = { ...l.bad?.[step] };
+    if (b.until > Date.now()) return false;
+    if (b.until) { delete b.until; b.n = 0; }
+    b.n = (b.n || 0) + 1;
+    if (b.n >= TRIES) b.until = Date.now() + SHUT_MS;
+    l.bad = { ...l.bad, [step]: b };
+    return true;
+  })) throw new No("locked", 429);
+}
+/** An authenticator code works once, in either lock, and never if it's the one they signed in with. */
+async function codeWorks(change, s, code, secret) {
+  const totp = unseal(s.person.totp, secret), hit = totp ? totpStep(totp, code) : 0;
+  return hit > (s.person.codeStep || 0) && change((l) => { if ((l.appStep || 0) >= hit) return false; l.appStep = hit; delete l.bad?.app; return true; });
+}
+const keptKey = (c, rp) => ({ id: c.id, pub: Buffer.from(c.publicKey).toString("base64url"), counter: c.counter, rp, at: Date.now() });
+const publicKey = (k) => ({ id: k.id, publicKey: new Uint8Array(Buffer.from(k.pub, "base64url")), counter: k.counter });
+
+/** The one check before the day's work. Its phones are kept apart: one added here never opens an owner's page. */
+async function quickly({ p, event, env, secret, store, s }) {
+  if (!lockOn(env)) return json(200, { open: true });
+  const key = lockKey(s.email), { rp, origin } = site(event), here = onPhone(event);
+  let rec = (await store.get(key, { type: "json" })) || {};
+  const change = async (fn) => { let out; rec = await changing(store, key, (l) => { out = fn(l); }); return out; };
+  // An owner's phone from the full lock works here too.
+  const mine = () => [...(rec.q?.keys || []), ...(rec.keys || [])].filter((k) => k.rp === rp);
+  const ask = (kind, v) => change((l) => { l.q = { ...l.q, ch: { v, kind, exp: Date.now() + 5 * MINUTE } }; });
+  const open = (more = {}, cookies = []) => json(200, { open: true, ...more }, [lockCookie(QUICK_COOKIE, "quick", s, {}, QUICK_HOURS * 3600, secret), ...cookies]);
+  /** What the phone signed, checked against the question it was asked. Used up first, so it can't be sent twice. */
+  const answered = async (kind) => {
+    const ch = rec.q?.ch, response = p.response;
+    const fresh = ch && await change((l) => { if (l.q?.ch?.v !== ch.v) return false; delete l.q.ch; return true; });
+    if (!fresh || ch.kind !== kind || ch.exp < Date.now() || !response?.response) throw new No("face_failed", 403);
+    return { response, expectedChallenge: ch.v, expectedOrigin: origin, expectedRPID: rp, requireUserVerification: true };
+  };
+
+  switch (p.action) {
+    case "quick": {
+      if (!here || !mine().length) return json(200, { way: "code", here });
+      const options = await generateAuthenticationOptions({ rpID: rp, allowCredentials: mine().map((k) => ({ id: k.id, transports: ["internal"] })), userVerification: "required" });
+      await ask("get", options.challenge);
+      return json(200, { way: "face", here, options });
+    }
+    case "quick_face": {
+      const want = await answered("get"), k = mine().find((x) => x.id === want.response.id);
+      const r = k && await verifyAuthenticationResponse({ ...want, credential: publicKey(k) }).catch(() => null);
+      if (!r?.verified) throw new No("face_failed", 403);
+      await change((l) => { for (const x of [...(l.q?.keys || []), ...(l.keys || [])]) if (x.id === k.id) x.counter = r.authenticationInfo.newCounter; });
+      return open();
+    }
+    case "quick_code": {
+      await tryOnce(change, "app");
+      if (!await codeWorks(change, s, p.code, secret)) throw new No("wrong_code", 403);
+      if (!here) return open();
+      const options = await generateRegistrationOptions({
+        rpName: "513 Auto Clean", rpID: rp, userName: s.email, userDisplayName: s.person.name || s.email,
+        // Not the full lock's id: the same one would replace that passkey on the owner's phone.
+        userID: new Uint8Array(crypto.createHash("sha256").update(`quick:${secret}:${s.email}`).digest()), attestationType: "none",
+        authenticatorSelection: { authenticatorAttachment: "platform", residentKey: "preferred", userVerification: "required" },
+      });
+      await ask("create", options.challenge);
+      return open({ add: options }, [lockCookie(ADD_COOKIE, "add", s, {}, STEP_MINUTES * 60, secret)]);
+    }
+    case "quick_add": {
+      if (!readLock(event, ADD_COOKIE, "add", s, secret)) throw new No("start_over", 403);
+      const r = await verifyRegistrationResponse(await answered("create")).catch((e) => { if (e instanceof No) throw e; return null; });
+      if (!r?.verified) throw new No("face_failed", 403);
+      const c = r.registrationInfo.credential;
+      if (!(c.transports || []).includes("internal")) throw new No("use_phone", 403);
+      // One phone a person: a new one takes the old one's place.
+      await change((l) => { l.q = { ...l.q, keys: [...(l.q?.keys || []).filter((k) => k.rp !== rp), keptKey(c, rp)].slice(-6) }; });
+      return open({}, [cookieHeader(ADD_COOKIE, "", 0)]);
+    }
+    default: return json(400, { error: "unknown_action" });
+  }
+}
+
 async function act({ p, event, env, secret, store, s }) {
   if (p.action === "close") return json(200, { ok: true }, [cookieHeader(LOCK_COOKIE, "", 0)]);
   if (!lockOn(env)) return json(200, { on: false });
   const key = lockKey(s.email), phone = phoneFor(env, s.email);
-  const host = requestHost(event), rp = host.split(":")[0].replace(/^www\./, ""), origin = `${rp === "localhost" ? "http" : "https"}://${host}`;
+  const { host, rp, origin } = site(event);
   let rec = (await store.get(key, { type: "json" })) || {};
-  const change = async (fn) => { let out; rec = await changeBlob(store, key, (x) => { const l = structuredClone(x || {}); out = fn(l); return l; }); return out; };
+  const change = async (fn) => { let out; rec = await changing(store, key, (l) => { out = fn(l); }); return out; };
   const mine = () => (rec.keys || []).filter((k) => k.rp === rp);
   if (p.action === "state") return json(200, { on: true, until: await openUntil(event, s, secret, store), ready: Boolean(rec.pw && mine().length) });
   if (!phone) throw new No("no_phone", 403);
@@ -68,8 +155,7 @@ async function act({ p, event, env, secret, store, s }) {
   if (p.action === "start") {
     const have = Boolean(rec.pw && rec.keys?.length);
     const mode = !have ? "setup" : p.mode === "newpw" && mine().length ? "newpw" : p.mode === "addkey" || !mine().length ? "addkey" : "open";
-    const known = readLock(event, DEVICE_COOKIE, "device", s, secret);
-    const need = mode === "open" && !known ? ["pw", "text", "face"] : STEPS[mode];
+    const need = STEPS[mode];
     return json(200, say(mode, need, 0), [stepCookie(mode, 0, need)]);
   }
 
@@ -77,36 +163,20 @@ async function act({ p, event, env, secret, store, s }) {
   if (!at || at.lv !== (rec.lv || "")) throw new No("start_over", 403);
   const step = at.need[at.done];
 
-  /** Counted before it's checked, so guesses sent together each count. Each kind has its own count. */
-  const attempt = async () => {
-    if (!await change((l) => {
-      const b = { ...l.bad?.[step] };
-      if (b.until > Date.now()) return false;
-      if (b.until) { delete b.until; b.n = 0; }
-      b.n = (b.n || 0) + 1;
-      if (b.n >= TRIES) b.until = Date.now() + SHUT_MS;
-      l.bad = { ...l.bad, [step]: b };
-      return true;
-    })) throw new No("locked", 429);
-  };
+  const attempt = () => tryOnce(change, step);
   const right = (more) => change((l) => { if (l.bad) delete l.bad[step]; if (more) more(l); });
   const passed = () => {
     const done = at.done + 1;
     if (done < at.need.length) return json(200, say(at.mode, at.need, done), [stepCookie(at.mode, done, at.need)]);
     return json(200, { open: true, until: Date.now() + OPEN_MINUTES * MINUTE }, [
-      lockCookie(LOCK_COOKIE, "open", s, { lv: rec.lv }, OPEN_MINUTES * 60, secret), cookieHeader(STEP_COOKIE, "", 0),
-      ...(at.need.includes("text") ? [lockCookie(DEVICE_COOKIE, "device", s, {}, DEVICE_DAYS * 86_400, secret)] : [])]);
+      lockCookie(LOCK_COOKIE, "open", s, { lv: rec.lv }, OPEN_MINUTES * 60, secret), cookieHeader(STEP_COOKIE, "", 0)]);
   };
   const only = (...names) => { if (!names.includes(step)) throw new No("wrong_step"); };
 
   switch (p.action) {
     case "app": {
       only("app"); await attempt();
-      const totp = unseal(s.person.totp, secret), hit = totp ? totpStep(totp, p.code) : 0;
-      // Not the one they signed in with either.
-      if (!hit || hit <= (s.person.codeStep || 0)) throw new No("wrong_code", 403);
-      // Each code works once.
-      if (!await change((l) => { if ((l.appStep || 0) >= hit) return false; l.appStep = hit; delete l.bad?.app; return true; })) throw new No("wrong_code", 403);
+      if (!await codeWorks(change, s, p.code, secret)) throw new No("wrong_code", 403);
       return passed();
     }
     case "text_send": {
@@ -114,7 +184,7 @@ async function act({ p, event, env, secret, store, s }) {
       const code = String(crypto.randomInt(1_000_000)).padStart(6, "0"), now = Date.now();
       if (!await change((l) => {
         const sent = (l.sends || []).filter((t) => now - t < 86_400_000);
-        if (sent.length >= 10 || sent.filter((t) => now - t < SHUT_MS).length >= 3) return false;
+        if (sent.length >= 20 || sent.filter((t) => now - t < SHUT_MS).length >= 3) return false;
         l.sends = [...sent, now]; l.sms = { h: textHash(code, s.email, secret), exp: now + 5 * MINUTE };
         return true;
       })) throw new No("texts_out", 429);
@@ -181,13 +251,15 @@ async function act({ p, event, env, secret, store, s }) {
         if (!via.includes("internal") && !via.includes("hybrid")) throw new No("use_phone", 403);
         await right((l) => {
           // A new phone takes the old one's place, so a lost one stops working. The test site keeps its own.
-          l.keys = [...(l.keys || []).filter((k) => k.rp !== rp), { id: c.id, pub: Buffer.from(c.publicKey).toString("base64url"), counter: c.counter, rp, at: Date.now() }].slice(-6);
+          l.keys = [...(l.keys || []).filter((k) => k.rp !== rp), keptKey(c, rp)].slice(-6);
+          // The lost one's quick check stops too.
+          if (l.q) { l.q.keys = (l.q.keys || []).filter((k) => k.rp !== rp); delete l.q.ch; }
           l.lv = newSessionVersion();
         });
         return passed();
       }
       const k = mine().find((x) => x.id === response.id);
-      const r = k && await verifyAuthenticationResponse({ ...want, credential: { id: k.id, publicKey: new Uint8Array(Buffer.from(k.pub, "base64url")), counter: k.counter } }).catch(() => null);
+      const r = k && await verifyAuthenticationResponse({ ...want, credential: publicKey(k) }).catch(() => null);
       if (!r?.verified) throw new No("face_failed", 403);
       await right((l) => { const x = l.keys?.find((y) => y.id === k.id); if (x) x.counter = r.authenticationInfo.newCounter; });
       return passed();

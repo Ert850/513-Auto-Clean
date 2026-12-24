@@ -36,7 +36,7 @@ Object.assign(process.env, booksEnv, process.env.DEMO_NOLOCK ? {} : growthEnv, {
   GHL_FEED: "on", GHL_PRIVATE_TOKEN: "demo", GHL_LOCATION_ID: "demo",
   DETAILERS: JSON.stringify(["Alex", "Jordan"].map((name) => ({ name, availability: cal(`${name}-open`), bookings: cal(name) }))),
 });
-const { stripePage } = await import("./stripe.mjs");
+const { demoGift, stripePage } = await import("./stripe.mjs");
 const { approve, pretendPaypal, sdk } = await import("./paypal.mjs");
 const { seal, signToken, SESSION_COOKIE, totpAt } = await import("../../netlify/functions/_admin.mjs");
 const { dayOf, dayStart } = await import("../../netlify/functions/_crew.mjs");
@@ -158,7 +158,7 @@ http.createServer(async (req, res) => {
   if (url.pathname.startsWith("/as/") && PEOPLE[url.pathname.slice(4)]) {
     return end(302, "", { "Set-Cookie": `${SESSION_COOKIE}=${signToken({ email: PEOPLE[url.pathname.slice(4)][0], sv: "1", exp: Date.now() + 1e9 }, SECRET)}; Path=/; HttpOnly`, Location: "/admin" });
   }
-  if (url.pathname === "/codes") return end(200, JSON.stringify({ app: totpAt(DEMO_TOTP, Date.now() / 1000), text: texts.at(-1)?.match(/\d{6}/)?.[0] || "" }));
+  if (url.pathname === "/codes") return end(200, JSON.stringify({ app: totpAt(DEMO_TOTP, Date.now() / 1000), text: texts.at(-1)?.match(/\d{6}/)?.[0] || "", gift: demoGift }));
   if (url.pathname === "/reset") { await reset(); return end(302, "", { Location: "/" }); }
   if (url.pathname === "/demo") { for (const [k, v] of url.searchParams) state[k] = Number(v); process.env.PAYPAL_ENV = state.nopaypal ? "" : "sandbox"; process.env.STRIPE_SECRET_KEY = state.nostripe ? "" : "sk_test_demo"; return end(200, JSON.stringify({ state, outside, stages: ghl.stage }), { "Content-Type": "application/json" }); }
   if (url.pathname === "/customer") return customer ? end(302, "", { Location: customer }) : end(200, "Pick Customer pays on their phone on the detailer's screen first.", { "Content-Type": "text/plain" });

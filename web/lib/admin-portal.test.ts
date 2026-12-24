@@ -221,7 +221,7 @@ describe("sign-in and the team list", () => {
   it("sets both cookies through the real web address, and refuses another site", async () => {
     const { default: serve } = await import("../../netlify/functions/admin.mjs");
     const post = (h = {}) => serve(new Request("https://www.513autoclean.com/api/admin", { method: "POST", headers: h, body: JSON.stringify({ action: "logout" }) }), {});
-    expect((await post()).headers.getSetCookie()).toHaveLength(2); // the sign-in and the owner's lock
+    expect((await post()).headers.getSetCookie()).toHaveLength(3); // the sign-in, the owner's lock and the quick check
     expect((await post({ "sec-fetch-site": "cross-site" })).status).toBe(403);
   });
 });

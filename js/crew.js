@@ -100,11 +100,11 @@ window.Team = (function () {
     pick_category: 'Pick what kind of cost it was.', bad_day: 'Check the date.', bad_miles: 'Check the miles.', bad_rate: 'Check the rate and the date.', no_photo: 'That photo isn’t here any more.', wrong_tab: 'That file isn’t the “Form Responses 1” tab, or its columns have moved.',
     already_on_list: 'That address is already on the team.', not_yourself: 'You can’t do that to your own account.', too_big: 'That’s too big to send.',
     ghl_off: 'GoHighLevel isn’t switched on.', not_in_yet: 'GoHighLevel hasn’t got this one yet. Try again in a minute.', no_contact: 'GoHighLevel has nobody with that number.', test_list: 'They’re not on the test list, so nothing can go to them yet.', bad_phone: 'Type a 10 digit phone number.',
-    unlock: 'This page is locked.', locked: 'Too many wrong tries. Wait 15 minutes.', start_over: 'That took too long. Start again.', wrong_code: 'That code didn’t match. Wait for the next one in the app.', wrong_text: 'That code didn’t match, or it ran out.', wrong_password: 'That’s not the password.',
+    unlock: 'This page is locked.', quick: 'Check your face first.', locked: 'Too many wrong tries. Wait 15 minutes.', start_over: 'That took too long. Start again.', wrong_code: 'That code didn’t match. Wait for the next one in the app.', wrong_text: 'That code didn’t match, or it ran out.', wrong_password: 'That’s not the password.',
     weak_password: 'Pick a longer one: at least 12 characters, without your name or “513 Auto Clean” in it.', texts_out: 'That’s enough texts for now. Wait 15 minutes.', no_phone: 'Your phone number isn’t in Netlify yet (ADMIN_PHONES).', text_off: 'Texting isn’t connected yet.', text_contact: 'Add your own phone number as a contact in GoHighLevel first.', text_failed: 'GoHighLevel couldn’t send the text.',
     face_failed: 'That face check didn’t go through. Try again.', use_phone: 'Use your phone for this, not the computer’s own sign-in or a security key.',
     claude_off: 'Claude isn’t switched on yet.', claude_key: 'Netlify’s Claude key didn’t work. Check it in the Claude Console.', claude_money: 'The Claude account is out of credit or at its limit.', claude_slow: 'Claude took too long. Try again.', claude_busy: 'Claude is busy. Try again in a minute.', claude_no: 'Claude wouldn’t answer that one. Ask it another way.', claude_failed: 'Claude’s answer didn’t come through. Try again.',
-    no_facts: 'There isn’t enough connected yet to answer from.', need_question: 'Type a question first.', need_title: 'Say what changed first.', log_off: 'The change log sheet isn’t connected yet.', log_share: 'The site can read that sheet but not change it. Share it as Editor.',
+    names_off: 'The calendar didn’t answer, so customers’ names can’t be blanked out first. Try again in a minute.', no_facts: 'There isn’t enough connected yet to answer from.', need_question: 'Type a question first.', need_title: 'Say what changed first.', log_off: 'The change log sheet isn’t connected yet.', log_share: 'The site can read that sheet but not change it. Share it as Editor.',
     maybe_sent: 'It may have gone already: GoHighLevel didn’t answer. Look at their messages there before you do anything else.',
     no_offers: 'They didn’t say yes to offers by text, so this can’t go.', asked_lately: 'They got an offer from us lately. Leave it for now.', already_sent: 'That’s already done.', two_jobs: 'They have two jobs booked, and the text could name the wrong day. Call or text them yourself.', not_confirmed: 'Their booking isn’t confirmed yet.', has_job: 'They already have a job booked.', not_found: 'That one is already dealt with.'
   };
@@ -136,6 +136,7 @@ window.Team = (function () {
   // ---- taps kept until they're sent ------------------------------------------
   const RUN = String(Date.now());
   // `queue` goes out in order. `stuck` is what the server said no to: kept and shown until someone deals with it.
+  let held = false, giftCode = '';
   let lastTap = 0, queue = [], stuck = [], netDown = false, retry = 0, sentCount = 0, unsaved = false;
   const busy = { taps: false, photos: false };
   const isPhoto = (q) => q.body.action === 'photo_add';
@@ -175,9 +176,11 @@ window.Team = (function () {
     clearTimeout(retry);
     let sent = false;
     for (let q; me && (q = queue.find((x) => mine(x) && x.who === me.email));) {
-      const r = await call(Object.assign({ at: Math.round(q.at) }, q.body));
+      const r = await callOnce(Object.assign({ at: Math.round(q.at) }, q.body));
       if (!me) break;
       if (r._status === 401) break;
+      // Kept, with the time it was made, until they check their face. Asked for right after a tap, never by itself.
+      if (r.error === 'quick') { held = true; if (Date.now() - lastTap < 15000) lock.quick(); break; }
       // Trouble that passes: wait and try again. Only a clear no, or half an hour of failing on this one tap, sets it aside.
       const later = r._status === 0 || r._status === 429 || r._status >= 500 || r._odd || ['calendar_down', 'busy', 'slow_down', 'unconfigured'].includes(r.error);
       if (later && r._status !== 0) { q.tries++; q.first = q.first || Date.now(); }
@@ -305,6 +308,12 @@ window.Team = (function () {
     return true;
   }
   const tabBtn = (k, cls) => '<button type="button"' + (cls ? ' class="' + cls + '"' : '') + ' data-do="tab" data-v="' + k + '"' + (k === tab && !(cls && gid && k === 'guides') ? ' aria-current="page"' : '') + '>' + icon(TABS()[k].icon) + TABS()[k].name + (TABS()[k].count && TABS()[k].count() ? '<b>' + TABS()[k].count() + '</b>' : '') + '</button>';
+  /** A gift card scanned with the phone's camera (js/giftadmin.js sends it here). The code leaves the address bar at once. */
+  function scanned() {
+    const m = /^#gift\/([A-Za-z0-9-]{12,24})$/.exec(location.hash);
+    if (m) { giftCode = m[1]; history.replaceState(history.state, '', '#today'); }
+  }
+  const giftJobs = () => (D ? D.jobs : []).filter((j) => j.day === today() && canWork(j) && !j.paidOnline && (j.money.due || j.money.total === null));
   /** The address says where we are: #today, or #guides/full-interior. */
   function place() {
     const [h, sub] = location.hash.slice(1).split('/');
@@ -325,6 +334,7 @@ window.Team = (function () {
     paint($('foot'), low); $('foot').hidden = !low;
     document.documentElement.style.setProperty('--foot', $('foot').offsetHeight + 'px');
     sheets.forEach(drawSheet);
+    if (giftCode && D && !sheets.length) { const code = giftCode; giftCode = ''; setTimeout(() => (giftJobs().length === 1 ? ACTIONS.gift_job(giftJobs()[0].ref + '|' + code) : openSheet('gift', { code }))); }
     stayOn(!!document.querySelector('#sheets .on .qr'));
     tick();
     fetchPics();
@@ -355,6 +365,7 @@ window.Team = (function () {
   function notices() {
     const wait = mineNow(), no = stuckNow();
     let h = '';
+    if (held && wait.length) h += '<button class="note" data-do="quick_open">' + icon('face') + '<span><b>Tap for a quick check</b> to send ' + (wait.length === 1 ? 'what you tapped' : 'the ' + wait.length + ' things you tapped') + '. The times are saved.</span></button>';
     if (no.length) h += '<button class="note bad" data-do="stuck">' + icon('warn') + '<span><b>' + plural(no.length, 'thing') + ' didn’t go through.</b> Tap to see ' + (no.length === 1 ? 'it' : 'them') + '.</span></button>';
     if (unsaved && wait.length) h += '<div class="note bad">' + icon('warn') + '<span>This phone couldn’t save your last tap. Keep the app open until you have signal.</span></div>';
     if (netDown && !(unsaved && wait.length)) h += '<button class="note" data-do="retry">' + icon('cloud') + '<span>No signal. Keep going: ' + (wait.length ? plural(wait.length, 'thing') + ' saved on this phone will send when you’re back.' : 'what you tap is saved and sent when you’re back.') + '</span></button>';
@@ -949,6 +960,11 @@ window.Team = (function () {
       }
       return payWay(s, j, x);
     }, closed(s) { clearTimeout(s.poll); dropCode(s); }, drawn(s) { const i = s.node.querySelector('.big input'); if (i) fit(i); } },
+    gift: { draw(s) {
+      const list = giftJobs();
+      return { title: 'Gift card', body: (list.length ? '<p class="hint" style="margin:0 4px 10px">Which job is it for?</p><div class="list">' + list.map((j) => '<button type="button" class="row" data-do="gift_job" data-v="' + esc(j.ref + '|' + s.code) + '"><div><b>' + esc(j.name) + '</b><span>' + (j.money.due ? usd(j.money.due) + ' to collect' : 'No price yet') + '</span></div>' + chev + '</button>').join('') + '</div>' : empty('gift', 'No job to use it on yet', owner() ? 'Everything on today’s list is paid.' : 'Start the job first, then scan the card again.')) +
+        (owner() ? '<p style="text-align:center;margin-top:14px"><a href="/gift-admin?tools#c=' + esc(encodeURIComponent(s.code)) + '">Look it up instead</a></p>' : '') };
+    } },
     payment: { draw(s) {
       const j = job(s.ref), p = j && j.payments.find((x) => x.id === s.id); if (!p) return null;
       const can = canWork(j) && p.proof !== 'stripe' && p.proof !== 'paypal' && !p.void;
@@ -1220,11 +1236,12 @@ window.Team = (function () {
     pay_undo() { const s = topSheet(); tap({ action: 'pay_void', ref: s.ref, id: s.payId }); ACTIONS.pay_more(); toast('Undone'); },
     payment(v) { const [ref, id] = pair(v); openSheet('payment', { ref, id }); },
     void() { const s = topSheet(); close(1, () => { tap({ action: 'pay_void', ref: s.ref, id: s.id }); toast('Payment undone'); }); },
+    gift_job(v) { const [ref, code] = pair(v), go = () => { openSheet('pay', { ref, code, way: 'gift' }); if (job(ref).money.total !== null) ACTIONS.gift_check(); }; if (sheets.length) close(sheets.length, go); else go(); },
     async gift_check() { const s = topSheet(); s.wait = true; drawSheet(s); const r = await call({ action: 'gift_check', ref: s.ref, code: s.code }); s.wait = false; if (r.error) toast(words(r), true); else s.card = r.card; if (sheets.includes(s)) drawSheet(s); },
     async gift_use() {
       const s = topSheet(), take = Math.min(s.card.balanceCents, job(s.ref).money.due), tip = (split(s) || {}).tip || 0; s.wait = true; s.giftId = s.giftId || newId(); drawSheet(s);
       const r = await call({ action: 'gift_use', ref: s.ref, code: s.code, amount: plain(take), id: s.giftId }); s.wait = false;
-      if (r.error) { toast(words(r), true); refresh(); } else { keep({ body: {} }, r); s.done = { total: take, amount: take, tip: 0 }; s.keepTip = tip; s.way = 'card'; s.giftId = null; s.moved = true; buzz(); }
+      if (r.error) { toast(words(r), true); refresh(); } else { keep({ body: {} }, r); s.done = { total: take, amount: take, tip: 0, method: 'gift' }; s.keepTip = tip; s.way = 'card'; s.giftId = null; s.moved = true; buzz(); }
       draw();
     },
     review(v) { if (D.reviewUrl && !job(v).asked) tap({ action: 'review_asked', ref: v }); openSheet('review', { ref: v }); },
@@ -1355,7 +1372,7 @@ window.Team = (function () {
   const growth = window.TeamGrowth({ esc, icon, chev, btn, link, head, empty, skeleton, field, usd, fmt, noon, shortDate, plural, words, toast, openSheet, drawSheet, close, draw, top: topSheet, call: (b) => call(b, '/api/growth') });
   const owned = { books, growth };
   const opened = () => { if (owned[tab]) owned[tab].load(); };
-  const lock = window.TeamLock({ esc, icon, btn, link, field, words, toast, openSheet, drawSheet, close, top: topSheet, me: () => me, call: (b) => callOnce(b, '/api/lock'), opened, locked: () => { books.clear(); growth.clear(); opened(); } });
+  const lock = window.TeamLock({ esc, icon, btn, link, field, words, toast, openSheet, drawSheet, close, top: topSheet, me: () => me, call: (b) => callOnce(b, '/api/lock'), opened, checked: () => { held = false; draw(); send(); }, locked: () => { books.clear(); growth.clear(); opened(); } });
   call = lock.guard(callOnce);
   for (const x of [books, growth, lock]) { Object.assign(SHEETS, x.sheets); Object.assign(ACTIONS, x.actions); }
   document.addEventListener('click', (e) => {
@@ -1367,7 +1384,7 @@ window.Team = (function () {
     const n = e.target.dataset && e.target.dataset.in, s = topSheet();
     if (!n || !s) return;
     s[n] = e.target.value;
-    if (s.kind === 'lock') { if (n === 'code' && /^\d{6}$/.test(s.code.replace(/\s/g, ''))) ACTIONS.lock_go(); return; }
+    if (s.kind === 'lock' || s.kind === 'quick') { if (n === 'code' && /^\d{6}$/.test(s.code.replace(/\s/g, ''))) ACTIONS[s.kind + '_go'](); return; }
     if (n === 'code') s.card = null;
     if (n === 'cal' && s.kind === 'person') { host.api({ action: 'calendar', email: s.email, detailerId: s.cal }).then((r) => { if (r.error) return toast(words(r), true); team.people = r.people; draw(); toast('Calendar saved'); }); return; }
     // Only what depends on the box is drawn again, never the box being typed in.
@@ -1392,11 +1409,11 @@ window.Team = (function () {
   document.addEventListener('keydown', (e) => {
     if (!me) return;
     if (e.key === 'Escape' && sheets.length) close(1);
-    if (e.key === 'Enter' && topSheet() && topSheet().kind === 'lock' && e.target.matches('input')) { e.preventDefault(); ACTIONS.lock_go(); return; }
+    if (e.key === 'Enter' && topSheet() && /^(lock|quick)$/.test(topSheet().kind) && e.target.matches('input')) { e.preventDefault(); ACTIONS[topSheet().kind + '_go'](); return; }
     if (e.key === 'Enter' && e.target.matches('.sheet input, [data-find]')) { e.preventDefault(); e.target.blur(); }
   });
   addEventListener('online', () => { if (me) { refresh(); send(); } });
-  addEventListener('hashchange', () => { if (me) draw(); });
+  addEventListener('hashchange', () => { if (me) { scanned(); draw(); } });
   wide.addEventListener('change', () => { if (me) draw(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && me) refresh(); });
   // Lift the sheet above the phone's keyboard, so its button stays in reach.
@@ -1414,6 +1431,7 @@ window.Team = (function () {
   // ---- start -----------------------------------------------------------------
   let timer = 0;
   function start(who, h) {
+    scanned();
     me = who; host = Object.assign({}, h, { api: lock.guard(h.api) });
     // Reloaded with a sheet open: that step in the history is an ordinary one now.
     if (history.state && history.state.sheet) history.replaceState(null, '');

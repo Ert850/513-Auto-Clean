@@ -44,8 +44,10 @@ export function scrub(text, names = []) {
   let s = String(text ?? "").replace(/\s+/g, " ").trim();
   for (const [re, to] of HIDE) s = s.replace(re, to);
   for (const n of names) {
-    const w = String(n || "").trim().split(/\s+/).filter((x) => /^[\p{L}'’.-]{2,}$/u.test(x));
-    if (w.length > 1) s = s.replace(new RegExp(`(?<!\\p{L})${[w[0], w.at(-1)].map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("\\s+(?:[\\p{L}.]+\\s+)?")}(?!\\p{L})`, "giu"), "[customer]");
+    const w = String(n || "").trim().split(/\s+/).filter((x) => /^[\p{L}'’.-]{2,}$/u.test(x) && !/^(jr|sr|ii|iii|iv)\.?$/i.test(x));
+    if (w.length < 2) continue;
+    const [a, b] = [w[0], w.at(-1)].map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+    s = s.replace(new RegExp(`(?<!\\p{L})(?:${a}\\s+(?:[\\p{L}.]+\\s+)?${b}|${b},\\s*${a})(?!\\p{L})`, "giu"), "[customer]");
   }
   return s;
 }
@@ -83,6 +85,37 @@ export const moneyFacts = (months, cats, today) => months.map((m) => {
 export const logFacts = (entries) => entries.map((e) => `${e.date || "No date"}, ${e.area}, ${e.status}: ${e.title}. ${e.what}${e.why ? ` Why: ${e.why}` : ""}${e.after ? ` Since then: ${e.after}` : ""}`);
 export const factFacts = (facts) => facts.map((e) => `${e.date ? `${e.date}, ` : ""}${e.area}: ${e.title}. ${e.what}${e.why ? ` Why: ${e.why}` : ""}`);
 
+/**
+ * What there's less of than before, found by comparing, never by name: spending,
+ * jobs, kinds of work, where leads come from, and what the log marks as ended.
+ * Each says what it was next to, not that it was the cause.
+ */
+const RUNS_ON = ["marketing", "payroll", "pros", "travel", "office"]; // spending that keeps a business going. One-off gear isn't "done less".
+const avg = (list, f) => list.reduce((n, x) => n + f(x), 0) / (list.length || 1);
+const span = (list) => (list.length > 1 ? `${list[0].month} to ${list.at(-1).month}` : list[0].month);
+export function fadedFacts({ months = [], cats = {}, jobs = [], leads = [], entries = [], today }) {
+  const out = [], full = months.filter((m) => !today.startsWith(m.month)), now = full.slice(-3), was = full.slice(-12, -3);
+  if (was.length >= 3) {
+    const row = (list) => `${avg(list, (m) => m.jobs).toFixed(1)} jobs and ${usd(avg(list, (m) => m.salesCents))} of work a month`;
+    for (const k of RUNS_ON) {
+      const on = was.filter((m) => (m.costs?.[k] || 0) > 0), then = avg(was, (m) => m.costs?.[k] || 0), since = avg(now, (m) => m.costs?.[k] || 0);
+      if (on.length && then >= 2500 && since <= then / 2) out.push(`Spending on ${(cats[k] || k).toLowerCase()} averaged ${usd(then)} a month (${span(was)}) and ${usd(since)} since (${span(now)}). Those months had ${row(was)}, then ${row(now)}.`);
+    }
+    const best = full.slice(0, -3).reduce((top, _, i, all) => { const x = all.slice(i, i + 3); return x.length === 3 && (!top || avg(x, (m) => m.jobs) > avg(top, (m) => m.jobs)) ? x : top; }, null);
+    if (best && avg(now, (m) => m.jobs) < avg(best, (m) => m.jobs) * .75) out.push(`Busiest three months in a row: ${span(best)}, ${row(best)}. The last three full months: ${row(now)}. The season may be part of it.`);
+  }
+  const less = (label, list, kind, days) => {
+    const edge = back(today, days), start = back(today, days * 2), n = (a, b, k) => list.filter((x) => x.day >= a && x.day < b && kind(x) === k).length;
+    for (const k of new Set(list.map(kind))) { const a = n(start, edge, k), b = n(edge, today, k); if (a >= 3 && b <= a / 2) out.push(`${label} "${k}": ${a} in the ${days} days before, ${b} in the last ${days}.`); }
+  };
+  less("Jobs of the kind", jobs.filter((j) => !(j.part?.[0] > 1)), (j) => workOf(j.title), 60);
+  less("Leads from", leads, (x) => x.source, 90);
+  const ended = entries.filter((e) => e.status === "Ended");
+  if (ended.length) out.push(`Marked as ended in the change log: ${ended.slice(0, 12).map((e) => `${e.title} (${e.date || "no date"})`).join("; ")}.`);
+  return out;
+}
+const back = (day, n) => new Date(Date.parse(`${day}T12:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
+
 /** Everything Claude is sent, and the same facts by number so the page can show what a point stands on. */
 export function digest(sources, names = []) {
   const facts = {}, parts = [];
@@ -98,6 +131,8 @@ export const LISTS = {
   holding: { name: "What’s holding growth back", ask: "the top 5 reasons the business isn't growing faster, including mistakes that were made. For each, the fix." },
   working: { name: "What’s working well", ask: "the top 5 things that are working well. For each, how to get more of it." },
   web: { name: "Website, search and leads", ask: "the top 5 things working for the website, search results and getting leads. If fewer than 5 are backed by the facts, give fewer. For each, how to build on it." },
+  faded: { name: "What we stopped doing", ask: "the top 5 things that seemed to go with better months, or did well for growth or any one part of the business, and are done less now or not at all. Look across marketing, services, leads, staffing and keeping customers. For each, whether to bring it back, bring back a cheaper version, or leave it. Leave out anything a decision already covers, such as winter work." },
+  stage: { name: "What this stage needs", ask: "the top 5 things a business at this stage usually needs that this one isn't doing yet, or isn't doing enough. Name the stage in the first point, and how you can tell. For each, use one fact from this business that shows the gap." },
   first: { name: "Fix these first", ask: "the top 5 fixes to do first: the most gain for the least work and money." },
   money: { name: "Best use of the next dollar", ask: "the top 5 best places to put the next few hundred dollars." },
   stop: { name: "Stop or spend less on", ask: "the top 5 things to stop, pause or spend less on, from what was spent and what came of it." },
@@ -108,6 +143,9 @@ export const SYSTEM = `You advise the owner of 513 Auto Clean, a small mobile ca
 
 How to be useful:
 - Stand every point on the facts given, and put their numbers in "evidence". If the facts can't support a point, leave it out. Fewer good points beat a full list.
+- Look three ways before you pick. First, what this business's own numbers and change log show. Second, "Business stage guides": work out the stage from the helpers, jobs and sales, then what that stage usually needs that isn't happening here. Third, "Done less than before": what went with better months and has faded. Use whichever earn a place. Don't fill a list with one kind when the others matter more, and don't force one in.
+- The stage guides are general advice, not proof about this business. Back a point from them with a fact from this business too whenever there is one. If there isn't, keep confidence low. Say what to do here, not what the guide is called.
+- Something fading isn't always a mistake. It may have cost more than it brought in, or the season changed. Weigh what it cost against what came of it before saying to bring it back.
 - The numbers here are small. A few jobs more or less in a month is often chance or the season, so say when that's the case.
 - One thing happening after another doesn't show it was the cause. Say "came after" or "may have", and name another likely reason. Set confidence to low unless two different kinds of facts agree.
 - A month marked "not finished" is not a bad month.
@@ -136,11 +174,13 @@ const range = (lo, hi, max) => {
   return typeof a === "number" && typeof b === "number" && a >= 0 && b >= a && b <= max ? [Math.round(a), Math.round(b)] : null;
 };
 const proof = (list, facts) => [...new Set((list || []).map((x) => String(x).replace(/[[\]\s]/g, "")))].filter((x) => Object.hasOwn(facts, x)).slice(0, 8);
+/** What kind of facts a point stands on, for the label on it. */
+const seen = (ids) => (ids.length && ids.every((x) => x[0] === "P") ? "stage" : ids.some((x) => x[0] === "F") ? "faded" : ids.some((x) => x[0] === "P") ? "both" : "numbers");
 /** `usual`: what a normal month brings in, in dollars. A gain bigger than that is marked. */
 export function readList(got, facts, usual) {
   const items = (got?.items || []).map((x) => {
     const revenue = range(x.revenueLow, x.revenueHigh, 50_000);
-    return { title: words(x.title, 120), why: words(x.why), evidence: proof(x.evidence, facts), confidence: x.confidence, difficulty: x.difficulty, time: words(x.time, 60), cost: range(x.costLow, x.costHigh, 50_000), revenue, leads: range(x.leadsLow, x.leadsHigh, 500), basis: words(x.basis, 300), next: words(x.next, 300), ...(revenue && usual > 0 && revenue[1] > usual ? { big: true } : {}) };
+    return { title: words(x.title, 120), why: words(x.why), evidence: proof(x.evidence, facts), from: seen(proof(x.evidence, facts)), confidence: x.confidence, difficulty: x.difficulty, time: words(x.time, 60), cost: range(x.costLow, x.costHigh, 50_000), revenue, leads: range(x.leadsLow, x.leadsHigh, 500), basis: words(x.basis, 300), next: words(x.next, 300), ...(revenue && usual > 0 && revenue[1] > usual ? { big: true } : {}) };
   });
   const good = items.filter((x) => x.title && x.evidence.length).slice(0, 5);
   return { items: good, dropped: items.length - good.length, missing: words(got?.missing, 300) };

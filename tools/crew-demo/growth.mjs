@@ -19,8 +19,9 @@ export const texts = [];
 const item = (title, why, evidence, o) => ({ title, why, evidence, confidence: "medium", difficulty: "easy", time: "An afternoon", costLow: 0, costHigh: 0, revenueLow: 200, revenueHigh: 450, leadsLow: 2, leadsHigh: 4, basis: "One or two more average jobs a month.", next: "Turn on the missed call text.", ...o });
 const LIST = { items: [
   item("Slow replies lose jobs", "Leads that booked heard back in about 9 minutes. The ones that didn’t waited about an hour.", ["B1", "L1", "C3"]),
-  item("Winter work isn’t replaced", "Exteriors stop and nothing takes their place, so the calendar thins out. It may also just be the season.", ["B2", "D1"], { confidence: "low", difficulty: "medium", time: "Two weeks", costLow: 150, costHigh: 400, revenueLow: 300, revenueHigh: 90_00 }),
-  item("Money went into gear before jobs", "Equipment was bought ahead of the work that would use it.", ["C4", "B3"], { difficulty: "hard", time: "A few months", costLow: null, costHigh: null, revenueLow: null, revenueHigh: null, leadsLow: null, leadsHigh: null }),
+  item("Winter work isn’t replaced", "Exteriors stop and nothing takes their place, so the calendar thins out. It may also just be the season.", ["B2", "D1", "P3"], { confidence: "low", difficulty: "medium", time: "Two weeks", costLow: 150, costHigh: 400, revenueLow: 300, revenueHigh: 90_00 }),
+  item("Money went into gear before jobs", "Equipment was bought ahead of the work that would use it.", ["P4"], { difficulty: "hard", time: "A few months", costLow: null, costHigh: null, revenueLow: null, revenueHigh: null, leadsLow: null, leadsHigh: null }),
+  item("Ads stopped, and nothing took their place", "Jobs were higher in the months the ads ran. They also cost a lot for each job.", ["F1", "C5"], { confidence: "low" }),
   item("This one names a fact nobody sent", "It should never be on the page.", ["Z99"]),
 ], missing: "Where each lead heard about you." };
 const ANSWER = { answer: "It came after exteriors stopped, and fall is often slower. The numbers are small, so two or three jobs make most of the difference.", points: [{ text: "Fewer jobs, about the same average price.", evidence: ["B1", "B2"] }], confidence: "low", next: "Text past customers who said yes to offers.", missing: "" };

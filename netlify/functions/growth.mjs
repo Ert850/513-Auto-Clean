@@ -6,10 +6,11 @@ import { CATS } from "./_books.mjs";
 import { addDays, dayOf, dayStart } from "./_crew.mjs";
 import { serviceAccount } from "./_gcal.mjs";
 import { client } from "./_ghl.mjs";
-import { ASK_SCHEMA, ASK_WORDS, AREAS, FACT_COLS, FACT_TAB, LISTS, LIST_SCHEMA, LIST_WORDS, LOG_COLS, LOG_TAB, STATUSES, SYSTEM, centsFor, digest, entryRow, factFacts, jobFacts, logFacts, moneyFacts, readAnswer, readList, readTab, scrub } from "./_growth.mjs";
+import { ASK_SCHEMA, ASK_WORDS, AREAS, FACT_COLS, FACT_TAB, LISTS, LIST_SCHEMA, LIST_WORDS, LOG_COLS, LOG_TAB, STATUSES, SYSTEM, centsFor, digest, entryRow, factFacts, fadedFacts, jobFacts, logFacts, moneyFacts, readAnswer, readList, readTab, scrub } from "./_growth.mjs";
 import { lockOn, mustUnlock } from "./_lock.mjs";
 import { limited } from "./_ratelimit.mjs";
 import { openStore, siteEnv } from "./_store.mjs";
+import { STAGE_FACTS } from "./_stageguide.mjs";
 import { lately, refresh } from "./books.mjs";
 import { calendars, jobsBetween } from "./crew.mjs";
 
@@ -148,9 +149,9 @@ async function searches(env, today) {
 async function leads(env, today) {
   if (!env.GHL_PRIVATE_TOKEN || !env.GHL_LOCATION_ID) throw off();
   const got = (await client(env).call("GET", `/opportunities/search?locationId=${encodeURIComponent(env.GHL_LOCATION_ID)}&limit=100&order=added_desc`)).opportunities || [], since = addDays(today, -180);
-  const list = got.map((o) => ({ day: String(o.createdAt || o.dateAdded || "").slice(0, 10), source: scrub(o.source).slice(0, 40) || "no source", status: /^[a-z]{3,12}$/.test(o.status) ? o.status : "open" })).filter((o) => o.day >= since);
+  const list = got.map((o) => ({ day: String(o.createdAt || o.dateAdded || "").slice(0, 10), source: scrub(o.source) || "no source", status: /^[a-z]{3,12}$/.test(o.status) ? o.status : "open" })).filter((o) => o.day >= since);
   const count = (k) => Object.entries(list.reduce((n, x) => ({ ...n, [k(x)]: (n[k(x)] || 0) + 1 }), {})).sort((a, b) => b[1] - a[1]).slice(0, 12).map(([a, n]) => `${a} ${n}`).join(", ") || "none";
-  return [`Leads and bookings in GoHighLevel, up to the latest 100, last 180 days: ${list.length}. Some may be tests.`, `By month: ${count((x) => x.day.slice(0, 7))}.`, `By source: ${count((x) => x.source)}.`, `By result: ${count((x) => x.status)}.`];
+  return { leads: got.length < 100 ? list : [], facts: [`Leads and bookings in GoHighLevel, up to the latest 100, last 180 days: ${list.length}. Some may be tests.`, `By month: ${count((x) => x.day.slice(0, 7))}.`, `By source: ${count((x) => x.source)}.`, `By result: ${count((x) => x.status)}.`] }; // with 100 the older ones are cut off, so then and now can't be compared
 }
 
 async function reviews(env) {
@@ -178,7 +179,7 @@ async function gather({ env, live, now, log }) {
   };
   return Promise.all([
     one("B", "Books by month", async () => { const months = await lately({ store: openStore("books", { live }), now }); if (!months.length) throw off(); return { months, facts: moneyFacts(months, CATS, today) }; }),
-    one("J", "Job calendars", async () => { const { ok, jobs } = await jobsBetween(calendars(env), dayStart(today, -120), dayStart(today, 45)); if (!ok) throw new Error("calendar"); return { facts: jobFacts(jobs, today), names: [...new Set(jobs.map((j) => j.name).filter(Boolean))] }; }),
+    one("J", "Job calendars", async () => { const { ok, jobs } = await jobsBetween(calendars(env), dayStart(today, -120), dayStart(today, 45)); if (!ok) throw new Error("calendar"); return { facts: jobFacts(jobs, today), jobs, names: [...new Set(jobs.map((j) => j.name).filter(Boolean))] }; }),
     one("L", "Leads", () => leads(env, today)),
     one("W", "Website visits", () => visits(env, today)),
     one("S", "Google search", () => searches(env, today)),
@@ -186,6 +187,7 @@ async function gather({ env, live, now, log }) {
     one("R", "Google reviews", () => reviews(env)),
     one("C", "Change log", async () => { const x = await log; return { ...x, facts: logFacts(x.entries) }; }),
     one("D", "Decisions and facts", async () => ({ facts: factFacts((await log).decisions) })),
+    one("P", "Business stage guides", async () => STAGE_FACTS),
   ]);
 }
 const start = (env) => { const log = readLog(env); log.catch(() => {}); return log; };
@@ -204,9 +206,19 @@ async function load({ env, live, now }) {
 }
 
 async function ask({ env, live, now, list, question }) {
-  const sources = await gather({ env, live, now, log: start(env) }), names = sources.find((x) => x.id === "J")?.names || [], { text, facts } = digest(sources, names);
+  const sources = await gather({ env, live, now, log: start(env) }), of = (id) => sources.find((x) => x.id === id) || {}, names = of("J").names || [];
+  // Without the calendar there are no names to blank, so nothing people typed goes to Claude.
+  if (!of("J").ok) {
+    if (question) return { error: "names_off" };
+    for (const id of ["C", "D"]) Object.assign(of(id), { ok: false, facts: [], entries: [] });
+    if (of("L").ok) Object.assign(of("L"), { leads: [], facts: of("L").facts.filter((x) => !x.startsWith("By source")) });
+  }
+  const faded = fadedFacts({ months: of("B").months, cats: CATS, jobs: of("J").jobs, leads: of("L").leads, entries: of("C").entries, today: dayOf(now) });
+  sources.push({ id: "F", name: "Done less than before", ok: true, facts: faded.length ? faded : ["Nothing in the books, bookings, leads or change log has clearly dropped off."] });
+  const { text, facts } = digest(sources, names);
   question = scrub(question, names);
-  if (Object.keys(facts).length < 5) return { error: "no_facts" };
+  // The guides and the comparison are always there. Without this business's own facts there's nothing to say.
+  if (Object.keys(facts).filter((x) => !/^[PF]/.test(x)).length < 5) return { error: "no_facts" };
   const { default: Anthropic } = await import("@anthropic-ai/sdk");
   const claude = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, maxRetries: 1 });
   let m;

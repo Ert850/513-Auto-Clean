@@ -7,7 +7,7 @@ import {
   publicPerson, readCookie, readToken, seal, signToken, totpStep, unseal, verifyGoogle, withOwner,
 } from "./_admin.mjs";
 import { requestHost, siteUrl } from "./_giftcards.mjs";
-import { LOCK_COOKIE, lockKey, mustUnlock } from "./_lock.mjs";
+import { LOCK_COOKIE, QUICK_COOKIE, lockKey, mustUnlock } from "./_lock.mjs";
 import { sendMail } from "./_giftmail.mjs";
 import { limited } from "./_ratelimit.mjs";
 
@@ -116,7 +116,7 @@ export async function handle(event) {
       [cookieHeader(SESSION_COOKIE, session, SESSION_DAYS * 86_400), cookieHeader(PRE_AUTH_COOKIE, "", 0)]);
   }
 
-  if (action === "logout") return json(200, { ok: true }, [cookieHeader(SESSION_COOKIE, "", 0), cookieHeader(LOCK_COOKIE, "", 0)]);
+  if (action === "logout") return json(200, { ok: true }, [cookieHeader(SESSION_COOKIE, "", 0), cookieHeader(LOCK_COOKIE, "", 0), cookieHeader(QUICK_COOKIE, "", 0)]);
 
   // ---- everything below needs a session from someone still on the list ----
   const s = sessionPerson(event, people, secret);
