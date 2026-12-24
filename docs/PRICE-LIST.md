@@ -37,12 +37,12 @@ Generated from the website's own catalog on December 24, 2026 (`web/scripts/pric
 | Showroom Ready Restoration | $445+ total with Full Interior | about 3 h |
 | Ozone Odor Reset | $50 | about 1 h |
 | Seat Removal | $100 | about 2 h |
-| Glass Water Spots: Side and Back Windows: 1 door window | $50 | about 30 min |
-| Glass Water Spots: Side and Back Windows: 2 door windows | $100 | about 1 h |
-| Glass Water Spots: Side and Back Windows: 3 door windows | $150 | about 1 h 15 min |
-| Glass Water Spots: Side and Back Windows: 4 door windows | $200 | about 1 h 45 min |
-| Glass Water Spots: Side and Back Windows: Back glass | $50 | about 30 min |
-| Glass Water Spots: Side and Back Windows: 4 door windows and the back glass | $250 | about 2 h |
+| Glass Water Spots: Side and Back Windows: 1 door window | $100 | about 30 min |
+| Glass Water Spots: Side and Back Windows: 2 door windows | $150 | about 1 h |
+| Glass Water Spots: Side and Back Windows: 3 door windows | $200 | about 1 h 15 min |
+| Glass Water Spots: Side and Back Windows: 4 door windows | $250 | about 1 h 45 min |
+| Glass Water Spots: Side and Back Windows: Back glass | $100 | about 30 min |
+| Glass Water Spots: Side and Back Windows: 4 door windows and the back glass | $300 | about 2 h |
 | Glass Water Spots: Windshield | $195 | about 1 h 30 min |
 | Headlight Restoration | $75 | about 1 h 30 min |
 | Tire and Rim Shine | $45 | about 30 min |

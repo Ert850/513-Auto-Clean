@@ -2699,12 +2699,13 @@
       '<div class="bk-addon-row"><p class="bk-addon-d">' + esc(side.description) + '</p>' +
       '<button type="button" class="bk-howbtn" aria-expanded="false" data-howfor="' + uid + 'How">How it works</button></div>' +
       '<div class="bk-how-panel" id="' + uid + 'How" hidden><p>' + esc(side.note) + '</p><p>' + esc(front.note) + '</p></div>' +
+      '<p class="bk-glass-rule">' + esc($(P.GLASS_BASE_CENTS) + ' to start, plus ' + $(P.GLASS_PANE_CENTS) + ' for each window. The back glass counts as one.') + '</p>' +
       '<div class="bk-field"><label for="' + uid + 'windows">How many door windows?</label><select id="' + uid + 'windows" data-glass="' + at + '|windows">' +
       ['None', '1 door window', '2 door windows', '3 door windows', '4 door windows'].map(function (label, n) {
         return '<option value="' + n + '"' + (g.windows === n ? ' selected' : '') + '>' + label + (n ? ', ' + $(cost(['', 'one', 'two', 'three', 'four'][n])) : '') + '</option>';
       }).join('') + '</select></div>' +
       '<fieldset class="bk-glass-f"><legend>Any other glass?</legend>' +
-      check('back', g.back, 'Back glass', svc(cost('back'))) +
+      check('back', g.back, 'Back glass', '+' + svc(P.GLASS_PANE_CENTS)) +
       check('front', g.front, 'Front glass (windshield)', 'from ' + svc(P.tierPriceFor(std, v.packageIds))) +
       '</fieldset></div>';
   }
@@ -4155,6 +4156,7 @@
     lastCalc = {
       slots: slots,
       to: to,
+      dur: dur,
       who: assigned.who,
       buffer: buffer,
       busy: able.reduce(function (all, m) { return all.concat(m.win.busy || []); }, []),
@@ -4463,8 +4465,8 @@
         });
         return;
       }
-      var free = new Set(m.starts);
-      m.best.forEach(function (ms) { if (free.has(ms)) add(ms); });
+      // One BEST time in a day also stars the time that leaves room for a second job.
+      P.starTimes(m, { extra: surchargeBp, travelGapMin: calc.buffer, durationMin: calc.dur, timeZone: TZ }).forEach(add);
     });
     return out.filter(forLead(calc)).sort(function (a, b) { return a - b; });
   }
@@ -4532,7 +4534,7 @@
    * calendar" every day.
    */
   function paintPicker(box, calc, dur) {
-    var days = P.pickerDays({ members: calc.members, extra: surchargeBp, travelGapMin: calc.buffer }).days;
+    var days = P.pickerDays({ members: calc.members, extra: surchargeBp, travelGapMin: calc.buffer, durationMin: dur }).days;
     if (state.lost) takeNext(P.nextOpening(days, state.lost));
     // A time kept from a draft or a quote link opens its own day.
     if (!state.day && state.slot) state.day = P.localDayStart(state.slot, TZ);

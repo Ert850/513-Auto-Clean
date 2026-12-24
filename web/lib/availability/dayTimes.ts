@@ -18,6 +18,9 @@ export const TIMES_PER_DAY = 2;
 /** Two times closer than this are one choice, not two. */
 const APART_MS = 60 * 60_000;
 
+/** How far apart two starts must be for both to be booked: the job, then the drive. */
+const roomMs = (durationMin: number, travelGapMin = 30) => (durationMin + travelGapMin) * 60_000;
+
 export interface PickerDay {
   dayStart: number;
   /** The times to show first, soonest first: two, or one when that is all there is. */
@@ -38,6 +41,8 @@ export interface PickerInput {
   /** What a start adds to the price, in any one unit. The lowest wins. */
   extra: (ms: number) => number;
   travelGapMin?: number;
+  /** How long this job takes, so the two times shown can both be booked. */
+  durationMin?: number;
   ownerId?: string;
   timeZone?: string;
 }
@@ -47,8 +52,13 @@ export interface PickerInput {
  * BEST times, the ones that keep the day packed (daySuggestions), then
  * whatever is furthest from the first. A time with an early or late fee is
  * only used when nothing at the standard price is left.
+ *
+ * With `durationMin`, the second leaves room for a job this long and the drive
+ * between, when the day has one that does: an early and a late time, so taking
+ * either leaves the other open for a second booking (Elijah, December 24).
+ * 10am and 4pm hold two jobs of up to 5 hours; a 6 hour one gets 10am and 5pm.
  */
-export function topTimes(starts: number[], extra: (ms: number) => number, o: { best?: number[] | null; busy?: Interval[]; travelGapMin?: number; timeZone?: string } = {}): number[] {
+export function topTimes(starts: number[], extra: (ms: number) => number, o: { best?: number[] | null; busy?: Interval[]; travelGapMin?: number; durationMin?: number; timeZone?: string } = {}): number[] {
   const all = [...starts].sort((a, b) => a - b);
   if (!all.length) return [];
   const lowest = Math.min(...all.map(extra));
@@ -58,8 +68,22 @@ export function topTimes(starts: number[], extra: (ms: number) => number, o: { b
     if (picked.length < TIMES_PER_DAY && picked.every((p) => Math.abs(p - ms) >= APART_MS)) picked.push(ms);
   };
   const best = (o.best ?? []).filter((ms) => all.includes(ms)).sort((a, b) => a - b);
-  best.filter((ms) => plain.includes(ms)).forEach(add);
-  daySuggestions({ starts: plain, busy: o.busy ?? [], travelGapMin: o.travelGapMin ?? 30, isPremium: () => false, timeZone: o.timeZone }).forEach(add);
+  const wanted = [
+    ...best.filter((ms) => plain.includes(ms)),
+    ...daySuggestions({ starts: plain, busy: o.busy ?? [], travelGapMin: o.travelGapMin ?? 30, isPremium: () => false, timeZone: o.timeZone }),
+  ];
+  if (o.durationMin && wanted.length) {
+    const first = wanted[0]!, room = roomMs(o.durationMin, o.travelGapMin);
+    const day = localDayStart(first, o.timeZone ?? "America/New_York");
+    const booked = (o.busy ?? []).some((b) => b.end > day && b.start < day + 24 * 60 * 60_000);
+    const far = (ms: number) => Math.abs(ms - first);
+    // Beside a job already booked, the furthest packs the day; on an open day, the nearest that fits.
+    const second = wanted.find((ms) => far(ms) >= room) ??
+      plain.filter((ms) => far(ms) >= room).sort((a, b) => (booked ? far(b) - far(a) : far(a) - far(b)) || a - b)[0];
+    add(first);
+    if (second !== undefined) add(second);
+  }
+  wanted.forEach(add);
   for (const pool of [plain, best, all]) {
     if (!picked.length) pool.slice(0, 1).forEach(add);
     [...pool].sort((a, b) => Math.abs(b - picked[0]!) - Math.abs(a - picked[0]!) || a - b).forEach(add);
@@ -84,13 +108,34 @@ export function pickerDays(input: PickerInput): { who: string | null; days: Pick
   }
   let days = [...byDay].map(([dayStart, starts]) => ({
     dayStart,
-    times: topTimes(starts, input.extra, { best: lead.best, busy: lead.busy, travelGapMin: input.travelGapMin, timeZone: tz }),
+    times: topTimes(starts, input.extra, { best: lead.best, busy: lead.busy, travelGapMin: input.travelGapMin, durationMin: input.durationMin, timeZone: tz }),
   }));
   if (lead.id === (input.ownerId ?? "owner")) {
     const weekdays = days.filter((d) => !SCHEDULING.weekendDays.includes(localWeekday(d.dayStart, tz)));
     if (weekdays.length) days = weekdays;
   }
   return { who: lead.id, days };
+}
+
+/**
+ * One person's BEST starts for the stars and the suggestion on the full
+ * calendar. A day with one BEST time also gets the later (or earlier) time the
+ * short list shows, when both fit: a star on 10am alone steered people off the
+ * 4pm that makes a second booking possible (Elijah, December 24).
+ */
+export function starTimes(member: PickerMember, o: { extra: (ms: number) => number; travelGapMin?: number; durationMin?: number; timeZone?: string }): number[] {
+  const tz = o.timeZone ?? "America/New_York";
+  const free = new Set(member.starts);
+  const best = (member.best ?? []).filter((ms) => free.has(ms));
+  if (!o.durationMin) return best;
+  const out = [...best];
+  for (const ms of best) {
+    const day = localDayStart(ms, tz);
+    if (best.some((b) => b !== ms && localDayStart(b, tz) === day)) continue;
+    topTimes(member.starts.filter((s) => localDayStart(s, tz) === day), o.extra, { best: [ms], busy: member.busy, travelGapMin: o.travelGapMin, durationMin: o.durationMin, timeZone: tz })
+      .filter((t) => Math.abs(t - ms) >= roomMs(o.durationMin!, o.travelGapMin)).forEach((t) => out.push(t));
+  }
+  return out;
 }
 
 /** The rest of a day behind "More times": on the hour, or the half hour when the hour is taken. */

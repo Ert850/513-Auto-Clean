@@ -51,7 +51,7 @@ On the test site the quote form and question form **can't send** (Web3Forms only
   - [ ] Same on a computer.
 - [ ] **Stain visit.** At the service step tap **Just a stain**, choose "What does it look like?", how many spots, and mold or severe. Expect a price range (never one total; "Head rest" is $100 flat) and a request to text or email a photo.
   - [ ] Same on a computer.
-- [ ] **Glass.** Book one door window only. Expect the $100 minimum message. Two windows go through.
+- [ ] **Glass.** One door window is $100, two are $150, and each one after adds $50. The back glass counts as a window. The windshield is from $195.
 - [ ] **Today.** Pick a time within 24 hours. Expect "Request sent", not a confirmation.
 - [ ] **Help me decide.** Tap **Not sure? Help me decide**. Expect no package price, and a time or preferred days.
 - [ ] **Back button and lost signal** halfway through. Expect your picks to still be there.

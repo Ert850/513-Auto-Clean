@@ -121,6 +121,11 @@ export const CORRECTION_ADD_CENTS = {
 /** Shown on everything gated behind Elijah building up his correction setup. */
 const CORRECTION_SOON = "Temporarily unavailable.";
 
+/** Window glass: a $50 start, then $50 a pane (Elijah, December 24). The windshield has its own price. */
+export const GLASS_BASE_CENTS = 5000;
+export const GLASS_PANE_CENTS = 5000;
+const glassCents = (panes: number) => GLASS_BASE_CENTS + panes * GLASS_PANE_CENTS;
+
 export const ADDONS: Addon[] = [
   /* ---------------- interior ---------------- */
   {
@@ -259,17 +264,17 @@ export const ADDONS: Addon[] = [
       "Old water spots etch into the glass itself, which is why no cleaner takes them off. We work the glass with a polisher, a glass pad and a very fine paste, which sands the surface smooth again. Very deep marks can stay, and we tell you before we start.",
     work: "restoration",
     tiers: [
-      { id: "one", label: "1 door window", priceCents: 5000, durationMin: 30 },
-      { id: "two", label: "2 door windows", priceCents: 10000, durationMin: 60 },
-      { id: "three", label: "3 door windows", priceCents: 15000, durationMin: 75 },
-      { id: "four", label: "4 door windows", priceCents: 20000, durationMin: 105 },
+      { id: "one", label: "1 door window", priceCents: glassCents(1), durationMin: 30 },
+      { id: "two", label: "2 door windows", priceCents: glassCents(2), durationMin: 60 },
+      { id: "three", label: "3 door windows", priceCents: glassCents(3), durationMin: 75 },
+      { id: "four", label: "4 door windows", priceCents: glassCents(4), durationMin: 105 },
       // The back glass counts as one more window (Elijah, December 24: pick how
       // many windows, then check the back or front glass).
-      { id: "back", label: "Back glass", priceCents: 5000, durationMin: 30 },
-      { id: "one-back", label: "1 door window and the back glass", priceCents: 10000, durationMin: 60, mix: true },
-      { id: "two-back", label: "2 door windows and the back glass", priceCents: 15000, durationMin: 75, mix: true },
-      { id: "three-back", label: "3 door windows and the back glass", priceCents: 20000, durationMin: 105, mix: true },
-      { id: "four-back", label: "4 door windows and the back glass", priceCents: 25000, durationMin: 120 },
+      { id: "back", label: "Back glass", priceCents: glassCents(1), durationMin: 30 },
+      { id: "one-back", label: "1 door window and the back glass", priceCents: glassCents(2), durationMin: 60, mix: true },
+      { id: "two-back", label: "2 door windows and the back glass", priceCents: glassCents(3), durationMin: 75, mix: true },
+      { id: "three-back", label: "3 door windows and the back glass", priceCents: glassCents(4), durationMin: 105, mix: true },
+      { id: "four-back", label: "4 door windows and the back glass", priceCents: glassCents(5), durationMin: 120 },
     ],
   },
   {

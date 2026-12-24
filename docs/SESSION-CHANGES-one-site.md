@@ -115,3 +115,10 @@ Everything unmerged, joined: booking (#20), team app (#21, with #18), service pa
 - The garage tick sits with the times while the weather check is on, because it changes which times are offered.
 - **Glass, polishing and paint correction are Elijah's** (`OWNER_WORK` in `crew.ts`). "all" in `DETAILERS` doesn't cover them for anyone else; a detailer trained for one has it listed by name.
 - **To test:** on the Deploy Preview, book glass with 3 windows, back and front ($395 before tax). Then book an interior: pick a time, type an address, and check the travel line.
+
+## December 24: two jobs in a day, and the glass price
+
+- **An early and a late time** (Elijah): the day picker's two times leave room for each other, so booking one never blocks the other when the day can hold both. 10am and 4pm up to a 5 hour job; a 6 hour job gets 10am and 5pm. `topTimes` with `durationMin` in `dayTimes.ts`.
+- **The full calendar** starred only Kris's one Monday BEST (10am) and suggested changing 4pm to it. It now stars both (`starTimes`). No calendar was changed.
+- **Glass** (Elijah): $50 to start, then $50 a window; the back glass counts as a window. One is $100, two $150, five panes $300. The windshield keeps its own price, from $195, with no $50 added. One window alone now reaches the $100 minimum visit.
+- **To test:** book glass with 1 window ($100), then 3 windows and the back ($250). Then a Full Interior on a Monday: 10am and 4pm.

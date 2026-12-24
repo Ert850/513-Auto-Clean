@@ -22,6 +22,8 @@ const GIFT_CARDS = { mode: GIFT_ALL.mode, sale: GIFT_ALL.sale, scheduleDays: GIF
 import { isOffered, offeredAddons, offeredPackages, SHOW_EXTERIOR } from "./catalog/offered.js";
 import {
   ADDONS,
+  GLASS_BASE_CENTS,
+  GLASS_PANE_CENTS,
   addonBlockedReason,
   addonsFor,
   glassOnly,
@@ -54,7 +56,7 @@ import {
   localMinutesOfDay,
 } from "./availability/slots.js";
 import { addWeeks, buildWeek, daySuggestions, dayOpenShare, lastRowForSlots, stretchStarts, timelineRange, TIME_RECOMMENDATION_RULES, weekStartOf, weekFromToday } from "./availability/week.js";
-import { moreTimes, nextOpening, pickerDays } from "./availability/dayTimes.js";
+import { moreTimes, nextOpening, pickerDays, starTimes } from "./availability/dayTimes.js";
 import { coldPause, parseGridpoint, WEATHER_RULES, weatherVerdict } from "./availability/weather.js";
 import { assignStarts, busyCalendars, canDo, parseDetailers, waivesFeeAt } from "./availability/crew.js";
 import { componentsOf } from "./catalog/types.js";
@@ -125,6 +127,8 @@ const api = {
   DRAFT_KEEP_DAYS,
   CATALOG: SEED_CATALOG,
   ADDONS,
+  GLASS_BASE_CENTS,
+  GLASS_PANE_CENTS,
   VEHICLE_SIZES,
   vehicleSize,
   packagesFor,
@@ -234,6 +238,7 @@ const api = {
   nextOpening,
   moreTimes,
   pickerDays,
+  starTimes,
   rushWindow,
   BOOK_LINK_PARAMS,
   BOOK_INTENTS,

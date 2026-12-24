@@ -1,6 +1,6 @@
 /** The time step's day and two-times picker (owner, December 22), and who the server gives the job to. */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { moreTimes, nextOpening, pickerDays, topTimes } from "./dayTimes.js";
+import { moreTimes, nextOpening, pickerDays, starTimes, topTimes } from "./dayTimes.js";
 import { assignStarts } from "./crew.js";
 import { computeSlots } from "./slots.js";
 import { checkScheduling } from "./scheduling.js";
@@ -47,6 +47,33 @@ describe("the two times a day shows", () => {
   });
   it("the rest of the day: one start an hour, without the two already showing", () => {
     expect(moreTimes(starts(TUE, 18, 21), at(TUE, 18, 19))).toEqual(at(TUE, 18.5, 19.5, 20, 21));
+  });
+});
+
+describe("an early and a late time, so a day can hold two jobs (Elijah, December 24)", () => {
+  const at = (...h: number[]) => h.map((x) => day(MON) + x * H);
+  const two = (durationMin: number, more = {}) => topTimes(starts(MON, 8, 24 - durationMin / 60), clock, { best: at(10), travelGapMin: 60, durationMin, ...more });
+  it("Monday is 10am and 4pm for a job of up to 5 hours", () => {
+    for (const min of [75, 120, 240, 300]) expect(two(min)).toEqual(at(10, 16));
+  });
+  it("a longer job moves the later time so it starts after the first one is done", () => {
+    expect(two(330)).toEqual(at(10, 16.5));
+    expect(two(360)).toEqual(at(10, 17));
+  });
+  it("too long for two in a day: the usual two, either of which can be booked", () => {
+    expect(two(420)).toEqual(at(10, 16));
+  });
+  it("one job already there: the two left still leave room for each other when they can", () => {
+    const free = starts(MON, 15, 22), busy = [{ start: at(10)[0]!, end: at(14)[0]! }];
+    expect(topTimes(free, clock, { busy, travelGapMin: 60, durationMin: 75 })).toEqual(at(15, 17.5));
+    expect(topTimes(free, clock, { busy, travelGapMin: 60, durationMin: 240 })).toEqual(at(15, 16));
+  });
+  it("the full calendar stars the later time too, not only the calendar's one BEST", () => {
+    const o = { extra: clock, travelGapMin: 60 };
+    expect(starTimes({ id: "kris", starts: starts(MON, 8, 20), best: at(10) }, { ...o, durationMin: 240 })).toEqual(at(10, 16));
+    // Two BEST times that day: theirs, as set. A short evening: only its BEST.
+    expect(starTimes({ id: "owner", starts: starts(MON, 8, 20), best: at(10, 16, 18) }, { ...o, durationMin: 240 })).toEqual(at(10, 16, 18));
+    expect(starTimes({ id: "kris", starts: starts(TUE, 18, 20), best: [day(TUE) + 18 * H] }, { ...o, durationMin: 240 })).toEqual([day(TUE) + 18 * H]);
   });
 });
 

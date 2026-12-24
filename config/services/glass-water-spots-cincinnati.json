@@ -37,7 +37,7 @@
     },
     {
       "q": "Can I get just one window done?",
-      "a": "Yes, with something else to reach our {minimum} minimum visit: a second window, the windshield, or a detail."
+      "a": "Yes. One window is {addon:glass-windows}. Each extra window costs less, because the first one covers the trip."
     },
     {
       "q": "Why is the windshield a starting price?",

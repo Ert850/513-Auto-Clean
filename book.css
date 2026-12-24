@@ -757,6 +757,7 @@ button.bk-tl-s {
 .bk-check i { display: block; font-style: normal; font-size: .82rem; color: var(--text-soft); margin-top: .2rem; line-height: 1.5; }
 
 /* The glass picker: how many door windows, then the back and front glass as check marks. */
+.bk-glass-rule { margin: .4rem 0 .7rem; font-size: .91rem; font-weight: 600; color: var(--text); }
 .bk-glass .bk-field { margin: .2rem 0 .8rem; }
 .bk-glass-f { border: 0; margin: 0; padding: 0; min-width: 0; }
 .bk-glass-f legend { font-size: .84rem; font-weight: 700; color: var(--text); padding: 0; margin-bottom: .3rem; }
