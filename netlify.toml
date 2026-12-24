@@ -74,6 +74,11 @@
 [functions."crew-sync"]
   schedule = "*/10 * * * *"
 
+# Brings the owner's books up to date every night (docs/BOOKS.md), about 5 AM
+# in Cincinnati.
+[functions."books-refresh"]
+  schedule = "20 9 * * *"
+
 # Sends GoHighLevel any booking or request that hasn't got through yet, and
 # follows jobs moved on the calendar (docs/GHL-SETUP.md). Does nothing while
 # GHL_FEED is unset.
@@ -256,6 +261,11 @@
 [[redirects]]
   from = "/api/crew"
   to = "/.netlify/functions/crew"
+  status = 200
+
+[[redirects]]
+  from = "/api/books"
+  to = "/.netlify/functions/books"
   status = 200
 
 # The customer's side of a PayPal or Venmo code from the team app (/pay).

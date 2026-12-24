@@ -56,7 +56,7 @@ window.Team = (function () {
     go: '<path d="M20.500 3.500 3.500 10.700l7.200 2.600 2.600 7.200z"/>',
     today: '<path d="M12 7v5l3.200 2"/><circle cx="12" cy="12" r="9"/>',
     days: '<rect x="3.500" y="5" width="17" height="15.500" rx="3"/><path d="M3.500 10h17M8 3v4M16 3v4"/>',
-    week: '<path d="M5 20v-6M12 20V5M19 20v-9"/>',
+    week: '<path d="M5 20v-6M12 20V5M19 20v-9"/>', books: '<path d="M4 4v16h16M8 15l3.500-4.500 3 2.500L20 7"/>',
     help: '<circle cx="12" cy="12" r="9"/><path d="M9.300 9.300a2.800 2.800 0 1 1 4 2.500c-.9.5-1.300 1-1.300 2M12 17v.01"/>',
     all: '<path d="M4 7h16M4 12h16M4 17h10"/>',
     gear: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
@@ -94,6 +94,7 @@ window.Team = (function () {
     busy: 'Still checking the last payment. Try again in a few seconds.',
     tax_not_ready: 'Answer every question first.', tax_pick: 'Pick where the work is done first.', tax_booked: 'This booking already has its tax.', tax_paid: 'They’ve already paid, so the price can’t change. You can say the tax was already in it.', tax_off: 'Turn on that state in Settings first.',
     bad_code: 'That doesn’t look like a gift card code.', card_not_found: 'No gift card with that code.', card_not_active: 'That card is used up, expired or cancelled.', card_too_low: 'There isn’t that much left on the card.', no_gift: 'Gift cards aren’t set up yet.',
+    pick_category: 'Pick what kind of cost it was.', bad_day: 'Check the date.', bad_miles: 'Check the miles.', bad_rate: 'Check the rate and the date.', no_photo: 'That photo isn’t here any more.', wrong_tab: 'That file isn’t the “Form Responses 1” tab, or its columns have moved.',
     already_on_list: 'That address is already on the team.', not_yourself: 'You can’t do that to your own account.', too_big: 'That’s too big to send.',
     ghl_off: 'GoHighLevel isn’t switched on.', not_in_yet: 'GoHighLevel hasn’t got this one yet. Try again in a minute.', no_contact: 'GoHighLevel has nobody with that number.', test_list: 'They’re not on the test list, so nothing can go to them yet.', bad_phone: 'Type a 10 digit phone number.',
     maybe_sent: 'It may have gone already: GoHighLevel didn’t answer. Look at their messages there before you do anything else.',
@@ -102,9 +103,9 @@ window.Team = (function () {
   const words = (r) => WORDS[r.error] || 'That didn’t work. Try again.';
 
   /** One request. A connection that hangs counts as no signal, so it can't hold up everything behind it. */
-  function call(body) {
+  function call(body, url) {
     const who = me, stop = new AbortController(), t = setTimeout(() => stop.abort(), body.action === 'photo_add' ? 60000 : 20000);
-    return fetch('/api/crew', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ who: who && who.email }, body)), signal: stop.signal })
+    return fetch(url || '/api/crew', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ who: who && who.email }, body)), signal: stop.signal })
       .then((r) => r.text().then((x) => {
         let j; try { j = JSON.parse(x); } catch (e) { j = { error: 'failed', _odd: true }; }
         j._status = r.status;
@@ -117,7 +118,7 @@ window.Team = (function () {
   function forget() {
     try { localStorage.removeItem(CACHE); } catch (e) { /* private mode */ }
     me = day = over = D = O = team = weekData = asking = null; past = {}; pics = {};
-    loaded = {}; stale = false;
+    loaded = {}; stale = false; books.clear();
     clearInterval(timer); if (sheets.length) history.go(-sheets.length); closeAll();
     gid = gq = ''; for (const x of ['app', 'foot', 'side']) { $(x).innerHTML = ''; $(x)._was = null; }
   }
@@ -306,6 +307,7 @@ window.Team = (function () {
     const had = gid;
     place();
     const t = TABS()[tab];
+    $('app').classList.toggle('wide', !!t.wide);
     paint($('app'), notices() + t.draw());
     if (had && !gid && tab === 'guides') scrollTo(0, homeY);
     if (wide.matches) paint($('side'), drawSide());
@@ -728,7 +730,7 @@ window.Team = (function () {
   };
   const OWNER = {
     business: { name: 'Business', icon: 'all', draw: drawOver, count: () => (O ? O.reports.length + (O.changes || []).length + feed().confirm.length + feed().quotes.length + feed().sorry.length : 0) }, today: { name: 'My day', icon: 'today', draw: drawToday },
-    week: { name: 'Week', icon: 'week', draw: drawWeek }, guides: { name: 'Guides', icon: 'book', draw: drawGuides }, settings: { name: 'Settings', icon: 'gear', draw: drawSettings }
+    week: { name: 'Week', icon: 'week', draw: drawWeek }, books: { name: 'Books', icon: 'books', wide: true, draw: () => books.draw() }, guides: { name: 'Guides', icon: 'book', draw: drawGuides }, settings: { name: 'Settings', icon: 'gear', draw: drawSettings }
   };
   const TABS = () => (owner() ? OWNER : DETAILER);
 
@@ -1163,7 +1165,7 @@ window.Team = (function () {
   const KINDS = { 'Customer cancelled': 'cancelled', 'Nobody home': 'not_home', 'We didn’t make it': 'our_fault' };
   const SAYS = { 'Customer cancelled': 'Their reminders stop. No message goes to them. Take the job off the calendar too, to free the time.', 'Nobody home': 'They get a message: sorry we missed you, what day works better?', 'We didn’t make it': 'Nothing goes to them yet. The owner reads the apology first and decides whether to send it.' };
   const ACTIONS = {
-    tab(v) { if (v === tab && !gid) { scrollTo({ top: 0, behavior: 'smooth' }); return; } tab = v; history.replaceState(history.state, '', '#' + v); scrollTo(0, 0); draw(); if (v === 'week') loadWeek(today()); if (v === 'settings') loadTeam(); },
+    tab(v) { if (v === tab && !gid) { scrollTo({ top: 0, behavior: 'smooth' }); return; } tab = v; history.replaceState(history.state, '', '#' + v); scrollTo(0, 0); draw(); if (v === 'week') loadWeek(today()); if (v === 'settings') loadTeam(); if (v === 'books') books.load(); },
     retry() { stale = false; refresh(); send(); },
     close() { close(1); },
     step_back() { const s = topSheet(); clearTimeout(s.poll); dropCode(s); s.way = ''; s.card = null; s.moved = true; drawSheet(s); },
@@ -1293,7 +1295,7 @@ window.Team = (function () {
       keep({ body: {} }, r);
       close(1, () => { toast('Saved'); refresh(); const t = topSheet(); if (t && t.kind === 'taxes') ACTIONS.tax_go('0'); });
     },
-    taxes() { openSheet('taxes', { month: today().slice(0, 7) }); ACTIONS.tax_go('0'); },
+    taxes(v) { openSheet('taxes', { month: v || today().slice(0, 7) }); ACTIONS.tax_go('0'); },
     async tax_go(v) {
       const s = topSheet(), d = new Date(noon(s.month + '-15')); d.setUTCMonth(d.getUTCMonth() + Number(v));
       const want = s.month = d.toISOString().slice(0, 7); if (Number(v)) s.data = null; s.bad = null; drawSheet(s);
@@ -1336,6 +1338,9 @@ window.Team = (function () {
       } });
     }
   };
+  /** The owner's books are in their own file (js/books.js), drawn with the pieces here. */
+  const books = window.TeamBooks({ esc, icon, chev, btn, link, head, empty, skeleton, field, bill, usd, cents, fmt, noon, shortDate, isoDay, first, plural, words, newId, toast, save, shrink, openSheet, drawSheet, close, draw, top: topSheet, call: (b) => call(b, '/api/books') });
+  Object.assign(SHEETS, books.sheets); Object.assign(ACTIONS, books.actions);
   document.addEventListener('click', (e) => {
     const el = e.target.closest('[data-do]');
     // A second tap that lands on whatever just took the first button's place isn't meant.
@@ -1403,6 +1408,7 @@ window.Team = (function () {
     draw(); refresh();
     if (tab === 'week') loadWeek(today());
     if (tab === 'settings') loadTeam();
+    if (tab === 'books') books.load();
     clearInterval(timer);
     let n = 0;
     timer = setInterval(() => { tick(); if (++n % 12 === 0 && !document.hidden) refresh(); }, 5000);

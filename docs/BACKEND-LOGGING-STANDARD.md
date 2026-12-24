@@ -250,6 +250,8 @@ The owner email also carries Who, When, Where, Detailer, SMS consent, Marketing 
 - **Who and how long.** The sheet: whoever it is shared with; rows are kept for good. The Executions log is short-lived (Google keeps Apps Script's Cloud logs about 30 days by default).
 - **Failure:** a warning nobody is sent (gap G9). A thrown error triggers Google's own failure notification email to the script's owner.
 
+The owner's Books (`docs/BOOKS.md`) read the tab Form Responses 1 of the same sheet and never write to it.
+
 ---
 
 ## 9. Analytics and A/B tests

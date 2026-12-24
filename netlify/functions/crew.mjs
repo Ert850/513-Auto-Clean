@@ -50,13 +50,13 @@ const json = (status, body) => ({
   body: JSON.stringify(body),
 });
 const newId = () => crypto.randomBytes(8).toString("hex");
-const personKey = (email) => crypto.createHash("sha256").update(email).digest("hex").slice(0, 24);
+export const personKey = (email) => crypto.createHash("sha256").update(email).digest("hex").slice(0, 24);
 const MAX_PHOTOS = 40;
 const LATE_DAYS = 7; // a phone that was off or out of signal: the real time still counts, marked as sent late
 const MAX_PHOTO_BYTES = 2_500_000;
 const REPORTS = { damage: "Damage", injury: "Injury", time: "Time correction", other: "Something else" };
 
-async function readAll(store, prefix) {
+export async function readAll(store, prefix) {
   const { blobs } = await store.list({ prefix });
   const out = [];
   for (let i = 0; i < blobs.length; i += 20) {
@@ -66,7 +66,7 @@ async function readAll(store, prefix) {
 }
 
 /** Every bookings calendar: the owner's, then each detailer's. */
-function calendars(env, ownerName = "Owner") {
+export function calendars(env, ownerName = "Owner") {
   const list = [{ cal: "owner", name: ownerName, calendarId: bookedCalendarId() }];
   for (const d of parseDetailers(env.DETAILERS).crew) {
     if (!d.owner && d.bookingsCalendarId && !list.some((c) => c.calendarId === d.bookingsCalendarId)) list.push({ cal: d.id, name: d.name, calendarId: d.bookingsCalendarId });
@@ -76,7 +76,7 @@ function calendars(env, ownerName = "Owner") {
 
 const signal = () => AbortSignal.timeout(7000);
 
-async function jobsBetween(cals, fromMs, toMs) {
+export async function jobsBetween(cals, fromMs, toMs) {
   const reads = await Promise.all(cals.map(async (c) => ({ c, r: await listWindow(c.calendarId, fromMs, toMs, { signal: signal() }) })));
   const jobs = reads.flatMap(({ c, r }) => (r.ok ? r.events.map((e) => jobFromEvent(e, c.cal)).filter((j) => j && j.startMs >= fromMs) : []));
   jobs.sort((a, b) => a.startMs - b.startMs);
