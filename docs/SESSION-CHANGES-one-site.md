@@ -83,3 +83,11 @@ Everything unmerged, joined: booking (#20), team app (#21, with #18), service pa
 - Took out "at a lower price" (tagline) and "priced lower" (note): both were false at the same price.
 - `docs/PRICE-LIST.md` regenerated. It also picked up the glass water spots rows that were missing from it.
 - Later the same day (Elijah): Maintenance stays, $15 under Basic, so it is $130. Basic stays $145, steam stays $115. The note says regulars save $15 compared with a Basic Interior, worked out from the two prices.
+
+## December 23 (late): cookie box, gallery step, one photo, daily reviews
+
+- **Cookie box covered Book Now on phones** (Elijah's website audit; checked at 390 x 844). Root cause: a tall box pinned 76 px from the bottom, where the hero's button is on most phones. Now a short strip under the header below 720 px, with shorter words. Wider screens keep their place. Checked at 390 x 844, 375 x 667, 360 x 640 and 320 x 700: it never touches Book Now, and the menu opens over it.
+- **"Real cars. Real results."** moves three at a time when three are in view (Elijah; it was two). One or two in view still move one. The arrows still move one.
+- **"Wrappers and crumbs"** (work pair 113): the before photo is the original again, with no blurred boxes (Elijah, December 23: the brands may show).
+- **Reviews are asked for about once a day** (Elijah). `max-age` alone was kept by each browser, so every new visitor was a paid Places call. `Netlify-CDN-Cache-Control` with `durable` keeps one answer for everybody for 24 hours; `Netlify-Vary` stops made-up query strings from forcing new calls. A deploy starts fresh, and an error is never kept.
+- **To test:** open the preview on a phone in a private window; let the home gallery run on a computer; open the interior page and tap "Wrappers and crumbs". After the launch, `/api/reviews` should answer from Netlify's cache (`Cache-Status`) on the second load.

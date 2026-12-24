@@ -366,12 +366,10 @@
       banner.setAttribute('aria-label', 'Analytics choices');
       banner.innerHTML =
         (PX
-          ? '<p>We use cookies and analytics (Google Analytics and Microsoft Clarity) to see how ' +
-            'the 513 Auto Clean website is working, and the Meta Pixel to measure and improve our ' +
-            'Facebook and Instagram ads. <a href="privacy.html#cookies">Privacy policy</a></p>'
-          : '<p>We use cookies and analytics (Google Analytics and Microsoft Clarity) only to see how ' +
-            'the 513 Auto Clean website is working, like which pages help and where booking gets ' +
-            'confusing. They are never used for advertising. <a href="privacy.html#cookies">Privacy policy</a></p>') +
+          ? '<p>Cookies from Google Analytics and Microsoft Clarity show us how the site is used, ' +
+            'and the Meta Pixel measures and improves our Facebook and Instagram ads. <a href="privacy.html#cookies">Privacy policy</a></p>'
+          : '<p>Cookies from Google Analytics and Microsoft Clarity show us how the site is used. ' +
+            'They are never used for advertising. <a href="privacy.html#cookies">Privacy policy</a></p>') +
         '<div class="consent-btns">' +
         '<button type="button" class="btn btn-ghost" data-consent="denied">Decline</button>' +
         '<button type="button" class="btn btn-primary" data-consent="granted">Accept</button>' +

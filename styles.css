@@ -998,6 +998,14 @@ main > .areas:first-child .section-head { margin-bottom: 18px; }
 .consent a { text-decoration: underline; }
 .consent-btns { display: flex; gap: .6rem; justify-content: flex-end; }
 .consent-btns .btn { padding: .6rem 1.1rem; font-size: .92rem; }
+/* On a phone: one short strip right under the header, words beside the buttons. At the
+   bottom it covered the hero's Book Now on most phones. */
+@media (max-width: 719.98px) {
+  .consent:not([hidden]) { display: grid; grid-template-columns: 1fr auto; gap: .8rem; align-items: center; top: 118px; bottom: auto; padding: .7rem .8rem; font-size: .8rem; line-height: 1.4; }
+  .consent p { margin: 0; }
+  .consent-btns { flex-direction: column-reverse; gap: .4rem; }
+  .consent-btns .btn { padding: .5rem .9rem; font-size: .85rem; justify-content: center; }
+}
 @media (min-width: 720px) { html:not(.nav-burger) .consent { bottom: 20px; left: 20px; right: auto; margin: 0; } }
 .linklike { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; text-decoration: underline; }
 .linklike[hidden] { display: none; }

@@ -97,8 +97,8 @@
    *   1.33-2.67 s  to the right edge (the whole before)
    *   2.67-4 s     back across to the left edge (the whole after)
    *   4-6.67 s     still, on the after
-   *   6.67-8 s     the track moves on by one card (two when three are in
-   *                view) while every handle glides back to the middle
+   *   6.67-8 s     the track moves on by one card (all three when three
+   *                are in view) while every handle glides back to the middle
    * Then the cards now in view start the next cycle together. A card that
    * stays in view after a shift wipes again with the new ones.
    *
@@ -338,7 +338,8 @@
       if (running || settles.length) kick();
     }
 
-    function stepSize() { return Math.min(perView() > 2 ? 2 : 1, n - perView()); }
+    // Three in view: all three change (Elijah, December 23; it was two).
+    function stepSize() { return Math.min(perView() > 2 ? perView() : 1, n - perView()); }
 
     function run(now) {
       // The shared return, and the shift that starts as it lands.
