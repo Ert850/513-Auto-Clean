@@ -82,3 +82,4 @@ Everything unmerged, joined: booking (#20), team app (#21, with #18), service pa
 - Maintenance is $145, the same as Basic Interior (was $115; `web/lib/catalog/seed.ts`). The $115 steam extra is unchanged.
 - Took out "at a lower price" (tagline) and "priced lower" (note): both were false at the same price.
 - `docs/PRICE-LIST.md` regenerated. It also picked up the glass water spots rows that were missing from it.
+- Later the same day (Elijah): Maintenance stays, $15 under Basic, so it is $130. Basic stays $145, steam stays $115. The note says regulars save $15 compared with a Basic Interior, worked out from the two prices.

@@ -129,6 +129,9 @@ const BASIC_EXT_IDS = [
 
 /** Maintenance is for returning customers only; its wording reads the window from here. */
 const MAINT_PRIOR = { minMonths: 1, maxMonths: 3 };
+/** Basic Interior's price and Maintenance's: the saving in its wording is the difference. */
+const BASIC_INT_CENTS = 14500;
+const MAINT_INT_CENTS = 13000;
 
 const PACKAGES: Package[] = [
   /* ---------------- interior ---------------- */
@@ -139,10 +142,10 @@ const PACKAGES: Package[] = [
     category: "interior",
     tagline: "Keeps an already detailed car right.",
     note:
-      `The same work as a Basic Interior, for a car detailed in the last ${MAINT_PRIOR.maxMonths} months. It resets the everyday mess: crumbs, dust, fingerprints, mats. It does NOT include shampooing or stain work. If it has been longer than ${MAINT_PRIOR.maxMonths} months, or something has been spilled since, start from Basic or Full instead.`,
+      `The same work as a Basic Interior, for a car detailed in the last ${MAINT_PRIOR.maxMonths} months. Regulars save $${(BASIC_INT_CENTS - MAINT_INT_CENTS) / 100} compared with a Basic Interior. It resets the everyday mess: crumbs, dust, fingerprints, mats. It does NOT include shampooing or stain work. If it has been longer than ${MAINT_PRIOR.maxMonths} months, or something has been spilled since, start from Basic or Full instead.`,
     notIncluded: ["Shampoo or stain work", "Deep cleaning: it keeps an already detailed car that way"],
     tip: `Been longer than ${MAINT_PRIOR.maxMonths} months, or a spill since? Start from Basic or Full instead.`,
-    priceCents: 14500,
+    priceCents: MAINT_INT_CENTS,
     durationMin: 105,
     componentIds: [...BASIC_INT_IDS],
     featured: false,
@@ -160,7 +163,7 @@ const PACKAGES: Package[] = [
       "A blowout and thorough vacuum through the seats, carpet and trunk, mats cleaned, surfaces wiped down, and the visible grime taken off. The car looks and feels clean when you get back in it. It does NOT shampoo or extract the upholstery, treat set-in stains, condition leather, or brush out every seam and crevice. A vacuum and air compressor blow out alone does not lift what has worked its way down into the upholstery, so engrained fibers, pet hair and grit in the carpet will not all come out, and stains already in the fabric will still be there. Most will come out with a Full Interior, or with Basic plus pet hair removal, a stain treatment, or both.",
     notIncluded: ["Shampooing or extracting the upholstery", "Treating set-in stains", "Leather conditioning", "Every seam and crevice brushed out"],
     tip: "Pet hair or stains? Add pet hair removal or a stain treatment, or pick Full Interior.",
-    priceCents: 14500,
+    priceCents: BASIC_INT_CENTS,
     durationMin: 120,
     componentIds: [...BASIC_INT_IDS],
     featured: false,

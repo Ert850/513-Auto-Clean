@@ -13,7 +13,7 @@ Generated from the website's own catalog on December 23, 2026 (`web/scripts/pric
 
 | Package | Price (small vehicle) | Time on site | Note |
 |---|---|---|---|
-| Maintenance | $145 | about 1 h 45 min | Returning customers only, not shown on the website: leave it off Google |
+| Maintenance | $130 | about 1 h 45 min | Returning customers only, not shown on the website: leave it off Google |
 | Basic Interior | $145 | about 2 h |  |
 | Full Interior | $235 | about 4 h |  |
 | Full Interior + Steam | $315 | about 5 h |  |
