@@ -621,7 +621,7 @@
     });
     P.ADDONS.filter(function (a) { return P.isOffered(a); }).forEach(function (a) {
       a.tiers.forEach(function (t) {
-        if (t.priceCents === null) return;
+        if (t.priceCents === null || t.mix) return;
         // Priced with a package (Emmett, November 15: the list showed steam at
         // $115 and Restoration at $210 with no word of $80 or "$445+"). A
         // `totalWith` add-on is shown, filtered and sorted at its total with
@@ -2650,6 +2650,58 @@
     return count <= names.length ? ': ' + esc(names.join(' and ')) : ', like ' + esc(names.join(' or '));
   }
 
+  /**
+   * The glass, as one question (Elijah, December 24): how many door windows,
+   * then check the back glass, the front glass, or both. It writes the same two
+   * extras as before (glass-windows, glass-windshield), so prices, holds and
+   * emails need nothing new.
+   */
+  function glassPick(v) {
+    var tier = (v.addons.filter(function (a) { return a.addonId === 'glass-windows'; })[0] || {}).tierId || '';
+    var words = ['', 'one', 'two', 'three', 'four'];
+    return {
+      windows: Math.max(0, words.indexOf(tier.replace(/-?back$/, ''))),
+      back: /back$/.test(tier),
+      front: v.addons.some(function (a) { return a.addonId === 'glass-windshield'; })
+    };
+  }
+  function setGlass(v, g) {
+    var had = v.addons.map(function (a) { return a.addonId; });
+    var id = [['', 'one', 'two', 'three', 'four'][g.windows], g.back ? 'back' : ''].filter(Boolean).join('-');
+    v.addons = v.addons.filter(function (a) { return a.addonId !== 'glass-windows' && a.addonId !== 'glass-windshield'; });
+    if (id) v.addons.push({ addonId: 'glass-windows', tierId: id });
+    if (g.front) v.addons.push({ addonId: 'glass-windshield', tierId: 'std' });
+    v.addons.forEach(function (a) {
+      if (had.indexOf(a.addonId) < 0) track('addon_add', { addon: a.addonId, tier: a.tierId, recommended: false, via: 'glass' });
+    });
+    pruneAddons(v);
+  }
+  function glassPicker(v) {
+    var side = P.findAddon('glass-windows'), front = P.findAddon('glass-windshield');
+    if (!side || !front) return '';
+    var g = glassPick(v), at = state.vehicles.indexOf(v), uid = 'bkGlass' + at;
+    var cost = function (id) { return P.tierPriceFor(side.tiers.filter(function (t) { return t.id === id; })[0], v.packageIds); };
+    var std = front.tiers[0];
+    var check = function (what, on, label, price) {
+      return '<label class="bk-check bk-glass-c' + (on ? ' on' : '') + '"><input type="checkbox" id="' + uid + what + '" data-glass="' + at + '|' + what + '"' + (on ? ' checked' : '') + ' />' +
+        '<span>' + label + '</span><b>' + price + '</b></label>';
+    };
+    return '<div class="bk-addon bk-glass' + (g.windows || g.back || g.front ? ' on' : '') + '">' +
+      '<div class="bk-addon-h"><span class="bk-addon-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
+      P.addonIcon(side.icon) + '</svg></span><b>Glass Water Spots</b></div>' +
+      '<div class="bk-addon-row"><p class="bk-addon-d">' + esc(side.description) + '</p>' +
+      '<button type="button" class="bk-howbtn" aria-expanded="false" data-howfor="' + uid + 'How">How it works</button></div>' +
+      '<div class="bk-how-panel" id="' + uid + 'How" hidden><p>' + esc(side.note) + '</p><p>' + esc(front.note) + '</p></div>' +
+      '<div class="bk-field"><label for="' + uid + 'windows">How many door windows?</label><select id="' + uid + 'windows" data-glass="' + at + '|windows">' +
+      ['None', '1 door window', '2 door windows', '3 door windows', '4 door windows'].map(function (label, n) {
+        return '<option value="' + n + '"' + (g.windows === n ? ' selected' : '') + '>' + label + (n ? ', ' + $(cost(['', 'one', 'two', 'three', 'four'][n])) : '') + '</option>';
+      }).join('') + '</select></div>' +
+      '<fieldset class="bk-glass-f"><legend>Any other glass?</legend>' +
+      check('back', g.back, 'Back glass', svc(cost('back'))) +
+      check('front', g.front, 'Front glass (windshield)', 'from ' + svc(P.tierPriceFor(std, v.packageIds))) +
+      '</fieldset></div>';
+  }
+
   /** One add-on card, as the Extras step has always drawn it. */
   function addonCard(v, a, ctx) {
     var html = '';
@@ -2737,7 +2789,7 @@
 
     // Glass on its own: the glass is the job, so it is all here, not behind a button.
     if (v.intent === 'glass') {
-      return P.offeredAddons('glass').map(function (a) { return addonCard(v, a, ctx); }).join('') +
+      return glassPicker(v) +
         '<p class="bk-sub">The price is the same for any size of vehicle.</p>';
     }
 
@@ -2775,6 +2827,7 @@
       if (!list.length) return;
       var label = side === 'glass' ? 'Glass' : v.intent === 'both' ? 'More ' + side + ' extras' : recs.length ? 'More extras' : 'Extras';
       html += '<h3 class="bk-grp">' + label + '</h3>';
+      if (side === 'glass') { html += glassPicker(v); return; }
       list.forEach(function (a) { html += addonCard(v, a, ctx); });
     });
     return html;
@@ -2810,10 +2863,10 @@
         : v.stain.severe === null ? needs('Tell us if there is mold, or a severe stain.', '[data-stainsevere]') : null;
     }
     if (noChoices()) return null;
-    if (v.intent === 'glass' && !v.addons.length) return needs('Pick the glass you want done.', '[data-addon]');
+    if (v.intent === 'glass' && !v.addons.length) return needs('Pick the glass you want done.', '[data-glass]');
     // Our smallest visit (web/lib/pricing/minimum.ts). The server checks it too.
     var small = OFFER ? null : P.belowMinimum(pricedVehicles().map(function (x) { return { sizeId: x.size, packageIds: x.packageIds, addons: x.addons }; }));
-    return small ? needs(small, '[data-addon]') : null;
+    return small ? needs(small, v.intent === 'glass' ? '[data-glass]' : '[data-addon]') : null;
   }
   /** "Vehicle 1: Small, Full Interior", for the title line while another vehicle is built. */
   function vehicleLine(v, i) {
@@ -5562,7 +5615,7 @@
         if (v.addons.some(function (x) { return x.addonId === a.id; })) return;
 
         a.tiers.forEach(function (t) {
-          if (t.priceCents === null) return;
+          if (t.priceCents === null || t.mix) return;
           out.push({
             value: a.id + '|' + t.id,
             label: a.name + (a.tiers.length > 1 ? ', ' + t.label : '') +
@@ -7355,6 +7408,16 @@
       return;
     }
     if (t.dataset.heardother !== undefined) { state.heardOther = t.value.slice(0, HEARD_OTHER_MAX); return; }
+    if (t.dataset.glass) {
+      var gl = t.dataset.glass.split('|'), gv = state.vehicles[Number(gl[0])];
+      if (!gv) return;
+      var gp = glassPick(gv);
+      gp[gl[1]] = gl[1] === 'windows' ? Number(t.value) || 0 : t.checked;
+      setGlass(gv, gp);
+      renderKeepFocus('#' + t.id);
+      if (againOpen()) againSay();
+      return;
+    }
     if (t.dataset.staintype !== undefined) { setStainType(veh(), t.value); return renderKeepFocus('#bkStainType'); }
     if (t.dataset.note === 'loc') { state.locationNote = t.value; return; }
     if (t.dataset.note === 'parking') { state.access.parking = t.value; return; }
@@ -8519,6 +8582,7 @@
     var ctx = { packageIds: v.packageIds, addonTiers: v.addons.map(function (a) { return { addonId: a.addonId, tierId: a.tierId }; }) };
     var html = '';
     extrasBySide(extraSides(v)).forEach(function (x) {
+      if (x.side === 'glass') { html += glassPicker(v); return; }
       x.list.forEach(function (a) {
         if (!P.isSelectable(a) || P.addonBlockedReason(a, ctx)) return;
         var tiers = a.tiers.filter(function (t) { return t.priceCents !== null; });

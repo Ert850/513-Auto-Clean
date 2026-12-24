@@ -33,6 +33,8 @@ export interface AddonTier {
   durationMin: number;
   /** Renders an asterisk against the price. */
   asterisk?: string;
+  /** A mix the booking form's glass picker makes. Sold like any other, but left out of written price lists. */
+  mix?: boolean;
   /** See ServiceComponent.videoUrl. Reserved for the (i) markers. */
   videoUrl?: string;
 }
@@ -261,6 +263,12 @@ export const ADDONS: Addon[] = [
       { id: "two", label: "2 door windows", priceCents: 10000, durationMin: 60 },
       { id: "three", label: "3 door windows", priceCents: 15000, durationMin: 75 },
       { id: "four", label: "4 door windows", priceCents: 20000, durationMin: 105 },
+      // The back glass counts as one more window (Elijah, December 24: pick how
+      // many windows, then check the back or front glass).
+      { id: "back", label: "Back glass", priceCents: 5000, durationMin: 30 },
+      { id: "one-back", label: "1 door window and the back glass", priceCents: 10000, durationMin: 60, mix: true },
+      { id: "two-back", label: "2 door windows and the back glass", priceCents: 15000, durationMin: 75, mix: true },
+      { id: "three-back", label: "3 door windows and the back glass", priceCents: 20000, durationMin: 105, mix: true },
       { id: "four-back", label: "4 door windows and the back glass", priceCents: 25000, durationMin: 120 },
     ],
   },
@@ -271,7 +279,7 @@ export const ADDONS: Addon[] = [
     icon: "windshield",
     description: "Hard water spots polished out of the front glass by machine.",
     note:
-      "The windshield is the biggest piece of glass on the car and the one you look through, so it takes the most polishing. The price goes up with how bad the spots are, and we agree it with you before we start.",
+      "The windshield is the biggest piece of glass on your car, so it takes the most polishing. The price shown is where it starts. Bad spots can cost more, and we'll tell you the exact price before we start.",
     work: "restoration",
     tiers: [{ id: "std", label: "Windshield", priceCents: 19500, durationMin: 90, asterisk: "Starting price" }],
   },

@@ -76,6 +76,7 @@ out(`| Add-on | Price | Time |`);
 out(`|---|---|---|`);
 for (const a of m.ADDONS.filter(bookable)) {
   for (const t of a.tiers) {
+    if (t.mix) continue;
     const label = a.tiers.length > 1 ? `${a.name}: ${t.label}` : a.name;
     out(`| ${label} | ${tierText(t)} | about ${hrs(t.durationMin ?? 60)} |`);
   }

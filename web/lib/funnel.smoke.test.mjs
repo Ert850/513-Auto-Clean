@@ -439,14 +439,32 @@ describe("the booking funnel opens", () => {
     click(fresh, { dataset: { size: "large" } });
     click(fresh, { dataset: { intent: "glass" } });
     const at = () => fresh.lookup("bkTitle").textContent;
-    expect(fresh.lookup("bkBody").innerHTML).toContain('data-addon="glass-windows" data-tier="four-back"');
+    // One picker (owner, December 24): how many door windows, then check marks.
+    expect(fresh.lookup("bkBody").innerHTML).toContain('data-glass="0|windows"');
+    expect(fresh.lookup("bkBody").innerHTML).not.toContain('data-addon="glass-windows"');
     click(fresh, { id: "bkNext" });
     expect(at(), "nothing picked yet").not.toBe("Checkout");
-    click(fresh, { dataset: { addon: "glass-windows", tier: "four-back" } });
+    const pick = (what, value) => change(fresh, { id: "bkGlass0" + what, dataset: { glass: "0|" + what }, ...(what === "windows" ? { value } : { checked: value }) }, "input");
+    pick("windows", "4");
+    pick("back", true);
+    pick("front", true);
+    expect(fresh.lookup("bkBody").innerHTML).toMatch(/id="bkGlass0front"[^>]* checked/);
+    pick("front", false);
     const bill = priceFromWire({ vehicles: [{ sizeId: "large", packageIds: [], addons: [{ addonId: "glass-windows", tierId: "four-back" }] }], zip: "45220" });
     expect(bill.lines.filter((l) => !/tax|travel/i.test(l.label)).map((l) => l.amountCents)).toEqual([25000]);
     click(fresh, { id: "bkNext" });
     expect(at()).toBe("Checkout");
+  });
+
+  it("every mix of glass has a price: $50 a window, the back glass the same, the front from $195", () => {
+    const sum = (addons) => priceFromWire({ vehicles: [{ sizeId: "large", packageIds: [], addons }], zip: "45220" })
+      .lines.filter((l) => !/tax|travel/i.test(l.label)).reduce((n, l) => n + l.amountCents, 0);
+    ["", "one", "two", "three", "four"].forEach((w, n) => [false, true].forEach((back) => [false, true].forEach((front) => {
+      if (!n && !back && !front) return;
+      const tierId = [w, back ? "back" : ""].filter(Boolean).join("-");
+      const addons = [tierId && { addonId: "glass-windows", tierId }, front && { addonId: "glass-windshield", tierId: "std" }].filter(Boolean);
+      expect(sum(addons), JSON.stringify(addons)).toBe((n + (back ? 1 : 0)) * 5000 + (front ? 19500 : 0));
+    })));
   });
 
   it("Help me decide books a real time and leaves only the package open", async () => {

@@ -756,6 +756,16 @@ button.bk-tl-s {
 .bk-check span { font-size: .91rem; line-height: 1.5; color: var(--text); }
 .bk-check i { display: block; font-style: normal; font-size: .82rem; color: var(--text-soft); margin-top: .2rem; line-height: 1.5; }
 
+/* The glass picker: how many door windows, then the back and front glass as check marks. */
+.bk-glass .bk-field { margin: .2rem 0 .8rem; }
+.bk-glass-f { border: 0; margin: 0; padding: 0; min-width: 0; }
+.bk-glass-f legend { font-size: .84rem; font-weight: 700; color: var(--text); padding: 0; margin-bottom: .3rem; }
+.bk-glass-f .bk-check { align-items: center; min-height: 48px; margin: 0 0 .5rem; }
+.bk-glass-f .bk-check input { margin: 0; }
+.bk-glass-f .bk-check span { flex: 1; }
+.bk-glass-f .bk-check b { white-space: nowrap; font-size: .91rem; }
+.bk-glass-f .bk-check.on { border-color: var(--red); }
+
 .bk-panel {
   background: var(--paper-2); border-left: 3px solid var(--red);
   border-radius: 0 var(--r-sm) var(--r-sm) 0; padding: .9rem 1rem; margin-bottom: 1rem;

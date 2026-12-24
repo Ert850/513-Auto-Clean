@@ -142,7 +142,7 @@ ${p.prices.map((id) => {
   const a = findAddon(id);
   return `      <article class="svp-level">
         <h3>${esc(a.name.split(": ").pop())}</h3>
-        <ul class="svp-rows">${a.tiers.filter((t) => t.priceCents !== null).map((t) => `<li><span>${esc(t.label)}<i>${hrs(t.durationMin)}</i></span><b>${t.asterisk ? "from " : ""}${money(t.priceCents)}</b></li>`).join("")}</ul>
+        <ul class="svp-rows">${a.tiers.filter((t) => t.priceCents !== null && !t.mix).map((t) => `<li><span>${esc(t.label)}<i>${hrs(t.durationMin)}</i></span><b>${t.asterisk ? "from " : ""}${money(t.priceCents)}</b></li>`).join("")}</ul>
         <a class="btn btn-ghost btn-block" href="book.html" data-book-addon="${esc(id)}">Book ${esc(a.name.split(": ").pop().toLowerCase())}</a>
       </article>`;
 }).join("\n")}
