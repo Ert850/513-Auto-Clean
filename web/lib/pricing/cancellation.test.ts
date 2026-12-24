@@ -4,7 +4,22 @@ import {
   computeCancellation,
   computeReschedule,
 } from "./cancellation.js";
-import { DEFAULT_RULES as R } from "./rules.js";
+import { DEFAULT_RULES } from "./rules.js";
+
+/**
+ * We charge no cancellation fee (owner, December 22), so the site's own rules
+ * hold zeros. The arithmetic stays, tested on the old ladder.
+ */
+const R = { ...DEFAULT_RULES, cancelMidWindowBp: 5000, cancelLateWindowBp: 10_000, lateRescheduleFeeBp: 1000 };
+
+describe("the site's own rules (owner, December 22)", () => {
+  it("cancelling or moving costs nothing, at any notice", () => {
+    for (const hoursUntilStart of [200, 72, 48, 24, 1, -1]) {
+      expect(computeCancellation({ totalCents: 24_500, hoursUntilStart }, DEFAULT_RULES).feeCents).toBe(0);
+    }
+    expect(DEFAULT_RULES.lateRescheduleFeeBp).toBe(0);
+  });
+});
 
 const BOOKING = 24_500; // $245, a Full Exterior
 

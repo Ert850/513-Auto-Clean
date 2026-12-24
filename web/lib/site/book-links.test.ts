@@ -34,7 +34,7 @@ describe("Book links to /book (config/booking-page.json bookLinks)", () => {
     expect(routeBookLinks('<html lang="en"><p>no links</p>').html).toBe('<html lang="en"><p>no links</p>');
   });
 
-  it("every built page: no link that SAYS book goes anywhere but /book (the booking page itself excepted)", () => {
+  it("every built page: no link that SAYS book goes anywhere but /book or an offer's own form (the booking page itself excepted)", () => {
     const dist = path.join(root, "dist");
     if (!fs.existsSync(dist)) return;
     const cfg = JSON.parse(read("config/booking-page.json"));
@@ -45,7 +45,7 @@ describe("Book links to /book (config/booking-page.json bookLinks)", () => {
       for (const m of html.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/g)) {
         const text = m[2]!.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
         const href = /href="([^"]*)"/.exec(m[1]!)?.[1] ?? "";
-        if (/\bbook(ing)?\b/i.test(text) && !/^\/book\b/.test(href) && !/^#booking$/.test(href)) bad.push(`${f}: ${href} "${text.trim().slice(0, 40)}"`);
+        if (/\bbook(ing)?\b/i.test(text) && !/^\/book\b/.test(href) && !/^#booking$/.test(href) && !/^lp-[a-z0-9-]+\.html#book$/.test(href)) bad.push(`${f}: ${href} "${text.trim().slice(0, 40)}"`);
       }
     }
     expect(bad).toEqual([]);
@@ -111,9 +111,9 @@ describe("the /book consent boxes", () => {
 });
 
 describe("navigation links are never Book links", () => {
-  it("the hero's View Services goes to the Services page, not the booking form", () => {
+  it("the hero's See prices goes to the Services page, not the booking form", () => {
     const hero = read("index.html").split('class="hero-cta')[1].split("</div>")[0];
-    const view = /<a\b[^>]*>(?:(?!<\/a>)[\s\S])*View Services/.exec(hero)?.[0] ?? "";
+    const view = /<a\b[^>]*>(?:(?!<\/a>)[\s\S])*See prices/.exec(hero)?.[0] ?? "";
     expect(view).toContain('href="services.html"');
     expect(view).not.toMatch(/book\.html|data-book-/);
   });

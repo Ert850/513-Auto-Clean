@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en" data-offer="full-interior" data-phone="(513) 279-2915">
+<!-- GENERATED from web/templates/offer.html and config/ad-offers.json by
+     web/scripts/render-offers.mjs. Edit those, not this file. -->
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Full Interior, $199 | 513 Auto Clean</title>
+<meta name="description" content="A full interior detail at your home or work. Pick a time, and pay after the detail." />
+<!-- Reached from an ad only: noindex, no canonical, not in the sitemap, not linked. -->
+<meta name="robots" content="noindex" />
+<meta name="theme-color" content="#0b0e13" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0e13'/%3E%3Ctext x='32' y='42' font-family='Arial' font-weight='800' font-size='24' fill='%23ff3b3b' text-anchor='middle'%3E513%3C/text%3E%3C/svg%3E" />
+<link rel="apple-touch-icon" href="images/apple-touch-icon.png" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet" href="styles.css?v=5b2e2bd0ad" />
+<!-- Public configuration and third party loaders live in js/, not inline,
+     so the Content-Security-Policy can forbid inline scripts outright.
+     js/config.js holds publishable keys only. Secret keys never go in a page.
+     analytics.js loads nothing until the visitor accepts the banner. It is
+     not deferred, so an A/B test's words are in place before the first paint
+     (docs/AB-TESTING.md); its own work waits until the page is parsed. -->
+<script src="js/config.js?v=8922620a0a"></script>
+<script src="js/vendors.js?v=4c74431770"></script>
+<script src="js/analytics.js?v=18a0ae6ed3"></script>
+</head>
+<body class="page-lo">
+<a class="skip-link" href="#booking">Skip to booking</a>
+<!-- No menu and no link home: the page has one job. -->
+<header class="lo-top">
+  <div class="wrap">
+    <span class="brand">
+      <img class="mark-img" src="images/logo-mark.png" alt="" width="46" height="46" />
+      <span class="brand-text">
+        <span class="b-name">513 Auto Clean</span>
+        <span class="b-sub">Mobile Detailing</span>
+      </span>
+    </span>
+    <a class="lo-phone" href="tel:+15132792915">(513) 279-2915</a>
+  </div>
+</header>
+
+<main>
+  <div class="wrap lo-grid">
+    <div class="lo-intro">
+      <h1>Full Interior</h1>
+      <p class="lo-lead">A full interior detail at your home or work.</p>
+      <p class="lo-price"><strong>$199</strong> <span class="lo-usual">Usually <s>$235</s></span></p>
+      <p class="lo-for">Same price for any standard size vehicle. You pay after the detail.</p>
+    </div>
+
+    <div class="lo-card" id="booking">
+      <h2>Book your detail</h2>
+      <p class="lo-next">Your details, a time and your address. That's it.</p>
+      <!-- Opens the site's booking form at its checkout (js/funnel.js mountOffer). -->
+      <button type="button" class="btn btn-primary btn-lg btn-block" data-lo-book>Book now</button>
+      <noscript><p>Call or text <a href="tel:+15132792915">(513) 279-2915</a> to book this.</p></noscript>
+      <p class="lo-adds">Tax and travel fee added. Friday to Sunday adds $20.</p>
+    </div>
+
+    <div class="lo-photos">
+      <div class="lo-pair">
+        <figure>
+          <picture><source type="image/webp" srcset="images/ba-back-seat-toys-before-420.webp 420w, images/ba-back-seat-toys-before-760.webp 760w" sizes="(min-width: 1000px) 260px, 45vw" /><img src="images/ba-back-seat-toys-before-760.jpg" alt="Before: toys, napkins and crumbs across a back seat and floor" width="760" height="570" /></picture>
+          <figcaption>Before</figcaption>
+        </figure>
+        <figure>
+          <picture><source type="image/webp" srcset="images/ba-back-seat-toys-after-420.webp 420w, images/ba-back-seat-toys-after-760.webp 760w" sizes="(min-width: 1000px) 260px, 45vw" /><img src="images/ba-back-seat-toys-after-760.jpg" alt="After: the same back seat and floor, cleared and cleaned" width="760" height="570" /></picture>
+          <figcaption>After</figcaption>
+        </figure>
+      </div>
+      <p class="lo-cap">Back seat</p>
+    </div>
+
+    <div class="lo-more">
+      <h2>What&rsquo;s included</h2>
+      <ul class="lo-yes">
+          <li>Thorough vacuum</li>
+          <li>Scrub upholstery</li>
+          <li>Treat and reduce minor stains</li>
+          <li>Wash mats</li>
+          <li>Clean glass</li>
+          <li>Clean door jambs</li>
+          <li>Brush detail crevices</li>
+      </ul>
+      <h2>Not included</h2>
+      <ul class="lo-no">
+          <li>Every set-in stain gone completely: some only fade</li>
+          <li>Steam cleaning the whole vehicle</li>
+          <li>Taking the seats out to clean underneath</li>
+      </ul>
+    </div>
+  </div>
+</main>
+
+<footer class="lo-foot">
+  <div class="wrap">
+    <span>513 Auto Clean, Cincinnati, OH</span>
+    <span><a href="privacy.html" target="_blank" rel="noopener">Privacy</a> &middot; <a href="terms.html" target="_blank" rel="noopener">Terms</a><span data-analytics-choices hidden> &middot; <button type="button" class="linklike">Analytics choices</button></span></span>
+  </div>
+</footer>
+
+<!-- The booking form is on every page, so Book Now opens it where you are. -->
+<!-- data-clarity-mask: Clarity recordings never show what is typed or shown
+     back in the booking form (names, addresses, phone), as the privacy policy
+     promises. Balanced masking alone hides inputs, not the Review screen. -->
+<div id="bookFunnel" hidden data-clarity-mask="true"></div>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700;12..96,800&family=Hanken+Grotesk:wght@400;500;600;700&display=swap" />
+<link rel="stylesheet" href="book.css?v=4bf9c0048d" />
+<!-- Deferred, so they run in this order: the pricing bundle before the
+     booking form and before any page script that prices (travel.js). -->
+<script src="js/pricing.bundle.js?v=40014443b0" defer></script>
+<script src="js/funnel.js?v=bb86ad0ef3" defer></script>
+<script src="script.js?v=63d2f6a050" defer></script>
+</body>
+</html>

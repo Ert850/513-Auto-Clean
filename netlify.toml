@@ -45,7 +45,7 @@
   # day an sk_live_ key, a service account JSON or the iCloud calendar URL
   # lands in the repo. SECRETS_SCAN_SMART_DETECTION_ENABLED = false would
   # clear the same error by giving that up entirely.
-  SECRETS_SCAN_OMIT_KEYS = "STRIPE_PUBLISHABLE_KEY,GOOGLE_CALENDAR_API_KEY,GOOGLE_PLACES_API_KEY,GOOGLE_API_KEY,PAYPAL_CLIENT_ID,TURNSTILE_SITE_KEY,GOOGLE_CALENDAR_ID,GA4_MEASUREMENT_ID,CLARITY_PROJECT_ID"
+  SECRETS_SCAN_OMIT_KEYS = "STRIPE_PUBLISHABLE_KEY,GOOGLE_CALENDAR_API_KEY,GOOGLE_PLACES_API_KEY,GOOGLE_API_KEY,PAYPAL_CLIENT_ID,TURNSTILE_SITE_KEY,GOOGLE_CALENDAR_ID,GA4_MEASUREMENT_ID,CLARITY_PROJECT_ID,META_PIXEL_ID"
   SECRETS_SCAN_OMIT_PATHS = "js/config.js,dist/js/config.js"
 
 [functions]
@@ -63,10 +63,36 @@
 [functions."jobs-mirror"]
   schedule = "*/10 * * * *"
 
+# The unfinished-booking emails to customers, sent 5 to 7 minutes after they
+# leave (netlify/functions/_followup.mjs), on the published site only. Does
+# nothing while FOLLOWUP_SECRET or MAIL_POSTAL_ADDRESS is unset.
+[functions."cart-followup"]
+  schedule = "*/2 * * * *"
+
+# Tries again whatever the team app couldn't pass on to GoHighLevel or Google
+# Drive (docs/DETAILER-APP.md). Does nothing while neither is set up.
+[functions."crew-sync"]
+  schedule = "*/10 * * * *"
+
+# Brings the owner's books up to date every night (docs/BOOKS.md), about 5 AM
+# in Cincinnati.
+[functions."books-refresh"]
+  schedule = "20 9 * * *"
+
+# Sends GoHighLevel any booking or request that hasn't got through yet, and
+# follows jobs moved on the calendar (docs/GHL-SETUP.md). Does nothing while
+# GHL_FEED is unset.
+[functions."ghl-sync"]
+  schedule = "*/5 * * * *"
+
 # A fresh build on the sale's first day and the day after it ends, at about
 # 00:15 Cincinnati time (05:15 UTC), so the page's HTML matches the checkout.
 [functions."gift-rebuild"]
   schedule = "15 5 * * *"
+
+# The website tests: has the running one got a winner? (docs/AB-TESTING.md)
+[functions."ab-nightly"]
+  schedule = "40 8 * * *"
 
 # ---------------------------------------------------------------------------
 # Lighthouse, on every build
@@ -134,6 +160,14 @@
   to = "/lp-prestige.html?utm_source=prestige&utm_medium=print&utm_campaign=qr"
   status = 302
 
+# The Instagram bio link (Elijah, December 22): a short address to a simple
+# page with three choices, labelled the same way so a booking says it came from
+# Instagram. 302, so where it leads can still change.
+[[redirects]]
+  from = "/ig"
+  to = "/lp-instagram.html?utm_source=instagram&utm_medium=social&utm_campaign=bio"
+  status = 302
+
 # The old booking page is a section of the home page now.
 [[redirects]]
   from = "/book.html"
@@ -151,6 +185,11 @@
   status = 200
 
 # Friendlier URLs for the API.
+[[redirects]]
+  from = "/api/ab"
+  to = "/.netlify/functions/ab"
+  status = 200
+
 [[redirects]]
   from = "/api/reviews"
   to = "/.netlify/functions/reviews"
@@ -181,6 +220,12 @@
   to = "/.netlify/functions/send-confirmation"
   status = 200
 
+# A customer asks for another time; the owner confirms it in the team app.
+[[redirects]]
+  from = "/api/booking-change"
+  to = "/.netlify/functions/booking-change"
+  status = 200
+
 [[redirects]]
   from = "/api/booking-followup"
   to = "/.netlify/functions/booking-followup"
@@ -209,6 +254,37 @@
   status = 200
 
 [[redirects]]
+  from = "/api/admin"
+  to = "/.netlify/functions/admin"
+  status = 200
+
+[[redirects]]
+  from = "/api/crew"
+  to = "/.netlify/functions/crew"
+  status = 200
+
+[[redirects]]
+  from = "/api/books"
+  to = "/.netlify/functions/books"
+  status = 200
+
+[[redirects]]
+  from = "/api/growth"
+  to = "/.netlify/functions/growth"
+  status = 200
+
+[[redirects]]
+  from = "/api/lock"
+  to = "/.netlify/functions/lock"
+  status = 200
+
+# The customer's side of a PayPal or Venmo code from the team app (/pay).
+[[redirects]]
+  from = "/api/pay"
+  to = "/.netlify/functions/crew-pay"
+  status = 200
+
+[[redirects]]
   from = "/api/gift-send"
   to = "/.netlify/functions/gift-send"
   status = 200
@@ -216,6 +292,22 @@
 [[redirects]]
   from = "/api/cart-capture"
   to = "/.netlify/functions/cart-capture"
+  status = 200
+
+[[redirects]]
+  from = "/api/lead"
+  to = "/.netlify/functions/lead"
+  status = 200
+
+# Customer sign-in (docs/CUSTOMER-SIGNIN.md). Answers 404 while config/signin.json is off.
+[[redirects]]
+  from = "/api/my-bookings"
+  to = "/.netlify/functions/my-bookings"
+  status = 200
+
+[[redirects]]
+  from = "/api/email-optout"
+  to = "/.netlify/functions/email-optout"
   status = 200
 
 # ---------------------------------------------------------------------------
@@ -244,7 +336,7 @@
     # what RUM actually asks for, or switch RUM off. The privacy policy
     # describes it either way, through the performanceMonitoring switch in
     # web/lib/site/capabilities.ts.
-    Content-Security-Policy-Report-Only = "default-src 'self'; script-src 'self' https://cdnjs.cloudflare.com https://js.stripe.com https://www.paypal.com https://challenges.cloudflare.com https://www.googletagmanager.com https://*.clarity.ms; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://*.tile.openstreetmap.org https://*.googleusercontent.com https://lh3.googleusercontent.com https://*.paypal.com https://*.paypalobjects.com https://*.google-analytics.com https://www.googletagmanager.com https://*.clarity.ms https://c.bing.com; connect-src 'self' https://api.web3forms.com https://nominatim.openstreetmap.org https://places.googleapis.com https://www.googleapis.com https://api.stripe.com https://*.paypal.com https://challenges.cloudflare.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://*.clarity.ms https://api.weather.gov; frame-src https://js.stripe.com https://hooks.stripe.com https://www.paypal.com https://*.paypal.com https://challenges.cloudflare.com; base-uri 'self'; form-action 'self' https://api.web3forms.com; object-src 'none'; frame-ancestors 'self'"
+    Content-Security-Policy-Report-Only = "default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client https://cdnjs.cloudflare.com https://js.stripe.com https://www.paypal.com https://challenges.cloudflare.com https://www.googletagmanager.com https://*.clarity.ms https://connect.facebook.net; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://*.tile.openstreetmap.org https://*.googleusercontent.com https://lh3.googleusercontent.com https://*.paypal.com https://*.paypalobjects.com https://*.google-analytics.com https://www.googletagmanager.com https://*.clarity.ms https://c.bing.com https://www.facebook.com; connect-src 'self' https://accounts.google.com/gsi/ https://api.web3forms.com https://nominatim.openstreetmap.org https://places.googleapis.com https://www.googleapis.com https://api.stripe.com https://*.paypal.com https://challenges.cloudflare.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://*.clarity.ms https://www.facebook.com https://api.weather.gov; frame-src https://accounts.google.com/gsi/ https://js.stripe.com https://hooks.stripe.com https://www.paypal.com https://*.paypal.com https://challenges.cloudflare.com; base-uri 'self'; form-action 'self' https://api.web3forms.com; object-src 'none'; frame-ancestors 'self'"
 
 # Print landing pages (/golf and /prestige lead here): kept out of search
 # results by a header as well as their meta tag. "/lp-*" also covers the
@@ -264,6 +356,18 @@
   for = "/book"
   [headers.values]
     X-Robots-Tag = "noindex"
+
+# The page behind a PayPal or Venmo code (pay.html). Out of search results, and
+# the one page with an enforced policy: PayPal's own published list and nothing
+# else (developer.paypal.com/sdk/js/v5/best-practices). A static page can't
+# carry a nonce, so scripts keep PayPal's 'unsafe-inline'. The page shows
+# nothing anyone typed. Tested with PayPal's real buttons, December 24.
+[[headers]]
+  for = "/pay"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+    Cross-Origin-Opener-Policy = "same-origin-allow-popups"
+    Content-Security-Policy = "default-src 'self'; script-src 'self' 'unsafe-inline' https://*.paypal.com https://*.paypalobjects.com https://*.venmo.com; style-src 'self' 'unsafe-inline' https://*.paypal.com https://*.paypalobjects.com https://*.venmo.com; connect-src 'self' https://*.paypal.com https://*.paypalobjects.com https://*.venmo.com; frame-src 'self' https://*.paypal.com https://*.paypalobjects.com https://*.venmo.com; child-src 'self' https://*.paypal.com https://*.paypalobjects.com https://*.venmo.com; img-src 'self' data: https://*.paypal.com https://*.paypalobjects.com https://*.venmo.com; base-uri 'none'; form-action 'self' https://*.paypal.com; object-src 'none'; frame-ancestors 'none'"
 
 # Every asset URL carries a content hash (?v=...), so it can be cached hard.
 [[headers]]

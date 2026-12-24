@@ -94,8 +94,10 @@ window.AC_CONFIG = {
     turnstileSiteKey: '{{TURNSTILE_SITE_KEY}}',
 
     // Analytics ids, public by design: they appear in every page that runs
-    // them. Empty means no consent banner and no analytics. js/analytics.js
-    // loads neither until a visitor presses Accept.
+    // them. All empty means no consent banner and no trackers. js/analytics.js
+    // loads none until a visitor presses Accept. The Meta Pixel id has a
+    // default in web/scripts/render-config.mjs, on the live site only.
     ga4MeasurementId: '{{GA4_MEASUREMENT_ID}}',
-    clarityProjectId: '{{CLARITY_PROJECT_ID}}'
+    clarityProjectId: '{{CLARITY_PROJECT_ID}}',
+    metaPixelId: '{{META_PIXEL_ID}}'
 };

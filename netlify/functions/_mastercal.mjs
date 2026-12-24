@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { MASTER_CALENDAR, copyPatch, isJob, masterCopy, parseDetailers, sameCopy } from "./_pricing.mjs";
+import { MASTER_CALENDAR, busyCalendars, copyPatch, isJob, masterCopy, parseDetailers, sameCopy } from "./_pricing.mjs";
 import { bookedCalendarId, bookingEventBody, gcalRequest } from "./_gcal.mjs";
 import { ownerFeeCalendars } from "./_detailers.mjs";
 
@@ -46,7 +46,7 @@ export function siteCalendars(env = process.env) {
     ...list(env.GOOGLE_BUSY_ONLY_CALENDAR_IDS),
     // The bookings calendar's own setting and its fallbacks (_gcal.mjs bookedCalendarId).
     env.GOOGLE_BOOKED_CALENDAR_ID, env.GOOGLE_CALENDAR_ID, env.GOOGLE_OWNER_AVAILABILITY_ID,
-    ...crew.flatMap((d) => [d.availabilityCalendarId, d.bookingsCalendarId]),
+    ...crew.flatMap((d) => [d.availabilityCalendarId, ...busyCalendars(d)]),
   ].map((x) => String(x ?? "").trim()).filter(Boolean))];
 }
 

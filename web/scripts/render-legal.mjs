@@ -24,12 +24,13 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  AD_TERMS_COVER,
   CAPABILITIES,
   DEFAULT_RULES,
   DRAFT_KEEP_DAYS,
   GIFT_CARDS,
   LEGAL,
-  cancellationLadder,
+  SIGNIN,
   copyFor,
   isLive,
   liveProcessors,
@@ -50,25 +51,10 @@ const pct = (bp) => `${bp / 100}%`;
    TERMS
    ====================================================================== */
 
-function ladderTable() {
-  const rows = cancellationLadder(R)
-    .map(
-      (row) => `        <tr>
-          <td>${esc(row.when)}</td>
-          <td>${esc(row.cancel)}</td>
-          <td><strong>${esc(row.reschedule)}</strong></td>
-        </tr>`,
-    )
-    .join("\n");
-
-  return `<table class="policy">
-      <thead>
-        <tr><th>Notice given</th><th>If you cancel</th><th>If you reschedule</th></tr>
-      </thead>
-      <tbody>
-${rows}
-      </tbody>
-    </table>`;
+/** No cancellation or late move fee since December 22 (owner). In its place: we may decline to book them again. */
+function cancelPolicy() {
+  return `<p><strong>There is no fee to cancel or move a booking.</strong> Please tell us as early as you can, so someone else can have the time.</p>
+      <p><strong>If you cancel your detail, we reserve the right not to serve you again.</strong> A new time is priced like any other booking, so any early, late, weekend or short notice fee for that time still applies.</p>`;
 }
 
 function changeRules() {
@@ -84,16 +70,28 @@ function changeRules() {
     <p>The short version: keep every minute you already have and you only ever pay the rate on what you add. ${copyFor("changeSelfService")}</p>`;
 }
 
-function lateMove() {
-  const fee = pct(R.lateRescheduleFeeBp);
-  const twice = pct(R.lateRescheduleFeeBp * 2);
-  return `<p>You can still do it, and your money still follows you. There is one extra charge: <strong>a flat ${fee} late move fee, charged each time you move a booking at that notice.</strong> It stays ${fee} every time. Moving twice means two separate ${fee} charges, not ${fee} and then ${twice}.</p>`;
+/** The fees that move the price (terms, section 3), from the pricing rules, and what an ad price covers. */
+function priceFees() {
+  const s = R.surcharge;
+  const clock = (min) => `${(min / 60) % 12 || 12}${min < 720 ? "am" : "pm"}`;
+  const weekend = s.weekendCents
+    ? ` A start from Friday to Sunday adds $${s.weekendCents / 100}. The two never add up: you pay whichever is larger. Paint correction only starts on weekends, so it never pays the weekend fee.`
+    : "";
+  return `<p><strong>Early${s.weekendCents ? ", late and weekend" : " and late"} starts.</strong> A start before ${clock(s.earlyBeforeMinutes)} or from ${clock(s.lateFromMinutes)} usually adds ${pct(s.timeOfDayBp)} to the price of the detail.${weekend} Any fee is shown beside the time before you pick it, and in the total before you confirm.</p>
+    <p><strong>Ad prices.</strong> The price on one of our ad pages is for that service on one standard size vehicle. A vehicle with a third row costs more, and we show how much as soon as you tell us it has one. Tax, travel and any early, ${s.weekendCents ? "late or weekend" : "or late"} fee are added, and you see the total before you confirm. There is no rush fee on an ad price, and it can't be combined with a promo code.</p>`;
 }
 
-function credit() {
-  const days = R.rescheduleCreditDays;
-  return `<p>Credit from a reschedule is good for <strong>${days} days</strong> from the appointment you moved, and comes straight off the price of the new booking. If the new detail costs more, you pay the difference. If it costs less, we hold the rest for you for the remainder of the ${days} days.</p>`;
-}
+/**
+ * Photos (terms, section 10). Follows termsCoverPhotos in config/ad-offers.json,
+ * so the terms and the ad pages' photo box always say the same thing. Booking
+ * texts are never covered: they are their own box, unticked, on every page
+ * (owner, December 22).
+ */
+const media = AD_TERMS_COVER
+  ? "On our main booking form we ask whether we may photograph and film the detail, and nothing is pre-ticked. On our ad booking pages, agreeing to these terms includes that permission. It is shown already on, and you can turn it off before you book, or tell us any time after. Saying no does not affect your price or your booking in any way."
+  : "We ask separately, at the time of booking, whether we may photograph and film the detail, and we honor the answer. The question is not pre-ticked and answering no does not affect your price or your booking in any way.";
+const textBoxes =
+  "Booking texts and marketing texts each have their own box, on every booking page. Both start unticked, and agreeing to these terms does not turn either one on. You never need them to book.";
 
 /* ======================================================================
    PRIVACY
@@ -106,18 +104,23 @@ function collectList() {
     "Your vehicle, its size, and anything you tell us about its condition",
     "The address where the work will be done",
     "The services you picked, the time you picked, and any notes",
-    "Your answers to the three questions we ask when you book: whether you accept the terms, whether we may text you, and whether we may film the detail",
-    "Where you heard about us, if you choose to tell us",
+    "Your answers to what we ask when you book: whether you accept the terms, whether we may text you about your booking, whether you want marketing texts, whether we may film the detail, and on our ad pages whether the vehicle has a third row",
+    "Where you heard about us",
     "Anything you tell us right after booking, if you choose to: whether there is an outdoor tap or outlet, where to park, the vehicle, and notes for the detailer",
   ];
   if (isLive("checkoutFollowUp")) {
     items.push(
-      "If you reach checkout and leave without booking: the name, phone number and email you typed there, the city and ZIP, the services and time you had picked, and how you found us",
+      "If you start a booking and leave without finishing: the name, email and phone number you typed, the city and ZIP, the services and time you had picked, and how you found us. We are sent this when you leave, not before",
     );
   }
   if (isLive("giftCardSales")) {
     items.push(
       "If you buy a gift card: your email address (Stripe asks for it on its payment page), and the name and email of the person it is for, your name, your message and the day to send it, if you give them",
+    );
+  }
+  if (isLive("customerSignIn")) {
+    items.push(
+      "If you ask for a sign-in link: the email address you type. If it has booked with us, we keep it with the link and with your sign-in until they end",
     );
   }
   if (isLive("cardOnFile")) {
@@ -137,7 +140,10 @@ function automaticPara() {
     // Monitoring is switched on, so the sentence is written twice and the
     // switch picks. What is measured is the page, not the person.
     isLive("siteAnalytics")
-      ? "Our website runs no advertising pixels. If you accept analytics in the banner, Google Analytics and Microsoft Clarity load and show us how the site is used: which pages are visited, how people found us, where they click, and where they leave. We use that only to see how the website is working, never for advertising, and neither loads unless you accept. Our host, Netlify, does measure how fast our own pages load too: a small script times the page as it appears and sends those timings back to Netlify, where they are pooled with everyone else's. It sets no cookie and carries nothing that identifies you. Like nearly all websites, our web host also records standard server logs, including IP addresses and browser type, for security and reliability. The typefaces load from Google Fonts, which means Google receives your IP address when a page loads."
+      ? (isLive("adPixel")
+          ? "If you press Accept in the banner, Google Analytics, Microsoft Clarity and the Meta Pixel load. Google Analytics and Microsoft Clarity show us how the site is used: which pages are visited, how people found us, where they click, and where they leave. We use those two only to see how the website is working, never for advertising. The Meta Pixel is for advertising: it tells Meta, the company behind Facebook and Instagram, which pages were viewed and when a question or quote request was sent, a booking was made or a call button was tapped, so we can measure and improve our ads. We do not send it your name, phone number, email or address. None of the three loads unless you accept."
+          : "Our website runs no advertising pixels. If you accept analytics in the banner, Google Analytics and Microsoft Clarity load and show us how the site is used: which pages are visited, how people found us, where they click, and where they leave. We use that only to see how the website is working, never for advertising, and neither loads unless you accept.") +
+        " Our host, Netlify, does measure how fast our own pages load too: a small script times the page as it appears and sends those timings back to Netlify, where they are pooled with everyone else's. It sets no cookie and carries nothing that identifies you. Like nearly all websites, our web host also records standard server logs, including IP addresses and browser type, for security and reliability. The typefaces load from Google Fonts, which means Google receives your IP address when a page loads."
       : isLive("performanceMonitoring")
       ? "Our website runs no advertising pixels and no session-tracking tools, and nothing on it follows you to other websites. Our host, Netlify, does measure how fast our own pages load: a small script times the page as it appears and sends those timings back to Netlify, where they are pooled with everyone else's. It sets no cookie and carries nothing that identifies you, and we use it to find the pages that are slow. Like nearly all websites, our web host also records standard server logs, including IP addresses and browser type, for security and reliability. The typefaces load from Google Fonts, which means Google receives your IP address when a page loads."
       : "Our website runs no analytics software, advertising pixels, or session-tracking tools. Like nearly all websites, our web host records standard server logs, including IP addresses and browser type, for security and reliability. The typefaces load from Google Fonts, which means Google receives your IP address when a page loads.",
@@ -170,7 +176,7 @@ function useList() {
       : "Settle up when the work is done",
   );
   if (isLive("checkoutFollowUp")) {
-    items.push("Follow up once about a booking you started and did not finish, if you gave us your contact details at checkout");
+    items.push("Follow up about a booking you started and did not finish: one email from us a few minutes after you leave, with a link to finish it and a link to stop these emails. We may also call you about it");
   }
   items.push("Follow up after service to make sure you are happy with the work");
   items.push("Keep the business and tax records the law requires");
@@ -190,7 +196,9 @@ ${rows}
 
 function cookiesParas() {
   const parts = [
-    isLive("siteAnalytics")
+    isLive("siteAnalytics") && isLive("adPixel")
+      ? "This website runs one advertising tracker, the Meta Pixel, and only with your permission. The first time you visit, a banner asks whether you accept analytics and the Meta Pixel. Press Accept and Google Analytics, Microsoft Clarity and the Meta Pixel load and set their own cookies, as described in section 2. Press Decline, or ignore the banner, and none of them loads and no analytics or advertising cookie is set. We remember your choice in your browser so we do not ask on every page, and you can change it at any time from the Analytics choices link at the bottom of the home page."
+      : isLive("siteAnalytics")
       ? "This website runs no advertising trackers. The first time you visit, a banner asks whether you accept analytics. Press Accept and Google Analytics and Microsoft Clarity load and set their own cookies, as described in section 2. Press Decline, or ignore the banner, and neither loads and no analytics cookie is set. We remember your choice in your browser so we do not ask on every page, and you can change it at any time from the Analytics choices link at the bottom of the home page."
       : isLive("performanceMonitoring")
       ? "This website sets no cookies of its own and runs no advertising trackers. The one thing we measure is how quickly our pages load, described in section 2, and it needs no cookie to do it."
@@ -198,12 +206,23 @@ function cookiesParas() {
     ...(isLive("siteAnalytics")
       ? ["If you arrive through a link we tagged, such as the QR code in a magazine ad, your browser remembers which link it was until you close the tab, and it is sent with a booking or question so we know how you found us. That works whether or not you accept analytics, identifies nobody, and goes to no one else."]
       : []),
-    "Now and then we try two versions of a page to see which one helps people more. If you are shown one, your browser remembers which version you saw, so it stays the same when you come back, and that is sent with a booking so we can count which version led to it. It identifies nobody and goes to no one else" + (isLive("siteAnalytics") ? ", except that Google Analytics and Microsoft Clarity are told which version you saw if you accept analytics." : "."),
+    "Now and then we try two versions of a page to see which one helps people more. If you are shown one, your browser remembers which version you saw, so it stays the same when you come back, and that is sent with a booking so we can count which version led to it. We also keep a plain count of how many people saw each version and tapped a button, with nothing about who they are. It identifies nobody and goes to no one else" + (isLive("siteAnalytics") ? ", except that Google Analytics and Microsoft Clarity are told which version you saw if you accept analytics." : "."),
+    "While you look around, your browser remembers the vehicle size, services, extras and promo code you picked, so they are already set when you open booking. That list never holds your name, address or contact details, and it is gone when you book or close the tab.",
+    ...(isLive("checkoutFollowUp")
+      ? ["If you type your name and contact details and leave without booking, your browser remembers what we received: your name, phone number, email, what you had picked, and your town and ZIP code if you entered them. That way we don't receive the same thing twice, and our email to you waits while you are back in the form. It is gone when you book or close the tab."]
+      : []),
     "Apart from those, there is one more thing we can keep in your browser, and only if you ask for it. If you start a booking and leave before finishing, we offer to keep your answers so they are still there next time. Say yes and they are stored in your own browser for " + DRAFT_KEEP_DAYS + " days, so that the next time you tap Book Now you carry on where you stopped. " + (isLive("checkoutFollowUp")
-      ? "That saved copy stays on your device, and you can throw it away from the same screen that offered to keep it. Say no, or say nothing, and there is nothing to throw away. This is separate from checkout: if you type your contact details there and leave without booking, we receive them and what you had picked, so we can follow up once, as described above."
+      ? "That saved copy stays on your device, and you can throw it away from the same screen that offered to keep it. Say no, or say nothing, and there is nothing to throw away. This is separate from your contact details: if you type your name and email and leave without booking, we receive them and what you had picked, so we can follow up once, as described above."
       : "That information stays on your device, never reaches us until you actually book, and you can throw it away from the same screen that offered to keep it. Say no, or say nothing, and there is nothing to throw away."),
     "If you are part way through booking and choose to ask us a question instead, what you had entered is carried to the question form in your browser for that one step, then deleted.",
   ];
+  if (isLive("customerSignIn")) {
+    parts.push(
+      `After you book, you can tick a box to have your browser remember your name, phone number, email and address for next time. They stay on your device for ${SIGNIN.rememberDays} days after your last booking and fill in the booking form when you open it. You can clear them with "Forget my details" in the booking form.`,
+      `If you sign in to see your bookings, we set one cookie that keeps you signed in for ${SIGNIN.sessionDays} days or until you sign out. It is used for nothing else.`,
+      "If you choose to book the same detail again, what you had booked and your email are carried to the booking form in your browser for that one step, then deleted.",
+    );
+  }
   const setters = [];
   if (isLive("cardOnFile")) setters.push("Stripe's payment form");
   if (isLive("digitalWallets")) setters.push("PayPal's buttons");
@@ -274,21 +293,23 @@ const inline = { inline: true };
   s("EFFECTIVE", `Effective ${longDate(LEGAL.termsEffective)} &middot; Version ${LEGAL.termsEffective}`, inline);
   s("CONFIRMATION", copyFor("confirmation"), inline);
   s("TRAVEL_BASIS", copyFor("travelBasis"), inline);
+  s("PRICE_FEES", priceFees());
   s("PAYMENT_METHODS", copyFor("paymentMethods"), inline);
   s("WHO_CAN_BOOK", copyFor("whoCanBook"), inline);
   s("CARD_AT_BOOKING", copyFor("cardAtBooking"), inline);
   s("PREPAY", copyFor("prepay"));
   s("AUTHORIZATION", copyFor("authorization"));
-  s("WHY_A_CARD", copyFor("whyACard"), inline);
   s("REFUNDS", copyFor("refunds"), inline);
   s("GIFTCARDS", giftCardTerms());
   s("MESSAGES", copyFor("messages"), inline);
-  s("LADDER", ladderTable());
+  s("PRICE_FEES", priceFees());
+  s("MEDIA", media, inline);
+  s("MEDIA_YES", AD_TERMS_COVER ? "yes, or leave it on," : "yes,", inline);
+  s("TEXT_BOXES", textBoxes, inline);
+  s("CANCEL", cancelPolicy(), inline);
   s("CHANGES", changeRules());
-  s("LATE_MOVE", lateMove(), inline);
-  s("CREDIT", credit(), inline);
   s("HOWTOCHANGE", `<p>${copyFor("howToChange")}</p>
-    <p>If you want to move it rather than cancel, say so, because moving is nearly always cheaper for you. Tell us roughly when suits and we will find you something.</p>`);
+    <p>If you would rather move it than cancel, say so. Tell us roughly when suits and we will find you something.</p>`);
   fs.writeFileSync(TERMS, html);
 }
 
@@ -300,6 +321,7 @@ const inline = { inline: true };
   s("COLLECT", collectList());
   s("AUTO", automaticPara());
   s("USE", useList());
+  s("TEXT_BOXES", textBoxes.replace("these terms", "our terms"), inline);
   s("SHARE", shareList());
   s("COOKIES", cookiesParas());
   s("RETAIN", retainPara());
@@ -311,6 +333,6 @@ const live = CAPABILITIES.filter((c) => c.live).length;
 console.log(
   `rendered terms.html and privacy.html: ${live}/${CAPABILITIES.length} capabilities live, ` +
     `${liveProcessors().length} processors named, ` +
-    `cancellation at ${R.refundFullWindowHours}h/${R.refundMidWindowHours}h, late move ${pct(R.lateRescheduleFeeBp)}, ` +
+    `no cancellation fee, ` +
     `terms v${LEGAL.termsEffective}, privacy v${LEGAL.privacyEffective}`,
 );

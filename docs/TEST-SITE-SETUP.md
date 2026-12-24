@@ -11,6 +11,7 @@
    - `TEST_SITE_PASSWORD`: chosen and typed by Emmett, marked secret. No Production value.
    - `GOOGLE_BOOKED_CALENDAR_ID`: the "513 TEST Bookings" ID. Owner jobs are written here (`_gcal.mjs` `bookedCalendarId()`). `GOOGLE_CALENDAR_ID` stays the real one: it's only read, for real availability.
    - `DETAILERS`: the Production value with Kris's `bookings` set to the "513 TEST Kris Bookings" ID. His availability calendar stays real, because it's only read.
+     **Add `"alsoBusy": "<Kris's real bookings calendar ID>"` to his entry in the Deploy Previews value** (December 22). Without it the preview can't see a day off he marks on his real calendar, and sold one. That calendar is only read, for busy times with no titles; test bookings still go to the TEST calendar.
    - `OWNER_EMAIL`: Emmett's own address (given in the session, kept out of this public repo). Elijah gets nothing from testing.
    - `GOOGLE_BUSY_ONLY_CALENDAR_IDS`: the Production value plus "513 TEST Bookings", so a test booking blocks its own time.
    - Both TEST calendars are public as "See only free/busy" (like 513 Kris Bookings): the site reads bookings calendars through Google's free/busy API with its key, which needs that. Private, Kris vanished from the preview.
@@ -20,8 +21,15 @@
    - A test booking writes only to a TEST calendar, and the owner email reaches only Emmett.
    - Production's variables are unchanged and production was not redeployed.
 
+## What the code itself refuses on a preview (December 24)
+
+- **Any bookings calendar without the word TEST (capitals) in its name.** Nothing is written, and the owner's email says so. So keep that word in the names of the TEST calendars.
+- **Live Stripe and PayPal keys.** They count as no key.
+- **`GHL_FEED` = `on`.** It counts as `test`: only `GHL_TEST_ALLOW` is sent.
+
 ## What the preview can't do
 
-- **The Contact form:** Web3Forms only accepts the live domain, so it can't submit there.
+- **The Contact form's email:** Web3Forms only accepts the live domain. With `GHL_FEED` = `test` the form still reaches GoHighLevel for people on the test list, and says it was sent.
+- **Schedules:** they don't run on a preview. For GoHighLevel, the open team app does that work.
 - **Real customer texts or payments:** none are set up anyway.
 - **Address suggestions and the map** use the browser Maps key. If its allowed websites don't cover `*--513-auto-clean.netlify.app`, those two fail on the preview; booking still works by typing the address.

@@ -1,6 +1,7 @@
 import Stripe from "stripe";
 import { randomBytes } from "node:crypto";
 import { cincinnatiDay } from "./_pricing.mjs";
+import { siteEnv } from "./_store.mjs";
 import { GIFT_KIND, appendLog, cardFromMeta, codeFor, ensureIssued, giftSecret, requestHost, sendRefusal, siteUrl } from "./_giftcards.mjs";
 import { ownerAddress, ownerSendEmail, recipientEmail, sendMail } from "./_giftmail.mjs";
 import { giftDetails } from "./gift-checkout.mjs";
@@ -83,7 +84,7 @@ export async function handler(event) {
   if (event?.httpMethod !== "POST") return json(405, { error: "POST only" });
   // Tight: each request can send an email to an address typed in the browser.
   if (limited(event, "gift-send", 10)) return json(429, { error: "slow_down" });
-  const key = process.env.STRIPE_SECRET_KEY;
+  const key = siteEnv(event).STRIPE_SECRET_KEY;
   const secret = giftSecret();
   const apiKey = process.env.RESEND_API_KEY;
   if (!key || !secret || !apiKey) return json(503, { error: "unconfigured" });

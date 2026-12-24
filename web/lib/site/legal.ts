@@ -29,7 +29,12 @@ export const LEGAL = {
    * terms describe taking a card again, and the privacy policy names two
    * more processors.
    */
-  termsEffective: "2026-11-25",
+  termsEffective: "2026-12-22",
+  // 2026-12-22: section 11 names the review request, and offers and rebooking reminders for those who tick the offers box.
+  // 2026-12-22: section 7 says what we mean by steam clean or sanitize, and what we don't promise.
+  // 2026-12-22: section 5 has no cancellation or late move fee; we may choose not to serve someone who cancels (also section 12).
+  // 2026-12-22: section 3 says when a start costs more, with the $20 Friday to Sunday fee.
+  // 2026-12-22: early, late and weekend starts and ad prices (section 3), photos under the terms tick on ad pages (section 10), each text box its own (section 11).
   // 2026-11-25: gift cards last 5 years from purchase (the date is printed on the card), not "never expire".
   // 2026-11-23: section 4 has the gift card rules while gift cards are sold online (giftCardSales).
   // 2026-11-14: section 11 describes the text program for the toll-free number verification.
@@ -50,7 +55,11 @@ export const LEGAL = {
   // not exist, and the record of what was agreed names the terms' date.
   // 2026-11-11 (later): A/B tests (config/experiments.json) remember which
   // version a visitor saw and send it with a booking. Same day, nothing live.
-  privacyEffective: "2026-11-27",
+  privacyEffective: "2026-12-23",
+  // 2026-12-23: the Meta Pixel, for Facebook and Instagram ads, behind the banner (adPixel).
+  // 2026-12-22 (with the GoHighLevel feed): the customer management provider also gets bookings, contact details and texting choices (the GoHighLevel feed).
+  // 2026-12-22: picks remembered for the visit; what an unfinished booking sends, and that we may call; the text boxes; the ad pages' third row.
+  // 2026-12-21: name and email are asked at the start of booking, and an unfinished booking gets one email to the customer (checkoutFollowUp).
   // 2026-11-25: Amazon Pay named while it is offered for gift cards.
   // 2026-11-23: Stripe for gift cards, and what a gift card purchase collects (giftCardSales).
   // 2026-11-14: opt-in data "will not be shared with any third parties or affiliates" (no carve-out), and a text messaging provider in the list.

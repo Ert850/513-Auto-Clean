@@ -3,27 +3,46 @@
     "The Contact page's form (contact.html). One setting decides which wording it shows: mode.",
     "mode \"quote\": \"Request a quote\". Imperion asked for it, November 12, 2026, while the new number went through texting approval (A2P).",
     "mode \"question\": the form as it was before, \"Got a question first?\". Live since November 26, 2026 (Emmett).",
-    "consent: the two optional tick boxes (texts, offers) and the terms line. Standard on every mode (Emmett, November 26): the Contact form and the /book page always show them, and the booking form's own boxes say the same words.",
+    "reach: the booking checkout's required question, nothing picked for them (card office-texts-final, December 22, 2026). js/funnel.js says the same words; a2p.test.ts keeps them in step.",
+    "consent: the two optional tick boxes (texts about the job, offers) and the terms line. Split into service and marketing on December 21, as toll-free verification asks. Neither names a phone number, because texts may come from another number than the site's. Standard on every mode (Emmett, November 26): the Contact form and the /book page always show them, and the booking form's own boxes say the same words.",
     "Both wordings stay in this file. HTML is allowed in the text (links, &rsquo;). {phone} becomes the business number (config/business.json, or BUSINESS_PHONE in Netlify).",
+    "humanLine: the small line under the question form (Elijah, December 22, 2026). True only while people write every answer: take it out before any automatic or AI answering is turned on.",
     "onHomePage: true puts a copy of the whole Contact section on the home page, between the reviews and the photos. Imperion asked for it for the number verification (November 13); off since November 27 (Emmett: the site is no longer part of the verification), so the home page is back to its November 12 order. One word brings it back.",
+    "quick: the short Get a quote form on the home page, the service pages and the area pages (Elijah, December 22, 2026). The same two optional boxes show on it.",
     "A mistake in this file fails the build."
   ],
   "mode": "question",
   "onHomePage": false,
   "consent": {
-    "smsBox": "I consent to receive SMS notifications, alerts &amp; occasional marketing communication from 513 Auto Clean. Message frequency varies. Message &amp; data rates may apply. Text HELP to {phone} for assistance. You can reply STOP to unsubscribe at any time.",
-    "marketingBox": "I want to receive news, feature updates, discounts &amp; offers from 513 Auto Clean.",
+    "smsBox": "513 Auto Clean may text me the necessary alerts about my quote and appointment: confirmation, reminders, on-the-way alerts and one review request. Some texts are automated. Message frequency varies. Message &amp; data rates may apply. Reply STOP to opt out, HELP for help. Not a condition of purchase.",
+    "marketingBox": "Also text or email me 513 Auto Clean offers and rebooking reminders (some automated). Frequency varies. Msg &amp; data rates may apply. Reply STOP to opt out, HELP for help. Not a condition of purchase.",
     "termsLine": "By continuing you agree to our <a href=\"terms.html\">Terms &amp; Conditions</a> and <a href=\"privacy.html\">Privacy Policy</a>."
+  },
+  "reach": {
+    "question": "How should we reach you about your appointment?",
+    "textLead": "Text me (fastest).",
+    "textWords": "513 Auto Clean may text me the necessary alerts about my quote and appointment: confirmation, reminders, on-the-way alerts and one review request. Some texts are automated. Message frequency varies. Message &amp; data rates may apply. Reply STOP to opt out, HELP for help.",
+    "otherChoice": "Call or email me instead.",
+    "note": "You can book either way."
+  },
+  "quick": {
+    "heading": "Not ready to book?",
+    "intro": "Tell us about your car and we&rsquo;ll send you a quote. A real person answers, usually the same day.",
+    "placeholder": "Your car, and anything you want cleaned up",
+    "button": "Get my quote",
+    "fineprint": "No payment and no commitment. We use your info to send your quote, and send anything else only if you tick those boxes.",
+    "success": "Thanks, your request is in. A real person will send your quote, usually the same day."
   },
   "modes": {
     "question": {
       "heading": "Got a question first?",
-      "intro": "Not ready to book, or not sure which package fits? Ask us anything about your vehicle&rsquo;s condition, what&rsquo;s realistic to fix, pricing, or timing. A real person answers, usually same day.",
+      "intro": "Not sure what you need? Send us your question. We usually answer the same day.",
       "cardTitle": "Ask us a question",
       "cardSub": "Tell us what you&rsquo;re dealing with and we&rsquo;ll point you the right way.",
       "subject": "QUESTION from 513autoclean.com",
       "button": "Send My Question",
-      "fineprint": "No spam, ever. We use your info to answer your question the way you pick, and send anything else, like texts or offers, only if you tick those boxes. See our <a href=\"privacy.html\">Privacy Policy</a>."
+      "fineprint": "No spam, ever. We use your info to answer your question the way you pick, and send anything else, like texts or offers, only if you tick those boxes. See our <a href=\"privacy.html\">Privacy Policy</a>.",
+      "humanLine": "A real person on our team reads and answers every question. Your answer is not automated, and it&rsquo;s not AI."
     },
     "quote": {
       "heading": "Request a quote",

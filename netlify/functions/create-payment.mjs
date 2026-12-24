@@ -1,5 +1,6 @@
 import Stripe from "stripe";
 import { MAX_BOOKING_CENTS, driveTooFar, isLive, priceFromWire, validateWire } from "./_pricing.mjs";
+import { siteEnv } from "./_store.mjs";
 import { blockFeeFor, detailerFor, homeFor, timeFeeWaived } from "./_detailers.mjs";
 import { measuredOneWayMinutes } from "./_routes.mjs";
 import { limited } from "./_ratelimit.mjs";
@@ -61,7 +62,7 @@ export async function handler(event) {
   if (event?.httpMethod !== "POST") return json(405, { error: "POST only" });
   if (limited(event, "create-payment", 30)) return json(429, { error: "slow_down" });
 
-  const key = process.env.STRIPE_SECRET_KEY;
+  const key = siteEnv(event).STRIPE_SECRET_KEY;
   if (!key) {
     // Explicit, so the funnel can show an honest message instead of a
     // half-broken card form.

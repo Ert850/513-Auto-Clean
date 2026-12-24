@@ -3,6 +3,10 @@
  *
  *   npm run gcal:token
  *
+ * With --drive it asks for Google Drive instead, for the team app's photo
+ * copies (docs/DETAILER-APP.md). That permission only reaches files the app
+ * makes itself. The same client ID and secret work for both.
+ *
  * WHY THIS EXISTS. Writing a booking onto the calendar normally uses a
  * service account, which is a machine identity with its own downloadable key.
  * Google now enables `iam.disableServiceAccountKeyCreation` by default on a
@@ -26,7 +30,9 @@ import http from "node:http";
 import { createInterface } from "node:readline/promises";
 import { spawn } from "node:child_process";
 
-const SCOPE = "https://www.googleapis.com/auth/calendar.events";
+const DRIVE = process.argv.includes("--drive");
+const SCOPE = DRIVE ? "https://www.googleapis.com/auth/drive.file" : "https://www.googleapis.com/auth/calendar.events";
+const NAMES = DRIVE ? "DRIVE_" : "GOOGLE_OAUTH_";
 const PORT = 8976;
 const REDIRECT = `http://localhost:${PORT}/callback`;
 
@@ -34,7 +40,7 @@ const rl = createInterface({ input: process.stdin, output: process.stdout });
 const ask = async (q) => (await rl.question(q)).trim();
 
 console.log(`
-Google Calendar refresh token
+Google ${DRIVE ? "Drive" : "Calendar"} refresh token
 =============================
 
 Before starting, in the Google Cloud console for the 513 Auto Clean project:
@@ -84,7 +90,7 @@ const clean = (v) => String(v ?? "")
 const ID_SHAPE = /^\d+-[a-z0-9]+\.apps\.googleusercontent\.com$/;
 
 let clientId = "", clientSecret = "";
-const file = process.argv[2];
+const file = process.argv.slice(2).find((a) => a !== "--drive");
 if (file) {
   try {
     const j = JSON.parse(fs.readFileSync(file.replace(/^~(?=\/)/, os.homedir()), "utf8"));
@@ -217,18 +223,18 @@ console.log(`
 Done. Put these three into Netlify, Site configuration, Environment variables,
 then REDEPLOY. Netlify only injects variables into functions at deploy time.
 
-  GOOGLE_OAUTH_CLIENT_ID       ${clientId}
-  GOOGLE_OAUTH_CLIENT_SECRET   ${clientSecret}     (mark secret)
-  GOOGLE_OAUTH_REFRESH_TOKEN   ${token.refresh_token}     (mark secret)
+  ${NAMES}CLIENT_ID       ${clientId}
+  ${NAMES}CLIENT_SECRET   ${clientSecret}     (mark secret)
+  ${NAMES}REFRESH_TOKEN   ${token.refresh_token}     (mark secret)
 
-The refresh token is a password for your calendar. It is printed here and
+The refresh token is a password for ${DRIVE ? "the photo folder" : "your calendar"}. It is printed here and
 nowhere else: not saved to disk, not sent anywhere. Copy it now, then close
 this window.
-
+${DRIVE ? "" : `
 One more step: the calendar itself. This token acts as YOU, so it can already
 write to any calendar you own. No sharing needed.
 
 Check it worked by making a test booking. The response carries
 calendar: { ok: true } when the event was written.
-`);
+`}`);
 rl.close();

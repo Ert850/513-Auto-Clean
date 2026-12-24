@@ -189,6 +189,7 @@
         var c = document.createElement('a');
         c.href = a.getAttribute('href');
         c.textContent = a.textContent;
+        if (a.getAttribute('data-menu')) c.setAttribute('data-menu', a.getAttribute('data-menu'));
         navMoreMenu.appendChild(c);
       });
     };
@@ -213,6 +214,34 @@
     });
   }
 
+  /* ---------- Services and Areas open into their pages (Elijah, December 22) ---------- */
+  (function () {
+    var drops = Array.prototype.slice.call(document.querySelectorAll('.nav-drop'));
+    if (!drops.length || !navEl) return;
+    function shut() {
+      drops.forEach(function (d) { d.hidden = true; });
+      navEl.querySelectorAll('[data-menu]').forEach(function (a) { a.setAttribute('aria-expanded', 'false'); });
+    }
+    navEl.querySelectorAll('.nav-links [data-menu]').forEach(function (a) { a.setAttribute('aria-expanded', 'false'); });
+    navEl.addEventListener('click', function (e) {
+      var link = e.target.closest('[data-menu]');
+      if (!link || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      var drop = document.getElementById(link.getAttribute('data-menu'));
+      if (!drop) return;
+      e.preventDefault();
+      var open = drop.hidden;
+      shut();
+      if (!open) return;
+      drop.hidden = false;
+      link.setAttribute('aria-expanded', 'true');
+      var left = link.getBoundingClientRect().left - navEl.getBoundingClientRect().left;
+      drop.style.left = Math.max(0, Math.min(left, navEl.clientWidth - drop.offsetWidth)) + 'px';
+    });
+    document.addEventListener('click', function (e) { if (!e.target.closest('[data-menu], .nav-drop')) shut(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') shut(); });
+    window.addEventListener('resize', shut);
+  })();
+
   /* ---------- Land where the link said, even while the page is still filling ----------
      A jump to a section is aimed at where that section is AT THAT MOMENT. The
      gallery (built from data/gallery.json), the review ticker (shown once
@@ -231,8 +260,18 @@
     // 'auto' follows the stylesheet (smooth); 'instant' jumps.
     var ro = new ResizeObserver(function () { target.scrollIntoView({ block: 'start', behavior: behavior || 'auto' }); });
     var timer = setTimeout(stop, 2500);
+    // A glide that a layout change cut short (seen on a busy phone) stops
+    // partway: once the page has stood still away from the target, go there.
+    var lastY = -1;
+    var watch = setInterval(function () {
+      var y = window.scrollY, top = target.getBoundingClientRect().top;
+      var still = y === lastY, atEnd = y + window.innerHeight >= document.documentElement.scrollHeight - 2;
+      lastY = y;
+      if (still && (top < -2 || (top > 160 && !atEnd))) target.scrollIntoView({ block: 'start', behavior: 'instant' });
+    }, 250);
     function stop() {
       ro.disconnect();
+      clearInterval(watch);
       clearTimeout(timer);
       ['wheel', 'touchmove', 'keydown', 'pointerdown'].forEach(function (ev) { window.removeEventListener(ev, stop); });
       pinStop = null;
@@ -369,6 +408,17 @@
     else if (foldMq.addListener) foldMq.addListener(syncFold);
   }
 
+  /* Phones: the exterior add-ons start folded (Elijah, December 22). */
+  var addonFold = document.querySelector('.addon-fold');
+  if (addonFold) {
+    // Wider, the heading can't be tapped (styles.css), so turning the phone opens the list.
+    var addonMq = window.matchMedia('(max-width: 699.98px)');
+    var syncAddons = function () { addonFold.open = !addonMq.matches; };
+    syncAddons();
+    if (addonMq.addEventListener) addonMq.addEventListener('change', syncAddons);
+    else if (addonMq.addListener) addonMq.addListener(syncAddons);
+  }
+
   /* ---------- Before / after sliders ----------
      Exposed so js/gallery.js can bind the ones it injects from the manifest,
      which do not exist when this runs. */
@@ -486,7 +536,7 @@
      a message never lands in the wrong form. */
   var SUCCESS = {
     quoteForm: "Got it, thanks! I'll get back to you shortly with pricing and a time. Need it sooner? Call or text (513) 279-2915.",
-    inquiryForm: "Thanks, your question is in. I'll get back to you shortly, usually the same day."
+    inquiryForm: "This is an automatic receipt: we got your question. A real person will answer it, usually the same day."
   };
 
   document.querySelectorAll('form.js-w3form').forEach(function (form) {
@@ -503,7 +553,21 @@
       e.preventDefault();
 
       var name = form.name.value.trim();
-      var phone = form.phone.value.trim();
+      // Get a quote asks for one way to reach them, a phone or an email.
+      var reach = form.reach ? form.reach.value.trim() : null;
+      if (reach !== null) {
+        var asEmail = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(reach);
+        var asPhone = !/[a-z@]/i.test(reach) && /^1?\d{10}$/.test(reach.replace(/\D/g, ''));
+        var gap = !name ? ['name', 'Please add your name.']
+          : !asEmail && !asPhone ? ['reach', 'Please add a 10 digit phone number or an email, so we can send your quote.']
+          : form.message.required && !form.message.value.trim() ? ['message', 'Tell us what your car needs, even one line.'] : null;
+        if (gap) {
+          showMsg('err', gap[1]);
+          form[gap[0]].focus();
+          return;
+        }
+      }
+      var phone = reach !== null ? reach : form.phone.value.trim();
       if (!name || !phone) {
         showMsg('err', 'Please add your name and phone so we can reach you.');
         (name ? form.phone : form.name).focus();
@@ -523,28 +587,40 @@
       // Tick boxes marked data-yesno are sent as "yes" or "no" under their
       // name, so the email says "SMS consent: no" instead of leaving it out.
       form.querySelectorAll('[data-yesno]').forEach(function (b) { fd.set(b.name, b.checked ? 'yes' : 'no'); });
+      if (reach !== null) {
+        fd.delete('reach');
+        fd.set(asEmail ? 'email' : 'phone', reach);
+      }
       var src = window.AC_SOURCE ? window.AC_SOURCE() : '';
       if (src) fd.append('source', src);
+
+      // The same request to GoHighLevel (netlify/functions/lead.mjs). The email
+      // below is still what counts; either one getting through is a success.
+      var box = function (n) { var b = form.querySelector('[data-yesno][name="' + n + '"]'); return !!b && b.checked; };
+      var val = function (n) { return String(fd.get(n) || ''); };
+      var kept = fetch('/api/lead', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true,
+        body: JSON.stringify({ name: name, phone: val('phone'), email: val('email'), message: val('message'), vehicle: val('vehicle'), zip: val('zip'), condition: val('condition'), sms: box('SMS consent'), marketing: box('Marketing'), botcheck: !!fd.get('botcheck') })
+      }).then(function (res) { return res.json(); }).then(function (j) { return j.saved === true; }).catch(function () { return false; });
 
       fetch('https://api.web3forms.com/submit', {
         method: 'POST',
         body: fd,
         headers: { 'Accept': 'application/json' }
       })
-        .then(function (res) { return res.json().then(function (j) { return { ok: res.ok, j: j }; }); })
-        .then(function (r) {
+        .then(function (res) { return res.json().then(function (j) { return res.ok && j.success; }); })
+        .catch(function () { return null; })
+        .then(function (sent) { return sent ? true : kept.then(function (k) { return k || sent; }); })
+        .then(function (sent) {
           if (card) card.classList.remove('is-sending');
-          if (r.ok && r.j.success) {
+          if (sent === null) return showMsg('err', 'Network hiccup. Please call or text (513) 279-2915 and we\'ll sort it out.');
+          if (sent) {
             form.reset();
             showMsg('ok', form.getAttribute('data-success') || SUCCESS[form.id] || SUCCESS.inquiryForm);
             if (window.AC_TRACK) window.AC_TRACK('question_sent', { form: form.id });
           } else {
             showMsg('err', 'Something went wrong sending that. Please call or text (513) 279-2915 and we\'ll sort it out.');
           }
-        })
-        .catch(function () {
-          if (card) card.classList.remove('is-sending');
-          showMsg('err', 'Network hiccup. Please call or text (513) 279-2915 and we\'ll sort it out.');
         });
     });
   });
@@ -569,6 +645,33 @@
         try { m.focus({ preventScroll: true }); m.setSelectionRange(d.msg.length, d.msg.length); } catch (e) { /* older browsers */ }
       }, 300);
     }
+  })();
+
+  /* Phones: the question form starts with what we need. The optional boxes
+     wait behind one line, and open by themselves when one is filled in or the
+     answer should come by email (Elijah, December 22). Runs after the
+     hand-off above, so nothing carried over is hidden. */
+  (function () {
+    var form = document.getElementById('inquiryForm');
+    if (!form || !window.matchMedia('(max-width: 699.98px)').matches) return;
+    var extra = ['q-condition', 'q-email', 'q-vehicle', 'q-zip'].map(function (id) { return document.getElementById(id); });
+    if (!extra.every(Boolean) || extra.some(function (f) { return f.value; })) return;
+    var ticks = form.querySelector('.inq-ticks');
+    if (!ticks) return;
+    extra.forEach(function (f) { f.closest('.field').classList.add('inq-extra'); });
+    form.classList.add('inq-short');
+    var more = document.createElement('button');
+    more.type = 'button';
+    more.className = 'inq-more';
+    more.textContent = 'Add your car, city or email (optional)';
+    ticks.parentNode.insertBefore(more, ticks);
+    function open() { form.classList.remove('inq-short'); more.remove(); }
+    more.addEventListener('click', function () { open(); extra[0].focus(); });
+    form.addEventListener('change', function (e) {
+      if (e.target.name === 'preferred_contact' && e.target.value === 'Email' && more.isConnected) { open(); extra[1].focus(); }
+    });
+    // The browser's autofill can fill a hidden box: show what would be sent.
+    form.addEventListener('input', function (e) { if (more.isConnected && extra.indexOf(e.target) >= 0) open(); });
   })();
 
   /* ---------- Copy phone number ---------- */

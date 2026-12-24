@@ -22,6 +22,7 @@ export function discountKinds(q: Pick<Quote, "lines">): string[] {
 const NAMES: Record<string, (q: Pick<Quote, "promoCode">) => string> = {
   promo_discount: (q) => `${q.promoCode ?? "Code"} applied`,
   additional_vehicle_discount: () => "multi-vehicle saving applied",
+  offer_discount: () => "offer price applied",
   combo_discount: () => "interior + exterior saving applied",
   pay_in_full_discount: () => "paid-in-full saving applied",
 };
@@ -37,7 +38,7 @@ export function barLabel(q: Pick<Quote, "lines" | "promoCode">): string | null {
 /** The fee on the quote in words, "rush fee" or "late start fee", from its own line; null without one. */
 function feeName(q: Pick<Quote, "lines">): string | null {
   const l = q.lines.find((x) => x.kind === "surcharge");
-  return l ? l.label.replace(/\s*\(.*\)\s*$/, "").toLowerCase() : null;
+  return l ? l.label.replace(/\s*\([^)]*\)|,.*$/g, "").toLowerCase() : null;
 }
 
 /**

@@ -2,14 +2,19 @@ import Stripe from "stripe";
 import { cincinnatiDay } from "./_pricing.mjs";
 import { GIFT_KIND, appendLog, cardFromMeta, codeFor, codeHash, dollars, giftSecret, isExpired, requestHost, sameSecret, sendDeadline, sendRefusal, siteUrl } from "./_giftcards.mjs";
 import { buyerEmail, recipientEmail, sendMail } from "./_giftmail.mjs";
+import { mustCheck, mustUnlock } from "./_lock.mjs";
 import { limited } from "./_ratelimit.mjs";
+import { normEmail, readCookie, SESSION_COOKIE, sessionPerson, teamRequest, withOwner } from "./_admin.mjs";
+import { openStore, siteEnv } from "./_store.mjs";
+import { withCard } from "./_giftlock.mjs";
 
 /**
  * Elijah's gift card tool (/gift-admin): look a card up by its code, take an
  * amount off it when a detail is paid with it, void it, or resend it.
  *
- * Behind GIFT_ADMIN_KEY (a long secret only Elijah has; compared in constant
- * time). Every change is written to the card's payment in Stripe with the
+ * Behind the team app's sign-in, owners only (docs/DETAILER-APP.md). The older
+ * GIFT_ADMIN_KEY (a long secret only Elijah has; compared in constant time)
+ * still works while it's set; delete it in Netlify once the sign-in is on. Every change is written to the card's payment in Stripe with the
  * day, the amount and the note, so the history can't quietly drift from the
  * money. Each change carries the page's own request id, kept on the card
  * (gift_last_req): a double tap, or a retry after a lost answer, takes the
@@ -50,19 +55,42 @@ export async function findCard(stripe, code, secret) {
   return pi ? { pi } : { error: "not_found" };
 }
 
+/** Takes an amount off a card already checked by the caller. Used here and by the team app (crew.mjs). */
+export function takeOff(stripe, pi, { amountCents, note = "", requestId, day }) {
+  const card = cardFromMeta(pi.metadata);
+  const balance = card.balanceCents - amountCents;
+  return stripe.paymentIntents.update(pi.id, { metadata: {
+    gift_balance_cents: String(balance),
+    gift_status: balance === 0 ? "used" : "active",
+    gift_log: appendLog(card.log, `${day} used ${dollars(amountCents)}${note ? ` (${note})` : ""}, left ${dollars(balance)}`),
+    gift_last_req: requestId,
+  } });
+}
+
 const view = (pi) => {
   const c = cardFromMeta(pi.metadata);
   return { ...c, expired: isExpired(c, cincinnatiDay(Date.now())), last4: pi.metadata.gift_last4 || "", issued: pi.metadata.gift_issued || "", toEmail: pi.metadata.gift_to_email || "", deliver: pi.metadata.gift_deliver || "" };
 };
 
-export async function handler(event) {
+/** Signed in to the team app as an owner: "" when not, or which check is needed first (docs/OWNER-LOCK.md). Using a card is the day's work; cancelling or resending one isn't. */
+async function ownerSignedIn(event, action, env = process.env) {
+  const sealed = env.ADMIN_SESSION_SECRET || "", owner = normEmail(env.ADMIN_OWNER_EMAIL);
+  if (!readCookie(event, SESSION_COOKIE) || sealed.length < 32 || !owner) return "";
+  const store = openStore("admin-team", { live: event.live }), s = sessionPerson(event, withOwner(await store.get("people", { type: "json" }), owner), sealed);
+  if (s?.person.role !== "owner") return "";
+  if (action === "lookup" || action === "redeem") return await mustCheck(event, s, env, sealed, store) ? "quick" : "yes";
+  return await mustUnlock(event, s, env, sealed, store) ? "unlock" : "yes";
+}
+
+/** Tests call this; Netlify calls the default export at the bottom (_store.mjs says why). */
+export async function handle(event) {
   if (event?.httpMethod !== "POST") return json(405, { error: "POST only" });
   // Tight: this is the one endpoint where guessing is the attack.
   if (limited(event, "gift-admin", 20)) return json(429, { error: "slow_down" });
-  const key = process.env.STRIPE_SECRET_KEY;
+  const key = siteEnv(event).STRIPE_SECRET_KEY;
   const secret = giftSecret();
   const adminKey = process.env.GIFT_ADMIN_KEY;
-  if (!key || !secret || !adminKey || adminKey.length < 16) return json(503, { error: "unconfigured" });
+  if (!key || !secret) return json(503, { error: "unconfigured" });
 
   let p;
   try {
@@ -70,22 +98,25 @@ export async function handler(event) {
   } catch {
     return json(400, { error: "bad_json" });
   }
-  if (!sameSecret(p?.key, adminKey)) return json(401, { error: "wrong_key" });
+  const keyOk = adminKey?.length >= 16 && sameSecret(p?.key, adminKey);
+  const who = keyOk ? "yes" : await ownerSignedIn(event, p?.action);
+  if (who === "unlock" || who === "quick") return json(403, { error: who });
+  if (!who) return json(401, { error: "wrong_key" });
 
   const stripe = new Stripe(key);
   try {
     const hit = await findCard(stripe, p.code, secret);
     if (hit.error) return json(hit.error === "bad_code" ? 400 : 404, { error: hit.error });
-    const pi = await stripe.paymentIntents.retrieve(hit.pi.id);
+    const read = () => stripe.paymentIntents.retrieve(hit.pi.id);
+    if (p.action === "lookup") return json(200, { card: view(await read()) });
+    if (!REQUEST_ID.test(p.requestId || "")) return json(400, { error: "bad_request_id" });
+    return await withCard(openStore("gift-locks", { live: event.live }), hit.pi.id, read, async (pi, book) => {
     const card = cardFromMeta(pi.metadata);
     const day = cincinnatiDay(Date.now());
     const note = typeof p.note === "string" ? p.note.replace(/[;\u0000-\u001f]+/g, " ").trim().slice(0, 60) : "";
 
-    if (p.action === "lookup") return json(200, { card: view(pi) });
-
-    if (!REQUEST_ID.test(p.requestId || "")) return json(400, { error: "bad_request_id" });
     // Already done (the answer to the first try was lost): say so, change nothing.
-    if (pi.metadata.gift_last_req === p.requestId) return json(200, { card: view(pi), repeated: true });
+    if (pi.metadata.gift_last_req === p.requestId || book.used(p.requestId)) return json(200, { card: view(pi), repeated: true });
     // No Stripe idempotency key: Stripe would replay a failed answer for 24
     // hours (validation pass 2). gift_last_req above stops a change twice.
     const req = { gift_last_req: p.requestId };
@@ -96,14 +127,7 @@ export async function handler(event) {
       if (card.status !== "active") return json(409, { error: "not_active", card: view(pi) });
       if (isExpired(card, day)) return json(409, { error: "expired", card: view(pi) });
       if (amount > card.balanceCents) return json(409, { error: "too_much", card: view(pi) });
-      const balance = card.balanceCents - amount;
-      const metadata = {
-        gift_balance_cents: String(balance),
-        gift_status: balance === 0 ? "used" : "active",
-        gift_log: appendLog(card.log, `${day} used ${dollars(amount)}${note ? ` (${note})` : ""}, left ${dollars(balance)}`),
-        ...req,
-      };
-      const updated = await stripe.paymentIntents.update(pi.id, { metadata });
+      const updated = await book.spend(p.requestId, amount, () => takeOff(stripe, pi, { amountCents: amount, note, requestId: p.requestId, day }));
       return json(200, { card: view(updated) });
     }
 
@@ -138,8 +162,12 @@ export async function handler(event) {
     }
 
     return json(400, { error: "bad_action" });
+    });
   } catch (err) {
+    if (err?.code === "busy") return json(429, { error: "slow_down" });
     console.error("gift-admin", err?.type, String(err?.message || "").slice(0, 200));
     return json(502, { error: "stripe" });
   }
 }
+
+export default teamRequest(handle);

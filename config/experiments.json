@@ -6,11 +6,22 @@
     "status: \"off\" (everyone sees the first version, nothing recorded), \"running\" (split and recorded), \"ended\" (everyone sees the winner, nothing recorded).",
     "versions: name -> share, e.g. {\"no-code\": 50, \"code\": 50}. The FIRST is the control: what people outside the test see.",
     "sources (optional): only visitors who arrived through these addresses join, e.g. [\"golf\"] for 513autoclean.com/golf. Leave it out for everyone.",
+    "status \"queued\" (Elijah, December 22, 2026): the site runs these by itself, one at a time, in this order. Each night it checks the running one; when a version has clearly won it goes to everyone and the next test starts. A test marked \"running\" by hand comes first: the queue waits for it to end.",
+    "auto: the rules for queued tests. enabled false stops them all. minVisitors: visitors each version needs. minWeeks, maxWeeks: the shortest and longest a test runs. sure: how certain a winner must be (0.95 is 95%). lean: how certain at the last week; under it the first version stays.",
+    "labels (optional): what each version is called on the owner's results screen.",
     "winner: the version everyone gets once status is \"ended\".",
     "On a page, an element shown for one version only: <p data-exp=\"golf-code:code\">...</p>. In code: window.AC_EXP(\"golf-code\") returns the version.",
     "Which version a booking saw is printed in the booking email and the calendar event, so bookings can be counted even when the visitor declined analytics.",
     "A mistake in this file fails the build."
   ],
+  "auto": {
+    "enabled": true,
+    "minVisitors": 150,
+    "minWeeks": 2,
+    "maxWeeks": 6,
+    "sure": 0.95,
+    "lean": 0.8
+  },
   "experiments": [
     {
       "id": "golf-code",
@@ -28,13 +39,49 @@
     {
       "id": "hero-headline",
       "name": "Home hero headline: Greater Cincinnati, Cincinnati, or across the 513",
-      "status": "running",
+      "status": "ended",
+      "winner": "greater-cincinnati",
       "versions": {
         "greater-cincinnati": 34,
         "cincinnati": 33,
         "the-513": 33
       },
-      "note": "Emmett, November 16, 2026: a first, low-stakes test to prove the A/B system end to end (split, stickiness, the version in booking emails and calendar events, GA4 and Clarity). Question: does the place in the headline change bookings per home-page visitor? Words: index.html <h1> (data-exp-words). Mockups: docs/mockups/eNov16-hero-513-mockups.png. Started November 26, 2026, when eNov14 went live (about 7:25 PM Eastern). Stop on December 24, 2026 (4 weeks): then set status ended with the winner. Expect a lean, not proof, at our traffic."
+      "note": "Emmett, November 16, 2026: a first, low-stakes test to prove the A/B system end to end (split, stickiness, the version in booking emails and calendar events, GA4 and Clarity). Question: does the place in the headline change bookings per home-page visitor? Words: index.html <h1> (data-exp-words). Mockups: docs/mockups/eNov16-hero-513-mockups.png. Started November 26, 2026, when eNov14 went live (about 7:25 PM Eastern). Stop on December 24, 2026 (4 weeks): then set status ended with the winner. Expect a lean, not proof, at our traffic. Ended December 23, 2026 (Elijah), a day early. Result: no winner. Two online bookings in the four weeks: one saw greater-cincinnati, the other was in no test. The first version stays. Visitor counts were not read."
+    },
+    {
+      "id": "quote-words",
+      "name": "Home: \"Get a quote\" or \"Ask for a price\"",
+      "status": "queued",
+      "labels": {"quote": "Get a quote", "price": "Ask for a price"},
+      "versions": { "quote": 50, "price": 50 }
+    },
+    {
+      "id": "home-reviews",
+      "name": "Home: three reviews, or just one",
+      "status": "queued",
+      "labels": {"three": "Three reviews", "one": "One review"},
+      "versions": { "three": 50, "one": 50 }
+    },
+    {
+      "id": "book-words",
+      "name": "Home: \"Book Now\" or \"See times & prices\"",
+      "status": "queued",
+      "labels": {"book": "Book Now", "times": "See times & prices"},
+      "versions": { "book": 50, "times": 50 }
+    },
+    {
+      "id": "home-buttons",
+      "name": "Home top: three buttons, or two (no \"See prices\")",
+      "status": "queued",
+      "labels": {"three": "Three buttons", "two": "Two buttons"},
+      "versions": { "three": 50, "two": 50 }
+    },
+    {
+      "id": "home-lines",
+      "name": "Home top: two lines of text, or one",
+      "status": "queued",
+      "labels": {"two": "Two lines", "one": "One line"},
+      "versions": { "two": 50, "one": 50 }
     }
   ]
 }

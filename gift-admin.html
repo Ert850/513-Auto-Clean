@@ -8,17 +8,19 @@
 <meta name="referrer" content="no-referrer" />
 <meta name="theme-color" content="#0b0e13" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0e13'/%3E%3Ctext x='32' y='42' font-family='Arial' font-weight='800' font-size='24' fill='%23ff3b3b' text-anchor='middle'%3E513%3C/text%3E%3C/svg%3E" />
-<link rel="stylesheet" href="styles.css?v=8483d2e2de" />
+<link rel="stylesheet" href="styles.css?v=5b2e2bd0ad" />
 </head>
 <body>
 <!-- Elijah's gift card tool: look a card up by its code, take an amount off
-     when a detail is paid with it, cancel it, or resend it. Works only with
-     GIFT_ADMIN_KEY (netlify/functions/gift-admin.mjs). noindex, never linked,
+     when a detail is paid with it, cancel it, or resend it. Works for an
+     owner signed in to the team app, or with GIFT_ADMIN_KEY while that's set
+     (netlify/functions/gift-admin.mjs). noindex, never linked,
      no analytics and no booking form on it. -->
 <main class="gca">
+  <p id="gcaBack" hidden><a href="admin.html" style="font-weight:600;color:var(--red)">&lsaquo; Team app</a></p>
   <h1>Gift card lookup</h1>
   <form class="gca-find" id="gcaFind" autocomplete="off">
-    <div class="field">
+    <div class="field" id="gcaKeyField">
       <label for="gcaKey">Your key</label>
       <input id="gcaKey" type="password" autocomplete="current-password" required />
       <p class="gca-note">Your phone's password manager can fill this in. One phone at a time: two people changing the same card at the same moment can clash.</p>
@@ -57,6 +59,6 @@
     <ul class="gca-log" id="gcaLog"></ul>
   </section>
 </main>
-<script src="js/giftadmin.js?v=5b29b47427" defer></script>
+<script src="js/giftadmin.js?v=85ffd556fe" defer></script>
 </body>
 </html>

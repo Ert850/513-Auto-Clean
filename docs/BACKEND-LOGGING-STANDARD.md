@@ -111,7 +111,7 @@ Written by `writeCalendar()` in `send-confirmation.mjs` through `createBookingEv
 
 | Field | Content |
 |---|---|
-| Title | `[SHORT NOTICE, accept or decline: ][<Detailer>: ]<Package> + <Package>, <Customer name>`. Help me decide: `[<Detailer>: ]HELP ME DECIDE, <name>`. The short-notice prefix is added when the start is inside `config/scheduling.json` `shortNoticeHours`. Elijah's own jobs carry no detailer name. A title can never start with `OPEN` (it would read as working hours): `_gcal.mjs` prefixes `Booking:` |
+| Title | `[SHORT NOTICE, accept or decline: ][<Detailer>: ]<Package> + <Package>, <Customer name>`. Help me decide: `[<Detailer>: ]HELP ME DECIDE, <name>`. Stain visit: `[<Detailer>: ]Stain visit[ + <Package>], <name>`. The short-notice prefix is added when the start is inside `config/scheduling.json` `shortNoticeHours`. Elijah's own jobs carry no detailer name. A title can never start with `OPEN` (it would read as working hours): `_gcal.mjs` prefixes `Booking:` |
 | Location | Street, city, state, ZIP, with the ZIP last |
 | Start | The chosen start (the start of the arrival window) |
 | End | The planned arrival plus the work: `slot + (arrivalLateMin + work minutes)`. `arrivalLateMin` is the larger of the form's figure and the server's re-check (`writeCalendar()`), so the next job that day is spaced from when this one really ends |
@@ -122,6 +122,8 @@ Written by `writeCalendar()` in `send-confirmation.mjs` through `createBookingEv
 
 ```
 ** HELP ME DECIDE. No package chosen. Price to agree before starting. **   (help me decide only)
+** STAIN VISIT. Price to confirm from their photos before starting. **   (stain visit only)
+** STAIN VISIT. Set price, $100 flat. **   (a kind of stain with one set price)
 WHO  <name>  <phone>  <email>
 WHERE  <street, city, state, ZIP>
 
@@ -247,6 +249,8 @@ The owner email also carries Who, When, Where, Detailer, SMS consent, Marketing 
 - **Logs:** Apps Script's Executions page, as `console.warn`: `Could not read calendar <id>: <error>`, `No calendar ID for "<name>": ...`, `A calendar could not be read, so no rows were marked Cancelled this run.`, `<n> rows look deleted from the calendars, more than <max>, so none were marked Cancelled. ...`, `Could not check event <key>: ... Its row was left as it is.` Only a missing Calendar API service throws.
 - **Who and how long.** The sheet: whoever it is shared with; rows are kept for good. The Executions log is short-lived (Google keeps Apps Script's Cloud logs about 30 days by default).
 - **Failure:** a warning nobody is sent (gap G9). A thrown error triggers Google's own failure notification email to the script's owner.
+
+The owner's Books (`docs/BOOKS.md`) read the tab Form Responses 1 of the same sheet and never write to it.
 
 ---
 

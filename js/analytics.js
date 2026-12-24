@@ -1,21 +1,26 @@
 /**
- * Google Analytics 4 and Microsoft Clarity, behind a consent banner.
+ * Google Analytics 4, Microsoft Clarity and the Meta Pixel, behind a consent banner.
  *
  * NOTHING LOADS UNTIL SOMEONE PRESSES ACCEPT. The privacy policy promised
  * exactly that before any analytics existed, and the banner is how the
- * promise is kept. Decline, or ignore the banner, and neither script is ever
+ * promise is kept. Decline, or ignore the banner, and no tracker script is ever
  * requested. The choice is remembered in localStorage so the banner does not
  * come back on every page, and the "Analytics choices" link in the footer
  * reopens it.
  *
- * NO IDS, NO BANNER. Both ids come from js/config.js. While they are empty
+ * NO IDS, NO BANNER. The ids come from js/config.js. While they are empty
  * there is nothing to consent to, so nothing shows and AC_TRACK is a no-op.
  *
- * NOT FOR ADVERTISING. The banner says so, and the settings below are what
- * make it true: ad storage, ad user data and ad personalization are denied
- * in Google's consent mode, Google Signals is off, and Clarity is told ads
- * storage is denied too. Linking Google Ads later means changing the banner
- * and the policy first.
+ * GOOGLE AND CLARITY ARE NOT FOR ADVERTISING: ad storage, ad user data and
+ * ad personalization are denied in Google's consent mode, Google Signals is
+ * off, and Clarity is told ads storage is denied too. Linking Google Ads
+ * later means changing the banner and the policy first.
+ *
+ * THE META PIXEL IS FOR ADVERTISING, so it has its own yes: the choice
+ * "granted-ads", saved only by Accept on a banner that names it. Someone who
+ * accepted the analytics-only banner ("granted") keeps Google and Clarity and
+ * is asked again. The pixel is told the page and four standard events, never
+ * a name, phone, email or address, and its automatic events are off.
  *
  * THE ARRIVAL SOURCE IS SEPARATE FROM CONSENT. Which link brought someone
  * here (a magazine QR code's utm_source, say) is kept in sessionStorage for
@@ -30,9 +35,12 @@
   var priv = !!(document.querySelector && document.querySelector('meta[name="ac-private"]'));
   var GA = priv ? '' : c.ga4MeasurementId || '';
   var CL = priv ? '' : c.clarityProjectId || '';
+  var PX = priv ? '' : c.metaPixelId || '';
   var CHOICE_KEY = 'ac-analytics';
   var SOURCE_KEY = 'ac-source';
   var loaded = false;
+  var pixel = false;
+  var analytics = false;
 
   /* ---------- Where this visit came from ---------- */
 
@@ -107,6 +115,7 @@
     given[id] = v;
     pending.push([id, v]);
     flushTests();
+    countSee(id);
     return v;
   };
 
@@ -148,11 +157,19 @@
     }
   }
 
-  /* Elements for one version only: data-exp="golf-code:code". Hidden by CSS until chosen. */
+  /*
+   * Elements for one version only: data-exp="golf-code:code". CSS hides them
+   * without the class exp-on. The first version's elements carry it in the
+   * page, so they show without scripts too; this moves it to the version this
+   * visitor sees, before the first paint (see swapWords below).
+   */
   function showTestElements() {
     document.querySelectorAll('[data-exp]').forEach(function (el) {
+      if (el.acChosen) return;
+      el.acChosen = true;
       var parts = el.getAttribute('data-exp').split(':');
       if (window.AC_EXP(parts[0]) === parts[1]) el.classList.add('exp-on');
+      else el.classList.remove('exp-on');
     });
   }
   /*
@@ -196,7 +213,7 @@
   }
   var watch = null;
   if (document.readyState === 'loading' && typeof MutationObserver !== 'undefined') {
-    watch = new MutationObserver(function () { swapTestWords(false); });
+    watch = new MutationObserver(function () { showTestElements(); swapTestWords(false); });
     watch.observe(document.documentElement, { childList: true, subtree: true });
   }
   whenParsed(function () {
@@ -205,8 +222,55 @@
     showTestElements();
   });
 
-  /** Record an event. Does nothing unless analytics is loaded. */
-  window.AC_TRACK = function (name, params) {
+  /*
+   * The site's own count of each running test, so it can pick a winner by
+   * itself: how many people saw a version, tapped to book, call or ask, and
+   * booked or sent a question. Once each per visitor. What is sent is the
+   * test, the version and one of those three words, to our own site: no name,
+   * no id. Off for browsers driven by a program.
+   */
+  var COUNT_KEY = 'ac-ab', toSend = [], sendTimer = null;
+  function counted() { try { return JSON.parse(localStorage.getItem(COUNT_KEY) || '{}') || {}; } catch (e) { return {}; } }
+  function sendCounts() {
+    clearTimeout(sendTimer);
+    sendTimer = null;
+    if (!toSend.length) return;
+    var body = JSON.stringify({ e: toSend.splice(0, 12) });
+    try {
+      if (!navigator.sendBeacon || !navigator.sendBeacon('/api/ab', body)) fetch('/api/ab', { method: 'POST', body: body, keepalive: true }).catch(function () {});
+    } catch (e) { /* counting must never break the page */ }
+  }
+  function count(id, kind) {
+    if (typeof navigator === 'undefined' || navigator.webdriver) return;
+    var v = visitorTests()[id], all = counted(), had = all[id] || '';
+    if (!v || had.indexOf(kind.charAt(0)) > -1 || (kind !== 'see' && had.indexOf('s') < 0)) return;
+    all[id] = had + kind.charAt(0);
+    try { localStorage.setItem(COUNT_KEY, JSON.stringify(all)); } catch (e) { return; }
+    toSend.push([id, v, kind]);
+    if (kind === 'see') { if (!sendTimer) sendTimer = setTimeout(sendCounts, 1500); } else sendCounts();
+  }
+  function countAll(kind) { Object.keys(visitorTests()).forEach(function (id) { count(id, kind); }); }
+  function countSee(id) { count(id, 'see'); }
+  var STEPS_TAKEN = { booking_open: 'click', question_sent: 'lead', booking_complete: 'lead', booking_request: 'lead' };
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[href]');
+    if (a && /^(tel|sms|mailto):|^#(quote|get-quote)$|(^|\/)book(\.html)?([?#]|$)/.test(a.getAttribute('href'))) countAll('click');
+  }, true);
+  if (window.addEventListener) window.addEventListener('pagehide', sendCounts);
+
+  /* The events Meta is told about, by its own standard names. */
+  function pixelTrack(name, p, eventId) {
+    var std = name === 'question_sent' || name === 'booking_request' ? 'Lead'
+      : name === 'booking_complete' ? 'Schedule'
+      : name === 'contact_click' && p.method === 'tel' ? 'Contact' : '';
+    // Nothing from params goes with it. The event id lets a server event sent
+    // later for the same booking be counted once.
+    if (std) window.fbq('track', std, {}, eventId ? { eventID: eventId } : {});
+  }
+
+  /** Record an event. Goes only to the trackers that have been accepted and loaded. */
+  window.AC_TRACK = function (name, params, eventId) {
+    if (STEPS_TAKEN[name]) countAll(STEPS_TAKEN[name]);
     if (!loaded) return;
     try {
       var p = params || {};
@@ -214,10 +278,11 @@
       if (tests && !p.exp_variant_string) p.exp_variant_string = tests;
       if (window.gtag) window.gtag('event', name, p);
       if (window.clarity) window.clarity('event', name);
+      if (pixel) pixelTrack(name, p, eventId);
     } catch (e) { /* measurement must never break the page */ }
   };
 
-  if (!GA && !CL) return;
+  if (!GA && !CL && !PX) return;
 
   /* ---------- Loading, only after Accept ---------- */
 
@@ -229,8 +294,8 @@
   }
 
   function load() {
-    if (loaded) return;
-    loaded = true;
+    if (analytics) return;
+    analytics = loaded = true;
     if (GA) {
       window.dataLayer = window.dataLayer || [];
       window.gtag = function () { window.dataLayer.push(arguments); };
@@ -255,6 +320,28 @@
     flushTests();
   }
 
+  function loadPixel() {
+    if (pixel || !PX) return;
+    pixel = loaded = true;
+    var f = window.fbq = function () {
+      if (f.callMethod) f.callMethod.apply(f, arguments);
+      else f.queue.push(arguments);
+    };
+    if (!window._fbq) window._fbq = f;
+    f.push = f;
+    f.loaded = true;
+    f.version = '2.0';
+    f.queue = [];
+    // The booking form changes the address as it opens: not a new page view.
+    f.disablePushState = true;
+    f('set', 'autoConfig', false, PX);
+    f('init', PX);
+    f('track', 'PageView');
+    script('https://connect.facebook.net/en_US/fbevents.js');
+  }
+
+  function accepted(v) { return v === 'granted' || v === 'granted-ads'; }
+
   function getChoice() {
     try { return localStorage.getItem(CHOICE_KEY); } catch (e) { return null; }
   }
@@ -278,9 +365,11 @@
       banner.setAttribute('role', 'region');
       banner.setAttribute('aria-label', 'Analytics choices');
       banner.innerHTML =
-        '<p>We use cookies and analytics (Google Analytics and Microsoft Clarity) only to see how ' +
-        'the 513 Auto Clean website is working, like which pages help and where booking gets ' +
-        'confusing. They are never used for advertising. <a href="privacy.html#cookies">Privacy policy</a></p>' +
+        (PX
+          ? '<p>Cookies from Google Analytics and Microsoft Clarity show us how the site is used, ' +
+            'and the Meta Pixel measures and improves our Facebook and Instagram ads. <a href="privacy.html#cookies">Privacy policy</a></p>'
+          : '<p>Cookies from Google Analytics and Microsoft Clarity show us how the site is used. ' +
+            'They are never used for advertising. <a href="privacy.html#cookies">Privacy policy</a></p>') +
         '<div class="consent-btns">' +
         '<button type="button" class="btn btn-ghost" data-consent="denied">Decline</button>' +
         '<button type="button" class="btn btn-primary" data-consent="granted">Accept</button>' +
@@ -289,13 +378,17 @@
         var b = e.target.closest('[data-consent]');
         if (!b) return;
         var v = b.getAttribute('data-consent');
+        if (v === 'granted' && PX) v = 'granted-ads';
         var was = getChoice();
         setChoice(v);
         hideBanner();
-        if (v === 'granted') load();
+        if (accepted(v)) {
+          load();
+          if (v === 'granted-ads') loadPixel();
+        }
         // Scripts already running cannot be unloaded. A reload is the honest
         // way to stop them after someone changes their mind.
-        else if (was === 'granted' && loaded) location.reload();
+        else if (accepted(was) && loaded) location.reload();
       });
       document.body.appendChild(banner);
     }
@@ -317,8 +410,10 @@
     });
 
     var choice = getChoice();
-    if (choice === 'granted') load();
-    else if (choice !== 'denied') showBanner();
+    if (accepted(choice)) load();
+    if (choice === 'granted-ads') loadPixel();
+    // "granted" was a yes to analytics only: the pixel needs its own.
+    else if (choice !== 'denied' && (PX || choice !== 'granted')) showBanner();
   }
 
   // The same moment as when this file was deferred: parsed, before the other scripts run.

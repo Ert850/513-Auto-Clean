@@ -1,0 +1,40 @@
+{
+  "_read_me": [
+    "THE STAIN VISIT: a stain booked on its own, or with an interior added (Elijah, December 22). Every number the booking form, the emails and the calendar use for it is here.",
+    "The price is always a range, never a total: the customer is told we confirm it from their photos.",
+    "What moves it: how many seats or spots, and mold or a severe stain. The size of the vehicle doesn't (Elijah, December 22).",
+    "floorDollars: we never quote under this, and where the usual range people see starts (\"usually $100 to $250\", Elijah, December 22).",
+    "typicalDollars: where the range starts for one spot. severeDollars: where it starts for mold or a severe stain. topDollars: the top of the usual range. Answers that reach it get \"from\" and customText instead of a top price.",
+    "types: the kinds of stain on the stain page, in its order. Book Now under one carries it into the form and the booking details. flatDollars: one set price, no range and no questions (a head rest, Elijah, December 22). severe, spots: the answers that kind already gives. Only Elijah sets a flatDollars; every other kind keeps the range.",
+    "rangeDollars: how wide the range shown is. spots: what each answer adds to the start of the range. These steps are a first guess, for Elijah to confirm.",
+    "interiorOffPercent: off the interior package added to the visit, its size charge included. Never off the stain work, and never with another discount or promo code.",
+    "talk: said on the stain page and on the stain step. customText: said on the biggest jobs; {phone} is the business number. Never promise a stain comes out.",
+    "The service page's own range (config/services/car-stain-odor-treatment-cincinnati.json) must match floorDollars and topDollars: a test checks it."
+  ],
+  "floorDollars": 100,
+  "typicalDollars": 125,
+  "severeDollars": 150,
+  "topDollars": 250,
+  "rangeDollars": 50,
+  "spots": [
+    { "id": "one", "label": "1 seat or spot", "dollars": 0 },
+    { "id": "few", "label": "2 or 3", "dollars": 25 },
+    { "id": "many", "label": "4 or more", "dollars": 50 }
+  ],
+  "types": [
+    { "id": "water-rings", "label": "Water rings" },
+    { "id": "caked-dirt", "label": "Caked-on dirt" },
+    { "id": "mold", "label": "Mold or mildew", "severe": true },
+    { "id": "dark-spots", "label": "Dark spots" },
+    { "id": "one-stain", "label": "One stain", "spots": "one" },
+    { "id": "water-stain", "label": "Water stain" },
+    { "id": "seat-marks", "label": "Seat marks" },
+    { "id": "head-rest", "label": "Head rest", "flatDollars": 100 },
+    { "id": "cargo-floor", "label": "Cargo floor" },
+    { "id": "under-seat", "label": "Under the seat" }
+  ],
+  "talk": "Every stain is different, and we're flexible. Talk to us and we'll work out the best result we can get you, at a price that makes sense.",
+  "customText": "This one may need a custom quote. Call or text us at {phone} and we'll work it out.",
+  "interiorOffPercent": 20,
+  "interiors": ["basic-interior", "full-interior"]
+}

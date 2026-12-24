@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<!-- Written by web/scripts/render-areas.mjs from config/area-pages.json. Edit that file, not this page. -->
+<title>{{TITLE}}</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0e13'/%3E%3Ctext x='32' y='42' font-family='Arial' font-weight='800' font-size='24' fill='%23ff3b3b' text-anchor='middle'%3E513%3C/text%3E%3C/svg%3E" />
+<meta name="description" content="{{META}}" />
+{{ROBOTS}}<meta name="theme-color" content="#0b0e13" />
+<link rel="canonical" href="{{CANONICAL}}" />
+<meta property="og:type" content="website" />
+<meta property="og:title" content="{{TITLE}}" />
+<meta property="og:description" content="{{META}}" />
+<meta property="og:url" content="{{CANONICAL}}" />
+<meta property="og:image" content="https://513autoclean.com/images/hero-exterior.jpg" />
+<meta property="og:site_name" content="513 Auto Clean" />
+<link rel="apple-touch-icon" href="images/apple-touch-icon.png" />
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet" href="styles.css" />
+<script type="application/ld+json">
+{{JSONLD}}
+</script>
+<!-- CHROME:HEAD:START -->
+
+<!-- CHROME:HEAD:END -->
+</head>
+<body>
+<span id="top"></span>
+<a class="skip-link" href="#local">Skip to content</a>
+
+<!-- CHROME:HEADER:START -->
+
+<!-- CHROME:HEADER:END -->
+
+<main>
+<section class="loc-hero" id="local">
+  <div class="wrap">
+    <nav class="loc-crumbs" aria-label="Breadcrumb"><a href="index.html">Home</a> <span aria-hidden="true">&rsaquo;</span> <a href="service-area.html">Service area</a> <span aria-hidden="true">&rsaquo;</span> <span aria-current="page">{{NAME}}</span></nav>
+    <div class="loc-hero-copy">
+      <span class="eyebrow">{{EYEBROW}}</span>
+      <h1>{{H1}}</h1>
+      <p class="loc-sub">{{SUB}}</p>
+{{TRAVEL}}
+      <div class="loc-cta">
+        <a class="btn btn-primary btn-lg" href="book.html">Book Now <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+        {{QUOTE_BTN}}
+      </div>
+    </div>
+  </div>
+</section>
+<section class="loc-local">
+  <div class="wrap">
+    <div class="loc-copy">
+      <h2>How a visit works here</h2>
+{{PARAS}}
+    </div>
+    <h2 class="area-fees-h">Towns and travel</h2>
+    <p class="loc-travel">Typical travel added for each, before tax.</p>
+    <div class="area-fees-grid">
+{{TOWNS}}
+    </div>
+    <p class="area-links"><a href="services.html">See services and prices</a> &middot; <a href="service-area.html">Check your ZIP</a></p>
+  </div>
+</section>
+{{JOBS}}
+{{QUOTE}}
+
+<section class="loc-faq">
+  <div class="wrap">
+    <h2>Common questions</h2>
+{{FAQ}}
+    <p class="area-links">Other areas: {{OTHERS}}</p>
+  </div>
+</section>
+</main>
+
+<!-- CHROME:FOOTER:START -->
+
+<!-- CHROME:FOOTER:END -->
+
+<!-- CHROME:SCRIPTS:START -->
+
+<!-- CHROME:SCRIPTS:END -->
+</body>
+</html>

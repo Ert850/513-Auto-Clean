@@ -19,10 +19,14 @@ import { cincinnatiDay, coverage, coverTable, dollarsToCents, GIFT_CARDS as GIFT
 
 /** Only what the page needs: not the file's notes (pre-merge pass). */
 const GIFT_CARDS = { mode: GIFT_ALL.mode, sale: GIFT_ALL.sale, scheduleDays: GIFT_ALL.scheduleDays };
+import { isOffered, offeredAddons, offeredPackages, SHOW_EXTERIOR } from "./catalog/offered.js";
 import {
   ADDONS,
+  GLASS_BASE_CENTS,
+  GLASS_PANE_CENTS,
   addonBlockedReason,
   addonsFor,
+  glassOnly,
   findAddon,
   tierPriceFor,
   isSelectable,
@@ -51,19 +55,25 @@ import {
   computeSlots,
   localMinutesOfDay,
 } from "./availability/slots.js";
-import { addWeeks, buildWeek, daySuggestions, dayOpenShare, lastRowForSlots, stretchStarts, timelineRange, recommendBestDays, TIME_RECOMMENDATION_RULES, weekStartOf, weekFromToday } from "./availability/week.js";
+import { addWeeks, buildWeek, daySuggestions, dayOpenShare, lastRowForSlots, stretchStarts, timelineRange, TIME_RECOMMENDATION_RULES, weekStartOf, weekFromToday } from "./availability/week.js";
+import { moreTimes, nextOpening, pickerDays, starTimes } from "./availability/dayTimes.js";
 import { coldPause, parseGridpoint, WEATHER_RULES, weatherVerdict } from "./availability/weather.js";
-import { assignStarts, canDo, parseDetailers, waivesFeeAt } from "./availability/crew.js";
+import { assignStarts, busyCalendars, canDo, parseDetailers, waivesFeeAt } from "./availability/crew.js";
 import { componentsOf } from "./catalog/types.js";
 import { mileageFeeCents } from "./pricing/mileage.js";
 import { LEGAL } from "./site/legal.js";
+import { SIGNIN } from "./booking/myBookings.js";
 import { DRAFT_KEEP_DAYS, IN_PERSON, isLive } from "./site/capabilities.js";
 import { DEFAULT_RULES } from "./pricing/rules.js";
+import { belowMinimum } from "./pricing/minimum.js";
+import { STAIN_FEES, STAIN_VISIT, stainNext, stainType, stainAnswers, stainEstimate, stainInterior, stainMinutes } from "./pricing/stainVisit.js";
 import {
   computeSurcharge,
   earliestBookableDate,
+  isWeekendStart,
   minutesOfDay,
   slotNeedsPriority,
+  surchargeCharge,
 } from "./pricing/surcharge.js";
 import { quote } from "./pricing/quote.js";
 import { discountKinds, barLabel, savingSummary } from "./pricing/savings.js";
@@ -85,15 +95,17 @@ import {
 } from "./availability/multiDay.js";
 import { checkRange, slotStillFree } from "./availability/stillFree.js";
 import { localDayStart } from "./time/zone.js";
+import { changeForm } from "./booking/changeForm.js";
 import { SCHEDULING } from "./availability/scheduling.js";
 import { findPromo, normalisePromo, promoDiscountCents, promoMessage } from "./pricing/promos.js";
 import { addonIcon } from "./catalog/icons.js";
+import { AD_TERMS_COVER, THIRD_ROW_SIZE, findOffer } from "./catalog/offers.js";
 import { popularityOf } from "./catalog/popularity.js";
 import { recommendAddons } from "./catalog/recommend.js";
 import { ZIP_GEO, zipGeo } from "./travel/zipGeo.js";
 // How long a "help me decide" visit holds. The funnel fits slots to it and
 // the confirmation function ends the calendar event with it. One definition.
-import { ADVICE_HOLD_MIN } from "./pricing/wire.js";
+import { ADVICE_HOLD_MIN, adviceNext } from "./pricing/wire.js";
 import {
   MAX_ONE_WAY_MINUTES,
   estimateOneWayMinutes,
@@ -115,10 +127,29 @@ const api = {
   DRAFT_KEEP_DAYS,
   CATALOG: SEED_CATALOG,
   ADDONS,
+  GLASS_BASE_CENTS,
+  GLASS_PANE_CENTS,
   VEHICLE_SIZES,
   vehicleSize,
   packagesFor,
+  offeredPackages,
+  offeredAddons,
+  isOffered,
+  SHOW_EXTERIOR,
+  belowMinimum,
+  STAIN_VISIT,
+  stainNext,
+  stainType,
+  STAIN_FEES,
+  stainAnswers,
+  stainEstimate,
+  stainInterior,
+  stainMinutes,
+  glassOnly,
   findPackage,
+  findOffer,
+  AD_TERMS_COVER,
+  THIRD_ROW_SIZE,
   upgradeLegacy,
   addonsFor,
   findAddon,
@@ -152,6 +183,7 @@ const api = {
   planDays,
   checkRange,
   slotStillFree,
+  changeForm,
   localDayStart,
   SCHEDULING,
   localMinutesOfDay,
@@ -162,7 +194,6 @@ const api = {
   dayOpenShare,
   stretchStarts,
   timelineRange,
-  recommendBestDays,
   daySuggestions,
   TIME_RECOMMENDATION_RULES,
   lastRowForSlots,
@@ -172,6 +203,7 @@ const api = {
   coldPause,
   parseDetailers,
   canDo,
+  busyCalendars,
   assignStarts,
   waivesFeeAt,
   blockFeeAt,
@@ -190,6 +222,7 @@ const api = {
   ZIP_GEO,
   MAX_ONE_WAY_MINUTES,
   ADVICE_HOLD_MIN,
+  adviceNext,
   zipGeo,
   estimateOneWayMinutes,
   lookupZip,
@@ -200,12 +233,19 @@ const api = {
   minutesOfDay,
   earliestBookableDate,
   slotNeedsPriority,
+  isWeekendStart,
+  surchargeCharge,
+  nextOpening,
+  moreTimes,
+  pickerDays,
+  starTimes,
   rushWindow,
   BOOK_LINK_PARAMS,
   BOOK_INTENTS,
   arrivalQuery,
   parseArrival,
   LEGAL,
+  SIGNIN,
   IN_PERSON,
   isLive,
   componentsOf,

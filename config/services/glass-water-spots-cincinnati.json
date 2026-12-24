@@ -1,0 +1,55 @@
+{
+  "_read_me": "Service page (draft, December 22). Prices and times come from the catalog (glass-windows, glass-windshield); only the words are here. Glass is taken all year, so no \"season\". No photos of glass work yet: publish needs 2+ before/after pairs tagged glass-windows or glass-windshield.",
+  "status": "draft",
+  "slug": "glass-water-spots-cincinnati",
+  "name": "Glass Water Spot Removal",
+  "serviceType": "Hard water spot treatment for car glass",
+  "title": "Car Glass Water Spots in Cincinnati | 513 Auto Clean",
+  "meta": "Hard water spots on your car's windows or windshield, polished by machine at your home or work in Cincinnati. Windows from {addon:glass-windows}.",
+  "eyebrow": "Hard water on glass",
+  "h1": "Water spots on your car's glass, treated in Cincinnati",
+  "sub": "Sprinklers and hard water leave marks no cleaner takes off. We polish the glass by machine, wherever your car is parked.",
+  "book": {
+    "intent": "glass"
+  },
+  "packages": [],
+  "levelsH2": "Pay for the glass that needs it",
+  "prices": [
+    "glass-windows",
+    "glass-windshield"
+  ],
+  "howH2": "How we treat it",
+  "steps": [
+    "We clean the glass and check each window, so you know what to expect before we start.",
+    "We work the marks with a dual action polisher, a glass pad and a very fine paste. It sands the surface smooth, a little at a time.",
+    "We wipe it down and check it with you in good light."
+  ],
+  "honest": "very deep marks can stay. We tell you which windows look the worst before we start.",
+  "addonsH2": "While we're there",
+  "addons": [
+    "pet-hair",
+    "stain"
+  ],
+  "faq": [
+    {
+      "q": "Why won't the spots wash off?",
+      "a": "Left long enough, the minerals in hard water etch the glass. The mark is in the surface, not on it, so there's nothing for a cleaner to lift."
+    },
+    {
+      "q": "Can I get just one window done?",
+      "a": "Yes. One window is {addon:glass-windows}. Each extra window costs less, because the first one covers the trip."
+    },
+    {
+      "q": "Why is the windshield a starting price?",
+      "a": "It's the biggest piece of glass and takes the most polishing. Bad spots can cost more, and we'll tell you the exact price before we start."
+    },
+    {
+      "q": "How do I stop the spots coming back?",
+      "a": "Park out of reach of sprinklers, and dry the glass if hard water does get on it. Fresh spots come off far more easily than old ones."
+    }
+  ],
+  "proofServices": [
+    "glass-windows",
+    "glass-windshield"
+  ]
+}

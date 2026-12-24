@@ -7,18 +7,24 @@
  *
  * Returns 5 star reviews first, newest within that, and the real rating and
  * count so the page never publishes a number that has drifted from Google.
- * Cached for an hour: reviews change slowly and the quota does not.
+ * Google is asked about once a day (Elijah, December 23): Netlify keeps one
+ * answer for everybody, shared by all its locations (`durable`). A browser's own
+ * max-age alone meant one paid call per visitor. A new deploy starts fresh.
  */
 
-const CACHE_SECONDS = 3600;
+const CACHE_SECONDS = 86400;   // Netlify's shared copy
+const BROWSER_SECONDS = 3600;  // each visitor's own copy
 
 const json = (status, body, cacheable) => ({
   statusCode: status,
   headers: {
     "Content-Type": "application/json",
-    "Cache-Control": cacheable
-      ? `public, max-age=${CACHE_SECONDS}, stale-while-revalidate=86400`
-      : "no-store",
+    "Cache-Control": cacheable ? `public, max-age=${BROWSER_SECONDS}` : "no-store",
+    ...(cacheable && {
+      "Netlify-CDN-Cache-Control": `public, durable, max-age=${CACHE_SECONDS}, stale-while-revalidate=${CACHE_SECONDS}`,
+      // Any other query string gets the same saved answer, not a new paid call.
+      "Netlify-Vary": "query=minRating",
+    }),
   },
   body: JSON.stringify(body),
 });

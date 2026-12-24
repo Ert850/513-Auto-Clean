@@ -1,0 +1,38 @@
+{
+  "_read_me": "Service page (draft, December 22). The price and time come from the catalog. One before/after so far; publish needs 2+.",
+  "status": "draft",
+  "slug": "headlight-restoration-cincinnati",
+  "name": "Headlight Restoration",
+  "explains": { "addon": "headlight", "link": "How headlight restoration works" },
+  "serviceType": "Headlight restoration",
+  "title": "Headlight Restoration in Cincinnati | 513 Auto Clean",
+  "meta": "Yellow or foggy headlights sanded, polished and ceramic coated at your home or work in Cincinnati. Both headlights for {addon:headlight}, added to an interior.",
+  "eyebrow": "Yellow, foggy headlights",
+  "h1": "Headlight restoration in Cincinnati",
+  "sub": "We sand off the yellowed layer, polish the plastic clear and coat it, all while your car sits in the driveway.",
+  "book": { "addon": "headlight" },
+  "hero": { "pair": "headlight" },
+  "packages": [],
+  "howH2": "How we restore them",
+  "steps": [
+    "We take off the yellowed layer the sun has damaged, moving to finer and finer grits.",
+    "We polish the plastic until it's clear again.",
+    "We add a ceramic coating, because sanding leaves the plastic with no protection from the sun."
+  ],
+  "honest": "this works on the outside of the lens. Cracks, or moisture trapped inside the light, need a repair or a new headlight.",
+  "faq": [
+    {
+      "q": "Why do headlights turn yellow?",
+      "a": "Sunlight breaks down the coating the factory put on the outside of the plastic. Once that goes, the plastic hazes over."
+    },
+    {
+      "q": "Why not just polish them?",
+      "a": "Polishing buffs the haze off but leaves the plastic bare, so it can cloud up again within months. That's why we sand first and coat after."
+    },
+    {
+      "q": "Can I book only headlights?",
+      "a": "Online it's an extra on an interior detail: {addon:headlight} for both. Our smallest visit is {minimum}."
+    }
+  ],
+  "proofServices": ["headlight"]
+}

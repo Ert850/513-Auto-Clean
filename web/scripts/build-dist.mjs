@@ -21,10 +21,12 @@ import { stampPhone } from "./phone-stamp.mjs";
 import { slimHtml } from "./slim-html.mjs";
 import { applyCleanUrls, checkDist } from "./site-urls.mjs";
 import { llmsTxt } from "./llms-txt.mjs";
-import { SEED_CATALOG, businessPhone, hoursText } from "../../netlify/functions/_pricing.mjs";
+import { SEED_CATALOG, isOffered, businessPhone } from "../../netlify/functions/_pricing.mjs";
 import { routeDist } from "./book-links.mjs";
 import { distPages, isPreviewBuild, unreviewedPairs } from "./locations.mjs";
+import { signinPages } from "./signin.mjs";
 import { GIFT_TOOL_PAGES, giftPages, loadGiftCards } from "./gift-cards.mjs";
+import { choicesDistPages, offerDistPages } from "./offers.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const dist = path.join(root, "dist");
@@ -42,6 +44,8 @@ const FILES = [
   // Print landing pages (QR codes), not linked from the site and not in the sitemap.
   "lp-golf.html",
   "lp-prestige.html",
+  // The Instagram bio link, /ig (December 22). Not in the sitemap.
+  "lp-instagram.html",
   // The Google Business Profile's booking link, /book (A2P plan T7). Not in the sitemap.
   "booking.html",
   "styles.css",
@@ -59,6 +63,19 @@ const FILES = [
   // the card's own page and Elijah's lookup page, which stay either way.
   ...giftPages(),
   ...GIFT_TOOL_PAGES,
+  // The team portal (docs/ADMIN-PORTAL.md): noindex, never linked.
+  "admin.html",
+  "team.css",
+  "team.webmanifest",
+  "admin-sw.js",
+  // The customer's page behind a PayPal or Venmo code from the team app: noindex, never linked.
+  "pay.html",
+  // Ad offer pages: only the ones switched on, plus the rest on previews.
+  ...offerDistPages(),
+  // Every offer on one page, whenever any offer page is published.
+  ...choicesDistPages(),
+  // Customer sign-in, while config/signin.json has it on.
+  ...signinPages(),
 ];
 const DIRS = ["js", "data"];
 
@@ -143,11 +160,15 @@ for (const rel of MINIFY) {
 }
 bytes -= saved;
 
+// Exterior work in a page's own words: left out of the built site while config/season.json has it off.
+const SEASON = JSON.parse(fs.readFileSync(path.join(root, "config/season.json"), "utf8"));
+const inSeason = (html) => SEASON.showExterior ? html : html.replace(/<!-- EXTERIOR:START -->[\s\S]*?<!-- EXTERIOR:END -->/g, "");
+
 // Pages: comments and indentation out, everything visible unchanged (slim-html.mjs).
 for (const rel of FILES.filter((f) => f.endsWith(".html"))) {
   const to = path.join(dist, rel);
   const source = fs.readFileSync(to, "utf8");
-  const out = slimHtml(source);
+  const out = slimHtml(inSeason(source));
   fs.writeFileSync(to, out);
   saved += Buffer.byteLength(source) - Buffer.byteLength(out);
   bytes -= Buffer.byteLength(source) - Buffer.byteLength(out);
@@ -167,9 +188,8 @@ for (const rel of FILES.filter((f) => f.endsWith(".html"))) {
 const cleanPageCount = applyCleanUrls(dist).length;
 fs.writeFileSync(path.join(dist, "llms.txt"), llmsTxt({
   dist,
-  catalog: SEED_CATALOG,
+  catalog: { ...SEED_CATALOG, packages: SEED_CATALOG.packages.filter((p) => isOffered(p, SEASON.showExterior)) },
   phone: businessPhone().display, // reads BUSINESS_PHONE itself; the stamp below then checks no old number is left
-  hours: hoursText(),
 }));
 
 // The published phone number: BUSINESS_PHONE in Netlify, swapped into every

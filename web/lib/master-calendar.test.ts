@@ -160,9 +160,10 @@ describe("the copy at booking time (send-confirmation)", () => {
     const empty = await run("");
     const blank = await run("   ");
     expect(unset.r.statusCode).toBe(200);
-    // The booking did its usual work: the retry look-up, the event, both emails.
+    // The booking did its usual work: the retry look-up, the same look-up on both
+    // calendars before giving the job to the first detailer free (firstChoice), the event, both emails.
     expect(unset.calls.map((c) => `${c.method} ${c.calendarId ?? new URL(c.url).host}`)).toEqual([
-      `GET ${KRIS_JOBS}`, `POST ${KRIS_JOBS}`, "POST api.resend.com", "POST api.resend.com",
+      `GET ${KRIS_JOBS}`, `GET ${OWNER_JOBS}`, `GET ${KRIS_JOBS}`, `POST ${KRIS_JOBS}`, "POST api.resend.com", "POST api.resend.com",
     ]);
     expect(empty.calls).toEqual(unset.calls);
     expect(blank.calls).toEqual(unset.calls);
@@ -344,8 +345,9 @@ describe("the booking's own log lines (send-confirmation)", () => {
       await book();
       await book(payload({ idempotencyKey: "key-2", cart: { ...payload().cart, slot: undefined } }));
     } finally { g.restore(); }
+    // No key to read calendars with here, so the time was never checked.
     expect(bookingLines()).toEqual([
-      "[booking] ok key=key-1 detailer=Kris days=1 calendar=written owner=sent customer=sent",
+      "[booking] ok key=key-1 detailer=Kris days=1 calendar=written-unchecked owner=sent customer=sent",
       "[booking] ok key=key-2 detailer=Kris days=0 calendar=request owner=sent customer=sent",
     ]);
     expect(logs.join("\n")).not.toMatch(/5135551212|ada@example\.com|Ada Test|Main St/);
@@ -357,7 +359,7 @@ describe("the booking's own log lines (send-confirmation)", () => {
     let r;
     try { r = await book(); } finally { g.restore(); }
     expect(JSON.parse(r!.body)).toMatchObject({ owner: true, customer: false });
-    expect(bookingLines()).toEqual(["[booking] check key=key-1 detailer=Kris days=1 calendar=written owner=sent customer=failed"]);
+    expect(bookingLines()).toEqual(["[booking] check key=key-1 detailer=Kris days=1 calendar=written-unchecked owner=sent customer=failed"]);
     const resend = logs.filter((l) => l.startsWith("resend 422"));
     expect(resend).toHaveLength(1);
     expect(resend[0]).toContain("[email]");

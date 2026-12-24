@@ -4,6 +4,8 @@ import { measuredOneWayMinutes } from "./_routes.mjs";
 import { limited } from "./_ratelimit.mjs";
 import { verifyTurnstile } from "./_turnstile.mjs";
 import { requestKey } from "./_requestkey.mjs";
+import { apiBase, token } from "./_paypal.mjs";
+import { siteEnv } from "./_store.mjs";
 
 /**
  * PayPal and Venmo.
@@ -30,45 +32,6 @@ const json = (status, body) => ({
 /** PayPal order ids are short upper-case alphanumerics. Nothing else goes in a URL. */
 const ORDER_ID = /^[A-Z0-9]{8,32}$/;
 
-/*
- * NAMED, NEVER ASSUMED (review, November 23, P6).
- *
- * Anything but PAYPAL_ENV=live used to mean the sandbox, so live keys with the
- * variable forgotten talked to the sandbox, and the only sign was a PayPal
- * button that never worked. Now it must say "live" or "sandbox", or nothing
- * runs and the log says why.
- */
-const API_BASE = {
-  live: "https://api-m.paypal.com",
-  sandbox: "https://api-m.sandbox.paypal.com",
-};
-
-function apiBase() {
-  return API_BASE[process.env.PAYPAL_ENV] ?? null;
-}
-
-async function token() {
-  const id = process.env.PAYPAL_CLIENT_ID;
-  const secret = process.env.PAYPAL_CLIENT_SECRET;
-  if (!id || !secret) return null;
-  if (!apiBase()) throw new Error("PAYPAL_ENV must be live or sandbox, to match the client id");
-
-  const res = await fetch(`${apiBase()}/v1/oauth2/token`, {
-    method: "POST",
-    headers: {
-      Authorization: "Basic " + Buffer.from(`${id}:${secret}`).toString("base64"),
-      "Content-Type": "application/x-www-form-urlencoded",
-    },
-    body: "grant_type=client_credentials",
-  });
-  if (res.status === 401) {
-    // Live keys against the sandbox, or the other way round, land here.
-    throw new Error(`PayPal auth 401: check PAYPAL_ENV (${process.env.PAYPAL_ENV}) matches the client id and secret`);
-  }
-  if (!res.ok) throw new Error(`PayPal auth ${res.status}`);
-  return (await res.json()).access_token;
-}
-
 export async function handler(event) {
   if (event?.httpMethod !== "POST") return json(405, { error: "POST only" });
   if (limited(event, "paypal-order", 30)) return json(429, { error: "slow_down" });
@@ -89,9 +52,10 @@ export async function handler(event) {
     return json(503, { error: "off", message: "PayPal is not switched on yet." });
   }
 
+  const env = siteEnv(event);
   let access;
   try {
-    access = await token();
+    access = await token(env);
   } catch (err) {
     console.error("paypal auth", err?.message);
     return json(502, { error: "paypal_auth", message: "PayPal is not responding. Choose card instead." });
@@ -100,7 +64,7 @@ export async function handler(event) {
     return json(503, { error: "unconfigured", message: "PayPal is not switched on yet." });
   }
 
-  const base = apiBase();
+  const base = apiBase(env);
 
   if (payload.action === "create") {
     const checked = validateWire(payload, { nowMs: Date.now(), mode: "pay_now" });

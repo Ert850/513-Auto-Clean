@@ -20,7 +20,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { checkExperimentPages, experimentsForPage } from "./experiments.mjs";
+import { abLast, abState, checkExperimentPages, experimentsForPage } from "./experiments.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const TEMPLATE = path.join(root, "js/config.template.js");
@@ -33,6 +33,8 @@ const OUT = path.join(root, "js/config.js");
 const DEFAULTS = {
   GOOGLE_CALENDAR_ID:
     "75726fed82aa92a27201386beda7b3a15f550a3a5691e5e6cfc51382f0f0b9cf@group.calendar.google.com",
+  // Public, like the other analytics ids.
+  META_PIXEL_ID: "2707924966392828",
 };
 
 /** What a missing value costs, so the build log says something useful. */
@@ -44,6 +46,7 @@ const COSTS = {
   TURNSTILE_SITE_KEY: "no bot check",
   GA4_MEASUREMENT_ID: "no Google Analytics",
   CLARITY_PROJECT_ID: "no Clarity heatmaps or recordings",
+  META_PIXEL_ID: "no Meta Pixel",
   GOOGLE_API_KEY: null, // legacy fallback, absence is normal
 };
 
@@ -53,7 +56,9 @@ const found = [];
 const missing = [];
 
 const out = template.replace(/\{\{([A-Z0-9_]+)\}\}/g, (_m, name) => {
-  const raw = process.env[name] ?? DEFAULTS[name] ?? "";
+  // The Meta Pixel is for the live site only: a preview or local build would
+  // count test visits and test bookings against the ads.
+  const raw = name === "META_PIXEL_ID" && process.env.CONTEXT !== "production" ? "" : process.env[name] ?? DEFAULTS[name] ?? "";
   const value = String(raw).trim();
 
   if (value) found.push(name);
@@ -88,7 +93,8 @@ if (/\{\{[A-Z0-9_]+\}\}/.test(out)) {
 // The A/B tests (config/experiments.json), checked here so a mistake fails the
 // build. JSON is valid JavaScript, and the ids and version names are limited
 // to letters, digits and dashes, so nothing in it can end the statement.
-const experiments = experimentsForPage();
+const testState = await abState();
+const experiments = experimentsForPage(undefined, { state: testState, preview: process.env.CONTEXT === "deploy-preview" });
 // And every page's test markup against the file.
 checkExperimentPages(
   experiments,
@@ -125,7 +131,7 @@ const { parseDetailers } = await import("../../netlify/functions/_pricing.mjs");
     process.exit(1);
   }
 }
-const outWithTests = out + "\nwindow.AC_EXPERIMENTS = " + JSON.stringify(experiments) + ";\n";
+const outWithTests = out + "\nwindow.AC_EXPERIMENTS = " + JSON.stringify(experiments) + ";\nwindow.AC_EXPERIMENTS_REV = " + Number(testState?.rev ?? 0) + ";\nwindow.AC_AB_LAST = " + JSON.stringify(abLast(testState)) + ";\n";
 
 fs.writeFileSync(OUT, outWithTests);
 

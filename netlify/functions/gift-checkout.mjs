@@ -1,5 +1,6 @@
 import Stripe from "stripe";
 import { GIFT_CARDS, cincinnatiDay, giftOffer } from "./_pricing.mjs";
+import { siteEnv } from "./_store.mjs";
 import { GIFT_KIND, dollars, giftSecret, plain, requestHost, siteUrl } from "./_giftcards.mjs";
 import { limited } from "./_ratelimit.mjs";
 import { requestKey } from "./_requestkey.mjs";
@@ -73,7 +74,7 @@ export async function handler(event) {
   if (GIFT_CARDS.mode === "off" || !GIFT_CARDS.checkout.enabled) {
     return json(503, { error: "off", message: "Gift cards aren't on sale online right now." });
   }
-  const key = process.env.STRIPE_SECRET_KEY;
+  const key = siteEnv(event).STRIPE_SECRET_KEY;
   if (!key || !giftSecret() || !process.env.STRIPE_WEBHOOK_SECRET) {
     // Without the webhook secret a paid card would never be issued, and
     // without the code secret it couldn't be: refuse before taking money.

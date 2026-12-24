@@ -1,6 +1,7 @@
 {
-  "_read_me": "City page (draft). Facts: docs/SEO-COMPLIANCE.md section 6. 45249 (Symmes, Montgomery) is kept for a later Montgomery page. Before publishing: 2+ jobs from 45243 with photos and 1+ Google review from here, confirmed by Elijah.",
+  "_read_me": "City page (draft). Facts: docs/SEO-COMPLIANCE.md section 6. 45249 (Symmes, Montgomery) is kept for a later Montgomery page. Jobs count by town, not ZIP: part of Indian Hill is 45242. Before publishing: 2+ jobs from Indian Hill or Madeira with photos and 1+ Google review from here, confirmed by Elijah. Elijah approved the local paragraph on December 22.",
   "status": "draft",
+  "writtenBy": "Elijah",
   "slug": "mobile-detailing-indian-hill-madeira-oh",
   "name": "Indian Hill & Madeira",
   "areaServed": [
@@ -16,13 +17,18 @@
     "package": "full-steam-interior"
   },
   "hero": {
-    "pairs": ["jeep-cargo", "sonic-interior", "crv-interior", "console"]
+    "pairs": [
+      "camry-trunk",
+      "audi-seat",
+      "back-seat-toys",
+      "crv-cargo"
+    ]
   },
-  "localParagraph": "Most homes here have a driveway or a garage, and either one is a good place for us to work. In a garage we can keep going through rain or hard sun, so tick the garage box when you book. If the house sits back from the road or there's a gate, add a note about where to park and how to get in. You don't need to be home, as long as we can get into the car.\n\nCar seats, dogs, sports gear and road trips all end up in the back seat sooner or later. Full Interior + Steam is the one we'd pick for a family car. If yours needs more than that, ask about Showroom Ready Restoration.",
+  "localParagraph": "We've detailed cars in Indian Hill and Madeira: more than one car at the same home, inside and out, full interior details, and an SUV with car seats. One customer has had us back for a second time. Our customers really appreciate the quality of work that we're able to do for their vehicles.\n\nWe look your vehicle over carefully and make sure the work is done right and properly. We take great pride in it, because we want you to feel as good about the detail as we do.\n\nWe can work in your driveway or garage, and we bring what we need. If there's a gate, leave us a note when you book. If there's a stain or a smell, tell us about that too, and we'll let you know what to expect before we start.\n\nWe'd love to take the same care of your vehicle that we've taken with your neighbors'.",
   "whatH2": "What you can book",
   "highlights": [
-    "Full Interior + Steam, from {price:full-steam-interior}: our most popular detail",
-    "Full Interior, from {price:full-interior}: seats and carpet shampooed, mats washed, leather conditioned",
+    "Full Interior + Steam, from {price:full-steam-interior}: a Full Interior, then the whole cabin steamed",
+    "Full Interior, from {price:full-interior}: seats and carpet scrubbed, mats washed, leather conditioned",
     "Pet hair removal, {addon:pet-hair}, added to any interior",
     "Showroom Ready Restoration: added to a Full Interior, and done by Elijah himself"
   ],
@@ -34,7 +40,8 @@
   ],
   "area": "Northeast",
   "zips": [
-    "45243"
+    "45243",
+    "45242"
   ],
   "map": {
     "center": [
@@ -44,9 +51,16 @@
     "radiusMiles": 3.2
   },
   "nearby": [],
-  "localJobs": [],
+  "localJobs": [
+    { "pair": "indian-hill-back-seat", "town": "Indian Hill", "vehicle": "White sedan", "note": "Back seat, basic interior, in Indian Hill.", "reviewed": true }
+  ],
+  "jobsH2": "Jobs we've done here",
   "reviews": [],
   "faq": [
+    {
+      "q": "Have you worked on a car with dogs around here?",
+      "a": "One from May: a white Audi e-tron and two larger dogs, wonderful to be around and so fun. They're long haired, and the hair got woven into the seats. Luckily, with methods like a pet hair comb, a drill brush and attention to detail, we were able to make that car like new again!"
+    },
     {
       "q": "Can you work at a house with a long driveway or a gate?",
       "a": "Yes. We need a level spot next to the car. If the house is far back from the road or gated, tell us where to park and how to get in when you book."

@@ -73,10 +73,13 @@ Make these, each titled `BEST`, 15 minutes long, set to **Show as: Free**:
 
 ## How the site uses this
 
-- **"Our recommended times":** each day shows the first-priority detailer's best times (Kris at 6pm). "More times on Friday" shows the next detailer's best times for that day (your 10am, 4pm and 6pm), not every half hour.
+- **The first screen is a day, then Morning, Afternoon or Evening** (December 22): only the days the first-priority detailer has an opening, with the parts they can't take grayed. No clock times. Each part stands for that detailer's earliest start in it without a fee, or the earliest with one when every start there has it.
+- **"See more times"** is the whole week with clock times, for everyone. BEST events mark the suggested times there; they don't change what the first screen offers.
+- **Who gets the job:** the first-priority detailer whenever they are free at that time and can do the work, in the form and again on the server.
 - **Only real openings:** a best time is offered only when that person is OPEN and free for the whole job, plus travel. A booked job, or any other Busy event, removes it.
 - **To change a best time:** move or delete the BEST event. To change who goes first, change the Priority numbers. The site picks it up on the next page load.
 - **Fees still apply by the clock:** your 6pm best time carries the late fee. Kris's doesn't, because his fee-free 6 to 7pm is set in his Netlify entry (`noFeeStarts`).
+- **One BEST time on a long day:** the site adds the time that leaves room for a second job (Kris's Monday: 10am, then 4pm for jobs up to 5 hours, later for longer ones), in the short list and as a star on the full calendar (December 24).
 - **No BEST events on someone's calendar:** the site falls back to today's suggestions for them (straight after another job, else 10am and 4pm).
 
 ## Rules worth knowing

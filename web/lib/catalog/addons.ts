@@ -11,7 +11,8 @@
  */
 import { SEED_CATALOG } from "./seed.js";
 
-export type AddonScope = "interior" | "exterior";
+/** "glass" can be booked on its own, with no package, or added to any detail. */
+export type AddonScope = "interior" | "exterior" | "glass";
 
 export interface AddonTier {
   id: string;
@@ -32,6 +33,8 @@ export interface AddonTier {
   durationMin: number;
   /** Renders an asterisk against the price. */
   asterisk?: string;
+  /** A mix the booking form's glass picker makes. Sold like any other, but left out of written price lists. */
+  mix?: boolean;
   /** See ServiceComponent.videoUrl. Reserved for the (i) markers. */
   videoUrl?: string;
 }
@@ -40,6 +43,8 @@ export interface Addon {
   id: string;
   name: string;
   scope: AddonScope;
+  /** Also offered with this kind of detail, besides `scope` (offered.ts). */
+  alsoOn?: AddonScope;
   /**
    * Kept to roughly one line, around 60 to 70 characters. The add-on cards
    * sit in a grid, and a description three times the length of its neighbour
@@ -58,12 +63,8 @@ export interface Addon {
    */
   note?: string;
   /**
-   * Listed but not bookable. Used for work Elijah is not ready to take on,
-   * so the capability is visible without the risk of someone buying it.
-   *
-   * An unavailable add-on still shows its price. Withholding the number does
-   * not stop anyone wanting the work, it only stops them knowing whether it
-   * is in their budget when it opens up.
+   * Work Elijah is not ready to take on. Kept here, shown nowhere: "if
+   * unavailable, just hide it" (Elijah, December 22; offered.ts).
    */
   unavailable?: boolean;
   unavailableNote?: string;
@@ -120,6 +121,11 @@ export const CORRECTION_ADD_CENTS = {
 /** Shown on everything gated behind Elijah building up his correction setup. */
 const CORRECTION_SOON = "Temporarily unavailable.";
 
+/** Window glass: a $50 start, then $50 a pane (Elijah, December 24). The windshield has its own price. */
+export const GLASS_BASE_CENTS = 5000;
+export const GLASS_PANE_CENTS = 5000;
+const glassCents = (panes: number) => GLASS_BASE_CENTS + panes * GLASS_PANE_CENTS;
+
 export const ADDONS: Addon[] = [
   /* ---------------- interior ---------------- */
   {
@@ -136,7 +142,7 @@ export const ADDONS: Addon[] = [
         label: "Pet hair removal",
         priceCents: 5000,
         durationMin: 60,
-        asterisk: "Quote may change upon inspection. Shorter, coarser fibers weave into fabric and take considerably longer to lift.",
+        asterisk: "Starting price",
       },
     ],
   },
@@ -145,9 +151,9 @@ export const ADDONS: Addon[] = [
     name: "Stain Treatment",
     scope: "interior",
     icon: "droplet",
-    description: "Two levels. Pick the one that matches what you are dealing with.",
+    description: "Breaks down stains that sit deeper than normal cleaning reaches. Two levels.",
     note:
-      "A stain is either sitting on the fibers or has soaked into them. Treatment breaks the bond so it can be agitated loose and wiped away, which deals with what is on the surface. The deep treatment goes further: heat and moisture draw what has soaked in back up out of the padding, and an extractor takes it away rather than pushing it deeper. That is why the deeper option costs more time, not just more product. How much of a stain lifts depends on what it is, how long it has set and the fabric, so we never promise it all comes out.",
+      "A stain is either sitting on the fibers or has soaked into them. Treatment breaks the bond so it can be agitated loose and wiped away, which deals with what is on the surface. The deep treatment goes further: heat and moisture draw what has soaked in back up out of the padding, and an extractor takes it away rather than pushing it deeper. That is why the deeper option costs more time, not just more product. Full Interior + Steam already includes light stain extraction; this is for the stains that need more than that. How much of a stain lifts depends on what it is, how long it has set and the fabric, so we never promise it all comes out.",
     tiers: [
       {
         id: "minor",
@@ -173,9 +179,9 @@ export const ADDONS: Addon[] = [
     name: "Full Vehicle Steam Treatment",
     scope: "interior",
     icon: "steam",
-    description: "Every safe surface sanitized and scrubbed with a steamer.",
+    description: "Every safe surface steam cleaned and scrubbed.",
     note:
-      "Steam cleans with heat rather than chemicals. It softens grease and grime so it wipes off instead of being scrubbed at, gets into vents, seams and seat rails that no cloth reaches, and the heat kills bacteria on contact. Everything dries in minutes because there is very little water involved.",
+      "Steam cleans with heat rather than chemicals. It softens grease and grime so it wipes off instead of being scrubbed at, gets into the seams and seat rails that no cloth reaches, and the heat kills many of the bacteria it reaches. Most surfaces dry quickly because there is very little water involved.",
     // $80 with Full Interior (Full + Steam $305 at today's $225), $115 on any
     // other package (Elijah, November 13).
     tiers: [{ id: "std", label: "Full vehicle", priceCents: 11500, withPackage: { "full-interior": 8000 }, durationMin: 90 }],
@@ -198,7 +204,7 @@ export const ADDONS: Addon[] = [
     icon: "restore",
     description: "Everything in Full, taken as far as an interior goes.",
     note:
-      "The whole cabin steamed and sanitized, engrained fibers lifted out individually rather than vacuumed at, floor mats given a water resistant treatment, and a ceramic coating on the trim and on the interior metal and paint so it stays this way. It does NOT repair damage: tears, burns, cracked trim and worn out material stay as they are. It makes everything that is there as good as it can get.",
+      "The whole cabin steam cleaned, engrained fibers lifted out individually rather than vacuumed at, floor mats given a water resistant treatment, and a ceramic coating on the trim and on the interior metal and paint so it stays this way. It does NOT repair damage: tears, burns, cracked trim and worn out material stay as they are. It makes everything that is there as good as it can get.",
     tiers: [
       {
         id: "std",
@@ -207,7 +213,7 @@ export const ADDONS: Addon[] = [
         withPackage: { "full-interior": 21000, "full-steam-interior": 13000 },
         totalWith: "full-interior",
         durationMin: 180,
-        asterisk: "A starting price. The final price depends on the vehicle's condition, and we agree it with you before any work starts.",
+        asterisk: "Starting price",
       },
     ],
     requiresAnyPackageId: ["full-interior", "full-steam-interior"],
@@ -219,9 +225,9 @@ export const ADDONS: Addon[] = [
     name: "Ozone Odor Reset",
     scope: "interior",
     icon: "molecule",
-    description: "An ozone treatment for smells that linger, run after the source is cleaned.",
+    description: "Ozone reaches smells other methods can't, like in the vents and headliner.",
     note:
-      "A generator converts the oxygen in the air (O2) into ozone (O3). That extra atom is unstable, so it breaks away and oxidizes odor molecules, bacteria and smoke residue on contact. Because it works as a gas it reaches the vents, headliner and seat foam that wiping cannot. It then reverts to ordinary oxygen and leaves nothing behind. The vehicle is sealed while it runs and aired out afterwards. How much it helps depends on the smell and how long it has set in. It has to be paired with a stain treatment, or with a Full Interior or above, because ozone cannot remove what is still soaked into the fabric.",
+      "A generator converts the oxygen in the air (O2) into ozone (O3). That extra atom is unstable, so it breaks away and can oxidize odor molecules and smoke residue. Because it works as a gas it reaches the vents and headliner that wiping cannot. It then reverts to ordinary oxygen. The vehicle is closed up while it runs and aired out afterwards. Nobody is in the car while the ozone runs, and we air it out before you get back in. How much it helps depends on the smell and how long it has set in. It has to be paired with a stain treatment, or with a Full Interior or above, because ozone cannot remove what is still soaked into the fabric.",
     tiers: [{ id: "std", label: "Ozone treatment", priceCents: 5000, durationMin: 60 }],
     // Ozone attacks what is left in the air and the plastics. Running it over
     // material that has not been extracted first mostly wastes the customer's
@@ -240,6 +246,47 @@ export const ADDONS: Addon[] = [
     note:
       "The worst of an interior collects under the seats, where a vacuum wand cannot reach past the rails. The battery is disconnected first so the airbag sensors in the seat are safe to unplug, the seats come out on their bolts, and the whole floor is cleaned properly before they go back in and get torqued to spec.",
     tiers: [{ id: "std", label: "Front seats out", priceCents: 10000, durationMin: 120 }],
+  },
+
+  /* ---------------- glass ---------------- */
+  // Elijah, December 22: "$50 per window (of a door), $250 for 4 windows and a
+  // [back] glass, and front glass starting at $195", taken all year. The same
+  // price on any size of vehicle (glassOnly below). Times are worked out from
+  // one past job: the $250 set held two hours.
+  // work "restoration": the owner's alone, until Elijah says otherwise.
+  {
+    id: "glass-windows",
+    name: "Glass Water Spots: Side and Back Windows",
+    scope: "glass",
+    icon: "glass",
+    description: "Hard water spots polished out of the outside of the glass by machine.",
+    note:
+      "Old water spots etch into the glass itself, which is why no cleaner takes them off. We work the glass with a polisher, a glass pad and a very fine paste, which sands the surface smooth again. Very deep marks can stay, and we tell you before we start.",
+    work: "restoration",
+    tiers: [
+      { id: "one", label: "1 door window", priceCents: glassCents(1), durationMin: 30 },
+      { id: "two", label: "2 door windows", priceCents: glassCents(2), durationMin: 60 },
+      { id: "three", label: "3 door windows", priceCents: glassCents(3), durationMin: 75 },
+      { id: "four", label: "4 door windows", priceCents: glassCents(4), durationMin: 105 },
+      // The back glass counts as one more window (Elijah, December 24: pick how
+      // many windows, then check the back or front glass).
+      { id: "back", label: "Back glass", priceCents: glassCents(1), durationMin: 30 },
+      { id: "one-back", label: "1 door window and the back glass", priceCents: glassCents(2), durationMin: 60, mix: true },
+      { id: "two-back", label: "2 door windows and the back glass", priceCents: glassCents(3), durationMin: 75, mix: true },
+      { id: "three-back", label: "3 door windows and the back glass", priceCents: glassCents(4), durationMin: 105, mix: true },
+      { id: "four-back", label: "4 door windows and the back glass", priceCents: glassCents(5), durationMin: 120 },
+    ],
+  },
+  {
+    id: "glass-windshield",
+    name: "Glass Water Spots: Windshield",
+    scope: "glass",
+    icon: "windshield",
+    description: "Hard water spots polished out of the front glass by machine.",
+    note:
+      "The windshield is the biggest piece of glass on your car, so it takes the most polishing. The price shown is where it starts. Bad spots can cost more, and we'll tell you the exact price before we start.",
+    work: "restoration",
+    tiers: [{ id: "std", label: "Windshield", priceCents: 19500, durationMin: 90, asterisk: "Starting price" }],
   },
 
   /* ---------------- exterior ---------------- */
@@ -269,15 +316,17 @@ export const ADDONS: Addon[] = [
         label: "Spot correction",
         priceCents: 15000,
         durationMin: 120,
-        asterisk:
-          "Starting quote. It covers a handful of marks. More scratches and dings around the paint raise it, and we agree the number with you before any work starts.",
+        asterisk: "Starting price",
       },
     ],
   },
   {
     id: "headlight",
     name: "Headlight Restoration",
-    scope: "exterior",
+    // An add-on to an interior all year (Elijah, December 22, the Google words:
+    // "You can add it to an exterior or an interior").
+    scope: "interior",
+    alsoOn: "exterior",
     icon: "headlight",
     description: "Yellowing sanded off, clarity polished back, then ceramic coated.",
     note:
@@ -337,7 +386,7 @@ export const ADDONS: Addon[] = [
     name: "Hard Water Spot Removal",
     scope: "exterior",
     icon: "spots",
-    description: "For etched sprinkler and well water spotting on paint and glass.",
+    description: "For etched sprinkler and well water spotting on paint. Glass is its own service.",
     note:
       "Hard water leaves dissolved minerals behind when it dries, and in sun those minerals etch a ring into the clear coat. Caught early a mild acid dissolves them off. Left long enough the etching is physical damage in the paint and needs polishing out, which is a correction job rather than this one.",
     includedIn: {
@@ -478,6 +527,11 @@ export function tierPriceFor(tier: AddonTier, packageIds: readonly string[] = []
   return tier.priceCents;
 }
 
+/** A vehicle in for glass alone: no package, and the size of the vehicle changes nothing. */
+export function glassOnly(packageIds: readonly string[], addonIds: readonly string[]): boolean {
+  return !packageIds.length && addonIds.length > 0 && addonIds.every((id) => findAddon(id)?.scope === "glass");
+}
+
 export function findAddon(id: string): Addon | undefined {
   return ADDONS.find((a) => a.id === id);
 }
@@ -490,9 +544,8 @@ export function isUnpriced(a: Addon): boolean {
 /**
  * Can a customer actually add this right now?
  *
- * Unpriced and unavailable are different states with the same answer: the
- * add-on is still LISTED either way, because hiding a service hides the fact
- * that we do it. It just cannot be selected.
+ * Unpriced and unavailable are different states with the same answer. Either
+ * one is left off every page and the booking form (offered.ts).
  */
 export function isSelectable(a: Addon): boolean {
   return !a.unavailable && !isUnpriced(a);

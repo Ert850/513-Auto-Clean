@@ -1,0 +1,63 @@
+{
+  "_read_me": "Service page (draft). Elijah, December 22: \"60 an hour, 10% off when doing more than one vehicle.\" The two figures live in rate and are said with {rate:hour} and {rate:off}. Business visitors ask for a quote; nobody books a fleet online.",
+  "status": "draft",
+  "quoteFirst": true,
+  "slug": "fleet-car-detailing-cincinnati",
+  "name": "Fleet and Company Vehicles",
+  "serviceType": "Fleet vehicle detailing",
+  "title": "Fleet Detailing in Cincinnati | 513 Auto Clean",
+  "meta": "Company cars, vans and dealer vehicles cleaned where they park in Cincinnati. {rate:hour} per hour, {rate:off} off for more than one vehicle.",
+  "eyebrow": "For businesses",
+  "h1": "Company cars and work vans, cleaned where they're parked",
+  "sub": "Company vehicles are {rate:hour} per hour, with {rate:off} off when we do more than one. Your team keeps working while we come to your lot.",
+  "book": {
+    "intent": "interior"
+  },
+  "hero": {
+    "pair": "camry-trunk"
+  },
+  "packages": [],
+  "howH2": "How it works for a business",
+  "steps": [
+    "Tell us how many vehicles you have, what kind, and where they're parked.",
+    "We price it at {rate:hour} per hour, with {rate:off} off when we do more than one vehicle. Prefer a set price per vehicle? Ask.",
+    "We agree on the date together. Got a lot of them? We can come back every other week, every month, or whatever keeps you ahead of it.",
+    "Someone from your team looks them over with us before we leave."
+  ],
+  "honest": "not every work van needs a full detail every time. We'll tell you which ones do, and which ones only need a quick reset.",
+  "addonsH2": "Often added for work vehicles",
+  "addons": [
+    "pet-hair",
+    "stain"
+  ],
+  "faq": [
+    {
+      "q": "What kinds of vehicles do you take?",
+      "a": "Company cars, pickups, work vans and vehicles on a dealer's lot. Send us the list and we'll tell you if something on it isn't a fit."
+    },
+    {
+      "q": "Do we need to bring them somewhere?",
+      "a": "No. We come to your lot, office or shop, and we don't need your water or power."
+    },
+    {
+      "q": "Is it cheaper for several vehicles?",
+      "a": "Yes. The rate is {rate:hour} per hour, and you get {rate:off} off when we do more than one vehicle."
+    },
+    {
+      "q": "Can you come on a regular schedule?",
+      "a": "Yes. Many vehicles or only a few, we can set a repeating visit so nobody has to remember to book it."
+    }
+  ],
+  "proofPairs": [
+    "back-seat-toys",
+    "civic-back-floor"
+  ],
+  "proofServices": [
+    "basic-interior",
+    "full-interior"
+  ],
+  "rate": {
+    "hourlyDollars": 60,
+    "multiVehiclePercentOff": 10
+  }
+}

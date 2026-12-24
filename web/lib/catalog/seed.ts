@@ -63,15 +63,21 @@ const COMPONENTS: ServiceComponent[] = [
   /* ---- interior: full ---- */
   c("int-vac-deep", "Thorough vacuum of seats, carpet and trunk", "interior", 45, false),
   c("int-engrained", "Remove engrained particles", "interior", 40),
-  c("int-shampoo", "Shampoo scrub upholstery", "interior", 60),
+  c("int-shampoo", "Scrub upholstery", "interior", 60),
+  // No time of its own: it happens during the scrub (Elijah's list, December 22).
+  c("int-minor-stains", "Treat and reduce minor stains", "interior", 0),
   c("int-mats-dress", "Wash and dress floor mats", "interior", 20),
   c("int-leather", "Condition leather", "interior", 30),
   c("int-glass", "Clean glass", "interior", 15),
   c("int-jams", "Clean door jambs", "interior", 15),
-  c("int-crevice", "Brush detail every crack and crevice", "interior", 45),
+  // Part of the surface and crevice time (Elijah, December 22).
+  c("int-console", "Clean glove box and center console", "interior", 0),
+  c("int-crevice", "Brush detail crevices", "interior", 45),
 
   /* ---- interior: showroom ---- */
   c("int-steam-full", "Full upholstery and applicable trim steam treatment", "interior", 60),
+  // Part of the steam hour. Set-in stains are the Deep stain treatment extra.
+  c("int-light-extract", "Light stain extraction", "interior", 0),
   c("int-fiber-removal", "Individual removal of engrained fibers in upholstery", "interior", 90),
   c("int-mat-protect", "Floor mat water resistant protection", "interior", 20),
   c("int-trim-ceramic", "Full trim ceramic sealant coating and protection", "interior", 45),
@@ -101,10 +107,12 @@ const FULL_INT_IDS = [
   "int-vac-deep",
   "int-engrained",
   "int-shampoo",
+  "int-minor-stains",
   "int-mats-dress",
   "int-leather",
   "int-glass",
   "int-jams",
+  "int-console",
   "int-crevice",
 ];
 
@@ -121,6 +129,9 @@ const BASIC_EXT_IDS = [
 
 /** Maintenance is for returning customers only; its wording reads the window from here. */
 const MAINT_PRIOR = { minMonths: 1, maxMonths: 3 };
+/** Basic Interior's price and Maintenance's: the saving in its wording is the difference. */
+const BASIC_INT_CENTS = 14500;
+const MAINT_INT_CENTS = 13000;
 
 const PACKAGES: Package[] = [
   /* ---------------- interior ---------------- */
@@ -129,12 +140,12 @@ const PACKAGES: Package[] = [
     slug: "maintenance-interior",
     name: "Maintenance",
     category: "interior",
-    tagline: "Keeps an already detailed car right, at a lower price.",
+    tagline: "Keeps an already detailed car right.",
     note:
-      `The same work as a Basic Interior, priced lower because a car detailed in the last ${MAINT_PRIOR.maxMonths} months has far less built up in it. It resets the everyday mess: crumbs, dust, fingerprints, mats. It does NOT include shampooing or stain work. If it has been longer than ${MAINT_PRIOR.maxMonths} months, or something has been spilled since, start from Basic or Full instead.`,
+      `The same work as a Basic Interior, for a car detailed in the last ${MAINT_PRIOR.maxMonths} months. Regulars save $${(BASIC_INT_CENTS - MAINT_INT_CENTS) / 100} compared with a Basic Interior. It resets the everyday mess: crumbs, dust, fingerprints, mats. It does NOT include shampooing or stain work. If it has been longer than ${MAINT_PRIOR.maxMonths} months, or something has been spilled since, start from Basic or Full instead.`,
     notIncluded: ["Shampoo or stain work", "Deep cleaning: it keeps an already detailed car that way"],
     tip: `Been longer than ${MAINT_PRIOR.maxMonths} months, or a spill since? Start from Basic or Full instead.`,
-    priceCents: 11500,
+    priceCents: MAINT_INT_CENTS,
     durationMin: 105,
     componentIds: [...BASIC_INT_IDS],
     featured: false,
@@ -152,7 +163,7 @@ const PACKAGES: Package[] = [
       "A blowout and thorough vacuum through the seats, carpet and trunk, mats cleaned, surfaces wiped down, and the visible grime taken off. The car looks and feels clean when you get back in it. It does NOT shampoo or extract the upholstery, treat set-in stains, condition leather, or brush out every seam and crevice. A vacuum and air compressor blow out alone does not lift what has worked its way down into the upholstery, so engrained fibers, pet hair and grit in the carpet will not all come out, and stains already in the fabric will still be there. Most will come out with a Full Interior, or with Basic plus pet hair removal, a stain treatment, or both.",
     notIncluded: ["Shampooing or extracting the upholstery", "Treating set-in stains", "Leather conditioning", "Every seam and crevice brushed out"],
     tip: "Pet hair or stains? Add pet hair removal or a stain treatment, or pick Full Interior.",
-    priceCents: 14500,
+    priceCents: BASIC_INT_CENTS,
     durationMin: 120,
     componentIds: [...BASIC_INT_IDS],
     featured: false,
@@ -165,14 +176,14 @@ const PACKAGES: Package[] = [
     category: "interior",
     tagline: "A deep, top to bottom detail that makes it feel new again.",
     note:
-      "Everything in Basic, then the deep work: engrained particles pulled out of the carpet, upholstery shampooed and scrubbed, mats washed and dressed, leather conditioned, glass and door jambs cleaned, and every crack and crevice brush detailed. Stain reduction is part of it. It does NOT guarantee a stain comes out completely, steam sanitize the whole vehicle, or remove the seats to get underneath them. Most engrained fibers and pet hair come out at this level, but the truly stubborn ones woven deep into the carpet backing need the individual fiber lifting in Showroom Ready Restoration. Deep set stains want the Stain Treatment extra and lingering smells want the Ozone Odor Reset.",
-    notIncluded: ["Every set-in stain gone completely: some only fade", "Steam sanitizing the whole vehicle", "Taking the seats out to clean underneath"],
+      "Everything in Basic, then the deep work: engrained particles pulled out of the carpet, upholstery scrubbed, minor stains treated and reduced, mats washed and dressed, leather conditioned, glass and door jambs cleaned, glove box and center console cleaned, and every crevice brush detailed. It does NOT guarantee a stain comes out completely, steam clean the whole vehicle, or remove the seats to get underneath them. Most engrained fibers and pet hair come out at this level, but the truly stubborn ones woven deep into the carpet backing need the individual fiber lifting in Showroom Ready Restoration. Deep set stains want the Stain Treatment extra and lingering smells want the Ozone Odor Reset.",
+    notIncluded: ["Every set-in stain gone completely: some only fade", "Steam cleaning the whole vehicle", "Taking the seats out to clean underneath"],
     tip: "Deep stains or smells? Add a Stain Treatment or the Ozone Odor Reset. The most stubborn pet hair needs Showroom Ready Restoration.",
     priceCents: 23500,
     durationMin: 240,
     componentIds: [...FULL_INT_IDS],
-    // "Most popular" moved to Full Interior + Steam, the lead offer (Elijah, November 12).
-    featured: false,
+    // "Most popular" is this one: it is what people book most (Elijah, December 22).
+    featured: true,
     sortOrder: 2,
   },
   {
@@ -183,16 +194,18 @@ const PACKAGES: Package[] = [
     slug: "full-steam-interior",
     name: "Full Interior + Steam",
     category: "interior",
-    tagline: "Our most popular detail: Full Interior with the whole cabin steam sanitized.",
+    tagline: "Full Interior with the whole cabin steam cleaned.",
     note:
-      "Everything in Full Interior, then the whole vehicle steamed: every safe surface sanitized and scrubbed with heat rather than chemicals, into the vents, seams and seat rails that no cloth reaches. The heat kills bacteria on contact and everything dries in minutes. It does NOT guarantee a stain comes out completely or repair damage. Deep set stains want the Stain Treatment extra and lingering smells want the Ozone Odor Reset.",
-    notIncluded: ["Every set-in stain gone completely: some only fade", "Repairing tears, burns or worn out material"],
-    tip: "Deep stains or smells? Add a Stain Treatment or the Ozone Odor Reset.",
+      "Everything in Full Interior, then the whole vehicle steamed: every safe surface steam cleaned and scrubbed with heat rather than chemicals, into the seams and seat rails that no cloth reaches. Light stain extraction is included, for stains near the surface. The heat kills many of the bacteria it reaches and most surfaces dry quickly. It does NOT guarantee a stain comes out completely or repair damage. Set-in stains that have soaked into the padding want the Deep stain treatment extra, and lingering smells want the Ozone Odor Reset.",
+    notIncluded: ["Every stain gone completely: stains usually improve more than with Full Interior, but some still only fade", "Repairing tears, burns or worn out material"],
+    tip: "Deep stains or smells? Add the Deep stain treatment or the Ozone Odor Reset.",
     priceCents: 31500,
     // Steam counts as an hour on top of Full here (Elijah, November 12).
     durationMin: 300,
-    componentIds: [...FULL_INT_IDS, "int-steam-full"],
-    featured: true,
+    componentIds: [...FULL_INT_IDS, "int-steam-full", "int-light-extract"],
+    featured: false,
+    // Elijah, December 22.
+    tag: "Most thorough package",
     sortOrder: 3,
     supersetOf: "full-interior",
   },
@@ -202,7 +215,7 @@ const PACKAGES: Package[] = [
     slug: "express-exterior",
     name: "Express Exterior",
     category: "exterior",
-    tagline: "A clean hand wash and dry to bring back the shine.",
+    tagline: "A quick hand wash and dry.",
     note:
       "A rinse, hubcaps scrubbed, a gentle hand wash and a towel dry, with the windows and mirrors cleaned. It takes the surface dirt off and it is quick. It does NOT decontaminate or clay the paint, dress the tires, touch the engine bay, or leave any protection behind. The paint will still feel rough to the touch afterwards, because a wash cannot remove what is bonded to it.",
     notIncluded: ["Decontaminating or claying the paint", "Tire dressing", "The engine bay", "Any lasting protection"],
@@ -235,11 +248,10 @@ const PACKAGES: Package[] = [
     name: "Full Exterior",
     category: "exterior",
     tagline:
-      "Strips what a wash cannot reach, then protects the paint underneath. Decontaminated, clayed, engine bay cleaned and finished with a ceramic wax sealant.",
+      "A deeper clean for the paint, plus the engine bay. We finish with a ceramic wax sealant.",
     note:
-      "Everything in Basic, then the paint is actually decontaminated: iron and fallout dissolved chemically, a clay towel to shear off what is left, hard water spotting treated, the engine bay cleaned and protected, and a ceramic wax sealant applied so water beads and dirt struggles to stick. It does NOT correct the paint. Swirl marks, scratches and etching stay exactly as they are, and the sealant goes on over the top of them. Removing those means machine polishing, which is Paint Correction and Protection.",
+      "Everything in Basic, then the paint is actually decontaminated: iron and fallout dissolved chemically, a clay towel to shear off what is left, hard water spotting treated, the engine bay cleaned and protected, and a ceramic wax sealant applied so water beads and dirt struggles to stick. It does NOT correct the paint. Swirl marks, scratches and etching stay exactly as they are, and the sealant goes on over the top of them.",
     notIncluded: ["Correcting swirl marks, scratches or etching"],
-    tip: "Want those gone? That takes machine polishing, which is Paint Correction and Protection.",
     priceCents: 24500,
     durationMin: 240,
     componentIds: [
@@ -265,7 +277,7 @@ const PACKAGES: Package[] = [
     // tier on top. The base here is the Full Exterior work; the tier adds its
     // own price and hours. See CORRECTION_TIERS in ./addons.ts.
     tagline:
-      "Everything in Full Exterior, then the swirls come out and a real ceramic coating goes on. Pick how far to take it below.",
+      "Everything in Full Exterior, plus machine polishing and a ceramic coating.",
     note:
       "Everything in Full Exterior, then the paint is machine corrected and a durable ceramic coating goes on the paint, wheels, plastic trim and glass. How much correction depends on the tier you pick below. It does NOT repair physical damage. Dents, rock chips and any scratch deep enough to have gone through the clear coat cannot be polished out, because correction removes a little clear coat, it does not add any. We will tell you what will and will not come out before we start.",
     notIncluded: ["Repairing dents, rock chips or scratches through the clear coat"],
@@ -277,7 +289,7 @@ const PACKAGES: Package[] = [
     // can see it is coming and say they want it.
     comingSoon: true,
     comingSoonNote:
-      "We are building up to correction work. Register your interest and we will come to you first when it opens.",
+      "We don’t offer this yet. Leave your details and we’ll tell you first when we do.",
     schedulingDurationMin: 480,
     componentIds: [
       ...BASIC_EXT_IDS,

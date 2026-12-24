@@ -22,7 +22,7 @@
 <link rel="manifest" href="manifest.webmanifest" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link rel="stylesheet" href="styles.css?v=8483d2e2de" />
+<link rel="stylesheet" href="styles.css?v=5b2e2bd0ad" />
 <!-- CHROME:HEAD:START -->
 <!-- Public configuration and third party loaders live in js/, not inline,
      so the Content-Security-Policy can forbid inline scripts outright.
@@ -30,9 +30,9 @@
      analytics.js loads nothing until the visitor accepts the banner. It is
      not deferred, so an A/B test's words are in place before the first paint
      (docs/AB-TESTING.md); its own work waits until the page is parsed. -->
-<script src="js/config.js?v=c9d96b2995"></script>
-<script src="js/vendors.js?v=22f2d19191"></script>
-<script src="js/analytics.js?v=83e41fc031"></script>
+<script src="js/config.js?v=8922620a0a"></script>
+<script src="js/vendors.js?v=4c74431770"></script>
+<script src="js/analytics.js?v=18a0ae6ed3"></script>
 <!-- CHROME:HEAD:END -->
 </head>
 <body>
@@ -43,18 +43,8 @@
 <div class="topbar">
   <div class="wrap">
     <div class="tb-left">
-      <a class="tb-phone" href="tel:+15132792915">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.9.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
-        (513) 279-2915
-      </a>
-      <span class="tb-hide">Mobile detailing • We come to you</span>
+      <span>Mobile detailing. We come to you.</span>
       <a class="tb-gift" href="gift-cards.html">Gift cards<span class="tb-gift-sale">, 20% off</span></a>
-    </div>
-    <div class="tb-socials">
-      <a href="https://www.instagram.com/513autoclean/" target="_blank" rel="noopener" aria-label="Instagram"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="20" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg></a>
-      <a href="https://www.facebook.com/61588108894760" target="_blank" rel="noopener" aria-label="Facebook"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/></svg></a>
-      <a href="https://www.yelp.com/biz/513-auto-clean-cincinnati-2" target="_blank" rel="noopener" aria-label="Yelp"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M11.5 2.5c.8-.3 1.6.2 1.6 1v8.2c0 1-1.2 1.5-1.9.8L7 8.7c-.5-.5-.4-1.3.2-1.6zM10.2 14.3c.6-.6 1.7-.2 1.7.7v6.3c0 .8-.8 1.3-1.5 1l-3.5-1.6c-.7-.3-.8-1.2-.3-1.7zM13.9 14.6c-.2-.8.6-1.5 1.4-1.2l5.9 2.1c.8.3.9 1.3.3 1.8l-2.6 2.3c-.6.5-1.5.2-1.7-.5zM14 11.4c-.6.5-1.6 0-1.6-.8l.4-6.3c0-.8.9-1.2 1.6-.8l3.3 2c.6.4.6 1.3 0 1.7zM13.5 13.2c-.3-.8.5-1.6 1.3-1.3l-.1-.1 5.7-1c.8-.1 1.4.7 1 1.4l-1.6 3c-.4.7-1.3.7-1.7.1z"/></svg></a>
-      <a href="https://maps.app.goo.gl/PAAdpX7owQmc1cAz9" target="_blank" rel="noopener" aria-label="Google reviews"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C8.1 2 5 5.1 5 9c0 5.2 7 13 7 13s7-7.8 7-13c0-3.9-3.1-7-7-7zm0 9.5A2.5 2.5 0 1 1 12 6a2.5 2.5 0 0 1 0 5.5z"/></svg></a>
     </div>
   </div>
 </div>
@@ -73,25 +63,41 @@
          end and in the same order, into More. script.js does the fitting. -->
     <div class="nav-mid">
       <nav class="nav-links" aria-label="Primary">
-        <a href="index.html#gallery">Results</a>
-        <a href="services.html">Services</a>
-        <a href="about.html">Meet the Team</a>
+        <a href="services.html" data-menu="dropServices">Services</a>
+        <a href="service-area.html" data-menu="dropAreas">Areas</a>
         <a href="about.html#reviews">Reviews</a>
-        <a href="service-area.html">Range &amp; Travel</a>
-        <a href="faq.html">FAQ</a>
+        <a href="gift-cards.html">Gift Cards</a>
       </nav>
       <div class="nav-more" id="navMore" hidden>
         <button type="button" id="navMoreBtn" aria-expanded="false" aria-controls="navMoreMenu">More<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
         <div class="nav-more-menu" id="navMoreMenu" hidden></div>
       </div>
     </div>
+    <!-- Services and Areas open into their pages (Elijah, December 22). Without
+         JavaScript the two words are plain links. script.js opens these. -->
+    <div class="nav-drop" id="dropServices" hidden>
+      <a href="services.html#services">Interior</a>
+      <a href="services.html#addons">Stains, spills and mold</a>
+      <a href="services.html#addons">Headlight restoration</a>
+      <a href="services.html#addons">Glass water spots</a>
+      <a href="services.html">All packages and prices</a>
+    </div>
+    <div class="nav-drop" id="dropAreas" hidden>
+      <a href="mobile-detailing-cincinnati-oh.html">Cincinnati, OH</a>
+      <a href="mobile-detailing-west-chester-mason-oh.html">West Chester / Mason</a>
+      <a href="mobile-detailing-northern-kentucky.html">Northern Kentucky</a>
+      <a href="mobile-detailing-florence-covington-ky.html">Florence / Covington</a>
+      <a href="mobile-detailing-southeast-indiana.html">Southeast Indiana</a>
+      <a href="service-area.html">Travel price by ZIP</a>
+    </div>
     <div class="nav-cta">
-      <a class="btn btn-ghost" href="contact.html">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-        Contact Us
+      <a class="btn btn-ghost" href="tel:+15132792915">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+        Call
       </a>
       <a class="btn btn-primary" href="book.html">Book Now</a>
     </div>
+    <a class="nav-call" href="tel:+15132792915">Call</a>
     <button class="nav-toggle" id="navToggle" aria-label="Open menu" aria-expanded="false">
       <span></span><span></span><span></span>
     </button>
@@ -105,16 +111,26 @@
     <span class="brand"><img class="mark-img" src="images/logo-mark.png" alt="" width="40" height="40" /><span class="b-name" style="color:#fff">513 Auto Clean</span></span>
     <button class="mm-close" id="mmClose" aria-label="Close menu">&times;</button>
   </div>
-  <a class="mm-link" href="index.html#gallery">Results</a>
-  <a class="mm-link" href="services.html">Services</a>
-  <a class="mm-link" href="about.html">Meet the Team</a>
+  <details class="mm-sub"><summary class="mm-link">Services</summary>
+      <a href="services.html#services">Interior</a>
+      <a href="services.html#addons">Stains, spills and mold</a>
+      <a href="services.html#addons">Headlight restoration</a>
+      <a href="services.html#addons">Glass water spots</a>
+      <a href="services.html">All packages and prices</a>
+  </details>
+  <details class="mm-sub"><summary class="mm-link">Areas</summary>
+      <a href="mobile-detailing-cincinnati-oh.html">Cincinnati, OH</a>
+      <a href="mobile-detailing-west-chester-mason-oh.html">West Chester / Mason</a>
+      <a href="mobile-detailing-northern-kentucky.html">Northern Kentucky</a>
+      <a href="mobile-detailing-florence-covington-ky.html">Florence / Covington</a>
+      <a href="mobile-detailing-southeast-indiana.html">Southeast Indiana</a>
+      <a href="service-area.html">Travel price by ZIP</a>
+  </details>
   <a class="mm-link" href="about.html#reviews">Reviews</a>
-  <a class="mm-link" href="service-area.html">Range &amp; Travel</a>
-  <a class="mm-link" href="faq.html">FAQ</a>
-  <a class="mm-link" href="gift-cards.html">Gift cards</a>
+  <a class="mm-link" href="gift-cards.html">Gift Cards</a>
   <div class="mm-cta">
     <a class="btn btn-primary btn-block" href="book.html">Book Now</a>
-    <a class="btn btn-ghost on-dark btn-block" href="contact.html">Contact Us</a>
+    <a class="btn btn-ghost on-dark btn-block" href="tel:+15132792915">Call us</a>
   </div>
 </aside>
 <!-- CHROME:HEADER:END -->
@@ -126,15 +142,18 @@
 <!-- One section, not two. The old Service Areas block and the travel
      estimator answered the same question ("do you come to me, and what does
      that cost") in two places a screen apart. -->
+<div class="page-top">
+  <div class="wrap">
+    <div class="section-head">
+      <span class="eyebrow">Service Area and Travel</span>
+      <h1>Price Estimate for Driving to You</h1>
+      <p>The first 10 minutes of driving are free. After that you pay for the actual drive, so people close by don't pay for our long trips.</p>
+    </div>
+  </div>
+</div>
 <section class="areas" id="areas">
   <span id="travel" class="anchor-alias" aria-hidden="true"></span>
   <div class="wrap">
-    <div class="section-head center reveal">
-      <span class="eyebrow">Service Area and Travel</span>
-      <h1>Price Estimate for Driving to You</h1>
-      <p>Driving to you costs real money in fuel, maintenance, and hours. Instead of increasing every price and having our closest customers pay for our longest drives, we keep the prices lower for everyone and charge the actual drive. The first 10 minutes are free.</p>
-    </div>
-
     <!-- Four blocks, placed by grid areas: the search, the map, the three
          states, then the extras. On a phone they stack in that order, so the
          map comes right after the answer. From 820px the map takes the right
@@ -206,13 +225,55 @@
           Drop a pin on the map
         </button>
         <p class="at-pinhint" id="pinHint"></p>
-        <a class="btn btn-ghost btn-block" href="book.html">Get an exact quote</a>
+        <a class="btn btn-ghost btn-block" href="book.html">See your exact price</a>
       </div>
     </div>
 
-    <p class="area-note reveal">Don't see your town? <b>Just ask</b>. Within about an hour of Cincinnati is our standard radius, and we will travel up to <b>12 hours each way</b> for the right detail.</p>
+    <p class="area-note reveal">Areas: <!-- AREALINKS:START --><a href="mobile-detailing-cincinnati-oh.html">Cincinnati, OH</a> &middot; <a href="mobile-detailing-west-chester-mason-oh.html">West Chester / Mason</a> &middot; <a href="mobile-detailing-northern-kentucky.html">Northern Kentucky</a> &middot; <a href="mobile-detailing-florence-covington-ky.html">Florence / Covington</a> &middot; <a href="mobile-detailing-southeast-indiana.html">Southeast Indiana</a><!-- AREALINKS:END --></p>
+    <p class="area-note reveal">Don't see your town? <a href="contact.html"><b>Just ask</b></a>. We usually stay within about an hour of Cincinnati, but we'll go farther for the right job.</p>
   </div>
 </section>
+<!-- QUOTE:START -->
+<section class="quick" id="get-quote" aria-labelledby="quickH">
+  <div class="wrap">
+    <div class="form-card quick-card">
+      <div class="quick-say">
+        <h2 id="quickH">Not ready to book?</h2>
+        <p>Tell us about your car and we&rsquo;ll send you a quote. A real person answers, usually the same day.</p>
+      </div>
+      <form id="quickQuote" class="js-w3form" action="https://api.web3forms.com/submit" method="POST" novalidate data-success="Thanks, your request is in. A real person will send your quote, usually the same day.">
+        <input type="hidden" name="access_key" value="8a502fe3-2a53-4904-98e9-b18dabb1f579" />
+        <input type="hidden" name="subject" value="QUOTE REQUEST from 513autoclean.com" />
+        <input type="hidden" name="from_name" value="513 Auto Clean Website" />
+        <input type="checkbox" name="botcheck" style="display:none" tabindex="-1" autocomplete="off" />
+        <div class="field-row">
+          <div class="field">
+            <label for="qq-name">Your name</label>
+            <input type="text" id="qq-name" name="name" required autocomplete="name" maxlength="80" />
+          </div>
+          <div class="field">
+            <label for="qq-reach">Phone or email</label>
+            <input type="text" id="qq-reach" name="reach" required maxlength="120" autocapitalize="none" spellcheck="false" />
+          </div>
+        </div>
+        <div class="field">
+          <label for="qq-message">What does your car need?</label>
+          <textarea id="qq-message" name="message" rows="3" maxlength="1500" required placeholder="Your car, and anything you want cleaned up"></textarea>
+        </div>
+        <details class="quick-opts"><summary>Texts and offers (optional)</summary>
+        <div class="inq-ticks">
+          <label class="inq-tick"><input type="checkbox" name="SMS consent" value="yes" data-yesno /> <span>513 Auto Clean may text me the necessary alerts about my quote and appointment: confirmation, reminders, on-the-way alerts and one review request. Some texts are automated. Message frequency varies. Message &amp; data rates may apply. Reply STOP to opt out, HELP for help. Not a condition of purchase.</span></label>
+          <label class="inq-tick"><input type="checkbox" name="Marketing" value="yes" data-yesno /> <span>Also text or email me 513 Auto Clean offers and rebooking reminders (some automated). Frequency varies. Msg &amp; data rates may apply. Reply STOP to opt out, HELP for help. Not a condition of purchase.</span></label>
+        </div></details>
+        <p class="inq-terms">By continuing you agree to our <a href="terms.html">Terms &amp; Conditions</a> and <a href="privacy.html">Privacy Policy</a>.</p>
+        <button type="submit" class="btn btn-primary btn-lg btn-block">Get my quote</button>
+        <p class="fineprint">No payment and no commitment. We use your info to send your quote, and send anything else only if you tick those boxes.</p>
+        <div class="form-msg" role="status" aria-live="polite"></div>
+      </form>
+    </div>
+  </div>
+</section>
+<!-- QUOTE:END -->
 </main>
 
 
@@ -233,11 +294,12 @@
       <div>
         <h2>Explore</h2>
         <div class="f-links">
-          <a href="index.html#gallery">Results</a>
           <a href="services.html">Services</a>
-          <a href="about.html">Meet the Team</a>
+          <a href="service-area.html">Areas</a>
           <a href="about.html#reviews">Reviews</a>
-          <a href="service-area.html">Range &amp; Travel</a>
+          <a href="index.html#gallery">Results</a>
+          <a href="gift-cards.html">Gift Cards</a>
+          <a href="about.html">Meet the Team</a>
           <a href="faq.html">FAQ</a>
           <a href="contact.html">Contact Us</a>
         </div>
@@ -245,11 +307,11 @@
       <div>
         <h2>Service Areas</h2>
         <div class="f-links">
-          <a href="#area-oh">Cincinnati, OH</a>
-          <a href="#area-ky">Northern Kentucky</a>
-          <a href="#area-in">Southeast Indiana</a>
-          <a href="#area-oh">West Chester / Mason</a>
-          <a href="#area-ky">Florence / Covington</a>
+          <a href="mobile-detailing-cincinnati-oh.html">Cincinnati, OH</a>
+          <a href="mobile-detailing-west-chester-mason-oh.html">West Chester / Mason</a>
+          <a href="mobile-detailing-northern-kentucky.html">Northern Kentucky</a>
+          <a href="mobile-detailing-florence-covington-ky.html">Florence / Covington</a>
+          <a href="mobile-detailing-southeast-indiana.html">Southeast Indiana</a>
         </div>
       </div>
       <div>
@@ -257,7 +319,7 @@
         <ul class="f-contact">
           <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.9.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg> <a href="tel:+15132792915">(513) 279-2915</a></li>
           <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 7l-10 6L2 7"/></svg> <a href="mailto:513autoclean@gmail.com">513autoclean@gmail.com</a></li>
-          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l3 2"/></svg> 7 days/week · 6 AM to midnight</li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l3 2"/></svg> 7 days a week</li>
         </ul>
         <a class="btn btn-primary" href="book.html" style="margin-top:.4rem">Book Now</a>
       </div>
@@ -271,7 +333,7 @@
 
 <!-- ============ STICKY MOBILE BAR ============ -->
 <div class="mobile-bar" id="mobileBar">
-  <a class="mb-call" href="contact.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg> Contact Us</a>
+  <a class="mb-call" href="#get-quote" data-quote-link>Get a quote</a>
   <a class="mb-quote" href="book.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg> Book Now</a>
 </div>
 <!-- CHROME:FOOTER:END -->
@@ -283,13 +345,13 @@
      promises. Balanced masking alone hides inputs, not the Review screen. -->
 <div id="bookFunnel" hidden data-clarity-mask="true"></div>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700;12..96,800&family=Hanken+Grotesk:wght@400;500;600;700&display=swap" />
-<link rel="stylesheet" href="book.css?v=ddd553527c" />
+<link rel="stylesheet" href="book.css?v=4bf9c0048d" />
 <!-- Deferred, so they run in this order: the pricing bundle before the
      booking form and before any page script that prices (travel.js). -->
-<script src="js/pricing.bundle.js?v=3b63fd06f4" defer></script>
-<script src="js/funnel.js?v=fc849a0733" defer></script>
-<script src="script.js?v=d82d46f98a" defer></script>
+<script src="js/pricing.bundle.js?v=40014443b0" defer></script>
+<script src="js/funnel.js?v=bb86ad0ef3" defer></script>
+<script src="script.js?v=63d2f6a050" defer></script>
 <!-- CHROME:SCRIPTS:END -->
-<script src="js/travel.js?v=c14b21671e" defer></script>
+<script src="js/travel.js?v=a19bc69f22" defer></script>
 </body>
 </html>
