@@ -135,6 +135,7 @@ A change in a file needs a merge and deploy. A change in Netlify needs a redeplo
 6. Turn on one thing at a time from section 6, a day or more apart.
 7. After December 25 the sale ends. Without `GIFT_REBUILD_HOOK`, redeploy on December 26 so the page shows full prices.
 8. Close PRs 18, 20, 21, 22 and 23 without merging.
+9. At launch, let Google index all six service pages, and a town page only when it has a real local job.
 
 One test (`taxYear`) starts failing on January 1 on purpose, until the 2027 tax rates are checked.
 

@@ -91,3 +91,9 @@ Everything unmerged, joined: booking (#20), team app (#21, with #18), service pa
 - **"Wrappers and crumbs"** (work pair 113): the before photo is the original again, with no blurred boxes (Elijah, December 23: the brands may show).
 - **Reviews are asked for about once a day** (Elijah). `max-age` alone was kept by each browser, so every new visitor was a paid Places call. `Netlify-CDN-Cache-Control` with `durable` keeps one answer for everybody for 24 hours; `Netlify-Vary` stops made-up query strings from forcing new calls. A deploy starts fresh, and an error is never kept.
 - **To test:** open the preview on a phone in a private window; let the home gallery run on a computer; open the interior page and tap "Wrappers and crumbs". After the launch, `/api/reviews` should answer from Netlify's cache (`Cache-Status`) on the second load.
+
+## December 23: Indian Hill & Madeira story
+
+- Added a short true story of a May job (white Audi e-tron, two long-haired dogs) to the page's Common questions, from Elijah's own words (the local paragraph has a 180-word limit and stays as approved) (`config/locations/mobile-detailing-indian-hill-madeira-oh.json`). No photo; the page stays a draft.
+- Added to the go-live list in `docs/HANDOVER-EMMETT.md`: index all six service pages at launch, and a town page only with a real local job. No noindex setting changed.
+- **To test:** open the Indian Hill & Madeira page on the Deploy Preview and open the first question under Common questions.
