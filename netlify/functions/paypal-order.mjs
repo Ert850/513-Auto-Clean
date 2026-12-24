@@ -5,6 +5,7 @@ import { limited } from "./_ratelimit.mjs";
 import { verifyTurnstile } from "./_turnstile.mjs";
 import { requestKey } from "./_requestkey.mjs";
 import { apiBase, token } from "./_paypal.mjs";
+import { siteEnv } from "./_store.mjs";
 
 /**
  * PayPal and Venmo.
@@ -51,9 +52,10 @@ export async function handler(event) {
     return json(503, { error: "off", message: "PayPal is not switched on yet." });
   }
 
+  const env = siteEnv(event);
   let access;
   try {
-    access = await token();
+    access = await token(env);
   } catch (err) {
     console.error("paypal auth", err?.message);
     return json(502, { error: "paypal_auth", message: "PayPal is not responding. Choose card instead." });
@@ -62,7 +64,7 @@ export async function handler(event) {
     return json(503, { error: "unconfigured", message: "PayPal is not switched on yet." });
   }
 
-  const base = apiBase();
+  const base = apiBase(env);
 
   if (payload.action === "create") {
     const checked = validateWire(payload, { nowMs: Date.now(), mode: "pay_now" });

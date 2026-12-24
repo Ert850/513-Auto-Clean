@@ -83,8 +83,8 @@ Card codes, gift cards and photos already on the server need a connection.
 - It finds the contact by phone, then the card. It never moves a card back, and when two cards could match it leaves both alone.
 - It runs after the tap is answered. If GoHighLevel is down, `crew-sync` (every 10 minutes) tries again for 3 days.
 - **The cards make themselves:** the website adds one for each booking (`_ghl.mjs`). A tap that gets there before its card waits for it.
-- **Nobody sees a tag.** "On the way" adds one. **Can't finish** and the owner's **Close without finishing** ask why, and say on screen what the customer will hear: **Nobody home** and **We didn't make it** send a message, **Customer cancelled** moves the card to Cancelled and sends nothing, anything else is a task for the owner. A tap that arrives 12 hours late never texts.
-- **Only the owner** sees these, and each shows its words before it goes (`_ownertexts.mjs`): Confirm a booking, I sent the quote, Offer a second vehicle, Offer the open slot, Text a past customer. They are tried once and never kept for later.
+- **Nobody sees a tag.** "On the way" adds one. **Can't finish** and the owner's **Close without finishing** ask why, and say on screen what the customer will hear: **Nobody home** sends a message, **We didn't make it** sends nothing until the owner has read the apology (it offers money off) and tapped Send, **Customer cancelled** moves the card to Cancelled and sends nothing, anything else is a task for the owner. A tap that arrives 12 hours late never texts.
+- **Only the owner** sees these, and each shows its words before it goes (`_ownertexts.mjs`): Confirm a booking, I sent the quote, Offer a second vehicle, Offer the open slot, Text a past customer, and the apology for a job we didn't make (under Customers waiting, with **Don't send it**). They are tried once and never kept for later.
 
 ## Photos
 

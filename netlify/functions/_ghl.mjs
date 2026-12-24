@@ -18,6 +18,7 @@
  *   job/<calendar event id>   a booking and its card
  *   lead/<id>                 a quote request, or a booking left part way
  *   who/<hash>                when a person last answered about texts, and last booked
+ *   sorry/<event id>          a job we didn't get to: the owner still has to send the apology, or not
  *
  * API: marketplace.gohighlevel.com/docs, Version v3 (read again December 24,
  * 2026; v4 is newer and refuses locationId on a contact). 100 requests in 10
@@ -442,14 +443,23 @@ export async function follow(store, env, { now = Date.now(), stop = Date.now() +
 
 /** What the owner still has to answer, and how the feed is doing. */
 export async function feedState(store, env, now = Date.now()) {
-  if (!ghlOn(env)) return { mode: "off", confirm: [], quotes: [], cards: [], waiting: 0, error: "" };
-  const jobs = (await readAll(store, "job/")).map((r) => r.x), leads = (await readAll(store, "lead/")).map((r) => r.x);
+  if (!ghlOn(env)) return { mode: "off", confirm: [], quotes: [], sorry: [], cards: [], waiting: 0, error: "" };
+  const [jobs, leads, sorry] = await Promise.all(["job/", "lead/", "sorry/"].map(async (p) => (await readAll(store, p)).map((r) => r.x)));
   const stuck = [...jobs, ...leads].filter(pending);
   return {
     mode: ghlMode(env), waiting: stuck.length, error: stuck.find((x) => x.error)?.error ?? "",
     confirm: jobs.filter((x) => !x.yes && !x.gone && !x.cancel && x.slotMs > now).sort((a, b) => a.slotMs - b.slotMs).map((x) => ({ id: x.id, name: x.name, atMs: x.slotMs })),
     quotes: leads.filter((x) => x.what === "quote" && !x.closed).sort((a, b) => a.at - b.at).map((x) => ({ id: x.id, name: x.name, phone: x.phone, email: x.email, asked: x.asked, at: x.at })),
+    sorry: sorry.filter((x) => !x.closed).sort((a, b) => a.at - b.at).map((x) => ({ id: x.id, name: x.name, atMs: x.slotMs, by: x.by })),
     cards: jobs.filter((x) => x.made && !x.gone && x.slotMs > now).map((x) => x.id),
   };
 }
+/** We didn't get to this job. Kept for the owner, who reads the text first. Nobody is texted from here. */
+export async function sorryNew(store, env, { id, phone, name, slotMs, by }, now = Date.now()) {
+  if (!ten(phone) || !allowed(env, { phone })) return false;
+  const put = await store.setJSON(`sorry/${id}`, { id, phone: ten(phone), name, slotMs, by, at: now }, { onlyIfNew: true });
+  return put?.modified !== false;
+}
+/** Sent, or not needed. The phone number and name go with it. */
+export const closeSorry = (store, id, now = Date.now()) => change(store, `sorry/${id}`, (n) => (n.closed ? null : { id, at: n.at, closed: now }));
 export const closeLead = (store, id, now = Date.now()) => change(store, `lead/${id}`, (n) => ({ ...n, closed: now }));

@@ -498,8 +498,37 @@ describe("GoHighLevel", () => {
     expect(ghl.tags).toEqual(["ok service texts", "missed, not home"]);
     ghl.tags = ["ok service texts"]; blob.delete(`crew|job/${J1}`);
     await kris({ action: "job_start", ref: J1 });
-    await kris({ action: "job_cant", ref: J1, reason: "Ran late", kind: "our_fault", at: Date.now() - 13 * 60 * MIN });
+    await kris({ action: "job_cant", ref: J1, reason: "Nobody home", kind: "not_home", at: Date.now() - 13 * 60 * MIN });
     expect(ghl.tags, "13 hours late: the owner decides").toEqual(["ok service texts", "job not done"]);
+  });
+  it("we didn't make it: nothing goes until the owner reads the text and sends it, once", async () => {
+    on();
+    const mine = async () => (await boss({ action: "overview" })).links.ghl.sorry;
+    await kris({ action: "clock_in" }); await kris({ action: "job_start", ref: J1 });
+    await kris({ action: "job_cant", ref: J1, reason: "We didn't make it", kind: "our_fault" });
+    const { run } = await import("../../netlify/functions/crew-sync.mjs");
+    await run(process.env, Date.now() + 10 * MIN);
+    expect(ghl.tags, "the detailer's tap tags nobody").toEqual(["ok service texts"]);
+    const [x] = await mine();
+    expect(x).toMatchObject({ name: "Pat Example", by: "Kris" });
+    for (const action of ["owner_text", "sorry_close"]) expect((await kris({ action, what: "sorry", id: x.id, send: true })).status).toBe(403);
+    const seen = await boss({ action: "owner_text", what: "sorry", id: x.id });
+    expect(seen).toMatchObject({ by: "text" }); expect(seen.text).toContain("Hi Pat,"); expect(seen.text).toContain("something off the price");
+    expect(ghl.tags, "reading it sends nothing").toEqual(["ok service texts"]);
+    expect(await boss({ action: "owner_text", what: "sorry", id: x.id, send: true })).toMatchObject({ sent: true });
+    expect(ghl.tags).toEqual(["ok service texts", "missed, our fault"]);
+    ghl.tags = ["ok service texts"]; // the workflow takes its tag off
+    expect((await boss({ action: "owner_text", what: "sorry", id: x.id, send: true })).error).toBe("already_sent");
+    expect(ghl.tags).toEqual(["ok service texts"]); expect(await mine()).toEqual([]);
+  });
+  it("we didn't make it, closed by the owner: the same question, and Don't send it ends it", async () => {
+    on();
+    await boss({ action: "job_close", ref: J1, reason: "We didn't make it", kind: "our_fault" });
+    const [x] = (await boss({ action: "overview" })).links.ghl.sorry;
+    expect(await boss({ action: "sorry_close", id: x.id })).toMatchObject({ ok: true });
+    expect((await boss({ action: "overview" })).links.ghl.sorry).toEqual([]);
+    expect((await boss({ action: "owner_text", what: "sorry", id: x.id, send: true })).error).toBe("already_sent");
+    expect(ghl.tags).toEqual(["ok service texts"]);
   });
   it("customer cancelled moves the card to Cancelled and tags nobody, from the detailer or the owner", async () => {
     on();
@@ -519,7 +548,8 @@ describe("GoHighLevel", () => {
     await kris({ action: "clock_in" }); await kris({ action: "job_start", ref: J1 });
     expect((await kris({ action: "on_way", ref: J1 })).onWay).toBe("not on the test list");
     await kris({ action: "job_cant", ref: J1, reason: "Nobody home", kind: "not_home" });
-    expect(ghl.calls).toHaveLength(0);
+    await boss({ action: "job_close", ref: J1, reason: "We didn't make it", kind: "our_fault" });
+    expect(ghl.calls).toHaveLength(0); expect([...blob.keys()].some((k) => k.includes("sorry/"))).toBe(false);
   });
   it("owner texts are the owner's only", async () => {
     on();

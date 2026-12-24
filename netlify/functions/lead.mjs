@@ -10,7 +10,7 @@ import { usPhone, validEmail } from "./cart-capture.mjs";
 import { clean } from "./_crew.mjs";
 import { FEED_STORE, GHL_TIMEOUT_MS, feedNew, ghlOn, leadNote } from "./_ghl.mjs";
 import { limited } from "./_ratelimit.mjs";
-import { asRequest, openStore } from "./_store.mjs";
+import { asRequest, openStore, siteEnv } from "./_store.mjs";
 
 const json = (statusCode, body) => ({ statusCode, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" }, body: JSON.stringify(body) });
 
@@ -27,7 +27,7 @@ export async function lead(event) {
   try {
     // Only a ticked box counts. An empty one takes nothing away: these boxes are optional.
     const x = leadNote({ what: "quote", name, phone, email, asked, consent: { sms: p.sms === true, marketing: p.marketing === true }, source: "Contact form" });
-    const said = await feedNew(openStore(FEED_STORE, { live: event.live }), process.env, x, { signal: AbortSignal.timeout(GHL_TIMEOUT_MS) });
+    const said = await feedNew(openStore(FEED_STORE, { live: event.live }), siteEnv(event), x, { signal: AbortSignal.timeout(GHL_TIMEOUT_MS) });
     return json(200, { saved: said !== "not_sent" });
   } catch (e) {
     console.error("[ghl] lead", String(e?.name || "failed"));

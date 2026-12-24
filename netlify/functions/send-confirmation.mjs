@@ -6,9 +6,9 @@ const SHORT_NOTICE_MS = SCHEDULING.shortNoticeHours * 3_600_000;
 const DRIVE_FALLBACK_MIN = SCHEDULING.driveFallbackMinutes;
 import { blockFeeFor, crewFor, detailerFor, homeFor, inTime, slotStatus, timeFeeWaived } from "./_detailers.mjs";
 import { markBooked } from "./_followup.mjs";
-import { createBookingEvent, findBookingEvent, gcalAuthMode, gcalConfigured } from "./_gcal.mjs";
+import { bookedCalendarId, createBookingEvent, findBookingEvent, gcalAuthMode, gcalConfigured, gcalRequest } from "./_gcal.mjs";
 import { MASTER_CALENDAR, copyBookingToMaster, masterCalendarId, mwarn } from "./_mastercal.mjs";
-import { lambdaStore } from "./_store.mjs";
+import { isTestHost, lambdaStore, siteEnv } from "./_store.mjs";
 import { FEED_STORE, GHL_TIMEOUT_MS, allowed, bookingNote, feedGhl, feedNew, ghlOn, leadNote } from "./_ghl.mjs";
 import { addressLine, measureRoundTrip, measuredOneWayMinutes } from "./_routes.mjs";
 import { limited } from "./_ratelimit.mjs";
@@ -645,12 +645,17 @@ async function firstChoice({ cart, priced, kind, requested, key }) {
 
 // `written` collects each event as it was written (with its id and key), for
 // the copy on 513 All Jobs; it never reaches the reply.
-async function writeCalendar({ contact, cart, priced, extras, payInFull, key, kind, detailer, measuredMin, standardHours = false, written = [] }) {
+async function writeCalendar({ contact, cart, priced, extras, payInFull, key, kind, detailer, measuredMin, standardHours = false, written = [], testSite = false }) {
   if (!gcalConfigured()) return { ok: false, reason: "unconfigured" };
   if (!cart.slot) return { ok: false, reason: "no_slot" };
 
   const phone = String(contact.phone ?? "").replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "");
   const calendarId = detailer ? detailer.bookingsCalendarId : "";
+  // On a test copy of the site, only a calendar with TEST in its name is written to, so a test never takes a real time.
+  if (testSite) {
+    const r = await gcalRequest("GET", calendarId || bookedCalendarId(), "", { query: { maxResults: "1", fields: "summary" }, signal: AbortSignal.timeout(5000) });
+    if (!/\bTEST\b/.test(String(r.data?.summary ?? ""))) return { ok: false, reason: r.ok ? "test site: this calendar's name doesn't have TEST in it, so nothing was written" : "test site: the calendar's name could not be read, so nothing was written" };
+  }
   // A retry of the same booking (Confirm pressed again after an error) finds
   // the event the first try wrote, by its booking key, and stops there
   // (final review, November 13: two events and four emails).
@@ -774,13 +779,14 @@ async function sendToGhl({ event, noTime, calendar, written, detailer, contact, 
       // The same test the customer's email uses to say "confirmed" (customerEmail).
       told: emailed && isLive("liveCalendar") && cart.slot - Date.now() >= SHORT_NOTICE_MS && !calendar.unchecked,
     });
-    if (!allowed(process.env, note)) return;
+    const env = siteEnv(event);
+    if (!allowed(env, note)) return;
     let store = null;
     try { store = lambdaStore(FEED_STORE, event); } catch (e) { console.warn("[ghl] no store", String(e?.name || "failed")); }
-    if (store) try { await feedNew(store, process.env, note, { signal }); return; } catch (e) { console.error("[ghl] keep", String(e?.name || "failed")); }
+    if (store) try { await feedNew(store, env, note, { signal }); return; } catch (e) { console.error("[ghl] keep", String(e?.name || "failed")); }
     // The store is down. A booking still gets one try; a request already reached Elijah by email.
     direct = !noTime;
-    if (direct) await feedGhl(note, { signal });
+    if (direct) await feedGhl(note, { signal, env });
   } catch (e) {
     const reason = e?.name === "TimeoutError" || e?.name === "AbortError" ? "timed out" : redact(e?.message || e).slice(0, 120);
     console.warn("[ghl]", JSON.stringify({ action: "failed", key, reason }));
@@ -953,6 +959,7 @@ export async function handler(event) {
           // The form offered standard hours because it could not read the calendar.
           standardHours: payload?.standardHours === true,
           written,
+          testSite: isTestHost(event),
         }).catch((err) => {
           console.error("calendar write", err);
           return { ok: false, reason: "threw" };

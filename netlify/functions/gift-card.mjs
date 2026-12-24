@@ -1,5 +1,6 @@
 import Stripe from "stripe";
 import { GIFT_KIND, cardFromMeta, codeFor, ensureIssued, giftSecret, isExpired, sendRefusal } from "./_giftcards.mjs";
+import { siteEnv } from "./_store.mjs";
 import { GIFT_CARDS, cincinnatiDay, expiresOn } from "./_pricing.mjs";
 import { limited } from "./_ratelimit.mjs";
 
@@ -29,7 +30,7 @@ export const SESSION_ID = /^cs_(test|live)_[A-Za-z0-9]{10,200}$/;
 export async function handler(event) {
   if (event?.httpMethod !== "POST") return json(405, { error: "POST only" });
   if (limited(event, "gift-card", 60)) return json(429, { error: "slow_down" });
-  const key = process.env.STRIPE_SECRET_KEY;
+  const key = siteEnv(event).STRIPE_SECRET_KEY;
   const secret = giftSecret();
   if (!key || !secret) return json(503, { error: "unconfigured" });
   let s;

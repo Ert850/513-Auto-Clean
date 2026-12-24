@@ -21,6 +21,12 @@
    - A test booking writes only to a TEST calendar, and the owner email reaches only Emmett.
    - Production's variables are unchanged and production was not redeployed.
 
+## What the code itself refuses on a preview (December 24)
+
+- **Any bookings calendar without the word TEST (capitals) in its name.** Nothing is written, and the owner's email says so. So keep that word in the names of the TEST calendars.
+- **Live Stripe and PayPal keys.** They count as no key.
+- **`GHL_FEED` = `on`.** It counts as `test`: only `GHL_TEST_ALLOW` is sent.
+
 ## What the preview can't do
 
 - **The Contact form's email:** Web3Forms only accepts the live domain. With `GHL_FEED` = `test` the form still reaches GoHighLevel for people on the test list, and says it was sent.

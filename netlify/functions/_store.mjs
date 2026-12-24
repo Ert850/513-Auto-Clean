@@ -22,6 +22,25 @@ export function isLiveHost(host, env = process.env) {
   return bare(String(host || "")) === bare(new URL(env.URL || "https://513autoclean.com").host);
 }
 
+/** Any address Netlify gives a build of this site that isn't its own domain, Deploy Previews first. */
+const TEST_HOST = /--513-auto-clean\.netlify\.app$/;
+export const isTestHost = (event) => TEST_HOST.test(requestHost(event));
+
+/**
+ * The settings as this request may use them. On a test copy of the site, a
+ * live key left in by mistake counts as no key, and "everyone" in the
+ * GoHighLevel feed counts as the test list, so a test can't charge or text a
+ * real customer. On the site's own domain nothing changes.
+ */
+export function siteEnv(event, env = process.env) {
+  if (!isTestHost(event)) return env;
+  const e = { ...env };
+  if (/^(sk|rk)_live_/.test(e.STRIPE_SECRET_KEY || "")) delete e.STRIPE_SECRET_KEY;
+  if (e.PAYPAL_ENV === "live") for (const k of ["PAYPAL_ENV", "PAYPAL_CLIENT_ID", "PAYPAL_CLIENT_SECRET"]) delete e[k];
+  if (e.GHL_FEED === "on") e.GHL_FEED = "test";
+  return e;
+}
+
 const named = (name, live) => (live ? name : `${name}-preview`);
 
 /**

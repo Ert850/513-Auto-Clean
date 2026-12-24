@@ -34,6 +34,8 @@ import { moveCard } from "../../netlify/functions/_sync.mjs";
 // @ts-expect-error: plain ESM Netlify function, no types
 import { ownerText } from "../../netlify/functions/_ownertexts.mjs";
 // @ts-expect-error: plain ESM Netlify function, no types
+import { siteEnv } from "../../netlify/functions/_store.mjs";
+// @ts-expect-error: plain ESM Netlify function, no types
 import { lead } from "../../netlify/functions/lead.mjs";
 // @ts-expect-error: plain ESM Netlify function, no types
 import { handler } from "../../netlify/functions/send-confirmation.mjs";
@@ -311,6 +313,51 @@ describe("jobs moved or deleted on the calendar itself", () => {
   });
 });
 
+describe("a test copy of the site can't touch real customers, whatever is typed in Netlify", () => {
+  const live = { STRIPE_SECRET_KEY: "sk_live_x", PAYPAL_ENV: "live", PAYPAL_CLIENT_ID: "a", PAYPAL_CLIENT_SECRET: "b", GHL_FEED: "on", OTHER: "1" };
+  const at = (host: string, env: any = live) => siteEnv({ headers: { host } }, env);
+  const preview = "deploy-preview-24--513-auto-clean.netlify.app";
+  it("live keys count as none, and everyone counts as the test list", () => {
+    expect(at(preview)).toEqual({ GHL_FEED: "test", OTHER: "1" });
+    expect(at(preview, { ...live, STRIPE_SECRET_KEY: "rk_live_x" }).STRIPE_SECRET_KEY).toBeUndefined();
+  });
+  it("test keys work there", () => {
+    const test = { STRIPE_SECRET_KEY: "sk_test_x", PAYPAL_ENV: "sandbox", PAYPAL_CLIENT_ID: "a", PAYPAL_CLIENT_SECRET: "b", GHL_FEED: "test" };
+    expect(at(preview, test)).toEqual(test);
+  });
+  it("the site's own domain is left exactly as it is", () => {
+    for (const h of ["513autoclean.com", "www.513autoclean.com", ""]) expect(at(h)).toBe(live);
+  });
+  it("a request on a preview with the feed on reaches nobody who isn't on the list", async () => {
+    for (const [k, v] of Object.entries({ ...ENV, GHL_TEST_ALLOW: "5135550101" })) vi.stubEnv(k, v as string);
+    const ask = async (host: string) => JSON.parse((await lead({ httpMethod: "POST", headers: { host, origin: `https://${host}` }, live: false, body: JSON.stringify({ name: "A Stranger", phone: "5135550199", email: "", message: "Hi", sms: true, marketing: true }) })).body);
+    expect(await ask(preview)).toEqual({ saved: false }); expect(w.calls).toEqual([]); expect(blob.size).toBe(0);
+    expect(await ask("513autoclean.com")).toEqual({ saved: true });
+  });
+});
+
+describe("the apology when we didn't make it", () => {
+  const ask = () => G.sorryNew(store, ENV, { id: "ev1", phone: "(513) 555-0101", name: "Pat Example", slotMs: NOW, by: "Kris" }, NOW);
+  const say = (o: any = {}) => ownerText({ store, env: ENV, what: "sorry", id: "ev1", now: NOW, ...o });
+  it("GoHighLevel said no: it can be sent again. No answer: it can't, because it may have gone", async () => {
+    await feed(booking()); await ask(); await ask();
+    expect((await G.feedState(store, ENV, NOW)).sorry).toHaveLength(1);
+    w.fail = (m: string, p: string) => (p.endsWith("/tags") ? 422 : 0);
+    await expect(say({ send: true })).rejects.toMatchObject({ status: 422 });
+    w.fail = (m: string, p: string) => (p.endsWith("/tags") ? "lost" : 0);
+    await expect(say({ send: true })).rejects.toMatchObject({ code: "maybe_sent" });
+    w.fail = () => 0;
+    await expect(say({ send: true })).rejects.toMatchObject({ code: "maybe_sent" });
+    expect((await G.feedState(store, ENV, NOW)).sorry).toHaveLength(1);
+  });
+  it("two taps at once send it once", async () => {
+    await feed(booking()); await ask();
+    const n = w.calls.length, r = await Promise.allSettled([say({ send: true }), say({ send: true })]);
+    expect(r.filter((x) => x.status === "fulfilled")).toHaveLength(1);
+    expect(w.calls.slice(n).filter((c: string) => c.endsWith("/tags"))).toHaveLength(1);
+  });
+});
+
 describe("texts only the owner starts", () => {
   const say = (what: string, o: any = {}) => ownerText({ store, env: ENV, what, now: NOW, ...o });
   it("confirming shows the words first, then moves the card once", async () => {
@@ -360,11 +407,20 @@ describe("through the real booking form", () => {
     vi.stubGlobal("fetch", (url: any, init: any) => (String(url).includes("leadconnectorhq") ? ghl(url, init) : google(url, init)));
   });
   afterEach(() => g.restore());
-  const book = (slot: number | null, o: any = {}) => handler({ httpMethod: "POST", headers: { host: "513autoclean.com" }, body: JSON.stringify({
+  const book = (slot: number | null, o: any = {}, host = "513autoclean.com") => handler({ httpMethod: "POST", headers: { host }, body: JSON.stringify({
     cart: { vehicles: [{ sizeId: "small", packageIds: ["basic-interior"] }], address: { line1: "1 Main St", city: "Cincinnati", region: "OH", zip: "45220" }, slot },
     contact: { name: "Pat Example", phone: "5135550101", email: "pat@example.com" }, consent: { sms: true, marketing: false }, mode: "card_only", idempotencyKey: "bk_form", ...o }) }).then((r: any) => JSON.parse(r.body));
   const slot = () => localTimeOnDay(localDayStart(Date.now() + 10 * DAY, TZ), 0, 13 * 60, TZ);
 
+  it("a preview only ever writes to a calendar with TEST in its name", async () => {
+    const preview = "deploy-preview-24--513-auto-clean.netlify.app";
+    const writes = () => g.calls.filter((c) => c.calendarId && c.method !== "GET").length;
+    const r = await book(slot(), {}, preview);
+    expect(r.calendar).toMatchObject({ ok: false }); expect(r.calendar.reason).toContain("TEST"); expect(writes()).toBe(0); expect(w.cards).toEqual([]);
+    g.cal(JOBS).summary = "513 TEST Bookings";
+    vi.stubEnv("GHL_TEST_ALLOW", "5135550101, pat@example.com");
+    expect(await book(slot(), { idempotencyKey: "bk_two" }, preview)).toMatchObject({ calendar: { ok: true } }); expect(writes()).toBe(1);
+  });
   it("GHL down: the booking stands, nobody is asked to type anything, and it arrives later", async () => {
     w.fail = () => 500;
     expect(await book(slot())).toMatchObject({ sent: true, calendar: { ok: true } });

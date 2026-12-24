@@ -21,7 +21,7 @@
 import { limited } from "./_ratelimit.mjs";
 import { redact } from "./send-confirmation.mjs";
 import { FOLLOWUP_STORE, holdFollowup, queueFollowup } from "./_followup.mjs";
-import { asRequest, openStore } from "./_store.mjs";
+import { asRequest, openStore, siteEnv } from "./_store.mjs";
 import { siteUrl, requestHost } from "./_giftcards.mjs";
 import { FEED_STORE, GHL_TIMEOUT_MS, feedNew, ghlOn, leadNote } from "./_ghl.mjs";
 
@@ -128,7 +128,7 @@ export async function capture(event) {
 
   // After the reply, so leaving the page is never slower for it.
   if (ghlOn() && payload?.noEmail !== true) {
-    const lead = (async () => feedNew(openStore(FEED_STORE, { live: event.live }), process.env, leadNote({
+    const lead = (async () => feedNew(openStore(FEED_STORE, { live: event.live }), siteEnv(event), leadNote({
       what: "unfinished", name: capture.name, phone: capture.phone, email: capture.email, asked: capture.picked, source: "Website booking, not finished",
     }), { signal: AbortSignal.timeout(GHL_TIMEOUT_MS) }))().catch((e) => console.error("[ghl] unfinished", String(e?.name || "failed")));
     await (event.after ? event.after(lead) : lead);

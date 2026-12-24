@@ -11,6 +11,13 @@ On top of `elijah-crew-paypal` (bdbd5f8). Local only: not pushed, not merged, of
 - **Team app:** Confirm, quotes, offers and past customer for the owner. "We didn't make it" is a new reason. Reasons now say what the customer hears.
 - The page stamps (`?v=`) for `script.js`, `team.css` and `js/crew.js` are not committed, to keep the merge with the tips and tax branch clean. The build writes them.
 
+## On the combined branch `elijah-test-all`
+
+This, the tips and tax branch and the town pages together, for one private test site.
+
+- **"We didn't make it" no longer texts by itself.** The tap leaves the owner a row under Customers waiting. The text goes when the owner taps Send, once; the tag is added only then, so workflow 09 is unchanged.
+- **A test copy of the site can't reach real customers by a wrong setting** (`_store.mjs` `siteEnv`, any `--513-auto-clean.netlify.app` address): a live Stripe or PayPal key counts as no key, `GHL_FEED` = `on` counts as `test`, and a booking is only written to a calendar with the word TEST in its name. The live domain is not affected.
+
 ## Tests
 
 `web/lib/ghl-auto.test.ts`, and additions in `crew.test.ts` and `booking-change.test.ts`, against a pretend GoHighLevel: duplicates, outages, lost answers, retries, events out of order, both yeses, the test list. `node tools/crew-demo/server.mjs` shows the new screens.

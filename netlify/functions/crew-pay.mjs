@@ -2,7 +2,7 @@ import { SOURCES, linkKey, makeOrder, paypalOn, stateOf, validToken } from "./_c
 import { settle } from "./_cards.mjs";
 import { money, workDone } from "./_crew.mjs";
 import { limited } from "./_ratelimit.mjs";
-import { asRequest, changeBlob, openStore } from "./_store.mjs";
+import { asRequest, changeBlob, openStore, siteEnv } from "./_store.mjs";
 import { queueSync } from "./_sync.mjs";
 
 /**
@@ -23,7 +23,7 @@ const json = (status, body) => ({
 });
 
 export async function handle(event) {
-  const env = process.env;
+  const env = siteEnv(event);
   if (event?.httpMethod !== "POST") return json(405, { error: "POST only" });
   if (limited(event, "crew-pay", 90)) return json(429, { error: "slow_down" });
   if (!paypalOn(env, event.live)) return json(503, { error: "off" });

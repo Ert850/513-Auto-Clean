@@ -77,8 +77,8 @@ export async function moveCard(env, job, want, feed) {
  * texts: "no texts" and "no contact" mean the detailer should reach them.
  */
 export const NOT_DONE = "job not done", ON_WAY = "on the way";
-/** What the detailer picked under "Can't finish". The first two send the customer a text; anything else is a task for the owner. */
-export const CANT = { not_home: "missed, not home", our_fault: "missed, our fault" };
+/** What was picked under "Can't finish" and texts the customer by itself. "We didn't make it" is not here: its text offers money off, so only the owner sends it (_ownertexts.mjs). Anything else is a task for the owner. */
+export const CANT = { not_home: "missed, not home" };
 export async function tagCustomer(env, job, tag) {
   if (!job.phone) return "no phone";
   if (!allowed(env, job)) return "not on the test list";

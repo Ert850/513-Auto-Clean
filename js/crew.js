@@ -96,6 +96,7 @@ window.Team = (function () {
     bad_code: 'That doesn’t look like a gift card code.', card_not_found: 'No gift card with that code.', card_not_active: 'That card is used up, expired or cancelled.', card_too_low: 'There isn’t that much left on the card.', no_gift: 'Gift cards aren’t set up yet.',
     already_on_list: 'That address is already on the team.', not_yourself: 'You can’t do that to your own account.', too_big: 'That’s too big to send.',
     ghl_off: 'GoHighLevel isn’t switched on.', not_in_yet: 'GoHighLevel hasn’t got this one yet. Try again in a minute.', no_contact: 'GoHighLevel has nobody with that number.', test_list: 'They’re not on the test list, so nothing can go to them yet.', bad_phone: 'Type a 10 digit phone number.',
+    maybe_sent: 'It may have gone already: GoHighLevel didn’t answer. Look at their messages there before you do anything else.',
     no_offers: 'They didn’t say yes to offers by text, so this can’t go.', asked_lately: 'They got an offer from us lately. Leave it for now.', already_sent: 'That’s already done.', two_jobs: 'They have two jobs booked, and the text could name the wrong day. Call or text them yourself.', not_confirmed: 'Their booking isn’t confirmed yet.', has_job: 'They already have a job booked.', not_found: 'That one is already dealt with.'
   };
   const words = (r) => WORDS[r.error] || 'That didn’t work. Try again.';
@@ -686,7 +687,7 @@ window.Team = (function () {
   // ---- the owner -------------------------------------------------------------
   const where = (p) => { const o = p.shift && p.shift.jobs.find((x) => !x.end), j = o && O.jobs.find((x) => x.ref === o.ref); return !p.shift ? 'Not clocked in' : p.onBreak ? 'On a break' : j ? 'At ' + first(j.name) + '’s, ' + (car(j.vehicles[0] || {}) || 'detail') : 'Between jobs'; };
   /** What GoHighLevel is waiting on the owner for (netlify/functions/_ghl.mjs feedState). */
-  const feed = () => (O && O.links.ghl.confirm ? O.links.ghl : { mode: 'off', confirm: [], quotes: [], cards: [] });
+  const feed = () => (O && O.links.ghl.confirm ? O.links.ghl : { mode: 'off', confirm: [], quotes: [], sorry: [], cards: [] });
   function drawOver() {
     if (!O) return loaded.over ? head(longDay(now()), 'Business') + empty('cloud', 'Couldn’t load', words(loaded.over)) + link('Try again', 'retry') : skeleton();
     const t = today(), tm = addDays(t, 1), js = O.jobs.filter((j) => j.day === t), pays = O.jobs.flatMap((j) => live(j)).filter((p) => isoDay(p.at) === t);
@@ -694,7 +695,7 @@ window.Team = (function () {
     const long = O.team.filter((p) => p.shift && now() - p.shift.in > 14 * 3600000);
     let h = head(longDay(now()), 'Business');
     const G = feed(), row = (what, id, ic, title, sub) => '<button type="button" class="row" data-do="' + what + '" data-v="' + id + '"><span class="dot warn">' + icon(ic, 22) + '</span><div><b>' + title + '</b><span>' + sub + '</span></div>' + chev + '</button>';
-    if (G.confirm.length || G.quotes.length) h += '<h2 class="sec" style="margin-top:0">Customers waiting</h2><div class="list">' + G.confirm.map((c) => row('text_confirm', c.id, 'days', 'Confirm ' + esc(first(c.name)) + '’s booking', atWhen(c.atMs))).join('') + G.quotes.map((q) => row('quote', q.id, 'text', esc(first(q.name)) + ' wants a quote', ago(q.at))).join('') + '</div><div style="height:14px"></div>';
+    if (G.confirm.length || G.quotes.length || G.sorry.length) h += '<h2 class="sec" style="margin-top:0">Customers waiting</h2><div class="list">' + G.confirm.map((c) => row('text_confirm', c.id, 'days', 'Confirm ' + esc(first(c.name)) + '’s booking', atWhen(c.atMs))).join('') + G.quotes.map((q) => row('quote', q.id, 'text', esc(first(q.name)) + ' wants a quote', ago(q.at))).join('') + G.sorry.map((x) => row('sorry', x.id, 'text', 'We missed ' + esc(first(x.name)) + '’s detail', 'Send an apology? ' + atWhen(x.atMs))).join('') + '</div><div style="height:14px"></div>';
     const asked = O.changes || [];
     const taxAsk = O.jobs.filter((j) => j.tax.check && j.money.total !== null && !j.root);
     h += (O.reports.length || long.length || asked.length || taxAsk.length ? '<h2 class="sec" style="margin-top:0">Needs you</h2><div class="list">' + taxAsk.map((j) => '<button type="button" class="row" data-do="tax_ask" data-v="' + esc(j.ref) + '"><span class="dot warn">' + icon('cash', 22) + '</span><div><b>Sales tax for ' + esc(first(j.name)) + '’s job</b><span>' + WHY_TAX[j.tax.check] + '</span></div>' + chev + '</button>').join('') + asked.map((c) => '<button type="button" class="row" data-do="see_change" data-v="' + c.id + '"><span class="dot warn">' + icon('days', 22) + '</span><div><b>' + esc(first(c.name)) + ' wants another time</b><span>' + atWhen(c.toMs) + '</span></div>' + chev + '</button>').join('') + long.map((p) => '<button type="button" class="row" data-do="fix" data-v="' + p.shift.id + '"><span class="dot warn">' + icon('today', 22) + '</span><div><b>' + esc(first(p.name)) + ' never clocked out</b><span>Clocked in ' + weekday(p.shift.in) + ' at ' + clockTime(p.shift.in) + '</span></div>' + chev + '</button>').join('') +
@@ -726,7 +727,7 @@ window.Team = (function () {
     week: { name: 'My week', icon: 'week', draw: drawWeek }, guides: { name: 'Guides', icon: 'book', draw: drawGuides }, help: { name: 'Help', icon: 'help', draw: drawHelp }
   };
   const OWNER = {
-    business: { name: 'Business', icon: 'all', draw: drawOver, count: () => (O ? O.reports.length + (O.changes || []).length + feed().confirm.length + feed().quotes.length : 0) }, today: { name: 'My day', icon: 'today', draw: drawToday },
+    business: { name: 'Business', icon: 'all', draw: drawOver, count: () => (O ? O.reports.length + (O.changes || []).length + feed().confirm.length + feed().quotes.length + feed().sorry.length : 0) }, today: { name: 'My day', icon: 'today', draw: drawToday },
     week: { name: 'Week', icon: 'week', draw: drawWeek }, guides: { name: 'Guides', icon: 'book', draw: drawGuides }, settings: { name: 'Settings', icon: 'gear', draw: drawSettings }
   };
   const TABS = () => (owner() ? OWNER : DETAILER);
@@ -884,6 +885,7 @@ window.Team = (function () {
     quote: { title: 'Quote sent', send: 'I sent the quote', done: 'Noted', hint: 'This doesn’t send the quote. If they haven’t answered in 2 days, this goes out once.' },
     second: { title: 'Offer a second vehicle', send: 'Send it', done: 'On its way', hint: '20% off, for that day. Check there’s room first.' },
     gap: { title: 'Offer the open slot', send: 'Send it', done: 'On its way', hint: '25% off. The website won’t take it off by itself, so you do.' },
+    sorry: { title: 'We didn’t make it', send: 'Send it', done: 'On its way', hint: 'It offers something off the price. Only you can send it.' },
     winback: { title: 'Text a past customer', send: 'Send it', done: 'On its way' }
   };
   const SHEETS = {
@@ -891,7 +893,7 @@ window.Team = (function () {
       const T = TEXTS[s.what], g = s.got;
       const how = g && (g.by === 'text' ? 'They get this text:' : g.by === 'email' ? 'They didn’t say yes to texts, so this goes by email, in about these words:' : 'We can’t text or email them. Call them yourself.');
       return { title: T.title, body: (T.hint ? '<p class="hint" style="margin-top:4px">' + T.hint + '</p>' : '') + (s.what === 'winback' && !g ? field('Their phone number', 'phone', s, { mode: 'tel', max: 20 }) + '<p class="hint">Only someone who said yes to offers can get this.</p>' : '') + (s.no ? '<div class="note bad">' + icon('warn') + '<span>' + s.no + '</span></div>' : '') + (g ? '<p class="hint">' + (g.name ? esc(g.name) + '. ' : '') + how + '</p>' + (g.by === 'nobody' ? '' : '<div class="card"><p class="pre">' + esc(g.text) + '</p></div>') + (s.what === 'confirm' ? '' : '<p class="hint">Outside texting hours it waits until morning.</p>') : ''),
-        act: g ? btn(T.send, 'text_send', { cls: 'go', wait: s.wait, off: s.wait || (g.by === 'nobody' && s.what !== 'confirm' && s.what !== 'quote') }) : s.what === 'winback' ? btn('See the text', 'text_look', { cls: 'go', wait: s.wait, off: s.wait || String(s.phone || '').replace(/\D/g, '').length < 10 }) : s.no ? btn('Try again', 'text_look', { cls: 'go' }) : btn('Loading', 'text_look', { wait: true, off: true }) };
+        act: (g ? btn(T.send, 'text_send', { cls: 'go', wait: s.wait, off: s.wait || (g.by === 'nobody' && s.what !== 'confirm' && s.what !== 'quote') }) : s.what === 'winback' ? btn('See the text', 'text_look', { cls: 'go', wait: s.wait, off: s.wait || String(s.phone || '').replace(/\D/g, '').length < 10 }) : s.no ? btn('Try again', 'text_look', { cls: 'go' }) : btn('Loading', 'text_look', { wait: true, off: true })) + (s.what === 'sorry' ? btn('Don’t send it', 'sorry_close', { v: s.id, off: s.wait }) : '') };
     } },
     quote: { draw(s) {
       const q = feed().quotes.find((x) => x.id === s.id); if (!q) return null;
@@ -1159,7 +1161,7 @@ window.Team = (function () {
   const ask = (o) => openSheet('why', o);
   // Why a job didn't happen: what GoHighLevel is told (crew.mjs missed), and what the customer hears.
   const KINDS = { 'Customer cancelled': 'cancelled', 'Nobody home': 'not_home', 'We didn’t make it': 'our_fault' };
-  const SAYS = { 'Customer cancelled': 'Their reminders stop. No message goes to them. Take the job off the calendar too, to free the time.', 'Nobody home': 'They get a message: sorry we missed you, what day works better?', 'We didn’t make it': 'They get a message: we’re sorry, let’s find a new time, and we’ll take something off the price.' };
+  const SAYS = { 'Customer cancelled': 'Their reminders stop. No message goes to them. Take the job off the calendar too, to free the time.', 'Nobody home': 'They get a message: sorry we missed you, what day works better?', 'We didn’t make it': 'Nothing goes to them yet. The owner reads the apology first and decides whether to send it.' };
   const ACTIONS = {
     tab(v) { if (v === tab && !gid) { scrollTo({ top: 0, behavior: 'smooth' }); return; } tab = v; history.replaceState(history.state, '', '#' + v); scrollTo(0, 0); draw(); if (v === 'week') loadWeek(today()); if (v === 'settings') loadTeam(); },
     retry() { stale = false; refresh(); send(); },
@@ -1259,12 +1261,14 @@ window.Team = (function () {
     quote(v) { openSheet('quote', { id: v }); },
     quote_sent(v) { textSheet({ what: 'quote', id: v }); },
     async quote_close(v) { const s = topSheet(); s.wait = true; drawSheet(s); const r = await call({ action: 'quote_close', id: v }); if (r.error) { s.wait = false; toast(words(r), true); return drawSheet(s); } over.links.ghl.quotes = over.links.ghl.quotes.filter((x) => x.id !== v); close(1); },
+    sorry(v) { textSheet({ what: 'sorry', id: v }); },
+    async sorry_close(v) { const s = topSheet(); s.wait = 'close'; drawSheet(s); const r = await call({ action: 'sorry_close', id: v }); if (r.error) { s.wait = ''; toast(words(r), true); return drawSheet(s); } over.links.ghl.sorry = over.links.ghl.sorry.filter((x) => x.id !== v); close(1); },
     text_look() { return peek(topSheet()); },
     async text_send() {
       const s = topSheet(); s.wait = 'send'; drawSheet(s);
       const r = await call({ action: 'owner_text', what: s.what, id: s.id, phone: s.phone, send: true });
       if (r.error) { s.wait = ''; toast(words(r), true); return drawSheet(s); }
-      const g = over && over.links.ghl; if (g && g.confirm) { g.confirm = g.confirm.filter((x) => x.id !== s.id); g.quotes = g.quotes.filter((x) => x.id !== s.id); }
+      const g = over && over.links.ghl; if (g && g.confirm) { g.confirm = g.confirm.filter((x) => x.id !== s.id); g.quotes = g.quotes.filter((x) => x.id !== s.id); g.sorry = g.sorry.filter((x) => x.id !== s.id); }
       close(sheets.length, () => { toast(TEXTS[s.what].done); refresh(); });
     },
     fix(v) {

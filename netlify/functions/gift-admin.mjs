@@ -4,7 +4,7 @@ import { GIFT_KIND, appendLog, cardFromMeta, codeFor, codeHash, dollars, giftSec
 import { buyerEmail, recipientEmail, sendMail } from "./_giftmail.mjs";
 import { limited } from "./_ratelimit.mjs";
 import { normEmail, readCookie, SESSION_COOKIE, sessionPerson, teamRequest, withOwner } from "./_admin.mjs";
-import { openStore } from "./_store.mjs";
+import { openStore, siteEnv } from "./_store.mjs";
 import { withCard } from "./_giftlock.mjs";
 
 /**
@@ -84,7 +84,7 @@ export async function handle(event) {
   if (event?.httpMethod !== "POST") return json(405, { error: "POST only" });
   // Tight: this is the one endpoint where guessing is the attack.
   if (limited(event, "gift-admin", 20)) return json(429, { error: "slow_down" });
-  const key = process.env.STRIPE_SECRET_KEY;
+  const key = siteEnv(event).STRIPE_SECRET_KEY;
   const secret = giftSecret();
   const adminKey = process.env.GIFT_ADMIN_KEY;
   if (!key || !secret) return json(503, { error: "unconfigured" });

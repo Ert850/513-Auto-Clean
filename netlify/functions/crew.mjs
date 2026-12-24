@@ -7,7 +7,7 @@ import { cardFromMeta, giftSecret, isExpired, requestHost, siteUrl } from "./_gi
 import { findCard, takeOff } from "./gift-admin.mjs";
 import { sendMail } from "./_giftmail.mjs";
 import { limited } from "./_ratelimit.mjs";
-import { changeBlob, openStore } from "./_store.mjs";
+import { changeBlob, openStore, siteEnv } from "./_store.mjs";
 import { giftDone, settle, stripeFor, waiting } from "./_cards.mjs";
 import { closeLinks, linkKey, newLink, paypalOn, stateOf, stillPaying } from "./_crewpay.mjs";
 import { withCard } from "./_giftlock.mjs";
@@ -20,7 +20,7 @@ import {
   jobFromEvent, joinDays, workDone, lastTime, money, onBreak, openJob, shiftMinutes, startBreak, startJob, validRef, weekOf,
 } from "./_crew.mjs";
 import { CANT, NOT_DONE, SORRY_MS } from "./_sync.mjs";
-import { FEED_STORE, allowed, closeLead, drain, feedCancel, feedMove, feedState, follow, tryNow } from "./_ghl.mjs";
+import { FEED_STORE, allowed, closeLead, closeSorry, drain, feedCancel, feedMove, feedState, follow, sorryNew, tryNow } from "./_ghl.mjs";
 import { ownerText } from "./_ownertexts.mjs";
 import { tellOwner as tellStuck } from "./ghl-sync.mjs";
 
@@ -94,7 +94,7 @@ async function jobsBetween(cals, fromMs, toMs) {
 }
 
 export async function handle(event) {
-  const env = process.env;
+  const env = siteEnv(event);
   const secret = env.ADMIN_SESSION_SECRET || "";
   const owner = normEmail(env.ADMIN_OWNER_EMAIL);
   if (!env.GOOGLE_CLIENT_ID || secret.length < 32 || !owner) return json(503, { error: "unconfigured" });
@@ -167,8 +167,9 @@ async function act({ p, env, event, people, owner, me, store, giftStore, changes
     if (await feedCancel(feed, env, idOf(job), now).catch((e) => { oops(e); return false; })) await later(() => tryNow(feed, env, `job/${idOf(job)}`));
     else await passOn(job, { stage: "cancelled" });
   };
-  /** A job that didn't happen. `kind` is the reason picked: cancelled, or one of CANT, which texts the customer. Anything else is a task for the owner. */
+  /** A job that didn't happen. `kind` is the reason picked: cancelled, one of CANT, which texts the customer, or our_fault, whose text the owner reads and sends. Anything else is a task for the owner. */
   const missed = (job) => (p.kind === "cancelled" ? cancelled(job)
+    : p.kind === "our_fault" ? sorryNew(feed, env, { id: idOf(job), phone: job.phone, name: job.name, slotMs: job.startMs, by: me.name || me.email }, now).catch(oops)
     : passOn(job, { notDone: true, tag: Object.hasOwn(CANT, p.kind || "") && now - when < SORRY_MS ? CANT[p.kind] : NOT_DONE }));
   /** Schedules don't run on a Deploy Preview, so there the open app does ghl-sync's and crew-sync's work. */
   const catchUp = async () => {
@@ -648,7 +649,7 @@ async function act({ p, env, event, people, owner, me, store, giftStore, changes
     case "overview": {
       ownerOnly();
       await catchUp();
-      const [{ ok, jobs }, set, reports, links, asked, ghl] = await Promise.all([jobsBetween(cals, dayStart(today), dayStart(today, 8)), settings(), readAll(store, "report/"), syncState(store, readAll, env), openChanges(changes, now), feedState(feed, env, now).catch((e) => { oops(e); return { mode: "off", confirm: [], quotes: [], cards: [], waiting: 0, error: "" }; })]);
+      const [{ ok, jobs }, set, reports, links, asked, ghl] = await Promise.all([jobsBetween(cals, dayStart(today), dayStart(today, 8)), settings(), readAll(store, "report/"), syncState(store, readAll, env), openChanges(changes, now), feedState(feed, env, now).catch((e) => { oops(e); return { mode: "off", confirm: [], quotes: [], sorry: [], cards: [], waiting: 0, error: "" }; })]);
       links.ghl = { ...links.ghl, ...ghl, waiting: links.ghl.waiting + ghl.waiting, error: links.ghl.error || ghl.error };
       const team = await Promise.all(Object.entries(people).map(async ([email, x]) => {
         const shift = await store.get(`current/${personKey(email)}`, { type: "json" });
@@ -678,6 +679,12 @@ async function act({ p, env, event, people, owner, me, store, giftStore, changes
     case "quote_close": {
       ownerOnly();
       if (!/^[a-f0-9]{32}$/.test(p.id || "") || !(await closeLead(feed, p.id, now))) throw new Refused("not_found");
+      return { ok: true };
+    }
+    /** The apology isn't needed: the owner called, or it's settled. */
+    case "sorry_close": {
+      ownerOnly();
+      if (!/^[\w-]{1,200}$/.test(p.id || "") || !(await closeSorry(feed, p.id, now))) throw new Refused("not_found");
       return { ok: true };
     }
     case "report_done": {
