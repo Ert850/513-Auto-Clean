@@ -12,7 +12,9 @@
     "typecheck": "cd web && npm run typecheck"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "@netlify/blobs": "^11.1.15",
+    "@simplewebauthn/server": "^14.2.1",
     "stripe": "^22.6.1"
   }
 }

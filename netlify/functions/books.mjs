@@ -4,6 +4,7 @@ import { Refused, addDays, cents, clean, csv, dayOf, dayStart } from "./_crew.mj
 import { calendars, jobsBetween, personKey, readAll } from "./crew.mjs";
 import { measureDrive, routesConfigured } from "./_routes.mjs";
 import { homeFor } from "./_detailers.mjs";
+import { mustUnlock } from "./_lock.mjs";
 import { limited } from "./_ratelimit.mjs";
 import { parseDetailers } from "./_pricing.mjs";
 import { changeBlob, openStore, siteEnv } from "./_store.mjs";
@@ -100,6 +101,14 @@ async function measure({ env, store, jobs, recs, today, from }) {
   if (Object.keys(add).length) await changeBlob(store, "drives", (x) => { const next = { ...x }; for (const [k, v] of Object.entries(add)) if ((next[k]?.status ?? "ask") === "ask") next[k] = v; return next; });
 }
 
+/** The last months' totals for the Growth page, up to this month. A month before the books began isn't there. */
+export async function lately({ store, now, count = 18 }) {
+  const today = dayOf(now), [ledger, sheet, said, set] = await Promise.all([["ledger", {}], ["sheet", {}], ["choices", {}], ["settings", {}]].map(([k, or]) => read(store, k, or)));
+  const { entries } = combine({ app: Object.values(ledger), sheet: sheet.entries || [], choices: Object.fromEntries(Object.entries(said).map(([k, x]) => [k, x.v])) });
+  const first = entries.map((e) => e.day.slice(0, 7)).sort()[0], y = Number(today.slice(0, 4));
+  return first ? [y - 1, y].flatMap((n) => yearView(entries, String(n), set.rates || START_RATES).months).filter((m) => m.month >= first && m.month <= today.slice(0, 7)).slice(-count) : [];
+}
+
 /** Everything the page shows for one year. */
 async function view({ store, env, year, now }) {
   const today = dayOf(now);
@@ -129,10 +138,11 @@ export async function handle(event) {
   if (!env.GOOGLE_CLIENT_ID || secret.length < 32 || !owner) return json(503, { error: "unconfigured" });
   if (event?.httpMethod !== "POST") return json(405, { error: "POST only" });
   if (limited(event, "books", 90)) return json(429, { error: "slow_down" });
-  const people = withOwner(await openStore("admin-team", { live: event.live }).get("people", { type: "json" }), owner);
+  const team = openStore("admin-team", { live: event.live }), people = withOwner(await team.get("people", { type: "json" }), owner);
   const s = sessionPerson(event, people, secret);
   if (!s) return json(401, { error: "signed_out" });
   if (s.person.role !== "owner") return json(403, { error: "owner_only" });
+  if (await mustUnlock(event, s, env, secret, team)) return json(403, { error: "unlock" });
   if ((event.body || "").length > 4_500_000) return json(413, { error: "too_big" });
   let p;
   try { p = JSON.parse(event.body || "{}") || {}; } catch { return json(400, { error: "bad_json" }); }

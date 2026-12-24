@@ -18,7 +18,7 @@ vi.mock("@netlify/blobs", () => ({
     setJSON: async (k: string, v: unknown, o: any = {}) => {
       if ((o.onlyIfNew && blob.has(k)) || (o.onlyIfMatch !== undefined && o.onlyIfMatch !== (tags.get(k) || ""))) return { modified: false };
       blob.set(k, JSON.stringify(v)); tags.set(k, String(++tag)); return { modified: true };
-    },
+    }, delete: async (k: string) => { blob.delete(k); },
   }),
 }));
 
@@ -221,7 +221,7 @@ describe("sign-in and the team list", () => {
   it("sets both cookies through the real web address, and refuses another site", async () => {
     const { default: serve } = await import("../../netlify/functions/admin.mjs");
     const post = (h = {}) => serve(new Request("https://www.513autoclean.com/api/admin", { method: "POST", headers: h, body: JSON.stringify({ action: "logout" }) }), {});
-    expect((await post()).headers.getSetCookie()).toHaveLength(1);
+    expect((await post()).headers.getSetCookie()).toHaveLength(2); // the sign-in and the owner's lock
     expect((await post({ "sec-fetch-site": "cross-site" })).status).toBe(403);
   });
 });

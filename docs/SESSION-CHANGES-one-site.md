@@ -129,3 +129,13 @@ Everything unmerged, joined: booking (#20), team app (#21, with #18), service pa
 - "Not now" opens one popup that asks once more. The X, "No thanks", a tap outside or the phone's back button clears it for good.
 - Unchanged: the same words for everyone whatever they paid or tipped, at most once in six months, never again once they've opened the review page.
 - **To test:** pay for a test job, press "Not now", then the X. Load the page again: the question may show again on that same page until they open the review link.
+
+## December 24: Growth, and a second lock for the owner
+
+- **Growth** (Elijah): the change log is on the admin page, searchable and filtered by area, status and month, with work by month above it. Eight Top 5 lists and a question box ask Claude. Each point shows difficulty, cost, expected revenue and leads, and the facts it stands on. `docs/GROWTH.md`.
+- **Second lock** (Elijah): password, a phone face check and a texted code on top of Google and the authenticator. Covers Books, Growth, the team list, payment settings and downloads. Off until `ADMIN_PHONES` is set. `docs/OWNER-LOCK.md`.
+- New packages: `@anthropic-ai/sdk`, `@simplewebauthn/server`.
+- **Bug found in testing:** a wrong password closed the lock and signed the owner out. Root cause: it answered 401, which `js/crew.js` reads as signed out. It now answers 403.
+- **To test:** `node tools/crew-demo/server.mjs`, open `/as/owner`, tap Growth; `/codes` shows the codes. On the Deploy Preview it needs the settings in both docs.
+- **Found in the security review, before it was pushed:** the lock's cookies were signed with the sign-in's key and had its fields, so one left behind after signing out worked as a sign-in. Root cause: `sessionPerson` never checked what kind of cookie it had. Lock cookies now have their own key, and a sign-in has to be a finished one.
+- Also from the review: tax fixes, paid hours, older weeks and `/gift-admin` now need the lock; a new phone replaces the old one; the lock won't take the code someone signed in with; more ways of typing an address or phone number are blanked before anything goes to Claude.

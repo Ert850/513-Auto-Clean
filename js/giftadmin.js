@@ -30,6 +30,7 @@
   }
   var WORDS = {
     wrong_key: 'That key isn’t right. Or sign in to the team app as an owner, and this page needs no key.',
+    unlock: 'Locked. Tap “Team app” above, open Books, and unlock it. Then come back here within 30 minutes.',
     not_found: 'No card with that code. A card bought in the last minute can take a minute to show up.',
     bad_code: 'That doesn’t look like a card code (513 and twelve letters or numbers) or a Stripe payment id (pi_...).',
     too_much: 'That’s more than is left on the card.',

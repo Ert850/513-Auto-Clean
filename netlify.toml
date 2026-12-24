@@ -268,6 +268,16 @@
   to = "/.netlify/functions/books"
   status = 200
 
+[[redirects]]
+  from = "/api/growth"
+  to = "/.netlify/functions/growth"
+  status = 200
+
+[[redirects]]
+  from = "/api/lock"
+  to = "/.netlify/functions/lock"
+  status = 200
+
 # The customer's side of a PayPal or Venmo code from the team app (/pay).
 [[redirects]]
   from = "/api/pay"

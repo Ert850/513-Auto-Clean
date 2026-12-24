@@ -8,7 +8,9 @@
  * the computer and nothing is kept after it stops. The address shown for each
  * person signs you in as them. Pick "Customer pays on their phone", then open
  * /customer in another tab: that's the customer's phone, with a pretend Stripe
- * and PayPal (stripe.mjs, paypal.mjs). /demo?nopaypal=1 and /demo?nostripe=1
+ * and PayPal (stripe.mjs, paypal.mjs). The owner's lock wants a code: /codes shows
+ * the authenticator's and the last text (growth.mjs), or start it with
+ * DEMO_NOLOCK=1. /demo?nopaypal=1 and /demo?nostripe=1
  * show it without one of them. Not part of the site: build-dist never copies it.
  */
 import http from "node:http";
@@ -17,6 +19,7 @@ import path from "node:path";
 import { registerHooks } from "node:module";
 import { fileURLToPath } from "node:url";
 import { PAST, booksEnv, sheetColumns } from "./books.mjs";
+import { DEMO_TOTP, growthEnv, pretendGrowth, texts } from "./growth.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = process.env.DEMO_ROOT ? path.resolve(process.env.DEMO_ROOT) : path.resolve(here, "../.."); // DEMO_ROOT=dist tries the built site
@@ -26,7 +29,7 @@ registerHooks({ resolve: (s, c, next) => (s === "@netlify/blobs" || s === "strip
 
 const cal = (n) => `demo-${n}@group.calendar.google.com`;
 const SECRET = "demo-only-secret-demo-only-secret-demo";
-Object.assign(process.env, booksEnv, {
+Object.assign(process.env, booksEnv, process.env.DEMO_NOLOCK ? {} : growthEnv, {
   GOOGLE_CLIENT_ID: "demo", ADMIN_SESSION_SECRET: SECRET, ADMIN_OWNER_EMAIL: "owner@example.com", RESEND_API_KEY: "demo", STRIPE_SECRET_KEY: "sk_test_demo",
   GOOGLE_BOOKED_CALENDAR_ID: cal("owner"), GOOGLE_OAUTH_CLIENT_ID: "a", GOOGLE_OAUTH_CLIENT_SECRET: "b", GOOGLE_OAUTH_REFRESH_TOKEN: "c",
   PAYPAL_CLIENT_ID: "demo", PAYPAL_CLIENT_SECRET: "demo", PAYPAL_ENV: "sandbox",
@@ -35,7 +38,7 @@ Object.assign(process.env, booksEnv, {
 });
 const { stripePage } = await import("./stripe.mjs");
 const { approve, pretendPaypal, sdk } = await import("./paypal.mjs");
-const { signToken, SESSION_COOKIE } = await import("../../netlify/functions/_admin.mjs");
+const { seal, signToken, SESSION_COOKIE, totpAt } = await import("../../netlify/functions/_admin.mjs");
 const { dayOf, dayStart } = await import("../../netlify/functions/_crew.mjs");
 
 // ---- made-up days ----
@@ -88,6 +91,8 @@ globalThis.fetch = async (url, init = {}) => {
   const u = new URL(String(url?.url || url));
   const ok = (x) => new Response(JSON.stringify(x));
   if (u.hostname === "localhost") return realFetch(url, init);
+  const grown = await pretendGrowth(u, init, state);
+  if (grown) return grown;
   if (u.host === "api-m.sandbox.paypal.com") return state.paypalDown ? new Response("{}", { status: 500 }) : pretendPaypal(u, init);
   if (u.host === "oauth2.googleapis.com") return ok({ access_token: "t", expires_in: 3600 });
   if (u.host === "sheets.googleapis.com") return state.sheetDown ? new Response("{}", { status: 403 }) : ok(sheetColumns(u, dayOf(Date.now())));
@@ -122,7 +127,7 @@ const { AB_AUTO, AB_TESTS, resolveTests } = await import("../../netlify/function
 for (const x of AB_TESTS) if (x.status === "running") Object.assign(x, { status: "ended", winner: Object.keys(x.versions)[0] });
 async function reset() {
   globalThis.__demoBlobs.clear();
-  await getStore({ name: "admin-team-preview" }).setJSON("people", Object.fromEntries(Object.values(PEOPLE).map(([e, p]) => [e, { ...p, totp: "x", sv: "1" }])));
+  await getStore({ name: "admin-team-preview" }).setJSON("people", Object.fromEntries(Object.values(PEOPLE).map(([e, p]) => [e, { ...p, totp: seal(DEMO_TOTP, SECRET), sv: "1" }])));
   await getStore({ name: "crew-preview" }).setJSON("settings", { venmo: "demo-handle", cashapp: "demohandle", paypal: "", zelle: "pay@example.com", reviewUrl: "https://g.page/r/demo/review" });
   const crew = getStore({ name: "crew-preview" });
   for (const x of PAST.filter((p) => p[7])) {
@@ -141,7 +146,7 @@ async function reset() {
   for (const [v, n] of [["three", { see: 141, click: 19, lead: 5 }], ["one", { see: 137, click: 24, lead: 6 }]]) for (const k in n) for (let i = 0; i < n[k]; i++) await s.set(`e/home-reviews/${v}/${k}/demo-${i}`, "1");
 }
 await reset();
-const fns = { admin: (await import("../../netlify/functions/admin.mjs")).default, crew: (await import("../../netlify/functions/crew.mjs")).default, books: (await import("../../netlify/functions/books.mjs")).default, pay: (await import("../../netlify/functions/crew-pay.mjs")).default, ab: (await import("../../netlify/functions/ab.mjs")).default };
+const fns = { admin: (await import("../../netlify/functions/admin.mjs")).default, crew: (await import("../../netlify/functions/crew.mjs")).default, books: (await import("../../netlify/functions/books.mjs")).default, lock: (await import("../../netlify/functions/lock.mjs")).default, growth: (await import("../../netlify/functions/growth.mjs")).default, pay: (await import("../../netlify/functions/crew-pay.mjs")).default, ab: (await import("../../netlify/functions/ab.mjs")).default };
 
 let customer = ""; // the last code a detailer made
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml", ".webp": "image/webp" };
@@ -153,6 +158,7 @@ http.createServer(async (req, res) => {
   if (url.pathname.startsWith("/as/") && PEOPLE[url.pathname.slice(4)]) {
     return end(302, "", { "Set-Cookie": `${SESSION_COOKIE}=${signToken({ email: PEOPLE[url.pathname.slice(4)][0], sv: "1", exp: Date.now() + 1e9 }, SECRET)}; Path=/; HttpOnly`, Location: "/admin" });
   }
+  if (url.pathname === "/codes") return end(200, JSON.stringify({ app: totpAt(DEMO_TOTP, Date.now() / 1000), text: texts.at(-1)?.match(/\d{6}/)?.[0] || "" }));
   if (url.pathname === "/reset") { await reset(); return end(302, "", { Location: "/" }); }
   if (url.pathname === "/demo") { for (const [k, v] of url.searchParams) state[k] = Number(v); process.env.PAYPAL_ENV = state.nopaypal ? "" : "sandbox"; process.env.STRIPE_SECRET_KEY = state.nostripe ? "" : "sk_test_demo"; return end(200, JSON.stringify({ state, outside, stages: ghl.stage }), { "Content-Type": "application/json" }); }
   if (url.pathname === "/customer") return customer ? end(302, "", { Location: customer }) : end(200, "Pick Customer pays on their phone on the detailer's screen first.", { "Content-Type": "text/plain" });

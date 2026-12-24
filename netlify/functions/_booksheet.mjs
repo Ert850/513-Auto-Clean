@@ -20,18 +20,20 @@ export const BUSINESS = "513 Auto Clean";
 const SCOPE = "https://www.googleapis.com/auth/spreadsheets.readonly", TOKEN = "https://oauth2.googleapis.com/token";
 const b64 = (s) => Buffer.from(s).toString("base64url");
 const fail = (code) => Object.assign(new Error(code), { code });
-let cached = null;
+const cached = new Map();
 
-async function token(sa, signal) {
-  if (cached?.who === sa.email && cached.until > Date.now() + 60_000) return cached.token;
-  const now = Math.floor(Date.now() / 1000), unsigned = `${b64(JSON.stringify({ alg: "RS256", typ: "JWT" }))}.${b64(JSON.stringify({ iss: sa.email, scope: SCOPE, aud: TOKEN, iat: now, exp: now + 3600 }))}`;
+/** A Google sign-in for one scope only. The Growth page asks for its own (growth.mjs). */
+export async function sheetToken(sa, signal, scope = SCOPE) {
+  const id = `${sa.email} ${scope}`, had = cached.get(id);
+  if (had?.until > Date.now() + 60_000) return had.token;
+  const now = Math.floor(Date.now() / 1000), unsigned = `${b64(JSON.stringify({ alg: "RS256", typ: "JWT" }))}.${b64(JSON.stringify({ iss: sa.email, scope, aud: TOKEN, iat: now, exp: now + 3600 }))}`;
   let signature;
   try { signature = crypto.createSign("RSA-SHA256").update(unsigned).end().sign(sa.key).toString("base64url"); } catch { throw fail("sheet_key"); }
   const r = await fetch(TOKEN, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion: `${unsigned}.${signature}` }), signal });
   if (!r.ok) throw fail(r.status < 500 ? "sheet_key" : "sheet_down");
   const j = await r.json();
-  cached = { who: sa.email, token: j.access_token, until: Date.now() + (j.expires_in ?? 3600) * 1000 };
-  return cached.token;
+  cached.set(id, { token: j.access_token, until: Date.now() + (j.expires_in ?? 3600) * 1000 });
+  return j.access_token;
 }
 
 export const sheetOn = (env) => /^[\w-]{20,120}$/.test(env.BOOKS_SHEET_ID || "");
@@ -48,7 +50,7 @@ export async function readSheet(env) {
     u.searchParams.set("majorDimension", "COLUMNS");
     u.searchParams.set("valueRenderOption", "UNFORMATTED_VALUE");
     u.searchParams.set("dateTimeRenderOption", "FORMATTED_STRING");
-    const r = await fetch(u, { headers: { Authorization: `Bearer ${await token(sa, signal)}` }, signal });
+    const r = await fetch(u, { headers: { Authorization: `Bearer ${await sheetToken(sa, signal)}` }, signal });
     if (!r.ok) {
       const why = (await r.text()).slice(0, 2000);
       if (r.status === 400) return { error: "wrong_tab" };

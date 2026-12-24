@@ -3,10 +3,11 @@ import { AB_TESTS, keepClock } from "./_pricing.mjs";
 import { changeBlob, openStore } from "./_store.mjs";
 import {
   PRE_AUTH_COOKIE, PRE_AUTH_MINUTES, ROLES, SESSION_COOKIE, SESSION_DAYS,
-  checkTotp, cleanName, detailerIds, newSessionVersion, sessionPerson, teamRequest, cookieHeader, inviteEmail, isEmail, newTotpSecret, normEmail, otpauthUri,
-  publicPerson, readCookie, readToken, seal, signToken, unseal, verifyGoogle, withOwner,
+  cleanName, detailerIds, newSessionVersion, sessionPerson, teamRequest, cookieHeader, inviteEmail, isEmail, newTotpSecret, normEmail, otpauthUri,
+  publicPerson, readCookie, readToken, seal, signToken, totpStep, unseal, verifyGoogle, withOwner,
 } from "./_admin.mjs";
 import { requestHost, siteUrl } from "./_giftcards.mjs";
+import { LOCK_COOKIE, lockKey, mustUnlock } from "./_lock.mjs";
 import { sendMail } from "./_giftmail.mjs";
 import { limited } from "./_ratelimit.mjs";
 
@@ -90,19 +91,21 @@ export async function handle(event) {
   // ---- step 2: the 6-digit code ----
   if (action === "verify") {
     const pre = readToken(readCookie(event, PRE_AUTH_COOKIE), secret);
-    if (!pre) return json(401, { error: "start_over" });
+    if (!pre || !["code", "enroll"].includes(pre.stage)) return json(401, { error: "start_over" });
     // Checked and counted in one step, so guesses sent together each count.
     const r = await edit(pre.email, (person) => {
       if (!person) return { status: 403, error: "not_on_list" };
       if ((person.lockUntil || 0) > Date.now()) return { status: 429, error: "locked" };
       const sealed = pre.stage === "enroll" ? person.pending : person.totp;
       const totp = sealed && unseal(sealed, secret);
-      if (!totp || !checkTotp(totp, p.code)) {
+      const step = totp ? totpStep(totp, p.code) : 0;
+      if (!step) {
         person.fails = (person.fails || 0) + 1;
         if (person.fails >= MAX_FAILS) { person.lockUntil = Date.now() + LOCK_MS; person.fails = 0; }
         return { status: 401, error: person.lockUntil > Date.now() ? "locked" : "wrong_code" };
       }
       delete person.fails; delete person.lockUntil;
+      person.codeStep = step; // the lock wants a later one (lock.mjs)
       if (pre.stage === "enroll") { person.totp = person.pending; delete person.pending; person.sv = newSessionVersion(); person.activeAt = new Date().toISOString(); }
       return { person };
     });
@@ -113,7 +116,7 @@ export async function handle(event) {
       [cookieHeader(SESSION_COOKIE, session, SESSION_DAYS * 86_400), cookieHeader(PRE_AUTH_COOKIE, "", 0)]);
   }
 
-  if (action === "logout") return json(200, { ok: true }, [cookieHeader(SESSION_COOKIE, "", 0)]);
+  if (action === "logout") return json(200, { ok: true }, [cookieHeader(SESSION_COOKIE, "", 0), cookieHeader(LOCK_COOKIE, "", 0)]);
 
   // ---- everything below needs a session from someone still on the list ----
   const s = sessionPerson(event, people, secret);
@@ -121,6 +124,8 @@ export async function handle(event) {
   if (!me) return json(401, { error: "signed_out" }, [cookieHeader(SESSION_COOKIE, "", 0)]);
   if (action === "me") return json(200, { me: publicPerson(s.email, me, owner) });
   if (me.role !== "owner") return json(403, { error: "owner_only" });
+  // Looking is fine. Changing who is on the team, or what the site shows, takes the second lock (docs/OWNER-LOCK.md).
+  if (action !== "list" && action !== "tests" && await mustUnlock(event, s, env, secret, store)) return json(403, { error: "unlock" });
 
   const link = `${siteUrl(env, requestHost(event))}/admin`;
   const invite = async (email, x) => {
@@ -163,8 +168,8 @@ export async function handle(event) {
   if (target === s.email && action !== "resend" && action !== "calendar") return json(400, { error: "not_yourself" });
 
   if (action === "resend") return json(200, { ok: true, emailed: await invite(target, people[target]), people: list() });
-  if (action === "remove") { await edit(target, (x, all) => { delete all[target]; }); return json(200, { ok: true, people: list() }); }
-  if (action === "reset") { await edit(target, (x) => { if (x) { delete x.totp; delete x.pending; delete x.sv; } }); return json(200, { ok: true, people: list() }); }
+  if (action === "remove") { await edit(target, (x, all) => { delete all[target]; }); await store.delete(lockKey(target)); return json(200, { ok: true, people: list() }); }
+  if (action === "reset") { await edit(target, (x) => { if (x) { delete x.totp; delete x.pending; delete x.sv; } }); await store.delete(lockKey(target)); return json(200, { ok: true, people: list() }); }
 
   // Whose bookings calendar this person's jobs come from (an id in DETAILERS).
   if (action === "calendar") {

@@ -16,7 +16,7 @@ Five wrong codes in a row lock that person's code step for 15 minutes.
 
 Settings > Add someone: name, Gmail address, role (Detailer or Owner), their bookings calendar, **Send the invite**. They get an email with the link and three steps (get an authenticator app, sign in with Google, scan the code). If the email can't go, the page says so and shows the link to send yourself. Each person's row has Resend invite (not set up yet), Reset code (lost phone) and Remove.
 
-- **Owner:** everything (`docs/DETAILER-APP.md`), and the only one with Books (`docs/BOOKS.md`).
+- **Owner:** everything (`docs/DETAILER-APP.md`), and the only one with Books (`docs/BOOKS.md`) and Growth (`docs/GROWTH.md`). Those pages have a second lock (`docs/OWNER-LOCK.md`).
 - **Detailer:** their own jobs, hours, tips and drives.
 
 The owner in `ADMIN_OWNER_EMAIL` is always on the list and can't be removed. If that owner loses their phone, another owner can reset the code; Google Authenticator and Microsoft Authenticator can back codes up to the person's account, and Duo Mobile has its own backup, so a new phone often keeps working.

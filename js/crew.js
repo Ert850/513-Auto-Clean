@@ -57,6 +57,9 @@ window.Team = (function () {
     today: '<path d="M12 7v5l3.200 2"/><circle cx="12" cy="12" r="9"/>',
     days: '<rect x="3.500" y="5" width="17" height="15.500" rx="3"/><path d="M3.500 10h17M8 3v4M16 3v4"/>',
     week: '<path d="M5 20v-6M12 20V5M19 20v-9"/>', books: '<path d="M4 4v16h16M8 15l3.500-4.500 3 2.500L20 7"/>',
+    spark: '<path d="M12 3.500l1.900 5.100a2 2 0 0 0 1.200 1.200l5.100 1.900-5.100 1.900a2 2 0 0 0-1.200 1.200L12 19.900l-1.900-5.100a2 2 0 0 0-1.200-1.200l-5.100-1.900 5.100-1.900a2 2 0 0 0 1.200-1.200z"/>',
+    lock: '<rect x="5" y="10.500" width="14" height="10" rx="2.500"/><path d="M8 10.500V7.500a4 4 0 0 1 8 0v3"/>',
+    face: '<path d="M4 8.500V7a3 3 0 0 1 3-3h1.500M15.500 4H17a3 3 0 0 1 3 3v1.500M20 15.500V17a3 3 0 0 1-3 3h-1.500M8.500 20H7a3 3 0 0 1-3-3v-1.500M9 9.500v1M15 9.500v1M12 9.500v3.500h-.7M9 15.300a4.300 4.300 0 0 0 6 0"/>',
     help: '<circle cx="12" cy="12" r="9"/><path d="M9.300 9.300a2.800 2.800 0 1 1 4 2.500c-.9.5-1.300 1-1.300 2M12 17v.01"/>',
     all: '<path d="M4 7h16M4 12h16M4 17h10"/>',
     gear: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
@@ -97,14 +100,20 @@ window.Team = (function () {
     pick_category: 'Pick what kind of cost it was.', bad_day: 'Check the date.', bad_miles: 'Check the miles.', bad_rate: 'Check the rate and the date.', no_photo: 'That photo isn’t here any more.', wrong_tab: 'That file isn’t the “Form Responses 1” tab, or its columns have moved.',
     already_on_list: 'That address is already on the team.', not_yourself: 'You can’t do that to your own account.', too_big: 'That’s too big to send.',
     ghl_off: 'GoHighLevel isn’t switched on.', not_in_yet: 'GoHighLevel hasn’t got this one yet. Try again in a minute.', no_contact: 'GoHighLevel has nobody with that number.', test_list: 'They’re not on the test list, so nothing can go to them yet.', bad_phone: 'Type a 10 digit phone number.',
+    unlock: 'This page is locked.', locked: 'Too many wrong tries. Wait 15 minutes.', start_over: 'That took too long. Start again.', wrong_code: 'That code didn’t match. Wait for the next one in the app.', wrong_text: 'That code didn’t match, or it ran out.', wrong_password: 'That’s not the password.',
+    weak_password: 'Pick a longer one: at least 12 characters, without your name or “513 Auto Clean” in it.', texts_out: 'That’s enough texts for now. Wait 15 minutes.', no_phone: 'Your phone number isn’t in Netlify yet (ADMIN_PHONES).', text_off: 'Texting isn’t connected yet.', text_contact: 'Add your own phone number as a contact in GoHighLevel first.', text_failed: 'GoHighLevel couldn’t send the text.',
+    face_failed: 'That face check didn’t go through. Try again.', use_phone: 'Use your phone for this, not the computer’s own sign-in or a security key.',
+    claude_off: 'Claude isn’t switched on yet.', claude_key: 'Netlify’s Claude key didn’t work. Check it in the Claude Console.', claude_money: 'The Claude account is out of credit or at its limit.', claude_slow: 'Claude took too long. Try again.', claude_busy: 'Claude is busy. Try again in a minute.', claude_no: 'Claude wouldn’t answer that one. Ask it another way.', claude_failed: 'Claude’s answer didn’t come through. Try again.',
+    no_facts: 'There isn’t enough connected yet to answer from.', need_question: 'Type a question first.', need_title: 'Say what changed first.', log_off: 'The change log sheet isn’t connected yet.', log_share: 'The site can read that sheet but not change it. Share it as Editor.',
     maybe_sent: 'It may have gone already: GoHighLevel didn’t answer. Look at their messages there before you do anything else.',
     no_offers: 'They didn’t say yes to offers by text, so this can’t go.', asked_lately: 'They got an offer from us lately. Leave it for now.', already_sent: 'That’s already done.', two_jobs: 'They have two jobs booked, and the text could name the wrong day. Call or text them yourself.', not_confirmed: 'Their booking isn’t confirmed yet.', has_job: 'They already have a job booked.', not_found: 'That one is already dealt with.'
   };
   const words = (r) => WORDS[r.error] || 'That didn’t work. Try again.';
 
   /** One request. A connection that hangs counts as no signal, so it can't hold up everything behind it. */
-  function call(body, url) {
-    const who = me, stop = new AbortController(), t = setTimeout(() => stop.abort(), body.action === 'photo_add' ? 60000 : 20000);
+  let call = callOnce;
+  function callOnce(body, url) {
+    const who = me, stop = new AbortController(), t = setTimeout(() => stop.abort(), body.action === 'photo_add' || body.action === 'ask' ? 60000 : 20000);
     return fetch(url || '/api/crew', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ who: who && who.email }, body)), signal: stop.signal })
       .then((r) => r.text().then((x) => {
         let j; try { j = JSON.parse(x); } catch (e) { j = { error: 'failed', _odd: true }; }
@@ -118,7 +127,7 @@ window.Team = (function () {
   function forget() {
     try { localStorage.removeItem(CACHE); } catch (e) { /* private mode */ }
     me = day = over = D = O = team = weekData = asking = null; past = {}; pics = {};
-    loaded = {}; stale = false; books.clear();
+    loaded = {}; stale = false; books.clear(); growth.clear(); lock.shut();
     clearInterval(timer); if (sheets.length) history.go(-sheets.length); closeAll();
     gid = gq = ''; for (const x of ['app', 'foot', 'side']) { $(x).innerHTML = ''; $(x)._was = null; }
   }
@@ -732,7 +741,7 @@ window.Team = (function () {
   };
   const OWNER = {
     business: { name: 'Business', icon: 'all', draw: drawOver, count: () => (O ? O.reports.length + (O.changes || []).length + feed().confirm.length + feed().quotes.length + feed().sorry.length : 0) }, today: { name: 'My day', icon: 'today', draw: drawToday },
-    week: { name: 'Week', icon: 'week', draw: drawWeek }, books: { name: 'Books', icon: 'books', wide: true, draw: () => books.draw() }, guides: { name: 'Guides', icon: 'book', draw: drawGuides }, settings: { name: 'Settings', icon: 'gear', draw: drawSettings }
+    week: { name: 'Week', icon: 'week', draw: drawWeek }, books: { name: 'Books', icon: 'books', wide: true, draw: () => books.draw() }, growth: { name: 'Growth', icon: 'spark', wide: true, draw: () => growth.draw() }, guides: { name: 'Guides', icon: 'book', draw: drawGuides }, settings: { name: 'Settings', icon: 'gear', draw: drawSettings }
   };
   const TABS = () => (owner() ? OWNER : DETAILER);
 
@@ -1167,7 +1176,7 @@ window.Team = (function () {
   const KINDS = { 'Customer cancelled': 'cancelled', 'Nobody home': 'not_home', 'We didn’t make it': 'our_fault' };
   const SAYS = { 'Customer cancelled': 'Their reminders stop. No message goes to them. Take the job off the calendar too, to free the time.', 'Nobody home': 'They get a message: sorry we missed you, what day works better?', 'We didn’t make it': 'Nothing goes to them yet. The owner reads the apology first and decides whether to send it.' };
   const ACTIONS = {
-    tab(v) { if (v === tab && !gid) { scrollTo({ top: 0, behavior: 'smooth' }); return; } tab = v; history.replaceState(history.state, '', '#' + v); scrollTo(0, 0); draw(); if (v === 'week') loadWeek(today()); if (v === 'settings') loadTeam(); if (v === 'books') books.load(); },
+    tab(v) { if (v === tab && !gid) { scrollTo({ top: 0, behavior: 'smooth' }); return; } tab = v; history.replaceState(history.state, '', '#' + v); scrollTo(0, 0); draw(); if (v === 'week') loadWeek(today()); if (v === 'settings') loadTeam(); if (v === 'books') books.load(); if (v === 'growth' && !growth.has()) growth.load(); },
     retry() { stale = false; refresh(); send(); },
     close() { close(1); },
     step_back() { const s = topSheet(); clearTimeout(s.poll); dropCode(s); s.way = ''; s.card = null; s.moved = true; drawSheet(s); },
@@ -1342,7 +1351,13 @@ window.Team = (function () {
   };
   /** The owner's books are in their own file (js/books.js), drawn with the pieces here. */
   const books = window.TeamBooks({ esc, icon, chev, btn, link, head, empty, skeleton, field, bill, usd, cents, fmt, noon, shortDate, isoDay, first, plural, words, newId, toast, save, shrink, openSheet, drawSheet, close, draw, top: topSheet, call: (b) => call(b, '/api/books') });
-  Object.assign(SHEETS, books.sheets); Object.assign(ACTIONS, books.actions);
+  /** Growth (js/growth.js), and the lock on the owner's pages (js/lock.js). `call` runs a request again once it's unlocked. */
+  const growth = window.TeamGrowth({ esc, icon, chev, btn, link, head, empty, skeleton, field, usd, fmt, noon, shortDate, plural, words, toast, openSheet, drawSheet, close, draw, top: topSheet, call: (b) => call(b, '/api/growth') });
+  const owned = { books, growth };
+  const opened = () => { if (owned[tab]) owned[tab].load(); };
+  const lock = window.TeamLock({ esc, icon, btn, link, field, words, toast, openSheet, drawSheet, close, top: topSheet, me: () => me, call: (b) => callOnce(b, '/api/lock'), opened, locked: () => { books.clear(); growth.clear(); opened(); } });
+  call = lock.guard(callOnce);
+  for (const x of [books, growth, lock]) { Object.assign(SHEETS, x.sheets); Object.assign(ACTIONS, x.actions); }
   document.addEventListener('click', (e) => {
     const el = e.target.closest('[data-do]');
     // A second tap that lands on whatever just took the first button's place isn't meant.
@@ -1352,6 +1367,7 @@ window.Team = (function () {
     const n = e.target.dataset && e.target.dataset.in, s = topSheet();
     if (!n || !s) return;
     s[n] = e.target.value;
+    if (s.kind === 'lock') { if (n === 'code' && /^\d{6}$/.test(s.code.replace(/\s/g, ''))) ACTIONS.lock_go(); return; }
     if (n === 'code') s.card = null;
     if (n === 'cal' && s.kind === 'person') { host.api({ action: 'calendar', email: s.email, detailerId: s.cal }).then((r) => { if (r.error) return toast(words(r), true); team.people = r.people; draw(); toast('Calendar saved'); }); return; }
     // Only what depends on the box is drawn again, never the box being typed in.
@@ -1376,6 +1392,7 @@ window.Team = (function () {
   document.addEventListener('keydown', (e) => {
     if (!me) return;
     if (e.key === 'Escape' && sheets.length) close(1);
+    if (e.key === 'Enter' && topSheet() && topSheet().kind === 'lock' && e.target.matches('input')) { e.preventDefault(); ACTIONS.lock_go(); return; }
     if (e.key === 'Enter' && e.target.matches('.sheet input, [data-find]')) { e.preventDefault(); e.target.blur(); }
   });
   addEventListener('online', () => { if (me) { refresh(); send(); } });
@@ -1397,7 +1414,7 @@ window.Team = (function () {
   // ---- start -----------------------------------------------------------------
   let timer = 0;
   function start(who, h) {
-    me = who; host = h;
+    me = who; host = Object.assign({}, h, { api: lock.guard(h.api) });
     // Reloaded with a sheet open: that step in the history is an ordinary one now.
     if (history.state && history.state.sheet) history.replaceState(null, '');
     SHEETS.viewer = SHEETS.viewer || { draw: () => null };
@@ -1412,6 +1429,7 @@ window.Team = (function () {
     if (tab === 'week') loadWeek(today());
     if (tab === 'settings') loadTeam();
     if (tab === 'books') books.load();
+    if (tab === 'growth') growth.load();
     clearInterval(timer);
     let n = 0;
     timer = setInterval(() => { tick(); if (++n % 12 === 0 && !document.hidden) refresh(); }, 5000);

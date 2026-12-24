@@ -125,13 +125,14 @@ export function totpAt(secret, unixSec) {
   return String(n % 1_000_000).padStart(6, "0");
 }
 
-/** Accepts the code for now or one 30-second step either side (phone clocks drift). */
-export function checkTotp(secret, code, now = Date.now()) {
+/** Which 30-second step a code is for: now or one either side (phone clocks drift). 0 when it's none of them. */
+export function totpStep(secret, code, now = Date.now()) {
   const c = String(code || "").replace(/\s/g, "");
-  if (!/^\d{6}$/.test(c)) return false;
-  const t = Math.floor(now / 1000);
-  return [-30, 0, 30].some((d) => totpAt(secret, t + d) === c);
+  if (!/^\d{6}$/.test(c)) return 0;
+  const t = Math.floor(now / 30_000);
+  return [t - 1, t, t + 1].find((n) => totpAt(secret, n * 30) === c) || 0;
 }
+export const checkTotp = (secret, code, now) => totpStep(secret, code, now) > 0;
 
 export function otpauthUri(secret, email) {
   const label = encodeURIComponent(`${ISSUER}:${email}`);
@@ -206,6 +207,8 @@ export const newSessionVersion = () => crypto.randomBytes(9).toString("base64url
 /** `{ email, person }` for a session cookie that still counts, else null. */
 export function sessionPerson(event, people, secret) {
   const s = readToken(readCookie(event, SESSION_COOKIE), secret);
+  // Only a finished sign-in: not the cookie between Google and the code, and not one of the lock's.
+  if (s?.stage || s?.t) return null;
   const person = s && Object.hasOwn(people, s.email) ? people[s.email] : null;
   if (!person?.totp || (person.sv || "") !== (s.sv || "")) return null;
   return { email: s.email, person };

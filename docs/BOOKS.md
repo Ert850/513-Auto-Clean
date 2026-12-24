@@ -59,6 +59,8 @@ Blobs store `books` (`books-preview` anywhere but the live site, so a test never
 
 **When something fails:** the page still opens with what it had, and says which part didn't answer. The log has `books sheet`, `books jobs`, `books bills` or `books fee` with the reason, and no names.
 
+With `ADMIN_PHONES` set, Books also needs the second lock (`OWNER-LOCK.md`).
+
 ## Files
 
 - `netlify/functions/_books.mjs` (every formula, no network), `_booksheet.mjs` (Google and CSV), `_bookfacts.mjs` (fees and refunds), `books.mjs` (the endpoint), `books-refresh.mjs` (once a day, live site only).
