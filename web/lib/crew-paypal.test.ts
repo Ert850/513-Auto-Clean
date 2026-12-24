@@ -475,3 +475,16 @@ describe("the page", () => {
     expect([...hosts].sort()).toEqual(["https://*.paypal.com", "https://*.paypalobjects.com", "https://*.venmo.com"]);
   });
 });
+
+describe("sales tax on the customer's page", () => {
+  it("shows the tax a booking already has, charges the same total, and keeps it on the payment", async () => {
+    events[cal("Kris")]![0].description = events[cal("Kris")]![0].description.replace("  TOTAL: $235", "  Sales tax, 7.80%: $18.33\n  TOTAL: $253.33");
+    await open();
+    const c = await start("253.33", "35.25");
+    expect(await customer(c.t)).toMatchObject({ amountCents: 25333, tipCents: 3525, tax: { cents: 1833, rateBp: 780 } });
+    const id = await order(c.t);
+    expect(pp.orders[id].purchase_units[0].amount.value).toBe("288.58");
+    approve(id); await customer(c.t);
+    expect(job().payments[0].tax).toEqual({ cents: 1833, rateBp: 780, state: "OH", county: "hamilton", kind: "booked" });
+  });
+});

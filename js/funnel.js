@@ -1037,7 +1037,8 @@
     if (OFFER && !quote.travelIsEstimate && !quote.taxIsEstimate) return '';
     return '<p class="bk-fine">' +
       (quote.travelIsEstimate ? 'Travel is worked out from your address and added when we confirm. ' : 'Travel is the measured drive from us to you at that time. ') +
-      'Sales tax' + (quote.taxIsEstimate ? ' is added once we have your ZIP' : ' is ' + (quote.taxRateBp / 100).toFixed(2) + '%') + '.</p>';
+      // No rate: this state's tax is switched off in config/sales-tax.json.
+      (quote.taxIsEstimate ? 'Sales tax is added once we have your ZIP.' : quote.taxRateBp ? 'Sales tax is ' + (quote.taxRateBp / 100).toFixed(2) + '%.' : '') + '</p>';
   }
 
   function rCheckout(grew) {

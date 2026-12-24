@@ -1,0 +1,66 @@
+{
+  "_about": [
+    "Sales tax: every rate, where it came from, and which states the booking site charges in. Read by web/lib/pricing/tax.ts, which the booking site, the emails and the team app all use. Not tax advice.",
+    "rates: 780 is 7.80%. 'from' is the start date of the official table the rate was read in, not the day the county first set it. A coming change goes in as a new row with its own 'from'; the old row stays.",
+    "Ohio counties can change on January 1, April 1, July 1 and October 1. Check the map each time, then set 'checked'.",
+    "website: true means the booking site charges this state's tax, as it did before December 24, 2026. false: it charges 0 there, from the next deploy.",
+    "The team app has its own switches (Settings > Sales tax), off until the owner turns one on.",
+    "splitZips cross a county line, so the ZIP alone can't settle the county. Known ones only: there may be more. thefinder.tax.ohio.gov answers by address."
+  ],
+  "checked": "2026-12-24",
+  "ratesYear": 2026,
+  "states": {
+    "OH": {
+      "name": "Ohio",
+      "website": true,
+      "byCounty": true,
+      "ratesSource": "https://dam.assets.ohio.gov/image/upload/tax.ohio.gov/tax_analysis/tax_data_series/sales_and_use/Salestaxmap.pdf",
+      "lawSource": "https://codes.ohio.gov/ohio-revised-code/section-5739.01",
+      "says": "Ohio’s law lists washing, cleaning, waxing, polishing and painting a motor vehicle as taxable. The rate is the county where the work is done.",
+      "register": "https://gateway.ohio.gov"
+    },
+    "KY": {
+      "name": "Kentucky",
+      "website": true,
+      "byCounty": false,
+      "ratesSource": "https://apps.legislature.ky.gov/law/statutes/statute.aspx?id=58186",
+      "lawSource": "https://apps.legislature.ky.gov/law/statutes/statute.aspx?id=58186",
+      "says": "Kentucky taxes only the services on its list. Car washing and detailing aren’t named, but upholstery cleaning is. Ask before you turn this on.",
+      "register": "https://taxanswers.ky.gov/Sales-and-Excise-Taxes/Pages/Do-I-Need-to-Register-for-a-Sales-and-Use-Tax-Account.aspx"
+    },
+    "IN": {
+      "name": "Indiana",
+      "website": true,
+      "byCounty": false,
+      "ratesSource": "https://www.in.gov/dor/business-tax/sales-tax/",
+      "lawSource": "https://www.in.gov/dor/files/sib15.pdf",
+      "says": "Indiana’s bulletin for service stations says washes, polishing and waxing aren’t taxed. It doesn’t mention interior cleaning. Ask before you turn this on.",
+      "register": "https://inbiz.in.gov"
+    }
+  },
+  "splitZips": [
+    "45140",
+    "45241",
+    "45244",
+    "45245",
+    "45249"
+  ],
+  "rates": [
+    { "state": "OH", "county": "hamilton", "rateBp": 780, "from": "2026-10-01" },
+    { "state": "OH", "county": "butler", "rateBp": 650, "from": "2026-10-01" },
+    { "state": "OH", "county": "warren", "rateBp": 725, "from": "2026-10-01" },
+    { "state": "OH", "county": "clermont", "rateBp": 675, "from": "2026-10-01" },
+    { "state": "OH", "county": "montgomery", "rateBp": 750, "from": "2026-10-01" },
+    { "state": "OH", "county": "brown", "rateBp": 700, "from": "2026-10-01" },
+    { "state": "OH", "county": "clinton", "rateBp": 725, "from": "2026-10-01" },
+    { "state": "OH", "county": "highland", "rateBp": 725, "from": "2026-10-01" },
+    { "state": "OH", "county": "adams", "rateBp": 725, "from": "2026-10-01" },
+    { "state": "OH", "county": "preble", "rateBp": 725, "from": "2026-10-01" },
+    { "state": "KY", "county": "kenton", "rateBp": 600, "from": "2026-01-01" },
+    { "state": "KY", "county": "campbell", "rateBp": 600, "from": "2026-01-01" },
+    { "state": "KY", "county": "boone", "rateBp": 600, "from": "2026-01-01" },
+    { "state": "IN", "county": "dearborn", "rateBp": 700, "from": "2026-01-01" },
+    { "state": "IN", "county": "franklin", "rateBp": 700, "from": "2026-01-01" },
+    { "state": "IN", "county": "ripley", "rateBp": 700, "from": "2026-01-01" }
+  ]
+}

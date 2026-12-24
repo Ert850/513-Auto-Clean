@@ -1,3 +1,5 @@
+import raw from "../../../config/sales-tax.json" with { type: "json" };
+
 /**
  * Sales tax.
  *
@@ -14,6 +16,8 @@
  * THIS IS NOT TAX ADVICE. Elijah should confirm nexus, taxability of travel
  * fees, and these rates with a CPA before the first live charge.
  */
+
+export type TaxState = "OH" | "KY" | "IN";
 
 export interface CountyTaxRate {
   /** Lowercase county name, no "County" suffix. */
@@ -32,6 +36,21 @@ export interface TaxTable {
   /** Rate used when a ZIP is not in the table. */
   fallbackRateBp: number;
   ratesStaleAfter: number;
+}
+
+/** Every rate and where it came from: config/sales-tax.json. */
+export const SALES_TAX = raw as {
+  checked: string;
+  ratesYear: number;
+  states: Record<TaxState, { name: string; website: boolean; byCounty: boolean; ratesSource: string; lawSource: string; says: string; register: string }>;
+  splitZips: string[];
+  rates: { state: TaxState; county: string; rateBp: number; from: string }[];
+};
+
+/** The rate in force on a day (YYYY-MM-DD): the newest row that has started. */
+export function rateOn(state: TaxState, county: string, day: string, rates = SALES_TAX.rates): number | null {
+  const rows = rates.filter((r) => r.state === state && r.county === county).sort((a, b) => a.from.localeCompare(b.from));
+  return (rows.filter((r) => r.from <= day).at(-1) ?? rows[0])?.rateBp ?? null;
 }
 
 /*
@@ -66,33 +85,16 @@ const ohioZips = Object.fromEntries(
   Object.entries(OHIO_ZIPS).flatMap(([county, zips]) => zips.split(" ").map((z) => ["raw-" + z, { county, state: "OH" as const }])),
 );
 
-/**
- * Seed table for the service area. Verified for 2026.
- * Kentucky and Indiana are flat statewide with no local add-on.
- */
+const today = new Date().toISOString().slice(0, 10);
+
+/** What the booking site charges today. Kentucky and Indiana are one rate statewide. */
 export const SEED_TAX_TABLE: TaxTable = {
-  ratesStaleAfter: 2026,
+  ratesStaleAfter: SALES_TAX.ratesYear,
   fallbackRateBp: 780, // Hamilton County, the busiest by far
-  rates: [
-    { county: "hamilton", state: "OH", rateBp: 780, verifiedYear: 2026 },
-    { county: "butler", state: "OH", rateBp: 650, verifiedYear: 2026 },
-    { county: "warren", state: "OH", rateBp: 725, verifiedYear: 2026 }, // 6.75% until October 1, 2026
-    { county: "clermont", state: "OH", rateBp: 675, verifiedYear: 2026 },
-    { county: "montgomery", state: "OH", rateBp: 750, verifiedYear: 2026 },
-    { county: "brown", state: "OH", rateBp: 700, verifiedYear: 2026 },
-    { county: "clinton", state: "OH", rateBp: 725, verifiedYear: 2026 },
-    { county: "highland", state: "OH", rateBp: 725, verifiedYear: 2026 },
-    { county: "adams", state: "OH", rateBp: 725, verifiedYear: 2026 },
-    { county: "preble", state: "OH", rateBp: 725, verifiedYear: 2026 },
-    // KY: 6% statewide, no local sales tax.
-    { county: "kenton", state: "KY", rateBp: 600, verifiedYear: 2026 },
-    { county: "campbell", state: "KY", rateBp: 600, verifiedYear: 2026 },
-    { county: "boone", state: "KY", rateBp: 600, verifiedYear: 2026 },
-    // IN: 7% statewide, no local sales tax.
-    { county: "dearborn", state: "IN", rateBp: 700, verifiedYear: 2026 },
-    { county: "franklin", state: "IN", rateBp: 700, verifiedYear: 2026 },
-    { county: "ripley", state: "IN", rateBp: 700, verifiedYear: 2026 },
-  ],
+  rates: [...new Set(SALES_TAX.rates.map((r) => r.state + " " + r.county))].map((k) => {
+    const [state, county] = k.split(" ") as [TaxState, string];
+    return { county, state, rateBp: SALES_TAX.states[state].website ? rateOn(state, county, today)! : 0, verifiedYear: SALES_TAX.ratesYear };
+  }),
   zipToCounty: {
     // Cincinnati, all of it Hamilton County in the state's table
     "452": { county: "hamilton", state: "OH" },
@@ -173,3 +175,50 @@ export function computeTax(
     taxCents: Math.round((taxableBaseCents * r.rateBp) / 10_000),
   };
 }
+
+// ---- the team app: tax from a job's address ----------------------------------
+
+export interface TaxPlace {
+  state: TaxState | "";
+  /** Null where the whole state has one rate. */
+  county: string | null;
+  rateBp: number;
+  /** Why the address can't settle it. Then nothing is charged from it: the owner picks. */
+  problem: "" | "no_zip" | "state_mismatch" | "outside" | "unknown_zip" | "split_zip";
+}
+
+const NAMES: Record<string, TaxState> = { OH: "OH", Ohio: "OH", KY: "KY", Kentucky: "KY", IN: "IN", Indiana: "IN" };
+const stateOfZip = (zip: string): TaxState | "" => {
+  const n = Number(zip.slice(0, 3));
+  return n >= 430 && n <= 459 ? "OH" : n >= 400 && n <= 427 ? "KY" : n >= 460 && n <= 479 ? "IN" : "";
+};
+
+/** One the owner picked, or one the ZIP settles. */
+export function taxPlace(state: TaxState, county: string | null, day: string): TaxPlace | null {
+  const any = SALES_TAX.rates.find((r) => r.state === state && (!SALES_TAX.states[state].byCounty || r.county === county));
+  if (!any) return null;
+  return { state, county: SALES_TAX.states[state].byCounty ? county : null, rateBp: rateOn(state, any.county, day)!, problem: "" };
+}
+
+/**
+ * State and county for an address like "1 Sample St, Mason, OH, 45040". Unlike
+ * lookupRate it never falls back: what it isn't sure of comes back as a problem.
+ */
+export function placeFor(address: string, day: string): TaxPlace {
+  const none = (problem: TaxPlace["problem"], state: TaxState | "" = ""): TaxPlace => ({ state, county: null, rateBp: 0, problem });
+  const text = String(address || "").trim();
+  const named = [...text.matchAll(/\b(OH|Ohio|KY|Kentucky|IN|Indiana)\b[\s,.]*(\d{5})\b/g)].at(-1);
+  const zip = named?.[2] ?? /\b(\d{5})(?:-\d{4})?(?:,?\s*(?:USA|United States))?$/.exec(text)?.[1];
+  if (!zip) return none("no_zip");
+  const state = stateOfZip(zip);
+  if (!state) return none("outside");
+  if (named && NAMES[named[1]!] !== state) return none("state_mismatch");
+  if (!SALES_TAX.states[state].byCounty) return taxPlace(state, null, day)!;
+  const hit = SEED_TAX_TABLE.zipToCounty["raw-" + zip] ?? (/^45[24]/.test(zip) ? SEED_TAX_TABLE.zipToCounty[zip.slice(0, 3)] : undefined);
+  const place = hit && taxPlace(state, hit.county, day);
+  if (!place) return none("unknown_zip", state);
+  return SALES_TAX.splitZips.includes(zip) ? { ...place, problem: "split_zip" } : place;
+}
+
+/** Tax on a price before tax, to the nearest cent (half a cent goes up). */
+export const taxOn = (cents: number, rateBp: number) => Math.round((cents * rateBp) / 10_000);

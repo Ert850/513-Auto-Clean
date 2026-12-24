@@ -32,7 +32,11 @@
     if (r.amountCents + r.tipCents > 0) {
       $('payMoney').hidden = false;
       $('payTotal').textContent = usd(r.amountCents + r.tipCents);
-      $('paySplit').textContent = !r.tipCents ? 'For your detail' : r.amountCents ? usd(r.amountCents) + ' for your detail, ' + usd(r.tipCents) + ' tip' : 'Tip for your detailer';
+      $('paySplit').textContent = r.amountCents ? 'For your detail' : 'Tip for your detailer';
+      const tax = (r.tax && r.tax.cents) || 0, rate = tax ? (r.tax.rateBp / 100).toFixed(2) + '%' : '';
+      const rows = [['Price', r.amountCents - tax], ['Sales tax, ' + rate, tax], ['Tip', r.tipCents], ['Total', r.amountCents + r.tipCents]].filter((x) => x[1]);
+      $('payBill').hidden = rows.length < 3;
+      $('payBill').innerHTML = rows.map((x, i) => '<div' + (i === rows.length - 1 ? ' class="sum"' : '') + '><dt>' + x[0] + '</dt><dd>' + usd(x[1]) + '</dd></div>').join('');
     }
     const open = state === 'open';
     $('payWays').hidden = !open;

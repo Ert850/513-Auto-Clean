@@ -7,8 +7,8 @@ import { queueSync } from "./_sync.mjs";
 
 /**
  * The customer's side of a PayPal or Venmo code (pay.html, _crewpay.mjs). The
- * token in the link is all it takes and all it opens: an amount and whether
- * it's paid. Never the job, a name, an address or who the detailer is.
+ * token in the link is all it takes and all it opens: an amount, the sales tax
+ * and tip in it, and whether it's paid. Never the job, a name, an address or who the detailer is.
  *
  *   POST { t, action: "look", approved? }                   -> { state, ... }   approved: PayPal just told the page yes
  *   POST { t, action: "order", source: "paypal"|"venmo" }   -> { id }
@@ -47,7 +47,7 @@ export async function handle(event) {
     }
     const answer = (r) => {
       const l = mine(r), state = stateOf(l, now);
-      return { state, amountCents: l.amountCents, tipCents: l.tipCents, ...(state === "open" ? { clientId: env.PAYPAL_CLIENT_ID, declined: Boolean(l.declined) } : {}) };
+      return { state, amountCents: l.amountCents, tipCents: l.tipCents, ...(l.tax ? { tax: l.tax } : {}), ...(state === "open" ? { clientId: env.PAYPAL_CLIENT_ID, declined: Boolean(l.declined) } : {}) };
     };
     if (p.action === "look") return json(200, answer(rec));
     if (p.action !== "order" || !SOURCES.includes(p.source)) return json(400, { error: "unknown_action" });

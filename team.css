@@ -188,6 +188,24 @@ button.row:active, a.row:active { background: var(--fill); }
 .chips { display: flex; gap: 8px; margin: 14px 0 20px; }
 .chips button { flex: 1; min-height: 46px; border-radius: 14px; background: var(--card); box-shadow: var(--lift); font-weight: 620; font-size: 16px; text-align: center; padding: 0 4px; white-space: nowrap; }
 .chips button[aria-pressed=true] { background: var(--ink); color: var(--bg); }
+.chips.tips { gap: 6px; margin-top: 0; }
+.chips.tips button { min-height: 56px; font-size: 15px; line-height: 1.2; }
+.chips small { display: block; font-size: 13px; font-weight: 550; opacity: .75; }
+.tiph { display: flex; justify-content: space-between; align-items: baseline; font-size: 16px; font-weight: 650; margin: 16px 4px 8px; }
+.tiph small { font-size: 14px; font-weight: 500; color: var(--soft); }
+#tipbox .f { margin: -8px 0 16px; }
+.bill { margin: 0; width: 100%; font-size: 16px; }
+.bill div { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; }
+.bill dt { color: var(--soft); }
+.bill dd { margin: 0; font-weight: 600; }
+.bill .sum { border-top: 1px solid var(--line); margin-top: 4px; padding-top: 8px; font-weight: 700; }
+.bill .sum dt { color: inherit; }
+#bill { padding: 0 6px 16px; }
+#payBill { max-width: 320px; margin: 4px auto 18px; text-align: left; }
+.ways-tax { width: 100%; border-collapse: collapse; font-size: 15px; margin-top: 12px; }
+.ways-tax th { text-align: left; font-weight: 500; color: var(--soft); padding: 4px 0; }
+.ways-tax td { padding: 4px 0; }
+.ways-tax :is(th, td) + :is(th, td) { text-align: right; }
 .ways { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .ways button { background: var(--card); box-shadow: var(--lift); border-radius: var(--r); padding: 15px 16px; min-height: 92px; display: flex; flex-direction: column; justify-content: space-between; gap: 10px; font-weight: 650; font-size: 18px; letter-spacing: -.01em; transition: transform .18s var(--spring); }
 .ways button:active { transform: scale(.97); }

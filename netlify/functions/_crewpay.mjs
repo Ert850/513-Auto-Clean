@@ -3,6 +3,7 @@ import { apiBase, token } from "./_paypal.mjs";
 import { isLive } from "./_pricing.mjs";
 import { Refused, dayOf, money } from "./_crew.mjs";
 import { changeBlob } from "./_store.mjs";
+import { stampTax } from "./_tax.mjs";
 
 /**
  * PayPal and Venmo on a job (docs/DETAILER-APP.md). The detailer's phone shows
@@ -13,6 +14,7 @@ import { changeBlob } from "./_store.mjs";
  * same compare-and-set write as the payments beside it:
  *
  *   links: [{ id, at, until, by, amountCents, tipCents,
+ *             tax: { cents, rateBp },      how much of it is sales tax, to show them
  *             orders: { paypal, venmo },   made at PayPal, nothing taken
  *             take: { order, n, at, by },  being captured: only one ever is
  *             off,                         turned off while being captured: never sent again
@@ -42,8 +44,8 @@ export function paypalOn(env, live) {
 
 export const linkKey = (t) => `paylink/${crypto.createHash("sha256").update(t).digest("hex")}`;
 export const validToken = (t) => typeof t === "string" && /^[A-Za-z0-9_-]{22}$/.test(t);
-export function newLink({ amountCents, tipCents, by, now }) {
-  return { t: crypto.randomBytes(16).toString("base64url"), link: { id: newId(), at: now, until: now + OPEN_MS, by, amountCents, tipCents, orders: {} } };
+export function newLink({ amountCents, tipCents, tax, by, now }) {
+  return { t: crypto.randomBytes(16).toString("base64url"), link: { id: newId(), at: now, until: now + OPEN_MS, by, amountCents, tipCents, ...(tax?.cents ? { tax } : {}), orders: {} } };
 }
 
 export const openLinks = (r) => (r?.links || []).filter((l) => !l.end);
@@ -211,6 +213,7 @@ async function settleLink({ store, env, rec, id, approved, now }) {
         delete x.pending;
         if (r.payments.some((p) => p.id === c.id)) return;
         r.payments.push({ id: c.id, method: SOURCES.find((s) => x.orders[s] === x.take?.order) || "paypal", amountCents: x.amountCents, tipCents: x.tipCents, note: "", at: now, by: x.by, proof: "paypal" });
+        stampTax(r);
       });
       const m = money(next.job, next);
       if (l.amountCents && (next.job?.paidOnline || (m.total !== null && m.paid > m.total))) await tellOwner(store, next, l, `Paid twice. A PayPal or Venmo payment of $${usd(total(l))} went through after this job was paid another way. Refund it in PayPal.`, now);

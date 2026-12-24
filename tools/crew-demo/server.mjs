@@ -44,11 +44,13 @@ const PEOPLE = {
 };
 const H = 3600_000;
 const at = (add, h) => dayStart(dayOf(Date.now()), add) + h * H;
+/** The booking site's tax line, at Hamilton County's rate: the priced jobs are all in Cincinnati. Drew's ZIP crosses a county line, so the owner is asked. */
+const taxOf = (total) => (Math.round(Number(total) * 7.8) / 100).toFixed(2);
 const ev = (id, start, hours, o) => ({
   id, summary: `${o.work[0][1][0]}, ${o.name}`, start: { dateTime: new Date(start).toISOString() }, end: { dateTime: new Date(start + hours * H).toISOString() },
   description: [`WHO  ${o.name}  ${o.phone}  someone@example.com`, `WHERE  ${o.where}`, "",
     ...o.work.flatMap(([car, w], i) => [`VEHICLE ${i + 1}  ${car}`, ...w.map((x) => `  ${x}`), ""]),
-    ...(o.total === null ? [] : ["PRICE", `  ${o.work[0][1][0]}: $${o.total}`, `  TOTAL: $${o.total}`, `  ${o.paid ? "PAID IN FULL online" : "TO COLLECT on the day"}`, ""]),
+    ...(o.total === null ? [] : ["PRICE", `  ${o.work[0][1][0]}: $${o.total}`, `  Sales tax, 7.80%: $${taxOf(o.total)}`, `  TOTAL: $${(Number(o.total) + Number(taxOf(o.total))).toFixed(2)}`, `  ${o.paid ? "PAID IN FULL online" : "TO COLLECT on the day"}`, ""]),
     "ON ARRIVAL", ...(o.arrival || ["Outdoor tap: Yes", "Power outlet: Yes, in the garage"]).map((x) => `  ${x}`), ""].join("\n"),
 });
 const pat = { name: "Pat Example", phone: "(513) 555-0101", where: "118 Sample Ridge Ln, Cincinnati, OH 45202" };
@@ -58,7 +60,7 @@ const EVENTS = {
     ev("alexone", at(0, 10), 3.5, { ...pat, total: "235", arrival: ["Outdoor tap: Yes", "Power outlet: Yes, in the garage", "Gate code: call when you get here"], work: [["2019 Honda CR-V  [Mid-size]", ["Full Interior", "+ Pet hair, Heavy", "+ Stain removal, back seat"]]] }),
     ev("alextwo", at(0, 15), 4, { name: "Maximiliana Featherstone-Hollingsworth", phone: "(513) 555-0102", where: "4427 North Long Example Boulevard, Apartment 12B, Cincinnati, OH 45208", total: "478", work: [["2022 Toyota Sienna  [Van]", ["Full Interior + Steam", "+ Ozone Odor Reset"]], ["2017 Ford Focus  [Small]", ["Basic Interior"]]] }),
     ev("alexthree", at(1, 9), 3, { name: "Lee Sample", phone: "(513) 555-0103", where: "9 Placeholder Ct, Cincinnati, OH 45230", total: "199", paid: true, work: [["2021 Tesla Model 3  [Small]", ["Full Interior"]]] }),
-    ev("alexfour", at(3, 18), 3, { name: "Drew Testerly", phone: "(513) 555-0104", where: "77 Mockup Ave, Cincinnati, OH 45212", total: null, work: [["2015 Ram 1500  [Large]", ["Full Interior"]]] }),
+    ev("alexfour", at(3, 18), 3, { name: "Drew Testerly", phone: "(513) 555-0104", where: "77 Mockup Ave, Loveland, OH 45140", total: null, work: [["2015 Ram 1500  [Large]", ["Full Interior"]]] }),
   ],
   [cal("Jordan")]: [
     ev("jordanone", at(0, 9), 3, { name: "Sky Fakename", phone: "(513) 555-0105", where: "300 Stand-in St, Cincinnati, OH 45206", total: "145", work: [["2020 Mazda 3  [Small]", ["Interior Refresh"]]] }),

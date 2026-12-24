@@ -115,7 +115,7 @@ Read this before changing anything. Every rule below came from a real bug or an 
 
 - **The phone number is typed once, as today's number, and swapped at publish** (A2P, November 12). `config/business.json` `phone` is the number the repo is written with; `BUSINESS_PHONE` in Netlify replaces it in every file of `dist/` (`web/scripts/phone-stamp.mjs`), and the build fails if any trace of the old number is left. Functions read `businessPhone()`. Never type a different number into a page, and never rewrite the source to change it.
   - *Why the `?v=` salt:* `dist/js` is cached for a year under a hash of the SOURCE. A number swapped into `dist/js` after hashing would never reach a returning visitor's cached script, so `stamp-assets.mjs` folds the number into the hash when it isn't the repo's. Anything else that rewrites `dist/js` after stamping needs the same.
-- **Sales tax goes by the ZIP's own county, checked every quarter** (December 21, `web/lib/pricing/tax.ts`). A three-digit prefix charged Mason as Butler and Milford as Hamilton, and a once-a-year check missed Warren's October rise. Rates come from the Ohio Department of Taxation's map, never a calculator site.
+- **Sales tax goes by the ZIP's own county, checked every quarter** (December 21, `web/lib/pricing/tax.ts`; rates in `config/sales-tax.json`, the team app's side in `docs/SALES-TAX.md`). A three-digit prefix charged Mason as Butler and Milford as Hamilton, and a once-a-year check missed Warren's October rise. Rates come from the Ohio Department of Taxation's map, never a calculator site.
 - **No opening hours anywhere** (Elijah, December 22): pages say "7 days a week" and stop there, and the JSON-LD has no `openingHoursSpecification`. Bookable times come from the calendar.
 
 ## Pages

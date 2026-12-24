@@ -315,3 +315,4 @@ export { isOffered, offeredAddons, offeredPackages, SHOW_EXTERIOR } from "./cata
 export { AD_TERMS_COVER, OFFERS } from "./catalog/offers.js";
 export { SIGNIN, bookedEmail, bookingsFor, changeFacts, cleanEmail } from "./booking/myBookings.js";
 export { AB_AUTO, AB_TESTS, EMPTY_AB, decide, isHeld, keepClock, nextInQueue, resolveTests } from "./site/abTests.js";
+export { SALES_TAX, placeFor, taxOn, taxPlace } from "./pricing/tax.js";

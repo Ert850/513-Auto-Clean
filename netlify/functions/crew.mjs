@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import { sessionPerson, teamRequest, withOwner, normEmail } from "./_admin.mjs";
 import { bookedCalendarId, gcalConfigured, gcalRequest } from "./_gcal.mjs";
 import { listWindow } from "./_mastercal.mjs";
-import { cincinnatiDay, parseDetailers } from "./_pricing.mjs";
+import { SALES_TAX, cincinnatiDay, parseDetailers, taxPlace } from "./_pricing.mjs";
 import { cardFromMeta, giftSecret, isExpired, requestHost, siteUrl } from "./_giftcards.mjs";
 import { findCard, takeOff } from "./gift-admin.mjs";
 import { sendMail } from "./_giftmail.mjs";
@@ -13,6 +13,7 @@ import { closeLinks, linkKey, newLink, paypalOn, stateOf, stillPaying } from "./
 import { withCard } from "./_giftlock.mjs";
 import { queueAftercare } from "./_aftercare.mjs";
 import { CHANGES_STORE, NoChange, decideChange, openChanges } from "./_changes.mjs";
+import { STATES, monthTax, placeOf, priced, rateFor, stampTax, taxIn, taxOnFor, taxShare, taxView, within } from "./_tax.mjs";
 import { ON_WAY, ghlOn, queueSync, syncOne, syncState, tagCustomer } from "./_sync.mjs";
 import {
   METHODS, Refused, addDays, cents, clean, clockIn, clockOut, closeJob, csv, dayOf, dayStart, endBreak,
@@ -151,6 +152,7 @@ async function act({ p, env, event, people, owner, me, store, giftStore, changes
   };
   const paidUp = (job, rec) => { const m = money(job, rec); return m.due === 0 || (m.due === null && m.paid > 0); };
   const settings = async () => (await store.get("settings", { type: "json" })) || {};
+  const taxSet = (await settings()).tax || {};
   /** Every day of one booking shares one record, kept under its first day. How each later day ended is in `parts`. */
   const record = (job) => store.get(`job/${job.root || job.ref}`, { type: "json" });
   const lastDay = (job) => !job.part || job.part[0] === job.part[1];
@@ -190,7 +192,7 @@ async function act({ p, env, event, people, owner, me, store, giftStore, changes
     if (rec?.job) return { ...rec.job, gone: true };
     throw new Refused(r.status === 404 || r.status === 410 || r.ok ? "no_job" : "calendar_down");
   };
-  const kept = (job) => ({ ref: job.ref, cal: job.cal, title: job.title, name: job.name, phone: job.phone, address: job.address, day: job.day, startMs: job.startMs, endMs: job.endMs, totalCents: job.totalCents, paidOnline: job.paidOnline, vehicles: job.vehicles, price: [], arrival: [], notes: "", ...(job.part ? { part: job.part, root: job.root } : {}) });
+  const kept = (job) => ({ ref: job.ref, cal: job.cal, title: job.title, name: job.name, phone: job.phone, address: job.address, day: job.day, startMs: job.startMs, endMs: job.endMs, totalCents: job.totalCents, ...(job.tax ? { tax: job.tax } : {}), paidOnline: job.paidOnline, vehicles: job.vehicles, price: [], arrival: [], notes: "", ...(job.part ? { part: job.part, root: job.root } : {}) });
   /** `fn` gets the record, and this day's own part of it (the same thing unless the job runs over days). */
   const saveJob = (job, fn) => changeBlob(store, `job/${job.root || job.ref}`, (rec) => {
     const next = rec || { ref: job.root || job.ref, payments: [], photos: [], status: "open" };
@@ -209,7 +211,7 @@ async function act({ p, env, event, people, owner, me, store, giftStore, changes
     if (then && (await doneShifts()).some((x) => x.jobs.some((j) => j.ref === ref && j.start <= tapped && tapped <= (j.end || x.out)))) return;
     await mustBeOpen(ref);
   };
-  const view = (job, rec) => ({ ...job, status: day(job, rec).status || "open", outcome: day(job, rec).outcome || "", photos: rec?.photos || [], note: rec?.note || "", payments: rec?.payments || [], money: money(job, rec),
+  const view = (job, rec) => ({ ...job, status: day(job, rec).status || "open", outcome: day(job, rec).outcome || "", photos: rec?.photos || [], note: rec?.note || "", payments: rec?.payments || [], money: money(job, rec), tax: taxView(job, rec, taxSet),
     // Paid at PayPal, but the money isn't here yet. Not counted anywhere until it is.
     pendingCents: (rec?.links || []).reduce((n, l) => n + (l.pending && !l.end ? l.amountCents + l.tipCents : 0), 0) });
   const withRecords = (jobs) => Promise.all(jobs.map(async (x) => { const j = await whole(x); return view(j, await settled(j)); }));
@@ -248,6 +250,13 @@ async function act({ p, env, event, people, owner, me, store, giftStore, changes
     if (!x?.out) return x;
     await finishShift(x);
     return null;
+  };
+
+  const taxMonth = async (want) => {
+    const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(want || "") && want <= today.slice(0, 7) ? want : today.slice(0, 7);
+    const from = `${month}-01`, next = `${addDays(from, 31).slice(0, 7)}-01`;
+    const [{ ok, jobs }, recs] = await Promise.all([jobsBetween(cals, dayStart(from), dayStart(next)), readAll(store, "job/")]);
+    return { month, calendar: ok, checked: SALES_TAX.checked, ...monthTax({ recs: recs.map((x) => x.data), jobs, inMonth: (d) => d.slice(0, 7) === month, dayOf, today }) };
   };
 
   switch (p.action) {
@@ -379,6 +388,7 @@ async function act({ p, env, event, people, owner, me, store, giftStore, changes
         if (!added) return; // the same tap twice
         closeLinks(r); // in the same write, so a PayPal approval after this one takes nothing
         r.payments.push({ id, method: p.method, amountCents, tipCents, note: clean(p.note, 200), at: when, by: me.name || me.email, proof: "by hand" });
+        stampTax(r);
       });
       // Taken by hand (perhaps with no signal) after PayPal's payment was already in.
       const sum = money(job, rec);
@@ -408,7 +418,14 @@ async function act({ p, env, event, people, owner, me, store, giftStore, changes
       const total = cents(p.total);
       if (!total) throw new Refused("bad_amount");
       if (!isOwner && job.totalCents !== null) throw new Refused("owner_only");
-      const rec = await saveJob(job, (r) => { (r.totals ||= []).push({ total, at: now, by: me.name || me.email }); r.totalCents = total; });
+      // With the state switched on, what's typed is the price before tax. Otherwise it's the total, as it always was.
+      const rec = await saveJob(job, (r) => {
+        const { rateBp } = rateFor(job, r, taxSet);
+        delete r.tax;
+        if (rateBp) r.tax = priced(total, rateBp);
+        r.totalCents = r.tax?.totalCents ?? total;
+        (r.totals ||= []).push({ total: r.totalCents, at: now, by: me.name || me.email });
+      });
       return { job: view(job, rec) };
     }
     case "card_start": {
@@ -424,11 +441,12 @@ async function act({ p, env, event, people, owner, me, store, giftStore, changes
       stillPaying(rec);
       const { due } = money(job, rec);
       if (due !== null && amountCents > due) throw new Refused("bad_amount");
+      const taxCents = taxShare(job, rec, amountCents), { rateBp } = taxIn(job, rec);
       const line = (name, c) => ({ quantity: 1, price_data: { currency: "usd", unit_amount: c, product_data: { name } } });
       const base = siteUrl(env, requestHost(event));
       const session = await stripeFor(env).checkout.sessions.create({
         mode: "payment",
-        line_items: [amountCents && line("513 Auto Clean detail", amountCents), tipCents && line("Tip", tipCents)].filter(Boolean),
+        line_items: [amountCents - taxCents && line("513 Auto Clean detail", amountCents - taxCents), taxCents && line(`Sales tax, ${(rateBp / 100).toFixed(2)}%`, taxCents), tipCents && line("Tip", tipCents)].filter(Boolean),
         metadata: { kind: "onsite", job: (job.root || job.ref).slice(0, 500), amountCents, tipCents },
         payment_intent_data: { metadata: { kind: "onsite", job: (job.root || job.ref).slice(0, 500), amountCents, tipCents } },
         success_url: `${base}/`,
@@ -471,7 +489,7 @@ async function act({ p, env, event, people, owner, me, store, giftStore, changes
         if (due !== null && amountCents > due) throw new Refused("bad_amount");
       };
       ready(rec);
-      const root = job.root || job.ref, { t, link } = newLink({ amountCents, tipCents, by: me.name || me.email, now });
+      const root = job.root || job.ref, { t, link } = newLink({ amountCents, tipCents, tax: { cents: taxShare(job, rec, amountCents), rateBp: taxIn(job, rec).rateBp }, by: me.name || me.email, now });
       await store.setJSON(linkKey(t), { ref: root, id: link.id });
       await store.setJSON(`cards/${root}`, { at: now });
       await saveJob(job, (r) => { closeLinks(r); ready(r); (r.links ||= []).push(link); });
@@ -604,7 +622,7 @@ async function act({ p, env, event, people, owner, me, store, giftStore, changes
         return { key: personKey(email), name: x.name || email, role: x.role, shift, onBreak: onBreak(shift), minutes: shift ? shiftMinutes(shift, now) : null };
       }));
       const list = (await withRecords(jobs)).map((j) => ({ ...j, who: cals.find((c) => c.cal === j.cal)?.name || "" }));
-      return { now, today, calendar: ok, team, jobs: list, settings: set, links: { ...links, card: Boolean(env.STRIPE_SECRET_KEY), paypal: paypalOn(env, event.live) }, methods: METHODS, changes: asked.map((c) => ({ ...c, who: cals.find((x) => x.cal === c.cal)?.name || "" })), reports: reports.map((r) => r.data).filter((r) => !r.done).sort((a, b) => b.at - a.at).slice(0, 50) };
+      return { now, today, calendar: ok, team, jobs: list, settings: set, taxInfo: { ...SALES_TAX, rates: undefined, counties: SALES_TAX.rates.filter((x, i, all) => SALES_TAX.states[x.state].byCounty && all.findIndex((y) => y.state === x.state && y.county === x.county) === i).map((x) => `${x.state}:${x.county}`) }, links: { ...links, card: Boolean(env.STRIPE_SECRET_KEY), paypal: paypalOn(env, event.live) }, methods: METHODS, changes: asked.map((c) => ({ ...c, who: cals.find((x) => x.cal === c.cal)?.name || "" })), reports: reports.map((r) => r.data).filter((r) => !r.done).sort((a, b) => b.at - a.at).slice(0, 50) };
     }
     /** A customer asked for another time (_changes.mjs). Yes moves the booking and emails them; no only emails them. */
     case "change_decide": {
@@ -664,18 +682,62 @@ async function act({ p, env, event, people, owner, me, store, giftStore, changes
         let u; try { u = new URL(set.reviewUrl); } catch { throw new Refused("bad_review_link"); }
         if (u.protocol !== "https:" || !/(^|\.)(google\.com|g\.page|goo\.gl)$/.test(u.hostname)) throw new Refused("bad_review_link");
       }
-      await store.setJSON("settings", set);
-      return { ok: true, settings: set };
+      const saved = await changeBlob(store, "settings", (x) => ({ ...set, ...(x?.tax ? { tax: x.tax } : {}) }));
+      return { ok: true, settings: saved };
+    }
+
+    // ---- sales tax (docs/SALES-TAX.md) ----
+    /** One state's switch. On only with their word that they're registered there, and what's taxed chosen. */
+    case "tax_save": {
+      ownerOnly();
+      if (!STATES.includes(p.state)) throw new Refused("not_found");
+      if (p.on === true && (p.registered !== true || typeof p.exterior !== "boolean" || typeof p.interior !== "boolean" || !(p.exterior || p.interior))) throw new Refused("tax_not_ready");
+      const saved = await changeBlob(store, "settings", (x) => ({ ...x, tax: { ...x?.tax, [p.state]: { on: p.on === true, exterior: p.exterior === true, interior: p.interior === true, at: now, by: me.name || me.email } } }));
+      return { ok: true, settings: saved };
+    }
+    /** What the address couldn't settle: the county, and whether tax is added to this price, already in it, or not owed. */
+    case "tax_fix": {
+      ownerOnly();
+      const job = await jobFor(p.ref), had = await record(job);
+      const place = p.state ? taxPlace(STATES.includes(p.state) ? p.state : "OH", p.county || null, job.day) : null;
+      if (p.state && (!place || !STATES.includes(p.state))) throw new Refused("not_found");
+      if (p.how && !["add", "included", "none"].includes(p.how)) throw new Refused("not_found");
+      if (!p.how && (!place || taxIn(job, had).kind === "app")) throw new Refused("tax_pick");
+      // A code that's up is for the old amount.
+      if (p.how === "add") await settled(job, { cancel: true, all: true });
+      const rec = await saveJob(job, (r) => {
+        if (place) r.taxPlace = { state: place.state, county: place.county };
+        const t = taxIn(job, r), at = placeOf(job, r), total = r.totalCents ?? job.totalCents;
+        if (p.how) {
+          if (t.kind === "booked") throw new Refused("tax_booked");
+          if (!total) throw new Refused("bad_amount");
+          if (p.how !== "none" && at.problem) throw new Refused("tax_pick");
+          if (p.how !== "none" && !taxOnFor(taxSet, at.state)) throw new Refused("tax_off");
+          if (p.how === "add") { stillPaying(r); if (waiting(r)) throw new Refused("busy"); }
+          if (p.how !== "included" && money(job, r).paid > (p.how === "none" ? t.priceCents : 0)) throw new Refused("tax_paid");
+          r.tax = p.how === "add" ? priced(t.priceCents, at.rateBp) : p.how === "included" ? within(total, at.rateBp) : priced(t.priceCents, 0);
+          if (r.tax.totalCents !== total) { r.totalCents = r.tax.totalCents; (r.totals ||= []).push({ total: r.totalCents, at: now, by: me.name || me.email }); }
+        }
+        (r.taxLog ||= []).push({ at: now, by: me.name || me.email, how: p.how || "place", state: at.state, county: at.county });
+        stampTax(r, true);
+      });
+      return { job: view(job, rec) };
+    }
+    /** A month of sales and tax, by place and by way to pay. Nothing is filed or paid from here. */
+    case "tax_month": {
+      ownerOnly();
+      return taxMonth(p.month);
     }
     case "export": {
       ownerOnly();
+      if (p.what === "tax") { const m = await taxMonth(p.month); return { name: `sales-tax-${m.month}.csv`, csv: csv(taxRows(m)) }; }
       const start = weekOf(/^\d{4}-\d\d-\d\d$/.test(p.day || "") ? p.day : today);
       const w = await week(store, start, null);
       const t = (ms) => (ms ? new Date(ms).toLocaleString("en-US", { timeZone: "America/New_York" }) : "");
       const d = (c) => (c / 100).toFixed(2);
       const rows = {
         hours: [["Date", "Person", "In", "Out", "On the clock (hours)", "Breaks (minutes)", "Jobs", "Edited", "Sent late"], ...w.shifts.map((x) => [x.day, x.name, t(x.in), t(x.out), (x.minutes.total / 60).toFixed(2), x.minutes.breaks, x.jobs.length, x.edits?.length ? "yes" : "", x.late?.length ? "yes" : ""])],
-        payments: [["Date", "Customer", "Job", "Method", "Job amount", "Tip", "Taken by", "Worked by", "Checked by"], ...w.payments.map((x) => [dayOf(x.at), x.customer, x.title, METHODS[x.method], d(x.amountCents), d(x.tipCents), x.by, x.worked, x.proof])],
+        payments: [["Date", "Customer", "Job", "Method", "Job amount", "Tip", "Taken by", "Worked by", "Checked by", "Sales tax in the job amount"], ...w.payments.map((x) => [dayOf(x.at), x.customer, x.title, METHODS[x.method], d(x.amountCents), d(x.tipCents), x.by, x.worked, x.proof, x.tax ? d(x.tax.cents) : ""])],
         miles: [["Date", "Person", "From", "To", "Purpose", "Miles"], ...w.miles.map((x) => [x.day, x.name, x.from, x.to, x.purpose, x.miles])],
       };
       if (!Object.hasOwn(rows, p.what)) throw new Refused("not_found");
@@ -683,6 +745,22 @@ async function act({ p, env, event, people, owner, me, store, giftStore, changes
     }
     default: throw new Refused("unknown_action");
   }
+}
+
+/** The month as a spreadsheet: the places first, then every payment behind them. */
+function taxRows(m) {
+  const d = (c) => (c / 100).toFixed(2), rate = (bp) => `${(bp / 100).toFixed(2)}%`;
+  const ways = [...new Set(m.places.flatMap((g) => Object.keys(g.methods)))], way = (k) => (k === "online" ? "Paid online" : METHODS[k] || k);
+  const where = (t) => [t.state, t.county || ""];
+  return [
+    ["Month", "State", "County", "Rate", "Sales before tax", "Taxed sales", "Sales with no tax", "Tax collected", ...ways.flatMap((k) => [`${way(k)}: sales`, `${way(k)}: tax`])],
+    ...m.places.map((g) => [m.month, g.state || "?", g.county || (g.state ? "whole state" : "not worked out"), g.rates.map(rate).join(" and "), d(g.salesCents), d(g.taxableCents), d(g.untaxedCents), d(g.taxCents), ...ways.flatMap((k) => [d(g.methods[k]?.salesCents || 0), d(g.methods[k]?.taxCents || 0)])]),
+    ["Total", "", "", "", d(m.salesCents), d(m.taxableCents), d(m.untaxedCents), d(m.taxCents)],
+    [], ["Every payment (tips are not in sales)"],
+    ["Date", "Customer", "Job", "Paid by", "State", "County", "Rate", "Price", "Tax"],
+    ...m.lines.map((l) => [l.day, l.customer, l.title, way(l.method), ...where(l.tax), rate(l.tax.rateBp), d(l.amountCents - l.tax.cents), d(l.tax.cents)]),
+    ...(m.open.length ? [[], ["Booked this month, no payment marked in the app (not counted above)"], ["Date", "Customer", "Job", "", "State", "County", "Rate", "Price", "Tax in the price"], ...m.open.map((l) => [l.day, l.customer, l.title, "", ...where(l.tax), rate(l.tax.rateBp), d(l.amountCents - l.tax.cents), d(l.tax.cents)])] : []),
+  ];
 }
 
 /** A workweek's shifts, miles, tips and payments: everyone's, or one person's. */

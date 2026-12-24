@@ -26,7 +26,7 @@ How to do each package, each extra and everything around the job, from `config/d
 
 ## Getting paid
 
-One number: what the customer gave. Up to the job's price is the job, the rest is the tip.
+One number: what the customer gave. Up to the job's total is the job, the rest is the tip. The tip buttons are No tip, 15%, 20%, 25% and Custom: a percent of the price before tax, to the nearest cent. Price, sales tax, tip and total are listed under it (`docs/SALES-TAX.md`).
 
 | Way | How it's confirmed |
 |---|---|
@@ -49,7 +49,7 @@ Card refunds happen in Stripe, PayPal and Venmo refunds in PayPal. A payment mar
 2. The customer scans it with their own camera. `/pay` opens: 513 Auto Clean, the amount, a PayPal button and a Venmo button.
 3. They approve it at PayPal or in Venmo. The page says "Paid. Thank you!" and the detailer's screen turns green.
 
-- **The link holds a random token and nothing else.** The page shows only the amount. It works for 30 minutes. One approved in time still counts for 15 minutes after that.
+- **The link holds a random token and nothing else.** The page shows only the amount, with the sales tax and tip in it. It works for 30 minutes. One approved in time still counts for 15 minutes after that.
 - **The server sets the amount** from the saved job, starts the payment and takes it. It counts only when PayPal says COMPLETED, in dollars, for that exact amount and that code.
 - **Approving moves no money.** The server takes it afterwards, and only if the code is still on. Going back, closing the sheet, a new tip, cash or another code turns the old one off, so a late approval is never charged. The whole rule is at the top of `_crewpay.mjs`.
 - **A closed page or lost signal** is finished the next time either screen looks, or by `crew-sync` within 10 minutes.
@@ -111,7 +111,8 @@ Payment names (Venmo and so on) and the review link are typed in the app: Settin
 
 - `admin.html`, `team.css`, `js/admin.js` (sign-in), `js/crew.js` (the app), `admin-sw.js`, `team.webmanifest`
 - `netlify/functions/crew.mjs` (one endpoint, an `action` per request), `_crew.mjs` (jobs, money and time, no network), `_store.mjs` (storage with compare-and-set), `_cards.mjs` and `_giftlock.mjs` (Stripe), `_crewpay.mjs` and `_paypal.mjs` (PayPal), `crew-pay.mjs` with `pay.html` and `js/pay.js` (the customer's page), `_sync.mjs`, `_photostore.mjs`, `crew-sync.mjs`
-- Tests: `web/lib/crew.test.ts`, `web/lib/crew-paypal.test.ts`
+- `_tax.mjs` (sales tax, no network), `config/sales-tax.json` (rates and sources)
+- Tests: `web/lib/crew.test.ts`, `web/lib/crew-paypal.test.ts`, `web/lib/crew-tax.test.ts`
 
 ## Not tested yet
 

@@ -2,6 +2,7 @@ import Stripe from "stripe";
 import { changeBlob } from "./_store.mjs";
 import { withCard } from "./_giftlock.mjs";
 import { openLinks, settlePaypal } from "./_crewpay.mjs";
+import { stampTax } from "./_tax.mjs";
 
 /**
  * Payments on a job nobody has seen the end of: Stripe's here, PayPal's in
@@ -46,6 +47,7 @@ async function settleStripe({ store, giftStore, env, rec, cancel = false, all = 
       if (end !== "paid" || r.payments.some((x) => x.id === cs.id)) continue;
       const tipCents = Number(cs.metadata?.tipCents) || 0;
       r.payments.push({ id: cs.id, method: "card", amountCents: cs.amount_total - tipCents, tipCents, note: "", at: now, by: c?.by || "", proof: "stripe" });
+      stampTax(r);
     }
     for (const { g, cents } of took) giftDone(r, g, cents);
     return r;
@@ -55,5 +57,7 @@ async function settleStripe({ store, giftStore, env, rec, cancel = false, all = 
 /** Writes a gift card payment down, or drops the note of one that never went through. */
 export function giftDone(r, g, cents) {
   r.giftWait = (r.giftWait || []).filter((x) => x.id !== g.id);
-  if (cents && !r.payments.some((x) => x.id === g.id)) r.payments.push({ id: g.id, method: "gift", amountCents: cents, tipCents: 0, note: `Card ending ${g.last4}`, at: g.at, by: g.by, proof: "stripe" });
+  if (!cents || r.payments.some((x) => x.id === g.id)) return;
+  r.payments.push({ id: g.id, method: "gift", amountCents: cents, tipCents: 0, note: `Card ending ${g.last4}`, at: g.at, by: g.by, proof: "stripe" });
+  stampTax(r);
 }

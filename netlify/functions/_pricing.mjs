@@ -1063,7 +1063,80 @@ var DEFAULT_RULES = {
 };
 var MAX_BOOKING_CENTS = 75e4;
 
+// ../config/sales-tax.json
+var sales_tax_default = {
+  _about: [
+    "Sales tax: every rate, where it came from, and which states the booking site charges in. Read by web/lib/pricing/tax.ts, which the booking site, the emails and the team app all use. Not tax advice.",
+    "rates: 780 is 7.80%. 'from' is the start date of the official table the rate was read in, not the day the county first set it. A coming change goes in as a new row with its own 'from'; the old row stays.",
+    "Ohio counties can change on January 1, April 1, July 1 and October 1. Check the map each time, then set 'checked'.",
+    "website: true means the booking site charges this state's tax, as it did before December 24, 2026. false: it charges 0 there, from the next deploy.",
+    "The team app has its own switches (Settings > Sales tax), off until the owner turns one on.",
+    "splitZips cross a county line, so the ZIP alone can't settle the county. Known ones only: there may be more. thefinder.tax.ohio.gov answers by address."
+  ],
+  checked: "2026-12-24",
+  ratesYear: 2026,
+  states: {
+    OH: {
+      name: "Ohio",
+      website: true,
+      byCounty: true,
+      ratesSource: "https://dam.assets.ohio.gov/image/upload/tax.ohio.gov/tax_analysis/tax_data_series/sales_and_use/Salestaxmap.pdf",
+      lawSource: "https://codes.ohio.gov/ohio-revised-code/section-5739.01",
+      says: "Ohio\u2019s law lists washing, cleaning, waxing, polishing and painting a motor vehicle as taxable. The rate is the county where the work is done.",
+      register: "https://gateway.ohio.gov"
+    },
+    KY: {
+      name: "Kentucky",
+      website: true,
+      byCounty: false,
+      ratesSource: "https://apps.legislature.ky.gov/law/statutes/statute.aspx?id=58186",
+      lawSource: "https://apps.legislature.ky.gov/law/statutes/statute.aspx?id=58186",
+      says: "Kentucky taxes only the services on its list. Car washing and detailing aren\u2019t named, but upholstery cleaning is. Ask before you turn this on.",
+      register: "https://taxanswers.ky.gov/Sales-and-Excise-Taxes/Pages/Do-I-Need-to-Register-for-a-Sales-and-Use-Tax-Account.aspx"
+    },
+    IN: {
+      name: "Indiana",
+      website: true,
+      byCounty: false,
+      ratesSource: "https://www.in.gov/dor/business-tax/sales-tax/",
+      lawSource: "https://www.in.gov/dor/files/sib15.pdf",
+      says: "Indiana\u2019s bulletin for service stations says washes, polishing and waxing aren\u2019t taxed. It doesn\u2019t mention interior cleaning. Ask before you turn this on.",
+      register: "https://inbiz.in.gov"
+    }
+  },
+  splitZips: [
+    "45140",
+    "45241",
+    "45244",
+    "45245",
+    "45249"
+  ],
+  rates: [
+    { state: "OH", county: "hamilton", rateBp: 780, from: "2026-10-01" },
+    { state: "OH", county: "butler", rateBp: 650, from: "2026-10-01" },
+    { state: "OH", county: "warren", rateBp: 725, from: "2026-10-01" },
+    { state: "OH", county: "clermont", rateBp: 675, from: "2026-10-01" },
+    { state: "OH", county: "montgomery", rateBp: 750, from: "2026-10-01" },
+    { state: "OH", county: "brown", rateBp: 700, from: "2026-10-01" },
+    { state: "OH", county: "clinton", rateBp: 725, from: "2026-10-01" },
+    { state: "OH", county: "highland", rateBp: 725, from: "2026-10-01" },
+    { state: "OH", county: "adams", rateBp: 725, from: "2026-10-01" },
+    { state: "OH", county: "preble", rateBp: 725, from: "2026-10-01" },
+    { state: "KY", county: "kenton", rateBp: 600, from: "2026-01-01" },
+    { state: "KY", county: "campbell", rateBp: 600, from: "2026-01-01" },
+    { state: "KY", county: "boone", rateBp: 600, from: "2026-01-01" },
+    { state: "IN", county: "dearborn", rateBp: 700, from: "2026-01-01" },
+    { state: "IN", county: "franklin", rateBp: 700, from: "2026-01-01" },
+    { state: "IN", county: "ripley", rateBp: 700, from: "2026-01-01" }
+  ]
+};
+
 // lib/pricing/tax.ts
+var SALES_TAX = sales_tax_default;
+function rateOn(state, county, day, rates = SALES_TAX.rates) {
+  const rows = rates.filter((r) => r.state === state && r.county === county).sort((a, b) => a.from.localeCompare(b.from));
+  return (rows.filter((r) => r.from <= day).at(-1) ?? rows[0])?.rateBp ?? null;
+}
 var OHIO_ZIPS = {
   hamilton: "45001 45002 45030 45033 45041 45051 45052 45140 45174",
   butler: "45003 45004 45011 45012 45013 45014 45015 45018 45025 45026 45042 45043 45044 45050 45055 45056 45062 45063 45064 45067 45069 45071",
@@ -1078,31 +1151,15 @@ var OHIO_ZIPS = {
 var ohioZips = Object.fromEntries(
   Object.entries(OHIO_ZIPS).flatMap(([county, zips]) => zips.split(" ").map((z) => ["raw-" + z, { county, state: "OH" }]))
 );
+var today = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
 var SEED_TAX_TABLE = {
-  ratesStaleAfter: 2026,
+  ratesStaleAfter: SALES_TAX.ratesYear,
   fallbackRateBp: 780,
   // Hamilton County, the busiest by far
-  rates: [
-    { county: "hamilton", state: "OH", rateBp: 780, verifiedYear: 2026 },
-    { county: "butler", state: "OH", rateBp: 650, verifiedYear: 2026 },
-    { county: "warren", state: "OH", rateBp: 725, verifiedYear: 2026 },
-    // 6.75% until October 1, 2026
-    { county: "clermont", state: "OH", rateBp: 675, verifiedYear: 2026 },
-    { county: "montgomery", state: "OH", rateBp: 750, verifiedYear: 2026 },
-    { county: "brown", state: "OH", rateBp: 700, verifiedYear: 2026 },
-    { county: "clinton", state: "OH", rateBp: 725, verifiedYear: 2026 },
-    { county: "highland", state: "OH", rateBp: 725, verifiedYear: 2026 },
-    { county: "adams", state: "OH", rateBp: 725, verifiedYear: 2026 },
-    { county: "preble", state: "OH", rateBp: 725, verifiedYear: 2026 },
-    // KY: 6% statewide, no local sales tax.
-    { county: "kenton", state: "KY", rateBp: 600, verifiedYear: 2026 },
-    { county: "campbell", state: "KY", rateBp: 600, verifiedYear: 2026 },
-    { county: "boone", state: "KY", rateBp: 600, verifiedYear: 2026 },
-    // IN: 7% statewide, no local sales tax.
-    { county: "dearborn", state: "IN", rateBp: 700, verifiedYear: 2026 },
-    { county: "franklin", state: "IN", rateBp: 700, verifiedYear: 2026 },
-    { county: "ripley", state: "IN", rateBp: 700, verifiedYear: 2026 }
-  ],
+  rates: [...new Set(SALES_TAX.rates.map((r) => r.state + " " + r.county))].map((k) => {
+    const [state, county] = k.split(" ");
+    return { county, state, rateBp: SALES_TAX.states[state].website ? rateOn(state, county, today) : 0, verifiedYear: SALES_TAX.ratesYear };
+  }),
   zipToCounty: {
     // Cincinnati, all of it Hamilton County in the state's table
     "452": { county: "hamilton", state: "OH" },
@@ -1144,6 +1201,32 @@ function computeTax(taxableBaseCents, zip, table, currentYear) {
     taxCents: Math.round(taxableBaseCents * r.rateBp / 1e4)
   };
 }
+var NAMES = { OH: "OH", Ohio: "OH", KY: "KY", Kentucky: "KY", IN: "IN", Indiana: "IN" };
+var stateOfZip = (zip) => {
+  const n = Number(zip.slice(0, 3));
+  return n >= 430 && n <= 459 ? "OH" : n >= 400 && n <= 427 ? "KY" : n >= 460 && n <= 479 ? "IN" : "";
+};
+function taxPlace(state, county, day) {
+  const any = SALES_TAX.rates.find((r) => r.state === state && (!SALES_TAX.states[state].byCounty || r.county === county));
+  if (!any) return null;
+  return { state, county: SALES_TAX.states[state].byCounty ? county : null, rateBp: rateOn(state, any.county, day), problem: "" };
+}
+function placeFor(address, day) {
+  const none = (problem, state2 = "") => ({ state: state2, county: null, rateBp: 0, problem });
+  const text = String(address || "").trim();
+  const named = [...text.matchAll(/\b(OH|Ohio|KY|Kentucky|IN|Indiana)\b[\s,.]*(\d{5})\b/g)].at(-1);
+  const zip = named?.[2] ?? /\b(\d{5})(?:-\d{4})?(?:,?\s*(?:USA|United States))?$/.exec(text)?.[1];
+  if (!zip) return none("no_zip");
+  const state = stateOfZip(zip);
+  if (!state) return none("outside");
+  if (named && NAMES[named[1]] !== state) return none("state_mismatch");
+  if (!SALES_TAX.states[state].byCounty) return taxPlace(state, null, day);
+  const hit = SEED_TAX_TABLE.zipToCounty["raw-" + zip] ?? (/^45[24]/.test(zip) ? SEED_TAX_TABLE.zipToCounty[zip.slice(0, 3)] : void 0);
+  const place = hit && taxPlace(state, hit.county, day);
+  if (!place) return none("unknown_zip", state);
+  return SALES_TAX.splitZips.includes(zip) ? { ...place, problem: "split_zip" } : place;
+}
+var taxOn = (cents, rateBp) => Math.round(cents * rateBp / 1e4);
 
 // lib/time/zone.ts
 var DAY_MS = 864e5;
@@ -1326,12 +1409,12 @@ function bookingSide(packageIds = []) {
 }
 function rushRuleFor(b, nowMs, s = RUSH_SETTINGS, timeZone = "America/New_York") {
   const { y, mo, d } = localParts(nowMs, timeZone);
-  const today = `${y}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+  const today2 = `${y}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
   const src = sourceKey(b.source);
   const ids = b.packageIds ?? [];
   const side = bookingSide(ids);
   return s.rules.find(
-    ({ when: w }) => (!w.sources || !!src && w.sources.includes(src)) && (!w.kinds || !!side && w.kinds.includes(side)) && (!w.packages || ids.some((id) => w.packages.includes(id))) && (!w.from || today >= w.from) && (!w.until || today <= w.until)
+    ({ when: w }) => (!w.sources || !!src && w.sources.includes(src)) && (!w.kinds || !!side && w.kinds.includes(side)) && (!w.packages || ids.some((id) => w.packages.includes(id))) && (!w.from || today2 >= w.from) && (!w.until || today2 <= w.until)
   ) ?? null;
 }
 function rushWindow(b, nowMs, s = RUSH_SETTINGS, timeZone = "America/New_York") {
@@ -1725,8 +1808,8 @@ function findPromo(code, opts = {}) {
   const hit = PROMOS.find((p) => normalisePromo(p.code) === wanted);
   if (!hit || !hit.active) return { promo: null, rejected: "unknown" };
   if (hit.expiresOn) {
-    const today = opts.today ?? /* @__PURE__ */ new Date();
-    const { y, mo, d } = localParts(today.getTime(), "America/New_York");
+    const today2 = opts.today ?? /* @__PURE__ */ new Date();
+    const { y, mo, d } = localParts(today2.getTime(), "America/New_York");
     const stamp = `${y}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
     if (stamp > hit.expiresOn) return { promo: null, rejected: "expired" };
   }
@@ -4872,6 +4955,7 @@ export {
   MAX_ONE_WAY_MINUTES,
   OFFERS,
   REPO_PHONE,
+  SALES_TAX,
   SCHEDULING,
   SEED_CATALOG,
   SHOW_EXTERIOR,
@@ -4950,6 +5034,7 @@ export {
   parseIcsBusy,
   parsePhone,
   phoneTrace,
+  placeFor,
   planMirror,
   priceFromWire,
   resolveTests,
@@ -4966,6 +5051,8 @@ export {
   stainNext,
   stainType,
   swapPhone,
+  taxOn,
+  taxPlace,
   tierPriceFor,
   titleDetailer,
   unavailableReason,
