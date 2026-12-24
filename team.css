@@ -328,6 +328,16 @@ ol.how li::before { content: counter(n); position: absolute; left: 0; top: 7px; 
 .msg { font-weight: 600; margin-top: 16px; line-height: 1.35; }
 .msg.bad { color: var(--red-ink); }
 .msg:empty { display: none; }
+/* The customer's pay page (pay.html): the same look, centered. */
+.paying { text-align: center; }
+.paying .mark { margin: 0 auto 12px; }
+.paying h1 { font-size: 20px; letter-spacing: -.015em; }
+.paying h2 { font-size: 26px; }
+.paying .big { padding-top: 22px; }
+.paying .tick.no { background: var(--fill); color: var(--ink); }
+.paying .tick.hold { background: var(--amber-bg); color: var(--amber); }
+.paying #payStatus { min-height: 24px; }
+.paying #payWays { display: grid; gap: 12px; min-height: 120px; margin-top: 12px; color-scheme: light; }
 .code { width: 100%; margin: 24px 0 14px; min-height: 70px; border-radius: 18px; border: 1px solid var(--line); background: var(--card); text-align: center; font-size: 34px; font-weight: 650; letter-spacing: .26em; padding-left: .26em; font-variant-numeric: tabular-nums; }
 .key { display: block; font: 600 16px/1.5 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .04em; background: var(--fill); border-radius: 12px; padding: 12px 14px; margin-top: 8px; overflow-wrap: anywhere; user-select: all; }
 .sk { border-radius: var(--r); background: var(--fill); animation: beat 1.5s ease-in-out infinite; margin-bottom: 12px; }

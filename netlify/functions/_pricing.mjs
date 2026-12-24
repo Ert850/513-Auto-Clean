@@ -3322,6 +3322,16 @@ var CAPABILITIES = [
     blockedBy: "Stripe and PayPal accounts"
   },
   {
+    /*
+     * On the job, never on the booking page: the team app shows a code and the
+     * customer pays on /pay (docs/DETAILER-APP.md). It also needs the PayPal
+     * settings in Netlify, and does nothing without them.
+     */
+    id: "onsitePaypal",
+    what: "PayPal and Venmo on the customer's phone, from the team app",
+    live: true
+  },
+  {
     id: "liveCalendar",
     what: "Reading real availability, so a chosen time is genuinely open",
     // Live with the key in js/config.js. Moves WITH it: the browser now

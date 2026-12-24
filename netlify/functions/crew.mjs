@@ -8,7 +8,8 @@ import { findCard, takeOff } from "./gift-admin.mjs";
 import { sendMail } from "./_giftmail.mjs";
 import { limited } from "./_ratelimit.mjs";
 import { changeBlob, openStore } from "./_store.mjs";
-import { giftDone, settle, stripeFor } from "./_cards.mjs";
+import { giftDone, settle, stripeFor, waiting } from "./_cards.mjs";
+import { closeLinks, linkKey, newLink, paypalOn, stateOf, stillPaying } from "./_crewpay.mjs";
 import { withCard } from "./_giftlock.mjs";
 import { queueAftercare } from "./_aftercare.mjs";
 import { CHANGES_STORE, NoChange, decideChange, openChanges } from "./_changes.mjs";
@@ -32,7 +33,8 @@ import {
  *   later/<ref>                 a later day of a longer job, as it was when it was started
  *   job/<ref>                   payments, tips, photos, notes, how it ended
  *   photo/<ref>/<id>            {mime, data}
- *   cards/<ref>                 a payment in Stripe still to hear about (_cards.mjs)
+ *   cards/<ref>                 a payment in Stripe or PayPal still to hear about (_cards.mjs)
+ *   paylink/<hash>              which job a customer's pay link is for (_crewpay.mjs)
  *   sync/<ref>                  still to pass on (_sync.mjs)
  *   aftercare/<ref>             the customer's photos and care guide email (_aftercare.mjs)
  *   miles/<day>/<person>/<id>, report/<day>/<id>, settings
@@ -207,9 +209,11 @@ async function act({ p, env, event, people, owner, me, store, giftStore, changes
     if (then && (await doneShifts()).some((x) => x.jobs.some((j) => j.ref === ref && j.start <= tapped && tapped <= (j.end || x.out)))) return;
     await mustBeOpen(ref);
   };
-  const view = (job, rec) => ({ ...job, status: day(job, rec).status || "open", outcome: day(job, rec).outcome || "", photos: rec?.photos || [], note: rec?.note || "", payments: rec?.payments || [], money: money(job, rec) });
+  const view = (job, rec) => ({ ...job, status: day(job, rec).status || "open", outcome: day(job, rec).outcome || "", photos: rec?.photos || [], note: rec?.note || "", payments: rec?.payments || [], money: money(job, rec),
+    // Paid at PayPal, but the money isn't here yet. Not counted anywhere until it is.
+    pendingCents: (rec?.links || []).reduce((n, l) => n + (l.pending && !l.end ? l.amountCents + l.tipCents : 0), 0) });
   const withRecords = (jobs) => Promise.all(jobs.map(async (x) => { const j = await whole(x); return view(j, await settled(j)); }));
-  /** The record with every Stripe payment on it that has gone through by now. */
+  /** The record with every Stripe and PayPal payment on it that has gone through by now. */
   const settled = async (job, o = {}) => {
     const had = await record(job), rec = await settle({ store, giftStore, env, rec: had, now, ...o });
     if ((rec?.payments.length || 0) > (had?.payments.length || 0) && paidUp(job, rec)) await doneNews(job, rec);
@@ -258,7 +262,7 @@ async function act({ p, env, event, people, owner, me, store, giftStore, changes
       if (open && !seen.some((j) => j.ref === open.ref)) seen.unshift(await jobFor(open.ref).then(async (j) => view(j, await settled(j))));
       return { now, today, texts: ghlOn(env), calendar: ok, linked: own.length > 0, shift, onBreak: onBreak(shift), openJob: open?.ref || "", jobs: seen,
         finished: finished.map((x) => ({ ...x.data, minutes: shiftMinutes(x.data) })), methods: METHODS,
-        pay: { venmo: set.venmo || "", zelle: set.zelle || "", cashapp: set.cashapp || "", paypal: set.paypal || "", card: Boolean(env.STRIPE_SECRET_KEY) }, reviewUrl: set.reviewUrl || "" };
+        pay: { venmo: set.venmo || "", zelle: set.zelle || "", cashapp: set.cashapp || "", paypal: set.paypal || "", card: Boolean(env.STRIPE_SECRET_KEY), paypalOn: paypalOn(env, event.live) }, reviewUrl: set.reviewUrl || "" };
     }
     case "history": {
       const job = await jobFor(p.ref);
@@ -333,7 +337,7 @@ async function act({ p, env, event, people, owner, me, store, giftStore, changes
       const open = openJob(shift);
       if (open?.ref === p.ref) closeJob(structuredClone(shift), p.ref, now, "cant");
       if (day(job, await record(job)).status !== "closed") {
-        await saveJob(job, (r, d) => Object.assign(d, { status: "closed", outcome: "cant", closedAt: when, cantReason: why, by: me.name || me.email }));
+        await saveJob(job, (r, d) => { closeLinks(r); Object.assign(d, { status: "closed", outcome: "cant", closedAt: when, cantReason: why, by: me.name || me.email }); });
         await report("other", `Couldn't finish this job: ${why}`, job);
         await passOn(job, { notDone: true });
       }
@@ -371,6 +375,7 @@ async function act({ p, env, event, people, owner, me, store, giftStore, changes
       const id = tapId(/^[a-z0-9-]{8,40}$/i);
       const rec = await saveJob(job, (r) => {
         if (r.payments.some((x) => x.id === id)) return; // the same tap twice
+        closeLinks(r); // in the same write, so a PayPal approval after this one takes nothing
         r.payments.push({ id, method: p.method, amountCents, tipCents, note: clean(p.note, 200), at: when, by: me.name || me.email, proof: "by hand" });
       });
       if (paidUp(job, rec)) {
@@ -387,6 +392,7 @@ async function act({ p, env, event, people, owner, me, store, giftStore, changes
         const x = r.payments.find((y) => y.id === p.id);
         if (!x) throw new Refused("no_payment");
         if (x.proof === "stripe") throw new Refused("stripe_payment");
+        if (x.proof === "paypal") throw new Refused("paypal_payment");
         x.void ||= { at: now, by: me.name || me.email };
       });
       return { job: view(job, rec) };
@@ -410,6 +416,7 @@ async function act({ p, env, event, people, owner, me, store, giftStore, changes
       const had = await record(job), rec = await settled(job, { cancel: true, all: true });
       if ((rec?.payments.length || 0) > (had?.payments.length || 0)) return { paid: true, job: view(job, rec) };
       if (rec?.giftWait?.length) throw new Refused("busy");
+      stillPaying(rec);
       const { due } = money(job, rec);
       if (due !== null && amountCents > due) throw new Refused("bad_amount");
       const line = (name, c) => ({ quantity: 1, price_data: { currency: "usd", unit_amount: c, product_data: { name } } });
@@ -423,7 +430,12 @@ async function act({ p, env, event, people, owner, me, store, giftStore, changes
         expires_at: Math.floor(now / 1000) + 31 * 60,
       });
       await store.setJSON(`cards/${job.root || job.ref}`, { at: now });
-      await saveJob(job, (r) => { (r.cards ||= []).push({ id: session.id, at: now, by: me.name || me.email }); });
+      try {
+        await saveJob(job, (r) => { stillPaying(r); closeLinks(r); (r.cards ||= []).push({ id: session.id, at: now, by: me.name || me.email }); });
+      } catch (e) { // a PayPal payment went through on another phone meanwhile: this code must never be paid
+        await stripeFor(env).checkout.sessions.expire(session.id).catch(() => {});
+        throw e;
+      }
       await store.setJSON(`cards/${job.root || job.ref}`, { at: now }); // again: crew-sync may have cleared it in between
       return { url: session.url, session: session.id };
     }
@@ -435,6 +447,42 @@ async function act({ p, env, event, people, owner, me, store, giftStore, changes
       const next = await settled(job);
       const end = next.cards.find((c) => c.id === p.session).end;
       return end === "paid" ? { paid: true, job: view(job, next) } : { paid: false, expired: end === "expired" };
+    }
+
+    // ---- PayPal and Venmo, on the customer's own phone (_crewpay.mjs) ----
+    case "paypal_start": {
+      await mustBeOpen(p.ref);
+      if (!paypalOn(env, event.live)) throw new Refused("no_paypal");
+      const job = await jobFor(p.ref);
+      const amountCents = cents(p.amount), tipCents = cents(p.tip);
+      if (amountCents === null || tipCents === null || amountCents + tipCents < 50) throw new Refused("bad_amount");
+      // One live code at a time, of either kind. If the last one was paid after all, that's the answer.
+      const had = await record(job), rec = await settled(job, { cancel: true, all: true });
+      if ((rec?.payments.length || 0) > (had?.payments.length || 0)) return { paid: true, job: view(job, rec) };
+      const ready = (r) => {
+        stillPaying(r);
+        if (waiting(r)) throw new Refused("busy");
+        const { due } = money(job, r);
+        if (due !== null && amountCents > due) throw new Refused("bad_amount");
+      };
+      ready(rec);
+      const root = job.root || job.ref, { t, link } = newLink({ amountCents, tipCents, by: me.name || me.email, now });
+      await store.setJSON(linkKey(t), { ref: root, id: link.id });
+      await store.setJSON(`cards/${root}`, { at: now });
+      await saveJob(job, (r) => { closeLinks(r); ready(r); (r.links ||= []).push(link); });
+      await store.setJSON(`cards/${root}`, { at: now }); // again: crew-sync may have cleared it in between
+      return { url: `${siteUrl(env, requestHost(event))}/pay?t=${t}`, session: link.id };
+    }
+    case "paypal_check":
+    case "paypal_close": {
+      const job = await jobFor(p.ref);
+      const mine = (r) => r?.links?.find((l) => l.id === p.session);
+      let rec = await record(job);
+      if (!mine(rec)) throw new Refused("no_payment");
+      if (p.action === "paypal_close" && !mine(rec).end) await saveJob(job, (r) => { if (!mine(r).end && !mine(r).take) mine(r).end = "closed"; });
+      rec = await settled(job);
+      const state = stateOf(mine(rec), now);
+      return { paid: state === "paid", state, job: view(job, rec) };
     }
 
     // A gift card for this job. The code is checked in Stripe, and the amount comes off there first.
@@ -472,6 +520,7 @@ async function act({ p, env, event, people, owner, me, store, giftStore, changes
         sent = same?.method === "gift";
         if (sent) return;
         if (same || (goodId(p.id) && r.payments.some((x) => x.id === p.id))) throw new Refused("bad_amount"); // that id is another payment's
+        stillPaying(r);
         const { due } = money(job, r);
         if (!amountCents || (due !== null && amountCents > due)) throw new Refused("bad_amount");
         if (!r.giftWait?.some((x) => x.id === id)) (r.giftWait ||= []).push(g);
@@ -550,7 +599,7 @@ async function act({ p, env, event, people, owner, me, store, giftStore, changes
         return { key: personKey(email), name: x.name || email, role: x.role, shift, onBreak: onBreak(shift), minutes: shift ? shiftMinutes(shift, now) : null };
       }));
       const list = (await withRecords(jobs)).map((j) => ({ ...j, who: cals.find((c) => c.cal === j.cal)?.name || "" }));
-      return { now, today, calendar: ok, team, jobs: list, settings: set, links: { ...links, card: Boolean(env.STRIPE_SECRET_KEY) }, methods: METHODS, changes: asked.map((c) => ({ ...c, who: cals.find((x) => x.cal === c.cal)?.name || "" })), reports: reports.map((r) => r.data).filter((r) => !r.done).sort((a, b) => b.at - a.at).slice(0, 50) };
+      return { now, today, calendar: ok, team, jobs: list, settings: set, links: { ...links, card: Boolean(env.STRIPE_SECRET_KEY), paypal: paypalOn(env, event.live) }, methods: METHODS, changes: asked.map((c) => ({ ...c, who: cals.find((x) => x.cal === c.cal)?.name || "" })), reports: reports.map((r) => r.data).filter((r) => !r.done).sort((a, b) => b.at - a.at).slice(0, 50) };
     }
     /** A customer asked for another time (_changes.mjs). Yes moves the booking and emails them; no only emails them. */
     case "change_decide": {

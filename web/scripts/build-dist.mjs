@@ -68,6 +68,8 @@ const FILES = [
   "team.css",
   "team.webmanifest",
   "admin-sw.js",
+  // The customer's page behind a PayPal or Venmo code from the team app: noindex, never linked.
+  "pay.html",
   // Ad offer pages: only the ones switched on, plus the rest on previews.
   ...offerDistPages(),
   // Every offer on one page, whenever any offer page is published.

@@ -31,16 +31,44 @@ One number: what the customer gave. Up to the job's price is the job, the rest i
 | Way | How it's confirmed |
 |---|---|
 | Card on their phone | They scan a Stripe Checkout code. The app checks with Stripe and turns green by itself. |
+| PayPal or Venmo | With PayPal connected: they scan a code, pay on their own phone, and it turns green by itself. |
 | Gift card | The code is checked in Stripe and the amount comes off there. |
 | Tap to pay | Taken in Stripe's own app, then marked here by hand. A website can't use a phone's card reader. |
-| Venmo, Cash App, PayPal | A code that opens their app with the owner's name. Marked by hand. |
+| Venmo, Cash App, PayPal by username | A code that opens their app with the owner's name. Marked by hand. With PayPal connected, the Venmo and PayPal ones are under Other ways to pay. |
 | Cash, Zelle, Apple Cash, check, other | Marked by hand. |
 
 - **A card code closed too early still counts.** `_cards.mjs` asks Stripe whenever the job is read, and `crew-sync` every 10 minutes. Once the job is paid another way, a code still open is closed so nobody pays twice.
 - **One change to a gift card at a time.** The app and the gift card page both go through `_giftlock.mjs`, which remembers each amount taken by its request, so a try sent again is never taken twice. While Stripe hasn't said whether a deduction went through, no card code is made and no second gift card is taken for that job (the app says to try again in a few seconds).
 - **Tips** show under whoever worked the job, in the week the money came in.
 
-Refunds happen in Stripe. A payment marked by hand can be undone; the record of it stays.
+Card refunds happen in Stripe, PayPal and Venmo refunds in PayPal. A payment marked by hand can be undone; one that Stripe or PayPal confirmed can't. The record of it stays either way.
+
+### PayPal and Venmo
+
+1. The detailer picks the tip, then **PayPal or Venmo**. Their screen shows the total and a code.
+2. The customer scans it with their own camera. `/pay` opens: 513 Auto Clean, the amount, a PayPal button and a Venmo button.
+3. They approve it at PayPal or in Venmo. The page says "Paid. Thank you!" and the detailer's screen turns green.
+
+- **The link holds a random token and nothing else.** The page shows only the amount. It works for 30 minutes. One approved in time still counts for 15 minutes after that.
+- **The server sets the amount** from the saved job, starts the payment and takes it. It counts only when PayPal says COMPLETED, in dollars, for that exact amount and that code.
+- **Approving moves no money.** The server takes it afterwards, and only if the code is still on. Going back, closing the sheet, a new tip, cash or another code turns the old one off, so a late approval is never charged. The whole rule is at the top of `_crewpay.mjs`.
+- **A closed page or lost signal** is finished the next time either screen looks, or by `crew-sync` within 10 minutes.
+- **Declined:** they can try again or pick another way. **Pending** (rare: the PayPal button asks for instant payment only) shows as pending, not paid, and turns to paid by itself. One that never clears goes on the owner's "Needs you" list.
+- **Cash marked in the same moment PayPal takes the money** can't be prevented. Both are kept, and the owner is told to refund one.
+- **Venmo isn't guaranteed to show.** PayPal decides. It needs a US customer with the Venmo app, in Safari on an iPhone or Chrome on Android ([PayPal's page](https://developer.paypal.com/docs/checkout/pay-with-venmo/)). When it's missing, the page says why and PayPal still works.
+- **No card fields, ever.** Cards go through Stripe.
+
+**To connect it (owner):**
+
+1. Have a PayPal **Business** account.
+2. Go to developer.paypal.com and log in with it. Open **Apps & Credentials**, switch to **Live**, and tap **Create App**. If the app's page has a Venmo switch, turn it on.
+3. In Netlify, add three settings yourself: `PAYPAL_CLIENT_ID` (the app's Client ID), `PAYPAL_CLIENT_SECRET` (its Secret, marked secret) and `PAYPAL_ENV` (the word `live`). Never send the secret to anyone or paste it in a chat.
+4. Deploy again. In the app, Settings > Connections shows PayPal and Venmo as Connected.
+5. Try one small real payment on a job of your own, then refund it in PayPal.
+
+**Connecting PayPal inside GoHighLevel is separate.** That is for GoHighLevel's own invoices and pages. It doesn't connect this app.
+
+The live site ignores `sandbox` keys, so pretend money can't mark a real job paid. Use them on a Deploy Preview only. These settings don't turn PayPal on for the booking page; that has its own switches.
 
 ## No signal
 
@@ -67,6 +95,7 @@ Kept in Netlify Blobs, shown only to someone who can see the job. With Google Dr
 | `GOOGLE_CLIENT_ID`, `ADMIN_SESSION_SECRET`, `ADMIN_OWNER_EMAIL` | Sign-in. Without them the app is off. |
 | `DETAILERS` and the Google Calendar settings | Whose jobs are whose (`docs/ADD-A-DETAILER.md`). |
 | `STRIPE_SECRET_KEY` | Card codes and gift cards. |
+| `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET`, `PAYPAL_ENV` | PayPal and Venmo codes. All three, or it's off. |
 | `GIFT_CODE_SECRET` | Gift cards. |
 | `RESEND_API_KEY`, `RESEND_FROM` | Emails to the owner about damage, injuries and unpaid jobs. |
 | `GHL_PRIVATE_TOKEN`, `GHL_LOCATION_ID` | Moving pipeline cards. |
@@ -76,14 +105,14 @@ Payment names (Venmo and so on) and the review link are typed in the app: Settin
 
 ## Trying it on a computer
 
-`node tools/crew-demo/server.mjs`, then http://localhost:4513. Made-up people and jobs, stand-ins for every service, nothing leaves the computer. `DEMO_ROOT=dist` tries the built site.
+`node tools/crew-demo/server.mjs`, then http://localhost:4513. Made-up people and jobs, stand-ins for every service, nothing leaves the computer. `DEMO_ROOT=dist` tries the built site. For PayPal, pick PayPal or Venmo as Alex, then open http://localhost:4513/customer in another tab: that's the customer's phone, with a pretend PayPal that can pay, decline, stay pending or close the page.
 
 ## Files
 
 - `admin.html`, `team.css`, `js/admin.js` (sign-in), `js/crew.js` (the app), `admin-sw.js`, `team.webmanifest`
-- `netlify/functions/crew.mjs` (one endpoint, an `action` per request), `_crew.mjs` (jobs, money and time, no network), `_store.mjs` (storage with compare-and-set), `_cards.mjs` and `_giftlock.mjs` (Stripe), `_sync.mjs`, `_photostore.mjs`, `crew-sync.mjs`
-- Tests: `web/lib/crew.test.ts`
+- `netlify/functions/crew.mjs` (one endpoint, an `action` per request), `_crew.mjs` (jobs, money and time, no network), `_store.mjs` (storage with compare-and-set), `_cards.mjs` and `_giftlock.mjs` (Stripe), `_crewpay.mjs` and `_paypal.mjs` (PayPal), `crew-pay.mjs` with `pay.html` and `js/pay.js` (the customer's page), `_sync.mjs`, `_photostore.mjs`, `crew-sync.mjs`
+- Tests: `web/lib/crew.test.ts`, `web/lib/crew-paypal.test.ts`
 
 ## Not tested yet
 
-Real Google sign-in, Calendar, Stripe, GoHighLevel and Drive; Safari on a real iPhone; Google's sign-in window inside an app saved to an iPhone's home screen; Venmo's link on a real phone.
+Real Google sign-in, Calendar, Stripe, GoHighLevel and Drive; Safari on a real iPhone; Google's sign-in window inside an app saved to an iPhone's home screen; Venmo's link on a real phone; any real PayPal or Venmo payment, and coming back from the Venmo app to `/pay`.
