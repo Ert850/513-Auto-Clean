@@ -373,11 +373,16 @@ async function act({ p, env, event, people, owner, me, store, giftStore, changes
       if (!Object.hasOwn(METHODS, p.method) || p.method === "card" || p.method === "gift") throw new Refused("pick_method");
       if (amountCents === null || tipCents === null || amountCents + tipCents <= 0) throw new Refused("bad_amount");
       const id = tapId(/^[a-z0-9-]{8,40}$/i);
+      let added;
       const rec = await saveJob(job, (r) => {
-        if (r.payments.some((x) => x.id === id)) return; // the same tap twice
+        added = !r.payments.some((x) => x.id === id);
+        if (!added) return; // the same tap twice
         closeLinks(r); // in the same write, so a PayPal approval after this one takes nothing
         r.payments.push({ id, method: p.method, amountCents, tipCents, note: clean(p.note, 200), at: when, by: me.name || me.email, proof: "by hand" });
       });
+      // Taken by hand (perhaps with no signal) after PayPal's payment was already in.
+      const sum = money(job, rec);
+      if (added && amountCents && sum.total !== null && sum.paid > sum.total && rec.payments.some((x) => x.proof === "paypal" && x.amountCents)) await report("other", "Paid twice. A payment was marked by hand after a PayPal or Venmo payment for this job had gone through. Refund one of them.", job);
       if (paidUp(job, rec)) {
         await doneNews(job, rec);
         // Paid another way: a card code still up must not take the money again.

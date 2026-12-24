@@ -44,7 +44,7 @@ vi.mock("stripe", () => ({
 /** PayPal, as its docs describe it: orders, one capture each, and a request id that repeats the first answer. */
 const pp = {
   orders: {} as Record<string, any>, seen: new Map<string, any>(), calls: [] as [string, string, any, string][], taken: 0,
-  capture: "COMPLETED", decline: false, drop: 0, down: false, before: null as null | (() => Promise<void>), wrong: "",
+  capture: "COMPLETED", decline: false, stays: false, inProgress: false, drop: 0, down: false, before: null as null | (() => Promise<void>), wrong: "",
 };
 const approve = (id: string) => { pp.orders[id].status = "APPROVED"; };
 async function paypal(u: URL, init: any) {
@@ -64,10 +64,11 @@ async function paypal(u: URL, init: any) {
   if (!m[2]) return res(o);
   const f = pp.before; pp.before = null; await f?.();
   if (pp.drop === 2) { pp.drop = 0; throw new Error("timeout"); } // never reached PayPal
+  if (pp.inProgress) { pp.inProgress = false; return res({ name: "INVALID_REQUEST", details: [{ issue: "PREVIOUS_REQUEST_IN_PROGRESS" }] }, 422); }
   if (!pp.seen.has(key)) {
     if (o.status === "COMPLETED") return res({ details: [{ issue: "ORDER_ALREADY_CAPTURED" }] }, 422);
     if (o.status !== "APPROVED") return res({ details: [{ issue: "ORDER_NOT_APPROVED" }] }, 422);
-    if (pp.decline) { o.status = "PAYER_ACTION_REQUIRED"; return res({ details: [{ issue: "INSTRUMENT_DECLINED" }] }, 422); }
+    if (pp.decline) { if (!pp.stays) o.status = "PAYER_ACTION_REQUIRED"; return res({ details: [{ issue: "INSTRUMENT_DECLINED" }] }, 422); }
     const unit = o.purchase_units[0];
     unit.payments = { captures: [{ id: `CAP${o.id}`, status: pp.capture, amount: { ...unit.amount, ...(pp.wrong ? { value: pp.wrong } : {}) }, custom_id: unit.custom_id }] };
     o.status = "COMPLETED";
@@ -89,7 +90,7 @@ beforeEach(async () => {
   saved = { ...process.env };
   blob.clear(); resetRateLimits(); onSession = null;
   for (const k of Object.keys(sessions)) delete sessions[k];
-  Object.assign(pp, { orders: {}, seen: new Map(), calls: [], taken: 0, capture: "COMPLETED", decline: false, drop: 0, down: false, before: null, wrong: "" });
+  Object.assign(pp, { orders: {}, seen: new Map(), calls: [], taken: 0, capture: "COMPLETED", decline: false, stays: false, inProgress: false, drop: 0, down: false, before: null, wrong: "" });
   for (const k of ["GHL_PRIVATE_TOKEN", "GHL_LOCATION_ID", "DRIVE_CLIENT_ID", "RESEND_API_KEY", "URL", "DEPLOY_PRIME_URL"]) delete process.env[k];
   Object.assign(process.env, {
     GOOGLE_CLIENT_ID: "c", ADMIN_SESSION_SECRET: SECRET, ADMIN_OWNER_EMAIL: OWNER, STRIPE_SECRET_KEY: "sk_test_x", GOOGLE_BOOKED_CALENDAR_ID: cal("owner"),
@@ -279,6 +280,46 @@ describe("never twice", () => {
     expect((await customer(c.t)).state).toBe("closed");
   });
   const sync2 = () => kris({ action: "day" });
+  it("lost before PayPal, then paid in cash seconds later: never sent again", async () => {
+    const c = await start(); approve(await order(c.t)); pp.drop = 2; await customer(c.t);
+    await kris({ action: "pay", ref: J1, method: "cash", amount: "235" });
+    later(15); await customer(c.t); later(20); await sync2(); later(60); await sync2();
+    expect(pp.taken).toBe(0);
+    expect((await customer(c.t)).state).toBe("closed");
+  });
+  it("lost before PayPal, then a tip in cash or a job that can't be finished: never sent again", async () => {
+    await kris({ action: "pay", ref: J1, method: "cash", amount: "235" });
+    const c = await start("0", "20"); approve(await order(c.t)); pp.drop = 2; await customer(c.t);
+    await kris({ action: "pay", ref: J1, method: "cash", amount: "0", tip: "20" });
+    later(15); await customer(c.t); later(60); await customer(c.t);
+    expect(pp.taken).toBe(0);
+    later(60); const d = await start("0", "10"); approve(await order(d.t)); pp.drop = 2; await customer(d.t);
+    await kris({ action: "job_cant", ref: J1, reason: "Weather" });
+    later(15); await customer(d.t); later(60); await customer(d.t);
+    expect(pp.taken).toBe(0);
+  });
+  it("PayPal still working on the first try is not a no", async () => {
+    const c = await start(), id = await order(c.t); approve(id); pp.inProgress = true;
+    expect((await customer(c.t)).state).toBe("working");
+    expect((await start()).error).toBe("busy");
+    later(15); await customer(c.t);
+    await paidOnce();
+  });
+  it("an order PayPal shows as captured counts, whoever captured it", async () => {
+    const c = await start(), id = await order(c.t), unit = pp.orders[id].purchase_units[0];
+    unit.payments = { captures: [{ id: "CAPX", status: "COMPLETED", amount: unit.amount, custom_id: unit.custom_id }] };
+    pp.orders[id].status = "COMPLETED";
+    expect((await customer(c.t)).state).toBe("paid");
+    expect(job().payments).toHaveLength(1);
+    expect(captures()).toHaveLength(0);
+  });
+  it("cash that reaches us after PayPal's payment is kept, and the owner is told once", async () => {
+    const c = await start(); approve(await order(c.t)); await customer(c.t);
+    const tap = { action: "pay", ref: J1, method: "cash", amount: "235", id: "abcdef0123456789" };
+    await kris(tap); await kris(tap);
+    expect(job().payments).toHaveLength(2);
+    expect(reports().filter((x) => x.includes("Paid twice"))).toHaveLength(1);
+  });
   it("a new tip makes a new code, and the old one can't be paid", async () => {
     const a = await start("235", "20"), id = await order(a.t);
     const b = await start("235", "40"); approve(id);
@@ -349,6 +390,15 @@ describe("late, declined and pending", () => {
     const ids = captures().map((x) => x[3]);
     expect(new Set(ids).size).toBe(2); // a new try, so PayPal doesn't repeat its first no
   });
+  it("a declined order PayPal leaves approved isn't tried again until the customer says yes again", async () => {
+    const c = await start(); approve(await order(c.t)); pp.decline = pp.stays = true;
+    expect(await customer(c.t, { action: "look", approved: true })).toMatchObject({ state: "open", declined: true });
+    pp.decline = false;
+    for (let i = 0; i < 3; i++) { later(10); await customer(c.t); await check(c.session); }
+    expect(captures()).toHaveLength(1);
+    expect((await customer(c.t, { action: "look", approved: true })).state).toBe("paid");
+    expect(pp.taken).toBe(1);
+  });
   it("a capture that comes back declined gets a fresh order", async () => {
     const c = await start(), id = await order(c.t); approve(id); pp.capture = "DECLINED";
     expect(await customer(c.t)).toMatchObject({ state: "open", declined: true });
@@ -413,6 +463,10 @@ describe("the page", () => {
     expect(js).toContain("components=buttons&");
     expect(js).not.toMatch(/CardFields|card-fields/);
     expect(read("sitemap.xml")).not.toContain("/pay");
+  });
+  it("tells the server when they've said yes, and never calls a problem payment uncharged", () => {
+    expect(read("js/pay.js")).toMatch(/async function finish[\s\S]*?ask\(\{ action: 'look', approved: true \}\)/);
+    expect(read("js/crew.js")).toContain("c.state === 'problem' ? 'paypal_problem'");
   });
   it("has its own policy, for PayPal and nothing else", () => {
     const block = read("netlify.toml").split("[[headers]]").find((x) => x.includes('for = "/pay"'))!;

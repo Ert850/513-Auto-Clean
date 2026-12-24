@@ -63,7 +63,7 @@
     $('payWays').hidden = true;
     $('payStatus').innerHTML = '<p class="wait"><span class="spin"></span>Finishing your payment. Keep this page open.</p>';
     for (let i = 0; i < 40; i++) {
-      const r = await ask({ action: 'look' });
+      const r = await ask({ action: 'look', approved: true });
       if (r.error) { note('No connection. Keep this page open and don’t pay again yet.'); await new Promise((ok) => setTimeout(ok, 3000)); continue; }
       note('');
       if (r.state === 'open' && !r.declined && i < 5) { await new Promise((ok) => setTimeout(ok, 1500)); continue; } // PayPal hasn't caught up with itself yet

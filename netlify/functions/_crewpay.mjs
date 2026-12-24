@@ -15,6 +15,8 @@ import { changeBlob } from "./_store.mjs";
  *   links: [{ id, at, until, by, amountCents, tipCents,
  *             orders: { paypal, venmo },   made at PayPal, nothing taken
  *             take: { order, n, at, by },  being captured: only one ever is
+ *             off,                         turned off while being captured: never sent again
+ *             no,                          the order PayPal declined, until they approve it again
  *             pending,                     captured, but the money isn't here yet
  *             end }]                       paid, closed, expired, failed or check
  *
@@ -45,8 +47,8 @@ export function newLink({ amountCents, tipCents, by, now }) {
 }
 
 export const openLinks = (r) => (r?.links || []).filter((l) => !l.end);
-/** Turns off every code nobody is being charged on. */
-export const closeLinks = (r) => { for (const l of openLinks(r)) if (!l.take) l.end = "closed"; };
+/** Turns off every code nobody is being charged on. One being charged is never sent to PayPal again. */
+export const closeLinks = (r) => { for (const l of openLinks(r)) { if (l.take) l.off = true; else l.end = "closed"; } };
 /** Refuses another way to pay while PayPal may be taking the money, or has it and is holding it. */
 export function stillPaying(r) {
   if (openLinks(r).some((l) => l.pending)) throw new Refused("paypal_pending");
@@ -111,11 +113,11 @@ export async function makeOrder({ store, env, rec, link, source, now }) {
 // ---- finishing ---------------------------------------------------------------
 
 /** Every open code on a job, brought up to date. `cancel` first turns off the ones nobody is being charged on. */
-export async function settlePaypal({ store, env, rec, cancel = false, now }) {
+export async function settlePaypal({ store, env, rec, cancel = false, approved = "", now }) {
   if (cancel && openLinks(rec).some((l) => !l.take)) rec = await changeBlob(store, `job/${rec.ref}`, (r) => { closeLinks(r); return r; });
   if (!apiBase(env)) return rec;
   for (const { id } of openLinks(rec)) {
-    try { rec = await settleLink({ store, env, rec, id, now }); } catch (e) {
+    try { rec = await settleLink({ store, env, rec, id, approved: approved === id, now }); } catch (e) {
       log("settle", e);
       // It may have stopped after `take` was written: never answer "open" while money may be moving.
       rec = await store.get(`job/${rec.ref}`, { type: "json" });
@@ -130,7 +132,7 @@ async function tellOwner(store, rec, l, words, now) {
   await store.setJSON(`report/${dayOf(now)}/${id}`, { id, type: "other", words, at: now, by: l.by, person: "", ref: rec.ref, job: rec.job ? `${rec.job.name}, ${rec.job.day}` : "", done: false });
 }
 
-async function settleLink({ store, env, rec, id, now }) {
+async function settleLink({ store, env, rec, id, approved, now }) {
   const edit = (fn) => change(store, rec.ref, id, fn);
   const get = async (order) => {
     const r = await ask(env, "GET", `/v2/checkout/orders/${order}`);
@@ -146,7 +148,7 @@ async function settleLink({ store, env, rec, id, now }) {
   }
 
   const mine = newId();
-  let order;
+  let order, taken = false;
   if (link.take) {
     if (now - link.take.at < HOLD_MS) return rec;
     order = await get(link.take.order);
@@ -155,15 +157,19 @@ async function settleLink({ store, env, rec, id, now }) {
     for (const [source, x] of Object.entries(link.orders)) {
       const o = await get(x);
       if (!o) rec = await edit((l) => { if (!l.take && l.orders[source] === x) delete l.orders[source]; });
-      else if (o.status === "APPROVED" && fits(o, link)) { order = o; break; }
+      // Money PayPal already has for this code is written down, however it was taken.
+      else if (fits(o, link) && ["COMPLETED", "PENDING", "PARTIALLY_REFUNDED"].includes(captureIn(o)?.status)) { order = o; taken = true; break; }
+      // Declined once: not again until they say yes again, on the page or by a new approval.
+      else if (o.status === "APPROVED" && fits(o, link) && (link.no !== x || approved)) order ||= o;
+      else if (o.status !== "APPROVED" && link.no === x) rec = await edit((l) => { if (l.no === x) delete l.no; });
     }
     const inTime = now <= link.until + GRACE_MS;
-    if (!order || !inTime) return inTime ? rec : edit((l) => { if (!l.end && !l.take) l.end = "expired"; });
+    if (!order || !(inTime || taken)) return inTime ? rec : edit((l) => { if (!l.end && !l.take) l.end = "expired"; });
     rec = await edit((l, r) => {
-      if (l.end || l.take || !owed(r, l) || r.giftWait?.length || r.cards?.some((c) => !c.end)) return;
+      if (l.end || l.take || (!taken && (!owed(r, l) || r.giftWait?.length || r.cards?.some((c) => !c.end)))) return;
       l.tries = (l.tries || 0) + 1;
       l.take = { order: order.id, n: l.tries, at: now, by: mine };
-      delete l.declined;
+      delete l.declined; delete l.no;
     });
     link = linkIn(rec, id);
     if (link.take?.by !== mine) return rec;
@@ -171,18 +177,23 @@ async function settleLink({ store, env, rec, id, now }) {
 
   // Lets go of an approval that took no money. Only of the try it was asked about.
   const { n, by } = link.take;
-  const release = (fn) => edit((l) => { if (l.take?.n === n && l.take.by === by && !l.pending && !l.end) { delete l.take; fn?.(l); } });
+  const release = (fn) => edit((l) => { if (l.take?.n === n && l.take.by === by && !l.pending && !l.end) { delete l.take; fn?.(l); if (l.off) l.end = "closed"; } });
   let cap = captureIn(order);
   if (!cap) {
     if (order?.status !== "APPROVED") return release();
-    // The answer was lost, PayPal never took it, and they've paid another way since.
-    if (by !== mine && now - link.take.at > SURE_MS && !owed(rec, link)) return release((l) => { l.end = "closed"; });
+    // The answer was lost and they've paid another way since: never sent again, and dropped once PayPal surely never took it.
+    if (by !== mine && (link.off || !owed(rec, link))) return now - link.take.at > SURE_MS ? release((l) => { l.end = "closed"; }) : rec;
     // The same try keeps its id, so sending it again can't take the money twice.
     const r = await ask(env, "POST", `/v2/checkout/orders/${order.id}/capture`, { requestId: `crew-${id}-${n}` });
     if (r.ok) cap = captureIn(r.data);
     else if (r.issue === "ORDER_ALREADY_CAPTURED") cap = captureIn(await get(order.id));
-    // A plain no: nothing was taken. Anything else, nobody knows yet, and the next look asks again.
-    else if (r.status >= 400 && r.status < 500 && ![408, 409, 429].includes(r.status)) { log("capture", `${r.status} ${r.issue}`); return release((l) => { l.declined = true; }); }
+    // A plain no, once the order itself shows nothing was taken. Anything else, nobody knows yet, and the next look asks again.
+    else if (r.status >= 400 && r.status < 500 && ![408, 409, 429].includes(r.status) && r.issue !== "PREVIOUS_REQUEST_IN_PROGRESS") {
+      log("capture", `${r.status} ${r.issue}`);
+      const after = await get(order.id);
+      cap = captureIn(after);
+      if (!cap) return release((l) => { l.declined = true; if (after?.status === "APPROVED") l.no = order.id; });
+    }
     if (!cap) throw new Error(`capture ${r.status} ${r.issue}`);
   }
   return write(cap);
@@ -199,7 +210,7 @@ async function settleLink({ store, env, rec, id, now }) {
         x.end = "paid";
         delete x.pending;
         if (r.payments.some((p) => p.id === c.id)) return;
-        r.payments.push({ id: c.id, method: SOURCES.find((s) => x.orders[s] === x.take.order) || "paypal", amountCents: x.amountCents, tipCents: x.tipCents, note: "", at: now, by: x.by, proof: "paypal" });
+        r.payments.push({ id: c.id, method: SOURCES.find((s) => x.orders[s] === x.take?.order) || "paypal", amountCents: x.amountCents, tipCents: x.tipCents, note: "", at: now, by: x.by, proof: "paypal" });
       });
       const m = money(next.job, next);
       if (l.amountCents && (next.job?.paidOnline || (m.total !== null && m.paid > m.total))) await tellOwner(store, next, l, `Paid twice. A PayPal or Venmo payment of $${usd(total(l))} went through after this job was paid another way. Refund it in PayPal.`, now);

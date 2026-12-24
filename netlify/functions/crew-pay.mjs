@@ -10,7 +10,7 @@ import { queueSync } from "./_sync.mjs";
  * token in the link is all it takes and all it opens: an amount and whether
  * it's paid. Never the job, a name, an address or who the detailer is.
  *
- *   POST { t, action: "look" }                              -> { state, ... }
+ *   POST { t, action: "look", approved? }                   -> { state, ... }   approved: PayPal just told the page yes
  *   POST { t, action: "order", source: "paypal"|"venmo" }   -> { id }
  *
  * `look` also finishes a payment they've approved, so the page after PayPal, a
@@ -40,7 +40,7 @@ export async function handle(event) {
 
     let rec = had;
     if (!mine(had).end) {
-      rec = await settle({ store, giftStore: openStore("gift-locks", { live: event.live }), env, rec: had, now });
+      rec = await settle({ store, giftStore: openStore("gift-locks", { live: event.live }), env, rec: had, approved: p.approved === true ? at.id : "", now });
       if (rec.payments.length > had.payments.length && workDone(rec) && money(rec.job, rec).due === 0) {
         await queueSync(store, changeBlob, env, { ...rec.job, id: rec.ref.slice(rec.ref.indexOf(":") + 1) }, { stage: "paid" }, now).catch((e) => console.error("crew sync", String(e?.message || e).slice(0, 120)));
       }

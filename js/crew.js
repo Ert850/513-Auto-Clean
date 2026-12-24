@@ -90,7 +90,7 @@ window.Team = (function () {
     jobs_left: 'There’s still a job open today.', not_paid: 'This job isn’t paid yet.', say_why: 'Add a few words first.', bad_amount: 'Check the amount.', no_job: 'That job isn’t on the calendar any more.', not_yours: 'That job isn’t on your calendar.',
     fill_all: 'Fill in every box.', bad_photo: 'That photo couldn’t be read.', too_many_photos: 'This job already has 40 photos.', bad_times: 'Check those times. The end has to be after the start, and not in the future.',
     bad_handle: 'That username has a character it can’t have.', bad_review_link: 'Use the review link from your Google profile. It starts with https://g.page or https://search.google.com.', no_stripe: 'Card payments aren’t switched on yet.', stripe_payment: 'A card payment can only be refunded in Stripe.',
-    paypal_payment: 'A PayPal or Venmo payment can only be refunded in PayPal.', no_paypal: 'PayPal isn’t switched on yet.', paypal_pending: 'PayPal is still clearing their payment. It shows as paid here by itself when it’s done. Don’t take it again.', code_old: 'That code ran out. Make a new one.',
+    paypal_payment: 'A PayPal or Venmo payment can only be refunded in PayPal.', no_paypal: 'PayPal isn’t switched on yet.', paypal_pending: 'PayPal is still clearing their payment. It shows as paid here by itself when it’s done. Don’t take it again.', code_old: 'That code ran out. Make a new one.', paypal_problem: 'PayPal has a payment here that doesn’t count yet. Ask the owner to look in PayPal before you take more.',
     busy: 'Still checking the last payment. Try again in a few seconds.',
     bad_code: 'That doesn’t look like a gift card code.', card_not_found: 'No gift card with that code.', card_not_active: 'That card is used up, expired or cancelled.', card_too_low: 'There isn’t that much left on the card.', no_gift: 'Gift cards aren’t set up yet.',
     already_on_list: 'That address is already on the team.', not_yourself: 'You can’t do that to your own account.', too_big: 'That’s too big to send.'
@@ -945,7 +945,7 @@ window.Team = (function () {
     const got = (label) => btn(label, 'paid', { cls: 'go', icon: 'ok', off });
     const url = payUrl(w, total);
     if (w === 'pp') {
-      if (s.cardErr) { o.body += empty('cloud', s.cardErr.error === 'code_old' ? 'That code ran out' : s.cardErr.error === 'paypal_pending' ? 'Payment pending' : 'Couldn’t make the code', s.cardErr.error === 'code_old' ? 'Nothing was charged. Make a new one.' : words(s.cardErr)); o.act = btn(s.cardErr.error === 'code_old' ? 'Make a new code' : 'Try again', 'card_again', { cls: 'go' }); }
+      if (s.cardErr) { o.body += empty('cloud', s.cardErr.error === 'code_old' ? 'That code ran out' : s.cardErr.error === 'paypal_pending' ? 'Payment pending' : s.cardErr.error === 'paypal_problem' ? 'Check PayPal first' : 'Couldn’t make the code', s.cardErr.error === 'code_old' ? 'Nothing was charged. Make a new one.' : words(s.cardErr)); if (s.cardErr.error !== 'paypal_problem') o.act = btn(s.cardErr.error === 'code_old' ? 'Make a new code' : 'Try again', 'card_again', { cls: 'go' }); }
       else if (!s.url) o.body += '<div class="wait" style="min-height:300px"><span class="spin"></span>Making the code</div>';
       else o.body += '<p class="say">They scan this with their camera</p>' + qrSvg(s.url) + '<p class="wait" role="status"><span class="spin"></span>Waiting for their payment</p><p class="hint" style="text-align:center">This turns green when it’s paid. Going back turns the code off.</p>';
     } else if (w === 'card') {
@@ -1002,7 +1002,7 @@ window.Team = (function () {
       const c = await call({ action: kind + '_check', ref: s.ref, session: r.session });
       if (s.session !== r.session && !c.paid) return;
       if (c.paid) { keep({ body: {} }, c); if (sheets.includes(s)) { s.done = w === 'pp' ? lastPaid(c.job) : x; s.moved = true; } buzz(); draw(); return; }
-      if (w === 'pp' && c.state && c.state !== 'open' && c.state !== 'working') { keep({ body: {} }, c); s.cardErr = { error: c.state === 'pending' ? 'paypal_pending' : 'code_old' }; s.url = s.session = ''; return draw(); }
+      if (w === 'pp' && c.state && c.state !== 'open' && c.state !== 'working') { keep({ body: {} }, c); s.cardErr = { error: c.state === 'pending' ? 'paypal_pending' : c.state === 'problem' ? 'paypal_problem' : 'code_old' }; s.url = s.session = ''; return draw(); }
       if (c.expired) { s.cardErr = { error: '' }; s.url = ''; return drawSheet(s); }
       s.poll = setTimeout(look, 3000);
     };
