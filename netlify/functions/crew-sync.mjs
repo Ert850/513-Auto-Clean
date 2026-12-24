@@ -3,6 +3,7 @@ import { settle, waiting } from "./_cards.mjs";
 import { apiBase } from "./_paypal.mjs";
 import { money, workDone } from "./_crew.mjs";
 import { ghlOn, queueSync, syncOne } from "./_sync.mjs";
+import { FEED_STORE } from "./_ghl.mjs";
 import { photosOn } from "./_photostore.mjs";
 import { sendAftercare } from "./_aftercare.mjs";
 
@@ -27,12 +28,13 @@ export async function run(env = process.env, now = Date.now()) {
   // Off unless AFTERCARE is on (_aftercare.mjs).
   await sendAftercare({ store, env, now, stop }).catch((e) => console.error("aftercare", String(e?.message || e).slice(0, 120)));
   if (!ghlOn(env) && !photosOn(env)) return 0;
+  const feed = openStore(FEED_STORE, { live: true });
   let n = 0;
   for (const b of (await store.list({ prefix: "sync/" })).blobs) {
     if (Date.now() > stop) break;
     const x = await store.get(b.key, { type: "json" });
     if (x?.emptyAt) { if (now - x.emptyAt > 86_400_000) await store.delete(b.key); continue; }
-    await syncOne(store, changeBlob, env, b.key.slice(5), now);
+    await syncOne(store, changeBlob, env, b.key.slice(5), now, feed);
     n++;
   }
   return n;

@@ -74,6 +74,12 @@
 [functions."crew-sync"]
   schedule = "*/10 * * * *"
 
+# Sends GoHighLevel any booking or request that hasn't got through yet, and
+# follows jobs moved on the calendar (docs/GHL-SETUP.md). Does nothing while
+# GHL_FEED is unset.
+[functions."ghl-sync"]
+  schedule = "*/5 * * * *"
+
 # A fresh build on the sale's first day and the day after it ends, at about
 # 00:15 Cincinnati time (05:15 UTC), so the page's HTML matches the checkout.
 [functions."gift-rebuild"]
@@ -266,6 +272,11 @@
 [[redirects]]
   from = "/api/cart-capture"
   to = "/.netlify/functions/cart-capture"
+  status = 200
+
+[[redirects]]
+  from = "/api/lead"
+  to = "/.netlify/functions/lead"
   status = 200
 
 # Customer sign-in (docs/CUSTOMER-SIGNIN.md). Answers 404 while config/signin.json is off.

@@ -82,7 +82,9 @@ Card codes, gift cards and photos already on the server need a connection.
 
 - It finds the contact by phone, then the card. It never moves a card back, and when two cards could match it leaves both alone.
 - It runs after the tap is answered. If GoHighLevel is down, `crew-sync` (every 10 minutes) tries again for 3 days.
-- **The cards have to exist.** The feed that creates one for each booking is separate work.
+- **The cards make themselves:** the website adds one for each booking (`_ghl.mjs`). A tap that gets there before its card waits for it.
+- **Nobody sees a tag.** "On the way" adds one. **Can't finish** and the owner's **Close without finishing** ask why, and say on screen what the customer will hear: **Nobody home** and **We didn't make it** send a message, **Customer cancelled** moves the card to Cancelled and sends nothing, anything else is a task for the owner. A tap that arrives 12 hours late never texts.
+- **Only the owner** sees these, and each shows its words before it goes (`_ownertexts.mjs`): Confirm a booking, I sent the quote, Offer a second vehicle, Offer the open slot, Text a past customer. They are tried once and never kept for later.
 
 ## Photos
 
@@ -98,7 +100,7 @@ Kept in Netlify Blobs, shown only to someone who can see the job. With Google Dr
 | `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET`, `PAYPAL_ENV` | PayPal and Venmo codes. All three, or it's off. |
 | `GIFT_CODE_SECRET` | Gift cards. |
 | `RESEND_API_KEY`, `RESEND_FROM` | Emails to the owner about damage, injuries and unpaid jobs. |
-| `GHL_PRIVATE_TOKEN`, `GHL_LOCATION_ID` | Moving pipeline cards. |
+| `GHL_FEED` (`on` or `test`), `GHL_TEST_ALLOW`, `GHL_PRIVATE_TOKEN`, `GHL_LOCATION_ID` | GoHighLevel (`docs/GHL-SETUP.md`). Until December 24 the app needed only the last two. |
 | `DRIVE_CLIENT_ID`, `DRIVE_CLIENT_SECRET`, `DRIVE_REFRESH_TOKEN` | Photo copies (`drive.file`: it can only see files it made). Run `npm run drive:token` once; the Google app made for the calendar works. |
 
 Payment names (Venmo and so on) and the review link are typed in the app: Settings > Getting paid.

@@ -71,7 +71,7 @@ beforeEach(async () => {
   for (const k of Object.keys(giftPis)) delete giftPis[k];
   ghl = { down: false, contact: true, tags: ["ok service texts"], calls: [], moves: [], cards: [{ id: "o1", name: "Pat Example", pipelineStageId: "s-Booked" }] };
   drive = { down: false, folders: [], files: [] };
-  for (const k of ["GHL_PRIVATE_TOKEN", "GHL_LOCATION_ID", "DRIVE_CLIENT_ID", "DRIVE_CLIENT_SECRET", "DRIVE_REFRESH_TOKEN"]) delete process.env[k];
+  for (const k of ["GHL_FEED", "GHL_TEST_ALLOW", "GHL_PRIVATE_TOKEN", "GHL_LOCATION_ID", "DRIVE_CLIENT_ID", "DRIVE_CLIENT_SECRET", "DRIVE_REFRESH_TOKEN"]) delete process.env[k];
   Object.assign(process.env, {
     GOOGLE_CLIENT_ID: "c", ADMIN_SESSION_SECRET: SECRET, ADMIN_OWNER_EMAIL: OWNER, RESEND_API_KEY: "re_x", STRIPE_SECRET_KEY: "sk_test_x", GOOGLE_BOOKED_CALENDAR_ID: CAL.owner,
     GOOGLE_OAUTH_CLIENT_ID: "a", GOOGLE_OAUTH_CLIENT_SECRET: "b", GOOGLE_OAUTH_REFRESH_TOKEN: "c",
@@ -85,7 +85,7 @@ beforeEach(async () => {
     if (u.host === "services.leadconnectorhq.com") {
       if (ghl.down) return new Response("{}", { status: 500 });
       ghl.calls.push([init?.method || "GET", u.pathname, init?.headers?.Version]);
-      if (u.pathname === "/contacts/search/duplicate") return new Response(JSON.stringify({ contact: ghl.contact && u.searchParams.get("number") === "+15135550101" ? { id: "c1", tags: ghl.tags } : null }));
+      if (u.pathname === "/contacts/search/duplicate") return new Response(JSON.stringify({ contact: ghl.contact && u.searchParams.get("number") === "+15135550101" ? { id: "c1", phone: "+15135550101", firstName: "Pat", tags: ghl.tags } : null }));
       if (u.pathname === "/contacts/c1/tags") { ghl.tags.push(...JSON.parse(init.body).tags); return new Response("{}"); }
       if (u.pathname === "/opportunities/pipelines") return new Response(JSON.stringify({ pipelines: [{ id: "p1", name: "Website bookings", stages: STAGES.map((name) => ({ id: `s-${name}`, name })) }] }));
       if (init?.method === "PUT") { const b = JSON.parse(init.body); ghl.moves.push(b.pipelineStageId.slice(2)); ghl.cards.find((c: any) => u.pathname.endsWith(c.id)).pipelineStageId = b.pipelineStageId; return new Response("{}"); }
@@ -448,7 +448,7 @@ describe("a shift left open overnight", () => {
 });
 
 describe("GoHighLevel", () => {
-  const on = () => Object.assign(process.env, { GHL_PRIVATE_TOKEN: "t", GHL_LOCATION_ID: "loc" });
+  const on = () => Object.assign(process.env, { GHL_FEED: "on", GHL_PRIVATE_TOKEN: "t", GHL_LOCATION_ID: "loc" });
   it("is never called while it isn't set up", async () => {
     await kris({ action: "clock_in" }); await kris({ action: "job_start", ref: J1 });
     expect(ghl.calls).toHaveLength(0);
@@ -490,6 +490,45 @@ describe("GoHighLevel", () => {
     await run(process.env, Date.now() + 10 * MIN); await run(process.env, Date.now() + 60 * MIN);
     expect(ghl.tags).toEqual(["ok service texts", "job not done"]);
     expect((await boss({ action: "overview" })).links.ghl).toMatchObject({ waiting: 0 });
+  });
+  it("the reason picked says what the customer hears: nobody home, our fault, or nothing", async () => {
+    on();
+    await kris({ action: "clock_in" }); await kris({ action: "job_start", ref: J1 });
+    await kris({ action: "job_cant", ref: J1, reason: "Nobody home", kind: "not_home" });
+    expect(ghl.tags).toEqual(["ok service texts", "missed, not home"]);
+    ghl.tags = ["ok service texts"]; blob.delete(`crew|job/${J1}`);
+    await kris({ action: "job_start", ref: J1 });
+    await kris({ action: "job_cant", ref: J1, reason: "Ran late", kind: "our_fault", at: Date.now() - 13 * 60 * MIN });
+    expect(ghl.tags, "13 hours late: the owner decides").toEqual(["ok service texts", "job not done"]);
+  });
+  it("customer cancelled moves the card to Cancelled and tags nobody, from the detailer or the owner", async () => {
+    on();
+    await kris({ action: "clock_in" }); await kris({ action: "job_start", ref: J1 });
+    await kris({ action: "job_cant", ref: J1, reason: "Customer cancelled", kind: "cancelled" });
+    expect(ghl.moves).toEqual(["In Progress", "Cancelled"]); expect(ghl.tags).toEqual(["ok service texts"]);
+    ghl.cards = [{ id: "o1", name: "Pat Example", pipelineStageId: "s-Confirmed" }]; ghl.moves = []; blob.delete(`crew|job/${J1}`);
+    await boss({ action: "job_close", ref: J1, reason: "Customer cancelled", kind: "cancelled" });
+    expect(ghl.moves).toEqual(["Cancelled"]);
+    await boss({ action: "job_close", ref: J1, reason: "Nobody home", kind: "not_home" });
+    expect(ghl.tags, "already closed: a second tap says nothing").toEqual(["ok service texts"]);
+  });
+  it("a customer off the test list is never touched, and the app doesn't promise a text", async () => {
+    on(); Object.assign(process.env, { GHL_FEED: "test", GHL_TEST_ALLOW: "5135550102" });
+    const d = await kris({ action: "day" });
+    expect(d.jobs.map((j: any) => j.texts)).toEqual([false, true]);
+    await kris({ action: "clock_in" }); await kris({ action: "job_start", ref: J1 });
+    expect((await kris({ action: "on_way", ref: J1 })).onWay).toBe("not on the test list");
+    await kris({ action: "job_cant", ref: J1, reason: "Nobody home", kind: "not_home" });
+    expect(ghl.calls).toHaveLength(0);
+  });
+  it("owner texts are the owner's only", async () => {
+    on();
+    for (const action of ["owner_text", "quote_close"]) expect((await kris({ action, what: "winback", phone: "5135550101" })).status).toBe(403);
+    expect((await boss({ action: "owner_text", what: "winback", phone: "555" })).error).toBe("bad_phone");
+    expect((await boss({ action: "owner_text", what: "winback", phone: "5135550101", send: true })).error).toBe("no_offers");
+    ghl.tags.push("ok marketing"); ghl.cards = [];
+    expect((await boss({ action: "owner_text", what: "winback", phone: "5135550101" })).text).toContain("been a while");
+    expect(ghl.tags).not.toContain("win back");
   });
   it("on my way: one text, only with a yes, never kept for later", async () => {
     expect((await kris({ action: "on_way", ref: J1 })).onWay).toBe("off");
@@ -598,7 +637,7 @@ describe("a booking over two days", () => {
     events[CAL.kris] = [one, { id: "evtday2x", status: "confirmed", summary: "Day 2 of 2, Full Interior, Pat Example", description: "Day 2 of 2 of Pat Example's booking. The total, the contact details and the notes are on day 1.", location: one.location, start: next(one.start), end: next(one.end), extendedProperties: { private: { bookingKey: "bk1:day2" } } }];
   };
   it("is one bill: day 1 ends unpaid, day 2 knows the customer and the price, and the card moves once", async () => {
-    Object.assign(process.env, { GHL_PRIVATE_TOKEN: "t", GHL_LOCATION_ID: "loc" });
+    Object.assign(process.env, { GHL_FEED: "on", GHL_PRIVATE_TOKEN: "t", GHL_LOCATION_ID: "loc" });
     await open2();
     await kris({ action: "clock_in" }); await kris({ action: "job_start", ref: J1 });
     expect((await kris({ action: "job_complete", ref: J1 })).status).toBe(200);
@@ -719,7 +758,7 @@ describe("what the second review found (December 22)", () => {
     expect((await kris({ action: "clock_out" })).status).toBe(200);
   });
   it("moves a three-day job to Completed and Paid only after day 3", async () => {
-    Object.assign(process.env, { GHL_PRIVATE_TOKEN: "t", GHL_LOCATION_ID: "loc" });
+    Object.assign(process.env, { GHL_FEED: "on", GHL_PRIVATE_TOKEN: "t", GHL_LOCATION_ID: "loc" });
     over(3); await dayOne();
     later(DAY); await kris({ action: "clock_in" }); await kris({ action: "job_start", ref: D2 });
     paid((await kris({ action: "card_start", ref: D2, amount: "235" })).session);

@@ -594,25 +594,33 @@
       var src = window.AC_SOURCE ? window.AC_SOURCE() : '';
       if (src) fd.append('source', src);
 
+      // The same request to GoHighLevel (netlify/functions/lead.mjs). The email
+      // below is still what counts; either one getting through is a success.
+      var box = function (n) { var b = form.querySelector('[data-yesno][name="' + n + '"]'); return !!b && b.checked; };
+      var val = function (n) { return String(fd.get(n) || ''); };
+      var kept = fetch('/api/lead', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true,
+        body: JSON.stringify({ name: name, phone: val('phone'), email: val('email'), message: val('message'), vehicle: val('vehicle'), zip: val('zip'), condition: val('condition'), sms: box('SMS consent'), marketing: box('Marketing'), botcheck: !!fd.get('botcheck') })
+      }).then(function (res) { return res.json(); }).then(function (j) { return j.saved === true; }).catch(function () { return false; });
+
       fetch('https://api.web3forms.com/submit', {
         method: 'POST',
         body: fd,
         headers: { 'Accept': 'application/json' }
       })
-        .then(function (res) { return res.json().then(function (j) { return { ok: res.ok, j: j }; }); })
-        .then(function (r) {
+        .then(function (res) { return res.json().then(function (j) { return res.ok && j.success; }); })
+        .catch(function () { return null; })
+        .then(function (sent) { return sent ? true : kept.then(function (k) { return k || sent; }); })
+        .then(function (sent) {
           if (card) card.classList.remove('is-sending');
-          if (r.ok && r.j.success) {
+          if (sent === null) return showMsg('err', 'Network hiccup. Please call or text (513) 279-2915 and we\'ll sort it out.');
+          if (sent) {
             form.reset();
             showMsg('ok', form.getAttribute('data-success') || SUCCESS[form.id] || SUCCESS.inquiryForm);
             if (window.AC_TRACK) window.AC_TRACK('question_sent', { form: form.id });
           } else {
             showMsg('err', 'Something went wrong sending that. Please call or text (513) 279-2915 and we\'ll sort it out.');
           }
-        })
-        .catch(function () {
-          if (card) card.classList.remove('is-sending');
-          showMsg('err', 'Network hiccup. Please call or text (513) 279-2915 and we\'ll sort it out.');
         });
     });
   });

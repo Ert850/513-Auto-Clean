@@ -28,7 +28,7 @@ Object.assign(process.env, {
   GOOGLE_CLIENT_ID: "demo", ADMIN_SESSION_SECRET: SECRET, ADMIN_OWNER_EMAIL: "owner@example.com", RESEND_API_KEY: "demo", STRIPE_SECRET_KEY: "sk_test_demo",
   GOOGLE_BOOKED_CALENDAR_ID: cal("owner"), GOOGLE_OAUTH_CLIENT_ID: "a", GOOGLE_OAUTH_CLIENT_SECRET: "b", GOOGLE_OAUTH_REFRESH_TOKEN: "c",
   PAYPAL_CLIENT_ID: "demo", PAYPAL_CLIENT_SECRET: "demo", PAYPAL_ENV: "sandbox",
-  GHL_PRIVATE_TOKEN: "demo", GHL_LOCATION_ID: "demo",
+  GHL_FEED: "on", GHL_PRIVATE_TOKEN: "demo", GHL_LOCATION_ID: "demo",
   DETAILERS: JSON.stringify(["Alex", "Jordan"].map((name) => ({ name, availability: cal(`${name}-open`), bookings: cal(name) }))),
 });
 const { approve, pretendPaypal, sdk } = await import("./paypal.mjs");
@@ -85,9 +85,13 @@ globalThis.fetch = async (url, init = {}) => {
   if (u.host === "api.resend.com") { outside.push(["email to owner", JSON.parse(init.body).subject]); return ok({}); }
   if (u.host === "services.leadconnectorhq.com") {
     if (u.pathname.endsWith("/tags")) { outside.push(["GoHighLevel tag", JSON.parse(init.body).tags.join()]); return ok({}); }
-    if (u.pathname.startsWith("/contacts")) return ok({ contact: { id: `c${u.searchParams.get("number")}`, tags: ["ok service texts"] } });
+    if (u.pathname.startsWith("/contacts")) {
+      const n = u.searchParams.get("number") || decodeURIComponent(u.pathname.split("/")[2]).slice(1);
+      return ok({ contact: { id: `c${n}`, phone: n, tags: ["ok service texts", "ok marketing"] } });
+    }
     if (u.pathname.endsWith("/pipelines")) return ok({ pipelines: [{ id: "p1", name: "Website bookings", stages: ["Booked", "Confirmed", "In Progress", "Completed", "Paid", "Cancelled"].map((name, i) => ({ id: `st${i}`, name })) }] });
     if (init.method === "PUT") { const id = u.pathname.split("/").pop(); ghl.stage[id] = JSON.parse(init.body).pipelineStageId; outside.push(["GoHighLevel card", ghl.stage[id]]); return ok({}); }
+    if (!u.pathname.endsWith("/search")) { const id = u.pathname.split("/").pop(); return ok({ opportunity: { id, pipelineStageId: ghl.stage[id] || "st0" } }); }
     const id = `o${u.searchParams.get("contactId").replace(/\D/g, "")}`;
     return ok({ opportunities: [{ id, pipelineStageId: ghl.stage[id] || "st0" }] });
   }
@@ -110,6 +114,11 @@ async function reset() {
   globalThis.__demoBlobs.clear();
   await getStore({ name: "admin-team-preview" }).setJSON("people", Object.fromEntries(Object.values(PEOPLE).map(([e, p]) => [e, { ...p, totp: "x", sv: "1" }])));
   await getStore({ name: "crew-preview" }).setJSON("settings", { venmo: "demo-handle", cashapp: "demohandle", paypal: "", zelle: "pay@example.com", reviewUrl: "https://g.page/r/demo/review" });
+  // GoHighLevel: a booking waiting for a yes, one confirmed, and a quote request.
+  const f = getStore({ name: "ghl-feed-preview" }), job = (id, name, phone, atMs, o) => f.setJSON(`job/${id}`, { kind: "job", id, name, phone, email: "", at: Date.now(), slotMs: atMs, windowMin: 0, made: true, contactId: `c+1${phone}`, cardId: `o1${phone}`, yes: false, tries: 0, ...o });
+  await job("alexfour", "Drew Testerly", "5135550104", at(3, 18));
+  await job("alexthree", "Lee Sample", "5135550103", at(1, 9), { yes: true }); ghl.stage.o15135550103 = "st1";
+  await f.setJSON("lead/" + "a".repeat(32), { kind: "lead", what: "quote", id: "a".repeat(32), name: "Robin Askwell", phone: "5135550108", email: "", asked: "Two dogs, back seat is bad. Can you do Saturday?\nVehicle: 2018 Honda CR-V", at: Date.now() - 40 * 60_000, contactId: "c+15135550108", done: true, tries: 0 });
   // Website tests: one finished, one running with a few hundred made-up visitors.
   const s = getStore({ name: "ab-tests-preview" }), day = 86_400_000;
   await s.setJSON("state", { rev: 1, paused: false, current: { id: "home-reviews", startedAt: Date.now() - 9 * day }, done: { "quote-words": { winner: "price", why: "clear", startedAt: Date.now() - 30 * day, endedAt: Date.now() - 9 * day, counts: { quote: { see: 312, click: 34, lead: 9 }, price: { see: 298, click: 55, lead: 13 } } } } });

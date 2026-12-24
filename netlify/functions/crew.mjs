@@ -18,6 +18,10 @@ import {
   METHODS, Refused, addDays, cents, clean, clockIn, clockOut, closeJob, csv, dayOf, dayStart, endBreak,
   jobFromEvent, joinDays, workDone, lastTime, money, onBreak, openJob, shiftMinutes, startBreak, startJob, validRef, weekOf,
 } from "./_crew.mjs";
+import { CANT, NOT_DONE, SORRY_MS } from "./_sync.mjs";
+import { FEED_STORE, allowed, closeLead, drain, feedCancel, feedMove, feedState, follow, tryNow } from "./_ghl.mjs";
+import { ownerText } from "./_ownertexts.mjs";
+import { tellOwner as tellStuck } from "./ghl-sync.mjs";
 
 /**
  * The working day behind /admin (docs/DETAILER-APP.md): jobs, the clock,
@@ -105,7 +109,7 @@ export async function handle(event) {
   // Taps kept on a shared phone only ever count for the person who made them.
   if (p?.who && normEmail(p.who) !== s.email) return json(409, { error: "wrong_person" });
   try {
-    return json(200, await act({ p: p || {}, env, event, people, owner, giftStore: openStore("gift-locks", { live: event.live }), me: { ...s.person, email: s.email, key: personKey(s.email) }, store: openStore("crew", { live: event.live }), changes: openStore(CHANGES_STORE, { live: event.live }) }));
+    return json(200, await act({ p: p || {}, env, event, people, owner, giftStore: openStore("gift-locks", { live: event.live }), me: { ...s.person, email: s.email, key: personKey(s.email) }, store: openStore("crew", { live: event.live }), changes: openStore(CHANGES_STORE, { live: event.live }), feed: openStore(FEED_STORE, { live: event.live }) }));
   } catch (e) {
     if (e instanceof NoChange) return json(409, { error: e.code });
     if (e?.code === "busy") return json(409, { error: "busy" });
@@ -115,7 +119,7 @@ export async function handle(event) {
   }
 }
 
-async function act({ p, env, event, people, owner, me, store, giftStore, changes }) {
+async function act({ p, env, event, people, owner, me, store, giftStore, changes, feed }) {
   const now = Date.now();
   const today = dayOf(now);
   const isOwner = me.role === "owner";
@@ -145,9 +149,34 @@ async function act({ p, env, event, people, owner, me, store, giftStore, changes
   /** Clock taps sent again after their shift ended must not touch the next one. */
   const doneShifts = async () => (await Promise.all([dayOf(when), addDays(dayOf(when), -1)].map((d) => readAll(store, `shift/${d}/${me.key}/`)))).flat().map((x) => x.data);
   const oldTap = async () => isLate && goodId(p.id) && (await doneShifts()).some(sentBefore);
+  const oops = (e) => console.error("crew sync", String(e?.message || e).slice(0, 200));
+  /** Work for GoHighLevel that can finish after the answer has gone out. */
+  const later = async (fn) => { try { await event.after?.(fn().catch(oops)); } catch (e) { oops(e); } };
+  const idOf = (job) => (job.root || job.ref).slice((job.root || job.ref).indexOf(":") + 1);
   const passOn = async (job, what) => {
-    try { if (await queueSync(store, changeBlob, env, { ...job, ref: job.root || job.ref }, what, now)) await event.after?.(syncOne(store, changeBlob, env, job.root || job.ref).catch((e) => console.error("crew sync", String(e?.message || e).slice(0, 200)))); }
-    catch (e) { console.error("crew sync", String(e?.message || e).slice(0, 200)); }
+    const ref = job.root || job.ref;
+    try {
+      if (!(await queueSync(store, changeBlob, env, { ...job, ref, id: idOf(job) }, what, now))) return;
+      // The booking first, if it is still waiting: its card has to be there to move.
+      await later(async () => { if (ghlOn(env)) await tryNow(feed, env, `job/${idOf(job)}`); await syncOne(store, changeBlob, env, ref, Date.now(), feed); });
+    } catch (e) { oops(e); }
+  };
+  /** The customer cancelled: the card goes to Cancelled, which stops every reminder. No message goes out. */
+  const cancelled = async (job) => {
+    if (await feedCancel(feed, env, idOf(job), now).catch((e) => { oops(e); return false; })) await later(() => tryNow(feed, env, `job/${idOf(job)}`));
+    else await passOn(job, { stage: "cancelled" });
+  };
+  /** A job that didn't happen. `kind` is the reason picked: cancelled, or one of CANT, which texts the customer. Anything else is a task for the owner. */
+  const missed = (job) => (p.kind === "cancelled" ? cancelled(job)
+    : passOn(job, { notDone: true, tag: Object.hasOwn(CANT, p.kind || "") && now - when < SORRY_MS ? CANT[p.kind] : NOT_DONE }));
+  /** Schedules don't run on a Deploy Preview, so there the open app does ghl-sync's and crew-sync's work. */
+  const catchUp = async () => {
+    if (event.live || !ghlOn(env)) return;
+    await later(async () => {
+      if (isOwner && gcalConfigured()) await follow(feed, env, { stop: Date.now() + 5000 }).catch(oops);
+      await drain(feed, env, { stop: Date.now() + 8000, tell: tellStuck(env) });
+      for (const { data } of (await readAll(store, "sync/")).filter((x) => !x.data.emptyAt && !(x.data.next > Date.now())).slice(0, 10)) await syncOne(store, changeBlob, env, data.ref, Date.now(), feed);
+    });
   };
   const paidUp = (job, rec) => { const m = money(job, rec); return m.due === 0 || (m.due === null && m.paid > 0); };
   const settings = async () => (await store.get("settings", { type: "json" })) || {};
@@ -211,6 +240,7 @@ async function act({ p, env, event, people, owner, me, store, giftStore, changes
   };
   const view = (job, rec) => ({ ...job, status: day(job, rec).status || "open", outcome: day(job, rec).outcome || "", photos: rec?.photos || [], note: rec?.note || "", payments: rec?.payments || [], money: money(job, rec),
     // Paid at PayPal, but the money isn't here yet. Not counted anywhere until it is.
+    texts: allowed(env, job), // off the test list, the app must not promise them one
     pendingCents: (rec?.links || []).reduce((n, l) => n + (l.pending && !l.end ? l.amountCents + l.tipCents : 0), 0) });
   const withRecords = (jobs) => Promise.all(jobs.map(async (x) => { const j = await whole(x); return view(j, await settled(j)); }));
   /** The record with every Stripe and PayPal payment on it that has gone through by now. */
@@ -258,6 +288,7 @@ async function act({ p, env, event, people, owner, me, store, giftStore, changes
       const from = shift && shift.day < today ? shift.day : today;
       const { ok, jobs } = await jobsBetween(own, dayStart(from), dayStart(today, 8));
       const seen = await withRecords(jobs);
+      await catchUp();
       const open = openJob(shift);
       if (open && !seen.some((j) => j.ref === open.ref)) seen.unshift(await jobFor(open.ref).then(async (j) => view(j, await settled(j))));
       return { now, today, texts: ghlOn(env), calendar: ok, linked: own.length > 0, shift, onBreak: onBreak(shift), openJob: open?.ref || "", jobs: seen,
@@ -339,7 +370,7 @@ async function act({ p, env, event, people, owner, me, store, giftStore, changes
       if (day(job, await record(job)).status !== "closed") {
         await saveJob(job, (r, d) => { closeLinks(r); Object.assign(d, { status: "closed", outcome: "cant", closedAt: when, cantReason: why, by: me.name || me.email }); });
         await report("other", `Couldn't finish this job: ${why}`, job);
-        await passOn(job, { notDone: true });
+        await missed(job);
       }
       return { shift: open?.ref === p.ref ? await clock((x, t) => closeJob(x, p.ref, t, "cant")) : shift };
     }
@@ -598,7 +629,9 @@ async function act({ p, env, event, people, owner, me, store, giftStore, changes
     // ---- the owner ----
     case "overview": {
       ownerOnly();
-      const [{ ok, jobs }, set, reports, links, asked] = await Promise.all([jobsBetween(cals, dayStart(today), dayStart(today, 8)), settings(), readAll(store, "report/"), syncState(store, readAll, env), openChanges(changes, now)]);
+      await catchUp();
+      const [{ ok, jobs }, set, reports, links, asked, ghl] = await Promise.all([jobsBetween(cals, dayStart(today), dayStart(today, 8)), settings(), readAll(store, "report/"), syncState(store, readAll, env), openChanges(changes, now), feedState(feed, env, now).catch((e) => { oops(e); return { mode: "off", confirm: [], quotes: [], cards: [], waiting: 0, error: "" }; })]);
+      links.ghl = { ...links.ghl, ...ghl, waiting: links.ghl.waiting + ghl.waiting, error: links.ghl.error || ghl.error };
       const team = await Promise.all(Object.entries(people).map(async ([email, x]) => {
         const shift = await store.get(`current/${personKey(email)}`, { type: "json" });
         return { key: personKey(email), name: x.name || email, role: x.role, shift, onBreak: onBreak(shift), minutes: shift ? shiftMinutes(shift, now) : null };
@@ -609,7 +642,25 @@ async function act({ p, env, event, people, owner, me, store, giftStore, changes
     /** A customer asked for another time (_changes.mjs). Yes moves the booking and emails them; no only emails them. */
     case "change_decide": {
       ownerOnly();
-      return decideChange(changes, { id: p.id, at: Number(p.at), yes: p.yes === true }, now);
+      const asked = /^[a-f0-9]{24}$/.test(p.id || "") ? await changes.get(`change/${p.id}`, { type: "json" }) : null;
+      const said = await decideChange(changes, { id: p.id, at: Number(p.at), yes: p.yes === true }, now);
+      // The card gets the new time and its reminders start over. Two steps, so the second is ghl-sync's.
+      if (said.state === "approved" && asked && await feedMove(feed, env, asked.eventId, asked.toMs, { yes: true, mailed: said.mailed }, now).catch((e) => { oops(e); return false; })) await later(() => tryNow(feed, env, `job/${asked.eventId}`));
+      return said;
+    }
+    /** A text only the owner starts (_ownertexts.mjs). Without `send` it only shows the words. */
+    case "owner_text": {
+      ownerOnly();
+      const phone = String(p.phone || "").replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "");
+      if (p.what === "winback" && phone.length !== 10) throw new Refused("bad_phone");
+      const r = await ownerText({ store: feed, env, what: p.what, id: String(p.id || ""), phone, send: p.send === true, now });
+      if (r.sent && p.what === "confirm") await later(() => tryNow(feed, env, `job/${p.id}`));
+      return r;
+    }
+    case "quote_close": {
+      ownerOnly();
+      if (!/^[a-f0-9]{32}$/.test(p.id || "") || !(await closeLead(feed, p.id, now))) throw new Refused("not_found");
+      return { ok: true };
     }
     case "report_done": {
       ownerOnly();
@@ -624,8 +675,11 @@ async function act({ p, env, event, people, owner, me, store, giftStore, changes
       const why = clean(p.reason, 300);
       if (!why && !p.done) throw new Refused("say_why");
       const outcome = p.done ? "owner-done" : "owner";
+      const was = day(job, await record(job)).status === "closed";
       const rec = await saveJob(job, (r, d) => { if (d.status !== "closed") Object.assign(d, { status: "closed", outcome, closedAt: now, cantReason: why, by: me.name }); });
-      await doneNews(job, rec);
+      // Only a reason picked from the list says anything to GoHighLevel: the owner is the one closing it.
+      if (p.done) await doneNews(job, rec);
+      else if (p.kind && !was) await missed(job);
       return { job: view(job, rec) };
     }
     /** Fix someone's times, or end a shift they left open. The old times stay in `edits`. */

@@ -175,6 +175,18 @@ describe("the owner answers", () => {
     expect(mailTo(ANN)[0]!.html).not.toContain("private words");
     expect((await boss({ action: "overview" })).changes).toEqual([]);
   });
+  it("yes also gives the job's GoHighLevel card the new time, to be tried again if GHL is down", async () => {
+    const { ev, c } = await ask();
+    for (const [k, v] of Object.entries({ GHL_FEED: "on", GHL_PRIVATE_TOKEN: "t", GHL_LOCATION_ID: "l" })) vi.stubEnv(k, v);
+    // @ts-expect-error: plain ESM Netlify function, no types
+    const { openStore } = await import("../../netlify/functions/_store.mjs");
+    const note = { kind: "job", id: ev.id, name: "Ann Test", phone: "5135550101", at: Date.now(), slotMs: at(5, 10), made: true, contactId: "c1", cardId: "o1", tries: 0 };
+    for (const live of [true, false]) await openStore("ghl-feed", { live }).setJSON(`job/${ev.id}`, note);
+    expect(await boss({ action: "change_decide", id: c.id, at: c.at, yes: true })).toMatchObject({ status: 200, state: "approved" });
+    const got = (await Promise.all([true, false].map((live) => openStore("ghl-feed", { live }).get(`job/${ev.id}`, { type: "json" })))).filter((x: any) => x.move);
+    expect(got).toHaveLength(1);
+    expect(got[0]).toMatchObject({ slotMs: at(7, 13), move: { yes: true, mailed: true } });
+  });
   it("no leaves the calendar alone and says so", async () => {
     const { ev, c } = await ask();
     expect(await boss({ action: "change_decide", id: c.id, at: c.at, yes: false })).toMatchObject({ status: 200, state: "declined", mailed: true });
