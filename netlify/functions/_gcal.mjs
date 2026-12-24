@@ -42,8 +42,7 @@ const TOKEN_URL = "https://oauth2.googleapis.com/token";
 const SCOPE = "https://www.googleapis.com/auth/calendar.events";
 export const TIME_ZONE = "America/New_York";
 
-function serviceAccount() {
-  const raw = process.env.GOOGLE_SERVICE_ACCOUNT_JSON;
+export function serviceAccount(raw = process.env.GOOGLE_SERVICE_ACCOUNT_JSON) {
   if (!raw) return null;
   try {
     const j = JSON.parse(raw);

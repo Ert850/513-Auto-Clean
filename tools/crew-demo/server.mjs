@@ -3,7 +3,7 @@
  *
  *   node tools/crew-demo/server.mjs        then open http://localhost:4513
  *
- * It runs the real functions (admin.mjs, crew.mjs) against stand-ins for
+ * It runs the real functions (admin.mjs, crew.mjs, books.mjs) against stand-ins for
  * Google Calendar, Stripe, Resend, GoHighLevel and storage. Nothing leaves
  * the computer and nothing is kept after it stops. The address shown for each
  * person signs you in as them. Pick "Customer pays on their phone", then open
@@ -16,6 +16,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { registerHooks } from "node:module";
 import { fileURLToPath } from "node:url";
+import { PAST, booksEnv, sheetColumns } from "./books.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = process.env.DEMO_ROOT ? path.resolve(process.env.DEMO_ROOT) : path.resolve(here, "../.."); // DEMO_ROOT=dist tries the built site
@@ -25,7 +26,7 @@ registerHooks({ resolve: (s, c, next) => (s === "@netlify/blobs" || s === "strip
 
 const cal = (n) => `demo-${n}@group.calendar.google.com`;
 const SECRET = "demo-only-secret-demo-only-secret-demo";
-Object.assign(process.env, {
+Object.assign(process.env, booksEnv, {
   GOOGLE_CLIENT_ID: "demo", ADMIN_SESSION_SECRET: SECRET, ADMIN_OWNER_EMAIL: "owner@example.com", RESEND_API_KEY: "demo", STRIPE_SECRET_KEY: "sk_test_demo",
   GOOGLE_BOOKED_CALENDAR_ID: cal("owner"), GOOGLE_OAUTH_CLIENT_ID: "a", GOOGLE_OAUTH_CLIENT_SECRET: "b", GOOGLE_OAUTH_REFRESH_TOKEN: "c",
   PAYPAL_CLIENT_ID: "demo", PAYPAL_CLIENT_SECRET: "demo", PAYPAL_ENV: "sandbox",
@@ -76,6 +77,9 @@ const EVENTS = {
 
 { const one = EVENTS[cal("Jordan")].find((e) => e.id === "jordanbig"); one.description += "\nDAYS\n  Day 1 of 2. This job runs over 2 days in a row; each day is its own event, and only this one carries the total."; }
 
+const pastId = (x) => `past${x[3].slice(0, 4).toLowerCase()}`;
+for (const x of PAST) EVENTS[cal(x[2])].push(ev(pastId(x), at(-x[0], x[1]), 3, { name: x[3], phone: "(513) 555-0110", where: x[4], total: x[6], work: [["2020 Honda Accord  [Small]", [x[5]]]] }));
+
 // ---- stand-ins for everything the functions would call ----
 const outside = [];
 const realFetch = globalThis.fetch;
@@ -86,6 +90,8 @@ globalThis.fetch = async (url, init = {}) => {
   if (u.hostname === "localhost") return realFetch(url, init);
   if (u.host === "api-m.sandbox.paypal.com") return state.paypalDown ? new Response("{}", { status: 500 }) : pretendPaypal(u, init);
   if (u.host === "oauth2.googleapis.com") return ok({ access_token: "t", expires_in: 3600 });
+  if (u.host === "sheets.googleapis.com") return state.sheetDown ? new Response("{}", { status: 403 }) : ok(sheetColumns(u, dayOf(Date.now())));
+  if (u.host === "routes.googleapis.com") return ok({ routes: [{ duration: "1140s", distanceMeters: 9000 + (String(init.body).length % 9) * 1700 }] });
   if (u.host === "api.resend.com") { outside.push(["email", JSON.parse(init.body).subject]); return ok({}); }
   if (u.host === "services.leadconnectorhq.com") {
     if (u.pathname.endsWith("/tags")) { outside.push(["GoHighLevel tag", JSON.parse(init.body).tags.join()]); return ok({}); }
@@ -118,6 +124,12 @@ async function reset() {
   globalThis.__demoBlobs.clear();
   await getStore({ name: "admin-team-preview" }).setJSON("people", Object.fromEntries(Object.values(PEOPLE).map(([e, p]) => [e, { ...p, totp: "x", sv: "1" }])));
   await getStore({ name: "crew-preview" }).setJSON("settings", { venmo: "demo-handle", cashapp: "demohandle", paypal: "", zelle: "pay@example.com", reviewUrl: "https://g.page/r/demo/review" });
+  const crew = getStore({ name: "crew-preview" });
+  for (const x of PAST.filter((p) => p[7])) {
+    const [ago, h, who, name, , title, total, method, tip, fee] = x, ref = `${who.toLowerCase()}:${pastId(x)}`, when = at(-ago, h + 3), price = Math.round((Number(total) + Number(taxOf(total))) * 100);
+    await crew.setJSON(`job/${ref}`, { ref, job: { name, title, cal: who.toLowerCase(), startMs: at(-ago, h) }, workers: {}, outcome: "done", payments: [{ id: `demo-${pastId(x)}`, method, amountCents: price, tipCents: tip * 100, note: "", at: when, by: "", ...(fee ? { proof: "stripe" } : {}) }] });
+    if (fee) await getStore({ name: "books-preview" }).setJSON("facts", { ...(await getStore({ name: "books-preview" }).get("facts")), [`demo-${pastId(x)}`]: { at: Date.now(), fee, refunds: ago === 10 ? [{ id: "r1", cents: 3000, at: when + 86_400_000 }] : [] } });
+  }
   // GoHighLevel: a booking waiting for a yes, one confirmed, and a quote request.
   const f = getStore({ name: "ghl-feed-preview" }), job = (id, name, phone, atMs, o) => f.setJSON(`job/${id}`, { kind: "job", id, name, phone, email: "", at: Date.now(), slotMs: atMs, windowMin: 0, made: true, contactId: `c+1${phone}`, cardId: `o1${phone}`, yes: false, tries: 0, ...o });
   await job("alexfour", "Drew Testerly", "5135550104", at(3, 18));
@@ -129,7 +141,7 @@ async function reset() {
   for (const [v, n] of [["three", { see: 141, click: 19, lead: 5 }], ["one", { see: 137, click: 24, lead: 6 }]]) for (const k in n) for (let i = 0; i < n[k]; i++) await s.set(`e/home-reviews/${v}/${k}/demo-${i}`, "1");
 }
 await reset();
-const fns = { admin: (await import("../../netlify/functions/admin.mjs")).default, crew: (await import("../../netlify/functions/crew.mjs")).default, pay: (await import("../../netlify/functions/crew-pay.mjs")).default, ab: (await import("../../netlify/functions/ab.mjs")).default };
+const fns = { admin: (await import("../../netlify/functions/admin.mjs")).default, crew: (await import("../../netlify/functions/crew.mjs")).default, books: (await import("../../netlify/functions/books.mjs")).default, pay: (await import("../../netlify/functions/crew-pay.mjs")).default, ab: (await import("../../netlify/functions/ab.mjs")).default };
 
 let customer = ""; // the last code a detailer made
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml", ".webp": "image/webp" };

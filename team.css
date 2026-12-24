@@ -322,9 +322,9 @@ ol.how li::before { content: counter(n); position: absolute; left: 0; top: 7px; 
 .weeknav b { font-size: 16px; font-weight: 640; }
 .stats.four { grid-template-columns: 1fr 1fr !important; }
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(6.4rem, 1fr)); gap: 10px; }
-.stats div { background: var(--card); box-shadow: var(--lift); border-radius: var(--r); padding: 14px; min-width: 0; }
+.stats :is(div, button) { background: var(--card); box-shadow: var(--lift); border-radius: var(--r); padding: 14px; min-width: 0; }
 .stats b { display: block; font-size: 25px; letter-spacing: -.03em; font-weight: 720; line-height: 1.15; }
-.stats span { font-size: 14px; color: var(--soft); font-weight: 550; }
+.stats :is(span, small) { font-size: 14px; color: var(--soft); font-weight: 550; }
 .bars { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; height: 128px; }
 .bars div { display: grid; grid-template-rows: 18px 1fr 20px; text-align: center; font-size: 12.5px; color: var(--soft); font-weight: 600; min-width: 0; }
 .bars i { align-self: end; justify-self: center; width: 100%; max-width: 30px; background: var(--ink); border-radius: 6px 6px 3px 3px; min-height: 3px; height: var(--h); }
@@ -332,6 +332,73 @@ ol.how li::before { content: counter(n); position: absolute; left: 0; top: 7px; 
 .bars .now span:last-child { color: var(--red-ink); }
 .csvs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .csvs .btn { font-size: 15px; min-height: 48px; padding: 6px; border-radius: 14px; }
+
+/* ---- the owner's books (js/books.js) ---- */
+/* Chart colors, checked for color blindness side by side in this order, on the card in light and in dark. */
+:root { --c0: #858b95; --c1: #257de0; --c2: #f47230; --c3: #00b894; --c4: #f2a600; --c5: #ee7fac; --c6: #008a17; --c7: #6a4ce2; --c8: #ec4647; }
+@media (prefers-color-scheme: dark) { :root { --c0: #858b95; --c1: #338ced; --c2: #e76624; --c3: #00a888; --c4: #d28e05; --c5: #e24d8b; --c6: #0aac23; --c7: #9887ef; --c8: #eb6263; } }
+.when { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; }
+.when svg { width: 18px; transform: rotate(90deg); margin-left: -4px; color: var(--soft); pointer-events: none; }
+.when select { max-width: 100%; padding: 0 8px; min-height: 44px; border: 0; background: none; font-weight: 650; font-size: 17px; text-align: center; text-align-last: center; appearance: none; -webkit-appearance: none; border-radius: 12px; cursor: pointer; }
+.when option { background: var(--card); color: var(--ink); }
+.tiles button:first-child { grid-column: 1 / -1; }
+.tiles button:first-child b { font-size: 40px; }
+.tiles button { display: flex; flex-direction: column; justify-content: flex-start; }
+.tiles small { font-size: 13px !important; font-weight: 500 !important; margin-top: 1px; }
+.tiles button:active { background: var(--fill); }
+.add2, .csvs.two2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.add2 { margin-top: 16px; }
+.add2 .btn { min-height: 50px; font-size: 16px; border-radius: 14px; padding: 6px 8px; }
+.charts { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
+.charts .card { margin: 0; }
+.chart h3 { color: var(--ink); font-size: 17px; margin: -8px 0 0; min-height: 44px; }
+.chart h3 .link { margin-right: -12px; font-size: 15px; }
+.chart .by { color: var(--soft); font-size: 14px; margin-top: -8px; }
+.chart .none { color: var(--soft); padding: 4px 0 10px; }
+.read { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; font-size: 15px; min-height: 46px; padding-top: 8px; align-content: flex-start; }
+.read > b { font-weight: 650; }
+.bk-n { color: var(--soft); white-space: nowrap; }
+.bk-n b { color: var(--ink); font-weight: 650; }
+.bk-n i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
+.bk-n i.line { height: 3px; width: 14px; vertical-align: 4px; border-radius: 2px; }
+.plot { touch-action: pan-y; cursor: crosshair; border-radius: 8px; }
+.plot svg { width: 100%; height: auto; overflow: visible; }
+.plot text { font-size: 12px; fill: var(--soft); font-variant-numeric: tabular-nums; }
+.plot text.on { fill: var(--ink); font-weight: 700; }
+.plot .grid { stroke: var(--line); }
+.plot .zero { stroke: var(--soft); opacity: .7; }
+.plot .band { fill: var(--fill); opacity: .75; }
+.plot .ink { fill: var(--ink); }
+.plot .ring { stroke: var(--card); stroke-width: 2; }
+.tbl { max-height: 300px; overflow-y: auto; }
+.tbl .ways-tax { margin-top: 0; }
+.tbl td { overflow-wrap: anywhere; }
+.pie { display: grid; gap: 14px; padding-top: 4px; }
+.ringed { position: relative; width: 184px; margin: 0 auto; }
+.ringed p { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; pointer-events: none; }
+.ringed b { font-size: 17px; font-weight: 700; letter-spacing: -.02em; }
+.ringed span { font-size: 13px; color: var(--soft); max-width: 96px; line-height: 1.2; }
+.cut { stroke: var(--card); stroke-width: 2; cursor: pointer; }
+.cut.dim { opacity: .35; }
+.pie li button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; font-size: 15px; border-radius: 10px; padding: 0 6px; }
+.pie li button.on { background: var(--fill); }
+.pie li i { flex: none; width: 12px; height: 12px; border-radius: 4px; }
+.pie li span { flex: 1; min-width: 0; }
+.pie li b { font-weight: 650; }
+.pie li small { width: 3.4em; text-align: right; color: var(--soft); font-size: 14px; }
+.pickfile { cursor: pointer; position: relative; }
+.f > .pickfile { display: flex; margin: 0; color: var(--ink); font-size: 16px; min-height: 50px; }
+.pickfile:focus-within { outline: 3px solid var(--red-ink); outline-offset: 2px; }
+@media (min-width: 60rem) {
+  #team .app.wide { max-width: min(66rem, calc(100vw - var(--side))); margin-left: calc(var(--side) + max(0px, (100vw - var(--side) - 66rem) / 2)); }
+  .wide .charts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .wide [data-chart=flow] { grid-column: 1 / -1; }
+  .wide [data-chart=costs] { grid-row: span 2; }
+  .wide .tiles { grid-template-columns: 1.5fr repeat(4, 1fr) !important; }
+  .wide .tiles button:first-child { grid-column: auto; }
+  .wide .tiles button:first-child b { font-size: 30px; }
+}
+@media (hover: hover) { .tiles button:hover, .pie li button:hover { background: var(--fill); } }
 
 /* ---- viewer ---- */
 .view { position: fixed; inset: 0; z-index: 50; background: #08090b; color: #fff; display: grid; grid-template-rows: auto 1fr auto; padding: calc(var(--safe-t) + 6px) 0 calc(var(--safe-b) + 14px); }
