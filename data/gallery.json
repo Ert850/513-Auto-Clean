@@ -208,6 +208,86 @@
       "source": "headlights-1, late December 22 set; approved by Elijah December 22",
       "reviewed": true,
       "mainGallery": false
+    },
+    {
+      "slug": "sunman-driver-floor",
+      "caption": "Jeep driver floor",
+      "altBefore": "Before: grit and dry grass on the driver floor of a Jeep",
+      "altAfter": "After: the same driver floor vacuumed, with a few pale patches left",
+      "services": [],
+      "video": null,
+      "widths": [
+        420,
+        760,
+        1120
+      ],
+      "source": "Jeep job photos; approved by Elijah December 24",
+      "reviewed": true,
+      "mainGallery": false
+    },
+    {
+      "slug": "sunman-back-floor",
+      "caption": "Jeep back floor",
+      "altBefore": "Before: sand and grit on the back floor carpet of a Jeep",
+      "altAfter": "After: the same back floor carpet, clean",
+      "services": [],
+      "video": null,
+      "widths": [
+        420,
+        760,
+        1120
+      ],
+      "source": "Jeep job photos; approved by Elijah December 24",
+      "reviewed": true,
+      "mainGallery": false
+    },
+    {
+      "slug": "indian-hill-back-seat",
+      "caption": "Sedan back seat",
+      "altBefore": "Before: dirt and spots on the cloth back seat of a white sedan",
+      "altAfter": "After: the same back seat, cleaner, with some grey marks left",
+      "services": [],
+      "video": null,
+      "widths": [
+        420,
+        760,
+        1120
+      ],
+      "source": "Sedan job photos; approved by Elijah December 24",
+      "reviewed": true,
+      "mainGallery": false
+    },
+    {
+      "slug": "west-price-hill-front-floor",
+      "caption": "SUV front floor",
+      "altBefore": "Before: dark ground-in dirt on the front floor carpet of an SUV",
+      "altAfter": "After: the same front floor much lighter, with some staining left",
+      "services": [],
+      "video": null,
+      "widths": [
+        420,
+        760,
+        1120
+      ],
+      "source": "SUV job photos; approved by Elijah December 24",
+      "reviewed": true,
+      "mainGallery": false
+    },
+    {
+      "slug": "west-price-hill-cargo-floor",
+      "caption": "SUV cargo floor",
+      "altBefore": "Before: straw, gravel and dirt across the cargo floor of an SUV",
+      "altAfter": "After: the same cargo floor cleared and cleaned, with staining left",
+      "services": [],
+      "video": null,
+      "widths": [
+        420,
+        760,
+        1120
+      ],
+      "source": "SUV job photos; approved by Elijah December 24",
+      "reviewed": true,
+      "mainGallery": false
     }
   ]
 }

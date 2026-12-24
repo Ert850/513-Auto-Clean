@@ -3,6 +3,7 @@
     "The area pages (Elijah, December 22: each service area gets its own page, picked from the Areas menu and the footer). Written by web/scripts/render-areas.mjs.",
     "Only true things: the towns are the ones Range & Travel already lists, and the travel figures are worked out from web/lib/travel/zipRanges.ts and the mileage rules, never typed.",
     "index: false keeps a page out of Google and the sitemap. It stays false until the area has its own jobs, photos and a Google review from there (docs/SEO-COMPLIANCE.md R1).",
+    "jobs: before/after pairs from data/gallery.json of work done in this area, approved by Elijah.",
     "towns: the name on the page and the ZIP its travel figure comes from (zip null: no figure of its own). travel.prefix or travel.zips: the ZIPs the area's range covers."
   ],
   "areas": [
@@ -357,6 +358,10 @@
       "paragraphs": [
         "This is a long drive from Cincinnati, and travel here costs more than in the city. We'd rather you see that figure now than at the end.",
         "If you have a few things that need doing, or more than one vehicle, putting them in one visit means paying for that drive once."
+      ],
+      "jobs": [
+        { "pair": "sunman-driver-floor", "vehicle": "Jeep Wrangler", "note": "Driver floor, full interior, in Sunman." },
+        { "pair": "sunman-back-floor", "vehicle": "Jeep Wrangler", "note": "Back floor, full interior, in Sunman." }
       ],
       "towns": [
         {

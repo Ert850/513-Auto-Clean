@@ -1929,6 +1929,7 @@ main > .bookpage:first-child { padding-block: clamp(16px, 2.2vw, 30px); }
 .loc-jobs { padding-block: clamp(28px, 5vh, 56px); background: var(--paper); }
 .loc-jobs-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
 .loc-job { margin: 0; background: #ffffff; border-radius: var(--r-lg); overflow: hidden; box-shadow: var(--shadow-sm, none); }
+.loc-job:only-child { max-width: 460px; }  /* one job: not stretched across the page */
 .loc-job-pics { display: grid; grid-template-columns: 1fr 1fr; aspect-ratio: 4 / 3; }
 .loc-job-pics img { width: 100%; height: 100%; object-fit: cover; }
 .loc-job-pics .svp-split-pic { height: 100%; }

@@ -59,7 +59,9 @@
   "jobsH2": "Jobs we've done here",
   "localJobs": [
     { "pair": "muddy-back-floor", "town": "West Price Hill", "note": "in West Price Hill", "reviewed": true },
-    { "pair": "rusty-wheel", "town": "West Price Hill", "note": "in West Price Hill", "reviewed": true }
+    { "pair": "rusty-wheel", "town": "West Price Hill", "note": "in West Price Hill", "reviewed": true },
+    { "pair": "west-price-hill-front-floor", "town": "West Price Hill", "vehicle": "Chevy SUV", "note": "Front floor, stain extraction, in West Price Hill. Some staining stayed.", "reviewed": true },
+    { "pair": "west-price-hill-cargo-floor", "town": "West Price Hill", "vehicle": "Chevy SUV", "note": "Cargo floor, stain extraction, in West Price Hill. Some staining stayed.", "reviewed": true }
   ],
   "reviews": [],
   "faq": [

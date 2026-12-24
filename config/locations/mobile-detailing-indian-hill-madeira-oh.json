@@ -51,7 +51,10 @@
     "radiusMiles": 3.2
   },
   "nearby": [],
-  "localJobs": [],
+  "localJobs": [
+    { "pair": "indian-hill-back-seat", "town": "Indian Hill", "vehicle": "White sedan", "note": "Back seat, basic interior, in Indian Hill.", "reviewed": true }
+  ],
+  "jobsH2": "Jobs we've done here",
   "reviews": [],
   "faq": [
     {

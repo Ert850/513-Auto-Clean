@@ -97,3 +97,10 @@ Everything unmerged, joined: booking (#20), team app (#21, with #18), service pa
 - Added a short true story of a May job (white Audi e-tron, two long-haired dogs) to the page's Common questions, from Elijah's own words (the local paragraph has a 180-word limit and stays as approved) (`config/locations/mobile-detailing-indian-hill-madeira-oh.json`). No photo; the page stays a draft.
 - Added to the go-live list in `docs/HANDOVER-EMMETT.md`: index all six service pages at launch, and a town page only with a real local job. No noindex setting changed.
 - **To test:** open the Indian Hill & Madeira page on the Deploy Preview and open the first question under Common questions.
+
+## December 24: town page job photos
+
+- Five before/after pairs Elijah approved are on their pages: two Sunman Jeep floors (Southeast Indiana), one sedan back seat (Indian Hill & Madeira), two SUV floors (West Price Hill). All are `mainGallery: false`, so the home gallery doesn't show them.
+- Area pages can now show jobs (`jobs` in `config/area-pages.json`, `web/scripts/render-areas.mjs`). A single job card no longer stretches across the page.
+- No noindex setting changed. The home gallery test lists the new pairs as skipped.
+- **To test:** `PREVIEW_BUILD=1` or the Deploy Preview; open the three pages on a phone and a computer and look under "Jobs we've done here".

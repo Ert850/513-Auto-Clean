@@ -13,11 +13,13 @@ import { root, loadAreas, pageFile, overlap, typedNumbers, configWords, mainText
 import { ZIP_RANGES, DEFAULT_RULES } from "../../netlify/functions/_pricing.mjs";
 import { quoteBlock, quoteButton } from "./quote.mjs";
 import { travelRange, rangeText, travelLine } from "./travel-line.mjs";
+import { pairPics } from "./split-hero.mjs";
 
 const SITE = "https://513autoclean.com";
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const read = (f) => fs.readFileSync(path.join(root, f), "utf8");
 const priced = (s) => String(s).replace(/\{minimum\}/g, `$${DEFAULT_RULES.minBookingCents / 100}`);
+const gallery = JSON.parse(read("data/gallery.json")).pairs ?? [];
 const areas = loadAreas();
 const tpl = read("web/templates/area.html");
 const problems = areas.flatMap((a) => configWords(a).flatMap((t) => typedNumbers(t).map((n) => `${a.slug}: "${n}" is typed`)));
@@ -43,7 +45,20 @@ ${g.list.map(([name, zip]) => `          <li><span>${esc(name)}</span>${zip ? `<
     { "@type": "Service", name: a.h1, serviceType: "Mobile car detailing", url, areaServed: { "@type": "Place", name: a.name },
       provider: { "@type": "AutoWash", "@id": `${SITE}/#business`, name: "513 Auto Clean", url: `${SITE}/` } },
   ] };
+  // Jobs done in this area, drawn like the city pages' cards.
+  for (const j of a.jobs ?? []) if (!gallery.some((p) => p.slug === j.pair)) throw new Error(`render-areas: ${a.slug}: no gallery pair "${j.pair}"`);
+  const jobs = a.jobs?.length ? `
+<section class="loc-jobs">
+  <div class="wrap">
+    <h2>Jobs we've done here</h2>
+    <div class="loc-jobs-grid">
+${a.jobs.map((j) => `      <figure class="loc-job"><span class="loc-job-pics svp-split">${pairPics(gallery.find((p) => p.slug === j.pair))}</span><figcaption><b>${esc(j.vehicle)}</b> ${esc(j.note)}</figcaption></figure>`).join("\n")}
+    </div>
+  </div>
+</section>
+` : "";
   const fill = {
+    JOBS: jobs,
     TITLE: esc(a.title), META: esc(a.meta), CANONICAL: url,
     ROBOTS: a.index === true ? "" : '<meta name="robots" content="noindex" />\n',
     JSONLD: JSON.stringify(jsonld, null, 2), NAME: esc(a.name), EYEBROW: esc(a.eyebrow), H1: esc(a.h1), SUB: esc(a.sub),
