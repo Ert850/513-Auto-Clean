@@ -1,5 +1,5 @@
 /**
- * PayPal and Venmo on a job (netlify/functions/_crewpay.mjs, crew-pay.mjs):
+ * The customer's code on a job: Stripe, PayPal and Venmo (_crewpay.mjs, _cards.mjs, crew-pay.mjs):
  * what must never happen to anyone's money. PayPal, Stripe, the calendar and
  * the store are stand-ins and every person is made up.
  */
@@ -30,13 +30,15 @@ vi.mock("@netlify/blobs", () => ({
   },
 }));
 const sessions: Record<string, any> = {};
-let onSession: (() => Promise<void>) | null = null;
+let onSession: (() => Promise<void>) | null = null, onExpire: ((id: string) => void) | null = null, stripeDown = false;
+const mails: any[] = [];
+let mailFails = false;
 vi.mock("stripe", () => ({
   default: class {
     checkout = { sessions: {
-      create: async (o: any) => { const id = `cs_${Object.keys(sessions).length + 1}`; sessions[id] = { id, url: `https://checkout.stripe.com/${id}`, metadata: o.metadata, amount_total: 0, payment_status: "unpaid", status: "open" }; const f = onSession; onSession = null; await f?.(); return sessions[id]; },
-      retrieve: async (id: string) => sessions[id],
-      expire: async (id: string) => { sessions[id].status = "expired"; return sessions[id]; },
+      create: async (o: any) => { const id = `cs_${Object.keys(sessions).length + 1}`; sessions[id] = { id, url: `https://checkout.stripe.com/${id}`, asked: o, metadata: o.metadata, amount_total: o.line_items.reduce((n: number, l: any) => n + l.price_data.unit_amount, 0), payment_status: "unpaid", status: "open" }; const f = onSession; onSession = null; await f?.(); return sessions[id]; },
+      retrieve: async (id: string, o?: any) => { if (stripeDown) throw new Error("down"); return { ...sessions[id], ...(o?.expand && sessions[id].payment_status === "paid" ? { payment_intent: { latest_charge: { balance_transaction: { fee: 712 } } } } : {}) }; },
+      expire: async (id: string) => { const f = onExpire; onExpire = null; f?.(id); if (sessions[id].status !== "open") throw new Error("not open"); sessions[id].status = "expired"; return { ...sessions[id] }; },
     } };
   },
 }));
@@ -88,7 +90,7 @@ let events: Record<string, any[]>, crew: any, payFn: any, saved: NodeJS.ProcessE
 beforeEach(async () => {
   vi.useFakeTimers({ now: NOON, toFake: ["Date"] });
   saved = { ...process.env };
-  blob.clear(); resetRateLimits(); onSession = null;
+  blob.clear(); resetRateLimits(); onSession = null; onExpire = null; stripeDown = false; mails.length = 0; mailFails = false;
   for (const k of Object.keys(sessions)) delete sessions[k];
   Object.assign(pp, { orders: {}, seen: new Map(), calls: [], taken: 0, capture: "COMPLETED", decline: false, stays: false, inProgress: false, drop: 0, down: false, before: null, wrong: "" });
   for (const k of ["GHL_PRIVATE_TOKEN", "GHL_LOCATION_ID", "DRIVE_CLIENT_ID", "RESEND_API_KEY", "URL", "DEPLOY_PRIME_URL"]) delete process.env[k];
@@ -103,6 +105,7 @@ beforeEach(async () => {
   vi.stubGlobal("fetch", async (url: any, init: any = {}) => {
     const u = new URL(String(url));
     if (u.host.endsWith("paypal.com")) return paypal(u, init);
+    if (u.host === "api.resend.com") { if (mailFails) return new Response("{}", { status: 422 }); mails.push(JSON.parse(init.body)); return new Response("{}"); }
     if (u.host === "oauth2.googleapis.com") return new Response(JSON.stringify({ access_token: "t", expires_in: 3600 }));
     const m = u.pathname.match(/^\/calendar\/v3\/calendars\/([^/]+)\/events(?:\/(.+))?$/);
     if (!m) throw new Error("unexpected fetch " + url);
@@ -169,9 +172,10 @@ describe("a PayPal or Venmo code, start to finish", () => {
 
 describe("who can see or change what", () => {
   beforeEach(() => open());
-  it("tells the customer's page nothing but the amount", async () => {
+  it("tells the customer's page the work and the money, and nobody's details", async () => {
     const c = await start(), r = await customer(c.t), text = JSON.stringify(r);
-    expect(Object.keys(r).sort()).toEqual(["amountCents", "clientId", "declined", "state", "status", "tipCents"]);
+    expect(Object.keys(r).sort()).toEqual(["amountCents", "clientId", "declined", "methods", "state", "status", "test", "tipCents", "tipMax", "tipSet", "tips", "what"]);
+    expect(r.what).toEqual(["Full Interior"]);
     expect(text).not.toMatch(/Pat|kris|job1|Sample|secret/i);
     await order(c.t);
     expect(JSON.stringify(pp.calls)).not.toMatch(/Pat|kris|job1|Sample St|555/i);
@@ -433,6 +437,7 @@ describe("late, declined and pending", () => {
 describe("switched off", () => {
   it("does nothing until every setting is in, and never counts sandbox money on the live site", async () => {
     await open();
+    delete process.env.STRIPE_SECRET_KEY; // PayPal on its own
     const c = await start();
     expect((await kris({ action: "day" })).pay.paypalOn).toBe(true);
     for (const [k, v] of [["PAYPAL_ENV", ""], ["PAYPAL_ENV", "production"], ["PAYPAL_CLIENT_ID", ""], ["PAYPAL_CLIENT_SECRET", ""]] as const) {
@@ -449,6 +454,7 @@ describe("switched off", () => {
     const P = await import("../../netlify/functions/_pricing.mjs") as any;
     const cap = P.CAPABILITIES.find((x: any) => x.id === "onsitePaypal");
     cap.live = false;
+    delete process.env.STRIPE_SECRET_KEY;
     try { expect((await customer("A".repeat(22))).status).toBe(503); } finally { cap.live = true; }
   });
 });
@@ -486,5 +492,297 @@ describe("sales tax on the customer's page", () => {
     expect(pp.orders[id].purchase_units[0].amount.value).toBe("288.58");
     approve(id); await customer(c.t);
     expect(job().payments[0].tax).toEqual({ cents: 1833, rateBp: 780, state: "OH", county: "hamilton", kind: "booked" });
+  });
+});
+
+// ---- one code for everything: tip, then Stripe, PayPal or Venmo ---------------
+const code = async (o: any = {}, ref = J1) => { const r = await kris({ action: "checkout_start", ref, amount: "235", tip: "0", ...o }); return { ...r, t: new URL(r.url || "https://x/").searchParams.get("t")! }; };
+const card = async (t: string) => { const r = await customer(t, { action: "card" }); return { ...r, cs: (r.url || "").split("/").pop() as string }; };
+const pays = (cs: string) => Object.assign(sessions[cs], { status: "complete", payment_status: "paid" });
+const see = (session: string, ref = J1) => kris({ action: "checkout_check", ref, session });
+const tip = (t: string, x: any) => customer(t, { action: "tip", ...x });
+const TAXED = () => { events[cal("Kris")]![0].description = events[cal("Kris")]![0].description.replace("  TOTAL: $235", "  Sales tax, 7.80%: $18.33\n  TOTAL: $253.33"); };
+
+describe("the customer's code: tip and total", () => {
+  it("works the tips out on the price before tax, picks none for them, and never taxes one", async () => {
+    TAXED(); await open();
+    const c = await code({ amount: "253.33" }), r = await customer(c.t);
+    expect(r).toMatchObject({ tipSet: false, tipCents: 0, amountCents: 25333, tax: { cents: 1833 } });
+    expect(r.tips).toEqual([{ pct: 0, cents: 0 }, { pct: 15, cents: 3525 }, { pct: 20, cents: 4700 }, { pct: 25, cents: 5875 }]);
+    expect(await tip(c.t, { pct: 20 })).toMatchObject({ state: "open", tipCents: 4700, tipSet: true, tax: { cents: 1833 } });
+    const { cs } = await card(c.t);
+    expect(sessions[cs].asked.line_items.map((l: any) => [l.price_data.product_data.name, l.price_data.unit_amount])).toEqual([["513 Auto Clean detail", 23500], ["Sales tax, 7.80%", 1833], ["Tip", 4700]]);
+    pays(cs); await customer(c.t);
+    expect(job().payments).toMatchObject([{ id: cs, method: "card", proof: "stripe", amountCents: 25333, tipCents: 4700, feeCents: 712, tax: { cents: 1833 } }]);
+  });
+  it("takes their own tip, and refuses one that can't be right", async () => {
+    await open(); const c = await code();
+    expect(await tip(c.t, { tip: "12.50" })).toMatchObject({ tipCents: 1250, tipSet: true });
+    for (const x of [{ tip: "-5" }, { tip: "2350" }, { tip: "12.345" }, { tip: 12 }, { pct: 18 }, { pct: "20" }, {}]) expect((await tip(c.t, x)).error).toBe("bad_tip");
+    expect(job().links[0].tipCents).toBe(1250);
+    expect(await tip(c.t, { pct: 0 })).toMatchObject({ tipCents: 0, tipSet: true });
+  });
+  it("keeps the tip the detailer already picked, and lets them change it", async () => {
+    await open(); const c = await code({ tip: "35.25", tipSet: true });
+    expect(await customer(c.t)).toMatchObject({ tipCents: 3525, tipSet: true });
+    expect((await tip(c.t, { pct: 0 })).tipCents).toBe(0);
+  });
+  it("closes a payment page that has the old tip on it, and drops the old PayPal order", async () => {
+    await open(); const c = await code(), a = await card(c.t), old = await order(c.t);
+    expect((await tip(c.t, { pct: 15 })).tipCents).toBe(3525);
+    expect(sessions[a.cs].status).toBe("expired");
+    approve(old); await customer(c.t, { action: "look", approved: true });
+    expect(pp.taken).toBe(0);
+    const b = await card(c.t); expect(sessions[b.cs].amount_total).toBe(27025);
+  });
+  it("counts the old total if they paid it in the same moment they changed the tip", async () => {
+    await open(); const c = await code(), a = await card(c.t);
+    onExpire = pays;
+    expect((await tip(c.t, { pct: 15 })).state).toBe("paid");
+    expect(job().payments).toMatchObject([{ amountCents: 23500, tipCents: 0 }]); expect(a.url).toBeTruthy();
+  });
+  it("asks for part of a job without letting it go over, and works the tip out on the whole price", async () => {
+    await open();
+    expect((await code({ amount: "300" })).error).toBe("bad_amount");
+    const c = await code({ amount: "100" });
+    expect(await customer(c.t)).toMatchObject({ amountCents: 10000, ofCents: 23500, tips: [{}, { cents: 3525 }, {}, {}] });
+    pays((await card(c.t)).cs);
+    expect((await see(c.session)).job.money.due).toBe(13500);
+  });
+  it("takes only a tip once the job is paid, and never a payment too small for a card", async () => {
+    await open(); await kris({ action: "pay", ref: J1, method: "cash", amount: "235" });
+    const c = await code({ amount: "0" });
+    expect((await card(c.t)).error).toBe("too_small");
+    await tip(c.t, { pct: 15 }); pays((await card(c.t)).cs); await customer(c.t);
+    expect(job().payments[1]).toMatchObject({ amountCents: 0, tipCents: 3525 });
+    expect(reports()).toEqual([]);
+  });
+});
+
+describe("the customer's code: which ways to pay", () => {
+  beforeEach(() => open());
+  it("puts Stripe first, PayPal after, and hides what isn't set up", async () => {
+    const c = await code();
+    expect((await customer(c.t)).methods).toEqual(["card", "paypal", "venmo"]);
+    delete process.env.STRIPE_SECRET_KEY;
+    expect((await customer(c.t)).methods).toEqual(["paypal", "venmo"]);
+    expect((await card(c.t)).error).toBe("unknown_action");
+    process.env.STRIPE_SECRET_KEY = "sk_test_x"; process.env.PAYPAL_CLIENT_ID = "";
+    const r = await customer(c.t);
+    expect(r.methods).toEqual(["card"]); expect(r).not.toHaveProperty("clientId");
+  });
+  it("makes no code when nothing is set up", async () => {
+    delete process.env.STRIPE_SECRET_KEY; process.env.PAYPAL_ENV = "";
+    expect((await code()).error).toBe("no_online");
+    expect((await kris({ action: "day" })).pay).toMatchObject({ card: false, paypalOn: false });
+  });
+  it("never lets test money pay a real job, or a test copy take real money", async () => {
+    const c = await code();
+    expect((await kris({ action: "checkout_start", ref: J1, amount: "235", tip: "0" }, true)).error).toBe("no_online");
+    expect((await customer(c.t, { action: "look" }, true)).status).toBe(503);
+    process.env.STRIPE_SECRET_KEY = "sk_live_x"; process.env.PAYPAL_ENV = "live";
+    expect((await code()).error).toBe("no_online");
+    expect((await customer(c.t)).status).toBe(503);
+    expect((await boss({ action: "overview" }, true)).links).toMatchObject({ card: true, cardMode: "live", paypal: true, paypalMode: "live", site: "live" });
+  });
+  it("tells the owner what's connected, in test, or not set up", async () => {
+    expect((await boss({ action: "overview" })).links).toMatchObject({ card: true, cardMode: "test", paypal: true, paypalMode: "test", site: "test" });
+    expect((await boss({ action: "overview" }, true)).links).toMatchObject({ card: false, cardMode: "test", paypal: false });
+    delete process.env.STRIPE_SECRET_KEY;
+    expect((await boss({ action: "overview" })).links).toMatchObject({ card: false, cardMode: "" });
+  });
+  it("offers cards and their wallets only, and comes back to the same code", async () => {
+    const c = await code(), { cs } = await card(c.t);
+    expect(sessions[cs].asked).toMatchObject({ payment_method_types: ["card"], success_url: `https://513autoclean.com/pay?t=${c.t}&r=ok`, cancel_url: `https://513autoclean.com/pay?t=${c.t}&r=back` });
+  });
+  it("shows the detailer what the customer is doing", async () => {
+    const c = await code(), step = async () => (await see(c.session)).step;
+    expect(await step()).toBe("scan");
+    await customer(c.t); expect(await step()).toBe("tip");
+    await tip(c.t, { pct: 0 }); expect(await step()).toBe("choose");
+    const { cs } = await card(c.t); expect(await step()).toBe("card");
+    await customer(c.t, { action: "look", back: true }); expect(await step()).toBe("choose");
+    pays(cs);
+    expect(await see(c.session)).toMatchObject({ paid: true, got: { method: "card", amountCents: 23500, tipCents: 0 } });
+  });
+});
+
+describe("the customer's code: never paid twice, never lost", () => {
+  beforeEach(() => open());
+  it("doesn't take the return page's word for it", async () => {
+    const c = await code(); await card(c.t);
+    expect((await customer(c.t, { action: "look", approved: true })).state).toBe("open");
+    expect(job().payments).toEqual([]);
+  });
+  it("gives a double tap, a second tab and the back button the same payment page", async () => {
+    const c = await code(), all = await Promise.all([card(c.t), card(c.t)]);
+    expect(new Set(all.map((x) => x.url)).size).toBe(1);
+    expect((await card(c.t)).url).toBe(all[0]!.url);
+    expect(Object.values(sessions).filter((x) => x.status === "open")).toHaveLength(1);
+  });
+  it("closes Stripe's page before PayPal takes the money", async () => {
+    const c = await code(), id = await order(c.t), { cs } = await card(c.t);
+    approve(id);
+    expect((await customer(c.t, { action: "look", approved: true })).state).toBe("paid");
+    expect(sessions[cs].status).toBe("expired");
+    expect(job().payments).toHaveLength(1); expect(pp.taken).toBe(1);
+  });
+  it("leaves PayPal alone when the card went through first", async () => {
+    const c = await code(), id = await order(c.t), { cs } = await card(c.t);
+    approve(id); onExpire = pays;
+    expect((await customer(c.t, { action: "look", approved: true })).state).toBe("paid");
+    expect(job().payments).toMatchObject([{ id: cs, method: "card" }]);
+    expect(captures()).toHaveLength(0); expect(reports()).toEqual([]);
+  });
+  it("won't take PayPal while Stripe can't say whether the card was paid", async () => {
+    const c = await code(), id = await order(c.t); await card(c.t);
+    approve(id); stripeDown = true;
+    await customer(c.t, { action: "look", approved: true });
+    expect(captures()).toHaveLength(0);
+    stripeDown = false;
+    expect((await customer(c.t, { action: "look", approved: true })).state).toBe("paid");
+    expect(job().payments).toHaveLength(1);
+  });
+  it("won't open Stripe's page while PayPal is taking the money", async () => {
+    const c = await code(), id = await order(c.t); approve(id);
+    let r: any; pp.before = async () => { r = await customer(c.t, { action: "card" }); };
+    await customer(c.t, { action: "look", approved: true });
+    expect(r).toMatchObject({ status: 409, state: "working" });
+    expect(Object.keys(sessions)).toHaveLength(0);
+  });
+  it("drops a payment page made while the code was being turned off", async () => {
+    const c = await code();
+    onSession = async () => { await kris({ action: "checkout_close", ref: J1, session: c.session }); };
+    expect(await card(c.t)).toMatchObject({ status: 409, state: "closed" });
+    expect(sessions.cs_1.status).toBe("expired");
+  });
+  it("turns everything off when the detailer goes back, or says paid if it was", async () => {
+    const c = await code(), { cs } = await card(c.t);
+    expect(await kris({ action: "checkout_close", ref: J1, session: c.session })).toMatchObject({ paid: false, state: "closed" });
+    expect(sessions[cs].status).toBe("expired");
+    expect((await card(c.t)).state).toBe("closed");
+    const d = await code(); pays((await card(d.t)).cs);
+    expect(await kris({ action: "checkout_close", ref: J1, session: d.session })).toMatchObject({ paid: true, got: { amountCents: 23500 } });
+    expect(await code()).toMatchObject({ error: "bad_amount" }); // nothing is due now
+  });
+  it("turns off the code when the price changes or cash is taken, even part of it", async () => {
+    const c = await code(), a = await card(c.t);
+    await boss({ action: "set_total", ref: J1, total: "300" });
+    expect(sessions[a.cs].status).toBe("expired"); expect((await customer(c.t)).state).toBe("closed");
+    const d = await code({ amount: "300" }), b = await card(d.t);
+    await kris({ action: "pay", ref: J1, method: "cash", amount: "50" });
+    expect(sessions[b.cs].status).toBe("expired"); expect((await customer(d.t)).state).toBe("closed");
+  });
+  it("stops offering after half an hour, but counts a card paid late and tells the owner", async () => {
+    const c = await code(), { cs } = await card(c.t);
+    later(31 * 60); expect((await customer(c.t)).state).toBe("expired");
+    expect((await card(c.t)).url).toBeUndefined();
+    stripeDown = true; later(20 * 60); await see(c.session); // the code ends while Stripe can't be asked
+    stripeDown = false; pays(cs);
+    expect((await customer(c.t)).state).toBe("paid");
+    expect(job().payments).toHaveLength(1);
+    expect(reports().join()).toContain("after its code was closed");
+  });
+  it("records a card that lands after cash, and tells the owner to refund it", async () => {
+    const c = await code(), { cs } = await card(c.t);
+    stripeDown = true; await kris({ action: "pay", ref: J1, method: "cash", amount: "235" });
+    stripeDown = false; pays(cs);
+    await see(c.session);
+    expect(job().payments).toHaveLength(2);
+    expect(reports()).toHaveLength(1); expect(reports()[0]).toMatch(/Paid twice.*Refund it in Stripe/);
+  });
+  it("hears about it on its own when both screens were closed", async () => {
+    const c = await code(), { cs } = await card(c.t); pays(cs);
+    for (let i = 0; i < 2; i++) await sync();
+    expect(job().payments).toHaveLength(1); expect(job().links[0]).toMatchObject({ end: "paid", pay: cs });
+    expect(blob.has(`crew|cards/${J1}`)).toBe(false); expect(c.url).toBeTruthy();
+  });
+});
+
+describe("the receipt", () => {
+  const paid = async () => { process.env.RESEND_API_KEY = "re_x"; await open(); const c = await code(); await tip(c.t, { pct: 20 }); pays((await card(c.t)).cs); return { ...c, r: await customer(c.t) }; };
+  it("offers the booking's address behind stars only, and nothing before it's paid", async () => {
+    process.env.RESEND_API_KEY = "re_x"; await open(); const c = await code();
+    expect(await customer(c.t)).not.toHaveProperty("receipt");
+    expect((await customer(c.t, { action: "receipt", booking: true })).error).toBe("no_receipt");
+    pays((await card(c.t)).cs); const r = await customer(c.t);
+    expect(r).toMatchObject({ state: "paid", method: "card", receipt: { to: "p***@...", left: 3 } });
+    expect(JSON.stringify(r)).not.toMatch(/pat@|Pat|kris/i);
+    const { masked } = await import("../../netlify/functions/_payafter.mjs");
+    expect(masked("made-up-person@gmail.com")).toBe("m***@gmail.com"); expect(masked("")).toBe("");
+  });
+  it("sends one plain receipt, and never keeps or logs the address", async () => {
+    const c = await paid();
+    expect((await customer(c.t, { action: "receipt", email: "Typed@Example.org" })).ok).toBe(true);
+    expect(mails).toHaveLength(1);
+    expect(mails[0].to).toEqual(["typed@example.org"]);
+    expect(mails[0].html).toContain("Full Interior"); expect(mails[0].html).toContain("$282.00"); expect(mails[0].html).toContain("$47.00");
+    expect(mails[0].html).not.toMatch(/Pat|Sample St|review|\u2014/);
+    expect(JSON.stringify([...blob.values()])).not.toMatch(/typed@example/i);
+    expect(JSON.stringify((console.error as any).mock.calls)).not.toMatch(/typed@/i);
+    later(20); await customer(c.t, { action: "receipt", booking: true });
+    expect(mails[1].to).toEqual(["pat@example.com"]);
+  });
+  it("can't be used to send mail to a crowd", async () => {
+    const c = await paid(), send = (email: string) => customer(c.t, { action: "receipt", email });
+    const two = await Promise.all([send("a@example.com"), send("b@example.com")]);
+    expect(two.filter((x) => x.ok)).toHaveLength(1);
+    for (let i = 0; i < 6; i++) { later(20); resetRateLimits(); await send(`c${i}@example.com`); }
+    expect(mails).toHaveLength(3);
+    for (const bad of ["", "nope", "a@b", "a@example.com,b@example.com"]) expect((await send(bad)).ok).toBeUndefined();
+  });
+  it("says so when it didn't send, and doesn't count that try", async () => {
+    const c = await paid(); mailFails = true;
+    expect((await customer(c.t, { action: "receipt", email: "a@example.com" })).error).toBe("not_sent");
+    mailFails = false;
+    expect((await customer(c.t, { action: "receipt", email: "a@example.com" })).ok).toBe(true);
+  });
+  it("isn't offered without email set up, or a day later", async () => {
+    const c = await paid(); expect(c.r.receipt).toBeTruthy();
+    delete process.env.RESEND_API_KEY; expect(await customer(c.t)).not.toHaveProperty("receipt");
+    process.env.RESEND_API_KEY = "re_x"; later(25 * 3600);
+    expect(await customer(c.t)).not.toHaveProperty("receipt");
+    expect((await customer(c.t, { action: "receipt", booking: true })).error).toBe("no_receipt");
+  });
+});
+
+describe("the review question", () => {
+  const URL_ = "https://g.page/r/demo/review", DAY = 86400;
+  const pay = async (ref: string, pct = 0) => { const c = await code({}, ref); await tip(c.t, { pct }); pays((await card(c.t)).cs); return { ...c, r: await customer(c.t) }; };
+  beforeEach(async () => { blob.set("crew|settings", { v: JSON.stringify({ reviewUrl: URL_ }), etag: "s" }); await open(); });
+  it("is the same for everyone, tip or not, and only after paying", async () => {
+    const c = await code(); expect(await customer(c.t)).not.toHaveProperty("review");
+    await tip(c.t, { pct: 0 }); pays((await card(c.t)).cs);
+    expect((await customer(c.t)).review).toBe(URL_);
+    expect((await customer(c.t)).review).toBe(URL_); // the same page again
+    expect((await kris({ action: "day" })).jobs.find((x: any) => x.ref === J1).asked).toBe("page");
+  });
+  it("comes at most once in six months, and never after they opened it", async () => {
+    await pay(J1); // both jobs have the same phone number
+    await kris({ action: "job_complete", ref: J1 }); await kris({ action: "job_start", ref: J2 });
+    expect((await kris({ action: "day" })).jobs.find((x: any) => x.ref === J2).asked).toBe("before");
+    const b = await pay(J2); expect(b.r).not.toHaveProperty("review");
+    const { mayAsk, reviewOpened } = await import("../../netlify/functions/_payafter.mjs");
+    const { openStore } = await import("../../netlify/functions/_store.mjs");
+    const store = openStore("crew", { live: false });
+    expect(await mayAsk(store, job(J2), Date.now() + 182 * DAY * 1000)).toBe(false);
+    expect(await mayAsk(store, job(J2), Date.now() + 184 * DAY * 1000)).toBe(true);
+    await reviewOpened(store, job(J1));
+    expect(await mayAsk(store, job(J2), Date.now() + 900 * DAY * 1000)).toBe(false);
+  });
+  it("isn't asked again on their phone once the detailer showed the code", async () => {
+    expect((await kris({ action: "review_asked", ref: J1 })).job.asked).toBe("crew");
+    expect((await pay(J1)).r).not.toHaveProperty("review");
+  });
+  it("stops once they've opened it, and needs the owner's link", async () => {
+    const c = await pay(J1); expect((await customer(c.t, { action: "review" })).ok).toBe(true);
+    expect(await customer(c.t)).not.toHaveProperty("review");
+    blob.set("crew|settings", { v: "{}", etag: "s2" });
+    expect((await customer(c.t)).state).toBe("paid");
+  });
+  it("never asks how it went first, or ties it to anything", () => {
+    const js = fs.readFileSync(path.resolve(__dirname, "../../js/pay.js"), "utf8");
+    expect(js).not.toMatch(/happy|enjoy|star rating|discount|reward|how did we do/i);
+    expect(js).toContain("Leave us a Google review?");
   });
 });

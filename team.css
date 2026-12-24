@@ -215,6 +215,9 @@ button.row:active, a.row:active { background: var(--fill); }
 .ways button.sm svg { width: 24px; height: 24px; color: var(--soft); }
 .qr { background: #fff; border-radius: 24px; padding: 14px; width: min(100%, 19rem, 42dvh); margin: 14px auto; box-shadow: var(--lift); }
 .qr svg { width: 100%; height: auto; }
+.paytwo { display: flex; gap: 10px; }
+.paytwo .btn { min-height: 64px; line-height: 1.15; padding: 8px 14px; font-size: 17px; }
+.paytwo .btn svg { flex: none; }
 .say { text-align: center; font-size: 20px; line-height: 1.32; font-weight: 600; letter-spacing: -.012em; text-wrap: balance; margin: 4px 8px 0; }
 .wait { display: flex; align-items: center; justify-content: center; gap: 10px; color: var(--soft); font-weight: 550; min-height: 44px; }
 .tick { width: 84px; height: 84px; border-radius: 50%; background: var(--green); margin: 22px auto 14px; display: grid; place-items: center; color: var(--card); animation: pop .5s var(--spring); }
@@ -348,14 +351,40 @@ ol.how li::before { content: counter(n); position: absolute; left: 0; top: 7px; 
 .msg:empty { display: none; }
 /* The customer's pay page (pay.html): the same look, centered. */
 .paying { text-align: center; }
-.paying .mark { margin: 0 auto 12px; }
+.sign.paying { padding-top: calc(var(--safe-t) + 26px); }
+.paying .mark { width: 60px; height: 60px; border-radius: 15px; margin: 0 auto 8px; }
 .paying h1 { font-size: 20px; letter-spacing: -.015em; }
 .paying h2 { font-size: 26px; }
-.paying .big { padding-top: 22px; }
+.paying .big { padding-top: 12px; }
 .paying .tick.no { background: var(--fill); color: var(--ink); }
 .paying .tick.hold { background: var(--amber-bg); color: var(--amber); }
 .paying #payStatus { min-height: 24px; }
-.paying #payWays { display: grid; gap: 12px; min-height: 120px; margin-top: 12px; color-scheme: light; }
+.paying section { margin-top: 26px; }
+.paying section h2 { font-size: 20px; letter-spacing: -.015em; margin-bottom: 12px; }
+.paying #payDone { outline: 0; }
+.paying .bill { margin-top: 10px; }
+.paying .test { display: inline-block; margin-top: 12px; padding: 6px 14px; border-radius: 12px; background: var(--amber-bg); color: var(--amber); font-size: 15px; font-weight: 650; }
+.paying #payWays { display: grid; gap: 12px; }
+.paying #payWays h2 { margin-bottom: 0; }
+.paying #payPaypal, .paying #payVenmo { color-scheme: light; }
+.paying #payPaypal:empty, .paying #payVenmo:empty { display: none; }
+.paying [hidden] { display: none !important; }
+.paying .btn.go { min-height: 62px; padding: 8px 6px; font-size: clamp(16px, 5vw, 18px); }
+.paying #payReview p { color: var(--soft); margin: -6px 0 14px; }
+.paying a.btn, .paying #receiptMine { width: 100%; text-decoration: none; min-height: 54px; }
+.tipgrid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+.tipgrid button { grid-column: span 2; min-height: 62px; border-radius: 14px; background: var(--card); box-shadow: var(--lift); text-align: center; line-height: 1.2; padding: 4px; }
+.tipgrid button:nth-child(n+4) { grid-column: span 3; }
+.tipgrid b { display: block; font-size: 17px; font-weight: 650; }
+.tipgrid small { font-size: 14px; font-weight: 550; color: var(--soft); }
+.tipgrid button[aria-pressed=true] { background: var(--ink); color: var(--bg); }
+.tipgrid button[aria-pressed=true] small { color: inherit; opacity: .8; }
+.tipgrid[aria-busy=true] { opacity: .6; }
+.paying label { display: block; text-align: left; font-size: 15px; font-weight: 600; color: var(--soft); margin: 14px 4px 6px; }
+.own { display: flex; align-items: center; gap: 8px; }
+.own > span { font-size: 20px; font-weight: 650; }
+.own input { flex: 1; min-width: 0; width: 100%; min-height: 54px; padding: 13px 15px; border-radius: var(--r-s); border: 1px solid var(--line); background: var(--card); font-size: 17px; appearance: none; -webkit-appearance: none; }
+.own input:focus { outline: 2.5px solid var(--ink); outline-offset: -1px; border-color: transparent; }
 .code { width: 100%; margin: 24px 0 14px; min-height: 70px; border-radius: 18px; border: 1px solid var(--line); background: var(--card); text-align: center; font-size: 34px; font-weight: 650; letter-spacing: .26em; padding-left: .26em; font-variant-numeric: tabular-nums; }
 .key { display: block; font: 600 16px/1.5 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .04em; background: var(--fill); border-radius: 12px; padding: 12px 14px; margin-top: 8px; overflow-wrap: anywhere; user-select: all; }
 .sk { border-radius: var(--r); background: var(--fill); animation: beat 1.5s ease-in-out infinite; margin-bottom: 12px; }
