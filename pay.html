@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#f3f2ee" media="(prefers-color-scheme: light)" />
 <meta name="theme-color" content="#0b0c0f" media="(prefers-color-scheme: dark)" />
 <link rel="icon" href="images/icon-192.png" />
-<link rel="stylesheet" href="team.css?v=ffcacd7f46" />
+<link rel="stylesheet" href="team.css?v=4cd7c74dca" />
 </head>
 <body>
 <!-- What a customer sees after scanning the code in the team app
@@ -37,10 +37,11 @@
     <div id="payVenmo"></div>
     <p class="hint" id="payHint" hidden>Looking for Venmo? It shows in Safari on an iPhone or Chrome on Android, with the Venmo app installed.</p>
   </section>
-  <section id="payReceipt" aria-labelledby="receiptHead" hidden></section>
   <section id="payReview" aria-labelledby="reviewHead" hidden></section>
+  <section id="payReceipt" aria-labelledby="receiptHead" hidden></section>
   <noscript><p>Turn on JavaScript to pay here, or ask your detailer for another way.</p></noscript>
 </main>
-<script src="js/pay.js?v=211976750a" defer></script>
+<dialog class="askagain" id="reviewAsk" aria-labelledby="askHead"></dialog>
+<script src="js/pay.js?v=7f4924731e" defer></script>
 </body>
 </html>

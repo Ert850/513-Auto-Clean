@@ -152,13 +152,23 @@
       if ($('receiptMine')) $('receiptMine').addEventListener('click', (e) => send({ booking: true }, e.currentTarget));
       $('receiptForm').addEventListener('submit', (e) => { e.preventDefault(); send({ email: $('receiptTo').value }, e.target.querySelector('button')); });
     }
+    // First thing under "Paid" (Elijah, December 24). A no gets one popup, and a second no clears it for good.
     // The same words for everyone, whatever they paid or tipped. Never a question about how it went first.
     if (r.review && /^https:\/\//.test(r.review)) {
-      const box = $('payReview');
-      box.innerHTML = '<h2 id="reviewHead">Leave us a Google review?</h2><p>It helps people nearby find us.</p><a class="btn side" id="reviewGo" target="_blank" rel="noopener noreferrer" href="' + esc(r.review) + '">Write a review</a><button type="button" class="link plain" id="reviewNo">No thanks</button>';
+      const box = $('payReview'), more = $('reviewAsk');
+      const go = (id, on) => '<a class="btn go" id="' + id + '" target="_blank" rel="noopener noreferrer" href="' + esc(r.review) + '"' + on + '>Leave a Google review</a>';
+      const clear = () => { if (more.open) more.close(); more.remove(); box.hidden = true; };
+      const opened = () => { ask({ action: 'review' }); clear(); };
+      box.innerHTML = '<h2 id="reviewHead">One last thing: leave us a review?</h2><p>It takes about a minute, and it helps people nearby find us.</p>' + go('reviewGo', '') + '<button type="button" class="link plain" id="reviewNo">Not now</button>';
+      more.innerHTML = '<button type="button" class="x" id="askX" aria-label="Close">&times;</button><h2 id="askHead">Are you sure?</h2><p>Even one sentence helps us a lot.</p>' + go('askGo', ' autofocus') + '<button type="button" class="link plain" id="askNo">No thanks</button>';
       box.hidden = false;
-      $('reviewGo').addEventListener('click', () => { ask({ action: 'review' }); });
-      $('reviewNo').addEventListener('click', () => { box.hidden = true; });
+      $('reviewGo').addEventListener('click', opened);
+      $('askGo').addEventListener('click', opened);
+      $('reviewNo').addEventListener('click', () => { if (more.showModal) more.showModal(); else clear(); });
+      $('askX').addEventListener('click', clear);
+      $('askNo').addEventListener('click', clear);
+      more.addEventListener('click', (e) => { if (e.target === more) clear(); }); // the dark part around it
+      more.addEventListener('cancel', clear); // Escape, or the phone's back button
     }
   }
 

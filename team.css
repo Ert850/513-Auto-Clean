@@ -437,7 +437,15 @@ ol.how li::before { content: counter(n); position: absolute; left: 0; top: 7px; 
 .paying #payPaypal:empty, .paying #payVenmo:empty { display: none; }
 .paying [hidden] { display: none !important; }
 .paying .btn.go { min-height: 62px; padding: 8px 6px; font-size: clamp(16px, 5vw, 18px); }
+.paying #payReview { background: var(--card); border-radius: 22px; padding: 22px 18px 10px; margin-top: 22px; }
+.paying #payReview h2 { font-size: 22px; }
 .paying #payReview p { color: var(--soft); margin: -6px 0 14px; }
+.askagain { width: min(22rem, calc(100vw - 32px)); margin: auto; padding: 26px 20px 12px; border: 0; border-radius: 24px; background: var(--sheet); color: var(--ink); text-align: center; }
+.askagain::backdrop { background: rgb(0 0 0 / .55); }
+.askagain h2 { font-size: 24px; letter-spacing: -.015em; }
+.askagain p { color: var(--soft); margin: 6px 0 16px; }
+.askagain a.btn { width: 100%; min-height: 56px; text-decoration: none; }
+.askagain .x { position: absolute; top: 8px; right: 8px; width: 44px; height: 44px; border: 0; background: none; color: var(--soft); font-size: 26px; line-height: 1; }
 .paying a.btn, .paying #receiptMine { width: 100%; text-decoration: none; min-height: 54px; }
 .tipgrid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
 .tipgrid button { grid-column: span 2; min-height: 62px; border-radius: 14px; background: var(--card); box-shadow: var(--lift); text-align: center; line-height: 1.2; padding: 4px; }

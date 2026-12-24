@@ -783,6 +783,14 @@ describe("the review question", () => {
   it("never asks how it went first, or ties it to anything", () => {
     const js = fs.readFileSync(path.resolve(__dirname, "../../js/pay.js"), "utf8");
     expect(js).not.toMatch(/happy|enjoy|star rating|discount|reward|how did we do/i);
-    expect(js).toContain("Leave us a Google review?");
+    expect(js).toContain("One last thing: leave us a review?");
+  });
+  it("is the first thing under Paid, with one popup after a no and nothing after that", () => {
+    const html = fs.readFileSync(path.resolve(__dirname, "../../pay.html"), "utf8"), js = fs.readFileSync(path.resolve(__dirname, "../../js/pay.js"), "utf8");
+    expect(html.indexOf('id="payReview"')).toBeLessThan(html.indexOf('id="payReceipt"'));
+    expect(html).toContain('<dialog class="askagain" id="reviewAsk"');
+    expect(js.match(/showModal\(\)/g)).toHaveLength(1);
+    for (const id of ["askX", "askNo"]) expect(js).toContain(`$('${id}').addEventListener('click', clear)`);
+    expect(js).toContain("more.addEventListener('cancel', clear)");
   });
 });

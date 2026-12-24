@@ -122,3 +122,10 @@ Everything unmerged, joined: booking (#20), team app (#21, with #18), service pa
 - **The full calendar** starred only Kris's one Monday BEST (10am) and suggested changing 4pm to it. It now stars both (`starTimes`). No calendar was changed.
 - **Glass** (Elijah): $50 to start, then $50 a window; the back glass counts as a window. One is $100, two $150, five panes $300. The windshield keeps its own price, from $195, with no $50 added. One window alone now reaches the $100 minimum visit.
 - **To test:** book glass with 1 window ($100), then 3 windows and the back ($250). Then a Full Interior on a Monday: 10am and 4pm.
+
+## December 24: the review ask after paying
+
+- `pay.html`, `js/pay.js`, `team.css`: on the customer's phone the Google review ask is now the first thing under "Paid", in its own box with the red button. The receipt comes right after it.
+- "Not now" opens one popup that asks once more. The X, "No thanks", a tap outside or the phone's back button clears it for good.
+- Unchanged: the same words for everyone whatever they paid or tipped, at most once in six months, never again once they've opened the review page.
+- **To test:** pay for a test job, press "Not now", then the X. Load the page again: the question may show again on that same page until they open the review link.
