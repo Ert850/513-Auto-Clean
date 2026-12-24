@@ -10,26 +10,37 @@
 <meta name="theme-color" content="#f3f2ee" media="(prefers-color-scheme: light)" />
 <meta name="theme-color" content="#0b0c0f" media="(prefers-color-scheme: dark)" />
 <link rel="icon" href="images/icon-192.png" />
-<link rel="stylesheet" href="team.css?v=50af0c72fc" />
+<link rel="stylesheet" href="team.css?v=e0208455e6" />
 </head>
 <body>
-<!-- What a customer sees after scanning the PayPal or Venmo code in the team
-     app (docs/DETAILER-APP.md). js/pay.js fills it in. No analytics, no name,
-     no job details, and never a card field: cards go through Stripe. -->
-<main class="sign paying" id="pay" aria-live="polite">
+<!-- What a customer sees after scanning the code in the team app
+     (docs/DETAILER-APP.md): the price, a tip, a way to pay, then a receipt and
+     a review. js/pay.js fills it in. No analytics, no name, no address, and
+     never a card field: cards are typed on Stripe's own page. -->
+<main class="sign paying" id="pay">
   <img class="mark" src="images/logo-mark.png" alt="" width="76" height="76" />
   <h1>513 Auto Clean</h1>
   <div class="big" id="payMoney" hidden><strong class="num" id="payTotal"></strong><p id="paySplit"></p></div>
   <dl class="bill num" id="payBill" hidden></dl>
-  <div id="payStatus"><p class="wait"><span class="spin"></span>One moment</p></div>
+  <p class="test" id="payTest" hidden>Test mode. No real money.</p>
+  <div id="payStatus" role="status"><p class="wait"><span class="spin"></span>One moment</p></div>
   <p class="msg" id="payNote" role="alert"></p>
-  <div id="payWays" hidden>
+  <section id="payTip" aria-labelledby="tipHead" hidden>
+    <h2 id="tipHead">Add a tip?</h2>
+    <div class="tipgrid" id="tipPicks" role="group" aria-labelledby="tipHead"></div>
+    <div id="tipOwn" hidden></div>
+  </section>
+  <section id="payWays" aria-labelledby="waysHead" hidden>
+    <h2 id="waysHead">How do you want to pay?</h2>
+    <button type="button" class="btn go" id="payCard" hidden>Card, Apple Pay or Google Pay</button>
     <div id="payPaypal"></div>
     <div id="payVenmo"></div>
     <p class="hint" id="payHint" hidden>Looking for Venmo? It shows in Safari on an iPhone or Chrome on Android, with the Venmo app installed.</p>
-  </div>
+  </section>
+  <section id="payReceipt" aria-labelledby="receiptHead" hidden></section>
+  <section id="payReview" aria-labelledby="reviewHead" hidden></section>
   <noscript><p>Turn on JavaScript to pay here, or ask your detailer for another way.</p></noscript>
 </main>
-<script src="js/pay.js?v=7c46098495" defer></script>
+<script src="js/pay.js?v=211976750a" defer></script>
 </body>
 </html>

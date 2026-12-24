@@ -60,7 +60,7 @@ export function customerOnEvent(ev) {
   return { email, name };
 }
 
-const calendarOf = (env, cal) => (cal === "owner" ? bookedCalendarId() : parseDetailers(env.DETAILERS).crew.find((d) => d.id === cal)?.bookingsCalendarId);
+export const calendarOf = (env, cal) => (cal === "owner" ? bookedCalendarId() : parseDetailers(env.DETAILERS).crew.find((d) => d.id === cal)?.bookingsCalendarId);
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 

@@ -6,9 +6,10 @@
  * It runs the real functions (admin.mjs, crew.mjs) against stand-ins for
  * Google Calendar, Stripe, Resend, GoHighLevel and storage. Nothing leaves
  * the computer and nothing is kept after it stops. The address shown for each
- * person signs you in as them. For PayPal, pick "PayPal or Venmo", then open
- * /customer in another tab: that's the customer's phone, with a pretend PayPal
- * (paypal.mjs). /demo?nopaypal=1 shows the app without it. Not part of the site: build-dist never copies it.
+ * person signs you in as them. Pick "Customer pays on their phone", then open
+ * /customer in another tab: that's the customer's phone, with a pretend Stripe
+ * and PayPal (stripe.mjs, paypal.mjs). /demo?nopaypal=1 and /demo?nostripe=1
+ * show it without one of them. Not part of the site: build-dist never copies it.
  */
 import http from "node:http";
 import fs from "node:fs";
@@ -31,6 +32,7 @@ Object.assign(process.env, {
   GHL_FEED: "on", GHL_PRIVATE_TOKEN: "demo", GHL_LOCATION_ID: "demo",
   DETAILERS: JSON.stringify(["Alex", "Jordan"].map((name) => ({ name, availability: cal(`${name}-open`), bookings: cal(name) }))),
 });
+const { stripePage } = await import("./stripe.mjs");
 const { approve, pretendPaypal, sdk } = await import("./paypal.mjs");
 const { signToken, SESSION_COOKIE } = await import("../../netlify/functions/_admin.mjs");
 const { dayOf, dayStart } = await import("../../netlify/functions/_crew.mjs");
@@ -84,7 +86,7 @@ globalThis.fetch = async (url, init = {}) => {
   if (u.hostname === "localhost") return realFetch(url, init);
   if (u.host === "api-m.sandbox.paypal.com") return state.paypalDown ? new Response("{}", { status: 500 }) : pretendPaypal(u, init);
   if (u.host === "oauth2.googleapis.com") return ok({ access_token: "t", expires_in: 3600 });
-  if (u.host === "api.resend.com") { outside.push(["email to owner", JSON.parse(init.body).subject]); return ok({}); }
+  if (u.host === "api.resend.com") { outside.push(["email", JSON.parse(init.body).subject]); return ok({}); }
   if (u.host === "services.leadconnectorhq.com") {
     if (u.pathname.endsWith("/tags")) { outside.push(["GoHighLevel tag", JSON.parse(init.body).tags.join()]); return ok({}); }
     if (u.pathname.startsWith("/contacts")) {
@@ -135,13 +137,17 @@ const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", "
 http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://localhost:${PORT}`);
   const end = (code, body, headers = {}) => { res.writeHead(code, { "Cache-Control": "no-store", ...headers }); res.end(body); };
-  if (url.pathname === "/" ) return end(200, `<meta name=viewport content="width=device-width"><body style="font:18px system-ui;padding:2rem"><h1>Demo</h1>${Object.entries(PEOPLE).map(([k, [, p]]) => `<p><a href="/as/${k}">${p.name} (${p.role})</a>`).join("")}<p><a href="/customer">The customer’s phone (after a PayPal or Venmo code)</a><p><a href="/reset">Start over</a>`, { "Content-Type": "text/html" });
+  if (url.pathname === "/" ) return end(200, `<meta name=viewport content="width=device-width"><body style="font:18px system-ui;padding:2rem"><h1>Demo</h1>${Object.entries(PEOPLE).map(([k, [, p]]) => `<p><a href="/as/${k}">${p.name} (${p.role})</a>`).join("")}<p><a href="/customer">The customer’s phone (after a code is up)</a><p><a href="/reset">Start over</a>`, { "Content-Type": "text/html" });
   if (url.pathname.startsWith("/as/") && PEOPLE[url.pathname.slice(4)]) {
     return end(302, "", { "Set-Cookie": `${SESSION_COOKIE}=${signToken({ email: PEOPLE[url.pathname.slice(4)][0], sv: "1", exp: Date.now() + 1e9 }, SECRET)}; Path=/; HttpOnly`, Location: "/admin" });
   }
   if (url.pathname === "/reset") { await reset(); return end(302, "", { Location: "/" }); }
-  if (url.pathname === "/demo") { for (const [k, v] of url.searchParams) state[k] = Number(v); process.env.PAYPAL_ENV = state.nopaypal ? "" : "sandbox"; return end(200, JSON.stringify({ state, outside, stages: ghl.stage }), { "Content-Type": "application/json" }); }
-  if (url.pathname === "/customer") return customer ? end(302, "", { Location: customer }) : end(200, "Pick PayPal or Venmo on the detailer's screen first.", { "Content-Type": "text/plain" });
+  if (url.pathname === "/demo") { for (const [k, v] of url.searchParams) state[k] = Number(v); process.env.PAYPAL_ENV = state.nopaypal ? "" : "sandbox"; process.env.STRIPE_SECRET_KEY = state.nostripe ? "" : "sk_test_demo"; return end(200, JSON.stringify({ state, outside, stages: ghl.stage }), { "Content-Type": "application/json" }); }
+  if (url.pathname === "/customer") return customer ? end(302, "", { Location: customer }) : end(200, "Pick Customer pays on their phone on the detailer's screen first.", { "Content-Type": "text/plain" });
+  if (url.pathname === "/demo-stripe") {
+    const p = stripePage(url.searchParams.get("cs"), url.searchParams.get("do"), (x) => x.replace(/^https:\/\/[^/]+/, `http://${req.headers.host}`));
+    return p.to ? end(p.code, "", { Location: p.to }) : end(p.code, p.body, { "Content-Type": TYPES[".html"] });
+  }
   if (url.pathname === "/demo-paypal.js") return end(200, sdk, { "Content-Type": TYPES[".js"] });
   if (url.pathname === "/demo-paypal") return end(200, JSON.stringify(approve(url.searchParams.get("order"), url.searchParams.get("do"))), { "Content-Type": "application/json" });
   const fn = fns[url.pathname.replace("/api/", "")];
@@ -152,7 +158,8 @@ http.createServer(async (req, res) => {
     const r = await fn(new Request(url, { method: req.method, headers: req.headers, body: Buffer.concat(chunks) }), { ip: "127.0.0.1" });
     const headers = Object.fromEntries(r.headers); if (r.headers.getSetCookie().length) headers["set-cookie"] = r.headers.getSetCookie();
     // The code opens this computer's copy of the pay page, not the real site's.
-    const text = (await r.text()).replace(/https:\/\/[^"/]+(\/pay\?t=[\w-]+)/, (_, x) => `http://${req.headers.host}${customer = x}`);
+    const text = (await r.text()).replace(/https:\/\/[^"/]+(\/pay\?t=[\w-]+)/, (_, x) => `http://${req.headers.host}${customer = x}`)
+      .replace(/https:\/\/checkout\.stripe\.com\/c\/pay\/(\w+)/, (_, id) => `http://${req.headers.host}/demo-stripe?cs=${id}`);
     return end(r.status, text, headers);
   }
   const rel = url.pathname === "/admin" ? "admin.html" : url.pathname === "/pay" ? "pay.html" : url.pathname.slice(1);

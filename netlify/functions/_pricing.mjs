@@ -3414,6 +3414,16 @@ var CAPABILITIES = [
   },
   {
     /*
+     * The first choice on the same page (docs/DETAILER-APP.md): Stripe's own
+     * payment page, with cards, Apple Pay and Google Pay. Needs only
+     * STRIPE_SECRET_KEY, the one gift cards already use.
+     */
+    id: "onsiteStripe",
+    what: "Card, Apple Pay and Google Pay on the customer's phone, from the team app",
+    live: true
+  },
+  {
+    /*
      * On the job, never on the booking page: the team app shows a code and the
      * customer pays on /pay (docs/DETAILER-APP.md). It also needs the PayPal
      * settings in Netlify, and does nothing without them.

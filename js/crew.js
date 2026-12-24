@@ -90,7 +90,7 @@ window.Team = (function () {
     jobs_left: 'There’s still a job open today.', not_paid: 'This job isn’t paid yet.', say_why: 'Add a few words first.', bad_amount: 'Check the amount.', no_job: 'That job isn’t on the calendar any more.', not_yours: 'That job isn’t on your calendar.',
     fill_all: 'Fill in every box.', bad_photo: 'That photo couldn’t be read.', too_many_photos: 'This job already has 40 photos.', bad_times: 'Check those times. The end has to be after the start, and not in the future.',
     bad_handle: 'That username has a character it can’t have.', bad_review_link: 'Use the review link from your Google profile. It starts with https://g.page or https://search.google.com.', no_stripe: 'Card payments aren’t switched on yet.', stripe_payment: 'A card payment can only be refunded in Stripe.',
-    paypal_payment: 'A PayPal or Venmo payment can only be refunded in PayPal.', no_paypal: 'PayPal isn’t switched on yet.', paypal_pending: 'PayPal is still clearing their payment. It shows as paid here by itself when it’s done. Don’t take it again.', code_old: 'That code ran out. Make a new one.', paypal_problem: 'PayPal has a payment here that doesn’t count yet. Ask the owner to look in PayPal before you take more.',
+    paypal_payment: 'A PayPal or Venmo payment can only be refunded in PayPal.', no_paypal: 'PayPal isn’t switched on yet.', no_online: 'Paying on their phone isn’t switched on yet. Pick another way.', bad_tip: 'That tip is more than the job. Check the amount.', paypal_pending: 'PayPal is still clearing their payment. It shows as paid here by itself when it’s done. Don’t take it again.', code_old: 'That code ran out. Make a new one.', paypal_problem: 'PayPal has a payment here that doesn’t count yet. Ask the owner to look in PayPal before you take more.',
     busy: 'Still checking the last payment. Try again in a few seconds.',
     tax_not_ready: 'Answer every question first.', tax_pick: 'Pick where the work is done first.', tax_booked: 'This booking already has its tax.', tax_paid: 'They’ve already paid, so the price can’t change. You can say the tax was already in it.', tax_off: 'Turn on that state in Settings first.',
     bad_code: 'That doesn’t look like a gift card code.', card_not_found: 'No gift card with that code.', card_not_active: 'That card is used up, expired or cancelled.', card_too_low: 'There isn’t that much left on the card.', no_gift: 'Gift cards aren’t set up yet.',
@@ -225,6 +225,7 @@ window.Team = (function () {
     if (A === 'pay_void') j.payments.forEach((p) => { if (p.id === b.id) p.void = {}; });
     if (A === 'set_total') { const r = j.tax.next.rateBp, c = cents(b.total), t = taxOn(c, r); j.money.total = c + t; j.tax = Object.assign({}, j.tax, { kind: r ? 'app' : 'none', cents: t, rateBp: r, priceCents: c, check: j.tax.next.why }); }
     if (A === 'note') j.note = b.note;
+    if (A === 'review_asked') j.asked = j.asked || 'crew';
     if (A === 'photo_add' && !j.photos.some((p) => p.id === b.id)) { j.photos.push({ id: b.id, kind: b.kind, at: q.at, waiting: true }); pics[b.id] = 'data:image/jpeg;base64,' + b.data; }
     recount(j);
   }
@@ -407,7 +408,7 @@ window.Team = (function () {
     if (can && m.due === 0) h += '<button type="button" class="row" data-do="pay" data-v="' + esc(j.ref) + '"><div><b>Add a tip</b></div>' + icon('add', 20) + '</button>';
     return h + '</div>';
   }
-  const method = (k) => ({ tap: 'tap to pay', card: 'card', cash: 'cash', other: 'other', check: 'check', gift: 'gift card', pp: 'PayPal or Venmo' })[k] || ((D && D.methods[k]) || k);
+  const method = (k) => ({ tap: 'tap to pay', card: 'card', cash: 'cash', other: 'other', check: 'check', gift: 'gift card', phone: 'on their phone' })[k] || ((D && D.methods[k]) || k);
 
   function photoCard(j) {
     const ps = j.photos;
@@ -715,11 +716,12 @@ window.Team = (function () {
     const s = (O && O.settings) || {}, k = O && O.links;
     const set = (v, blank) => '<span>' + (v ? esc(v) : blank || 'Not set') + '</span>';
     const state = (x) => (!x.on ? 'Not connected' : x.error ? 'Having trouble. It keeps trying' : x.waiting ? 'Sending ' + x.waiting : x.mode === 'test' ? 'Testing. Only the people on the test list' : 'Connected');
+    const takes = (on, mode) => (on ? (k.site === 'live' ? 'Connected' : 'Test mode. No real money') : !mode ? 'Not set up' : mode === 'test' ? 'Test keys only, so it’s off on the live site' : 'Live keys, so it’s off on this test site');
     return head('513 Auto Clean', 'Settings') + '<h2 class="sec" style="margin-top:0">Team</h2>' + (team ? '<div class="list">' + team.people.map((p) => '<button type="button" class="row" data-do="person" data-v="' + esc(p.email) + '"><span class="dot">' + initials(p.name || p.email) + '</span><div><b>' + esc(p.name || p.email) + '</b><span>' + (p.role === 'owner' ? 'Owner' : 'Detailer') + (p.status === 'active' ? '' : ', hasn’t signed in yet') + '</span>' + (p.role === 'detailer' && !p.detailerId ? '<span class="tag warn">Pick their calendar</span>' : '') + '</div>' + chev + '</button>').join('') + '<button type="button" class="row" data-do="add_person">' + icon('add', 22) + '<div><b>Add someone</b></div></button></div>' : '<div class="sk" style="height:120px"></div>') +
       '<h2 class="sec">Website</h2><div class="list"><button type="button" class="row" data-do="tests"><div><b>Website tests</b><span>What people tap more, and what won</span></div>' + chev + '</button></div>' +
       '<h2 class="sec">Getting paid</h2><div class="list"><button type="button" class="row" data-do="settings"><div><b>Venmo</b>' + set(s.venmo && '@' + s.venmo) + '</div>' + chev + '</button><button type="button" class="row" data-do="settings"><div><b>Zelle, Cash App, PayPal</b>' + set([s.zelle && 'Zelle', s.cashapp && 'Cash App', s.paypal && 'PayPal'].filter(Boolean).join(', ')) + '</div>' + chev + '</button><button type="button" class="row" data-do="settings"><div><b>Google review link</b>' + set(s.reviewUrl && 'Set') + '</div>' + chev + '</button><a class="row" href="gift-admin.html">' + icon('gift', 22) + '<div><b>Gift cards</b><span>Look one up, resend or cancel it</span></div>' + chev + '</a></div>' +
       (O && O.taxInfo ? '<h2 class="sec">Sales tax</h2><div class="list"><button type="button" class="row" data-do="taxes"><div><b>Tax report</b><span>Each month, by county and way to pay</span></div>' + chev + '</button>' + Object.keys(O.taxInfo.states).map((k2) => { const t = (s.tax || {})[k2]; return '<button type="button" class="row" data-do="tax_state" data-v="' + k2 + '"><div><b>' + O.taxInfo.states[k2].name + '</b><span>' + (t && t.on ? 'On in this app' : 'Off in this app') + '</span></div>' + chev + '</button>'; }).join('') + '</div>' : '') +
-      (k ? '<h2 class="sec">Connections</h2><div class="list"><div class="row"><div><b>Stripe cards</b><span>' + (k.card ? 'Connected' : 'Not connected') + '</span></div></div><div class="row"><div><b>PayPal and Venmo</b><span>' + (k.paypal ? 'Connected' : 'Not connected') + '</span></div></div><div class="row"><div><b>GoHighLevel</b><span>' + state(k.ghl) + '</span></div></div><div class="row"><div><b>Google Drive photos</b><span>' + state(k.photos) + '</span></div></div></div>' : '') + account();
+      (k ? '<h2 class="sec">Connections</h2><div class="list"><div class="row"><div><b>Stripe</b><span>Cards, Apple Pay, Google Pay</span><span>' + takes(k.card, k.cardMode) + '</span></div></div><div class="row"><div><b>PayPal and Venmo</b><span>' + takes(k.paypal, k.paypalMode) + '</span></div></div><div class="row"><div><b>GoHighLevel</b><span>' + state(k.ghl) + '</span></div></div><div class="row"><div><b>Google Drive photos</b><span>' + state(k.photos) + '</span></div></div></div>' : '') + account();
   }
 
   const DETAILER = {
@@ -827,11 +829,11 @@ window.Team = (function () {
   const qrSvg = (text) => { const q = window.qrcode(0, 'M'); q.addData(text); q.make(); return '<div class="qr">' + q.createSvgTag({ cellSize: 4, margin: 0, scalable: true, alt: 'QR code' }) + '</div>'; };
   const canWork = (j) => owner() || (openJob() && openJob().ref === j.ref);
 
-  const WAYS = [['cash', 'Cash', 'cash'], ['venmo', 'Venmo', 'venmo'], ['tap', 'Tap to pay', 'tap'], ['card', 'Card on their phone', 'qr']];
-  const MORE = [['zelle', 'Zelle'], ['cashapp', 'Cash App'], ['paypal', 'PayPal'], ['applecash', 'Apple Cash'], ['check', 'Check'], ['gift', 'Gift card'], ['other', 'Something else']];
-  /** With PayPal connected, its code covers Venmo too and turns green by itself. The saved usernames stay under Other ways. */
-  const ways = () => (D.pay.paypalOn ? [WAYS[0], ['pp', 'PayPal or Venmo', 'qr'], WAYS[2], WAYS[3]] : WAYS);
-  const more = () => (D.pay.paypalOn ? [['venmo', 'Venmo username']].concat(MORE.map((w) => (w[0] === 'paypal' ? ['paypal', 'PayPal username'] : w))) : MORE);
+  const MORE = [['tap', 'Tap to pay'], ['venmo', 'Venmo'], ['zelle', 'Zelle'], ['cashapp', 'Cash App'], ['paypal', 'PayPal'], ['applecash', 'Apple Cash'], ['check', 'Check'], ['gift', 'Gift card'], ['other', 'Something else']];
+  /** One code for everything Stripe and PayPal take. It turns green by itself. */
+  const phoneOn = () => D.pay.card || D.pay.paypalOn;
+  /** With PayPal on that code, these two are only the saved usernames. */
+  const more = () => (D.pay.paypalOn ? MORE.map((w) => (w[0] === 'paypal' || w[0] === 'venmo' ? [w[0], w[1] + ' username'] : w)) : MORE);
   /** One number: what they paid. Up to what's due is the job; the rest is the tip. */
   function split(s) {
     const j = job(s.ref), due = j.money.due || 0, total = cents(s.total);
@@ -842,13 +844,13 @@ window.Team = (function () {
   const tipOf = (j, p) => Math.round(tipBase(j) * p / 100);
   /** Which tip button is down: none while they're paying less than the job. */
   function tipPick(s, j, x) {
-    if (!x || x.total < x.due) return '';
+    if (!x || !s.tipSet || x.total < x.due) return ''; // nobody picked one yet: the customer can
     if (s.custom) return 'custom';
     const hit = [0, 15, 20, 25].find((p) => tipOf(j, p) === x.tip && (!p || x.tip));
     return hit === undefined ? 'custom' : String(hit);
   }
   /** Everything in the amount on the screen, with this payment's part of the tax. */
-  function payBill(j, x) {
+  function payBill(j, x, s) {
     if (!x || !x.total) return '';
     const t = j.tax, rows = [], left = t.cents - live(j).reduce((n, p) => n + ((p.tax && p.tax.cents) || 0), 0);
     if (x.amount) {
@@ -856,14 +858,14 @@ window.Team = (function () {
       rows.push([x.amount < (j.money.total || 0) ? 'Toward the price' : 'Price', x.amount - tax]);
       if (tax) rows.push([taxName(t.rateBp), tax]);
     }
-    return bill(rows.concat([['Tip', x.tip], ['Total', x.total, 1]]));
+    return bill(rows.concat(s.tipSet ? [['Tip', x.tip]] : [], [['Total', x.total, 1]]));
   }
-  function explain(x) {
+  function explain(x, s) {
     if (!x) return 'Type an amount, like 255';
     if (!x.total) return 'How much did they pay?';
     if (!x.due) return 'All of it is a tip';
     if (x.total < x.due) return usd(x.due - x.total) + ' will still be due';
-    return x.tip ? usd(x.amount) + ' for the job, ' + usd(x.tip) + ' tip' : 'The full job, no tip';
+    return x.tip ? usd(x.amount) + ' for the job, ' + usd(x.tip) + ' tip' : s.tipSet ? 'The full job, no tip' : 'The full job';
   }
   const payUrl = (m, c) => { const p = D.pay; return m === 'venmo' && p.venmo ? 'https://venmo.com/' + encodeURIComponent(p.venmo) + '?txn=pay&amount=' + (c / 100).toFixed(2) + '&note=' + encodeURIComponent('513 Auto Clean') : m === 'cashapp' && p.cashapp ? 'https://cash.app/$' + encodeURIComponent(p.cashapp) + '/' + (c / 100).toFixed(2) : m === 'paypal' && p.paypal ? 'https://paypal.me/' + encodeURIComponent(p.paypal) + '/' + (c / 100).toFixed(2) : ''; };
 
@@ -914,7 +916,7 @@ window.Team = (function () {
       const row = (ok, t, sub, act) => '<button type="button" class="row" data-do="' + act + '" data-v="' + esc(j.ref + (act === 'shoot' ? '|after' : '')) + '"><span class="check' + (ok ? ' ok' : '') + '">' + icon('ok') + '</span><div><b>' + t + '</b><span>' + sub + '</span></div>' + chev + '</button>';
       return { title: 'Finish up with ' + esc(first(j.name)), body: '<div class="list">' + row(n > 0, 'After photos', n ? plural(n, 'photo') + ' taken' : 'Same spots as your before photos', 'shoot') +
         row(paid, 'Payment', paid ? (j.paidOnline && !live(j).length ? 'Paid online' : usd(m.paid) + ' paid' + (m.tips ? ', ' + usd(m.tips) + ' tip' : '')) : m.due === null ? 'This booking has no price yet' : usd(m.due) + ' to collect' + (m.paid ? ', ' + usd(m.paid) + ' paid so far' : ''), 'pay') +
-        (more ? '' : row(s.asked || j.asked || reviewed[j.ref], 'Google review', 'Show them the code', 'review')) + '</div>' + (more ? '<p class="hint" style="text-align:center">Day ' + j.part[0] + ' of ' + j.part[1] + '. They can pay on the last day.</p>' : paid ? '' : link('They’re not paying today', 'unpaid', j.ref, 'plain')),
+        (more ? '' : row(j.asked, 'Google review', ASKED[j.asked] || 'Show them the code', 'review')) + '</div>' + (more ? '<p class="hint" style="text-align:center">Day ' + j.part[0] + ' of ' + j.part[1] + '. They can pay on the last day.</p>' : paid ? '' : link('They’re not paying today', 'unpaid', j.ref, 'plain')),
         act: more ? btn('Done for day ' + j.part[0], 'complete', { v: j.ref, cls: 'go', icon: 'ok' }) : paid ? btn('This customer is complete', 'complete', { v: j.ref, cls: 'go', icon: 'ok' }) : btn(m.due === null ? 'Set the price' : 'Collect ' + usd(m.due), 'pay', { v: j.ref, cls: 'go' }) };
     } },
     pay: { draw(s) {
@@ -922,16 +924,17 @@ window.Team = (function () {
       const m = j.money;
       if (s.done) {
         const x = s.done;
-        return { title: 'Paid', body: '<div class="tick">' + icon('ok') + '</div><div class="big"><strong class="num">' + usd(x.total) + '</strong><p>' + (x.tip && x.amount ? usd(x.amount) + ' for the job, ' + usd(x.tip) + ' tip' : x.tip ? 'Tip' : esc(cap(method(x.method || s.way)))) + '</p></div>' + (m.due || s.keepTip ? '<p class="say" style="margin-top:14px">' + usd(m.due + (s.keepTip || 0)) + ' still to collect' + (s.keepTip ? (m.due ? ', with the tip' : ' for the tip') : '') + '</p>' : ''), act: m.due || s.keepTip ? btn(m.due ? 'Collect the rest' : 'Collect the tip', 'pay_more', { cls: 'go' }) : btn('Done', 'close', { cls: 'go' }) + (s.way === 'card' || s.way === 'pp' ? '' : '<div class="center" style="margin:0"><button type="button" class="link plain" data-do="pay_undo">Undo</button></div>') };
+        return { title: 'Paid', body: '<div class="tick">' + icon('ok') + '</div><div class="big"><strong class="num">' + usd(x.total) + '</strong><p>' + (x.tip && x.amount ? usd(x.amount) + ' for the job, ' + usd(x.tip) + ' tip' : x.tip ? 'Tip' : esc(cap(method(x.method || s.way)))) + '</p></div>' + (m.due || s.keepTip ? '<p class="say" style="margin-top:14px">' + usd(m.due + (s.keepTip || 0)) + ' still to collect' + (s.keepTip ? (m.due ? ', with the tip' : ' for the tip') : '') + '</p>' : ''), act: m.due || s.keepTip ? btn(m.due ? 'Collect the rest' : 'Collect the tip', 'pay_more', { cls: 'go' }) : btn('Done', 'close', { cls: 'go' }) + (s.way === 'card' || s.way === 'phone' ? '' : '<div class="center" style="margin:0"><button type="button" class="link plain" data-do="pay_undo">Undo</button></div>') };
       }
       if (m.total === null && !j.paidOnline) return { title: 'Set the price', body: '<div class="big"><label>$<input id="f-price" class="num" data-in="price" inputmode="decimal" autocomplete="off" aria-label="Job price" value="' + esc(s.price || '') + '" placeholder="0"></label><p id="split">' + priceNote(j, s) + '</p></div>', act: btn('Continue', 'price', { cls: 'go', off: !cents(s.price || '') }) };
       if (s.total === undefined) s.total = m.due ? plain(m.due) : '';
       const x = split(s), due = m.due || 0;
-      const amount = '<div class="big"><label>$<input id="f-total" class="num" data-in="total" inputmode="decimal" autocomplete="off" aria-label="Amount they paid" value="' + esc(s.total) + '" placeholder="0">' + icon('note', 20) + '</label><p id="split">' + explain(x) + '</p></div>';
+      const amount = '<div class="big"><label>$<input id="f-total" class="num" data-in="total" inputmode="decimal" autocomplete="off" aria-label="Amount they paid" value="' + esc(s.total) + '" placeholder="0">' + icon('note', 20) + '</label><p id="split">' + explain(x, s) + '</p></div>';
       if (!s.way) {
-        const pick = tipPick(s, j, x), base = tipBase(j), tips = base ? [0, 15, 20, 25] : [0];
-        return { title: due ? 'Collect from ' + esc(first(j.name)) : 'Tip from ' + esc(first(j.name)), body: amount + (j.pendingCents ? '<p class="hint" style="text-align:center;margin-bottom:12px">' + usd(j.pendingCents) + ' from PayPal is still pending. Taking more now could charge them twice.</p>' : '') + '<h3 class="tiph">Tip<small>' + (base ? 'Of the ' + usd(base) + (j.tax.cents ? ' price, before tax' : ' price') : '') + '</small></h3><div class="chips tips" role="group" aria-label="Tip">' + tips.map((t) => '<button type="button" class="num" data-do="tip" data-v="' + t + '" aria-pressed="' + (pick === String(t)) + '">' + (t ? t + '%<small>' + usd(tipOf(j, t)) + '</small>' : 'No tip') + '</button>').join('') + '<button type="button" data-do="tip" data-v="custom" aria-pressed="' + (pick === 'custom') + '">Custom</button></div>' +
-          '<div id="tipbox"' + (s.custom ? '' : ' hidden') + '>' + field('Tip in dollars', 'tipc', s, { mode: 'decimal', hint: '0' }) + '</div><div id="bill">' + payBill(j, x) + '</div>' + (j.tax.check ? '<p class="hint" style="margin-bottom:14px">Sales tax isn’t added. ' + WHY_TAX[j.tax.check] + (owner() ? '' : ' Ask the owner before you collect.') + '</p>' : '') + '<div class="ways">' + ways().map((w) => '<button type="button" data-do="way" data-v="' + w[0] + '">' + icon(w[2]) + w[1] + '</button>').join('') + '</div>' + (s.more ? '<div class="ways" style="margin-top:10px">' + more().filter((w) => due || w[0] !== 'gift').map((w) => '<button type="button" class="sm" style="min-height:58px" data-do="way" data-v="' + w[0] + '">' + w[1] + '</button>').join('') + '</div>' : link('Other ways to pay', 'more_ways', '', 'plain')) };
+        const pick = tipPick(s, j, x), base = tipBase(j), tips = base ? [0, 15, 20, 25] : [0], on = phoneOn();
+        return { title: due ? 'Collect from ' + esc(first(j.name)) : 'Tip from ' + esc(first(j.name)), body: amount + (j.pendingCents ? '<p class="hint" style="text-align:center;margin-bottom:12px">' + usd(j.pendingCents) + ' from PayPal is still pending. Taking more now could charge them twice.</p>' : '') + '<h3 class="tiph">Tip<small>' + (on ? 'They can ' + (s.tipSet ? 'change' : 'pick') + ' it on their phone' : base ? 'Of the ' + usd(base) + (j.tax.cents ? ' price, before tax' : ' price') : '') + '</small></h3><div class="chips tips" role="group" aria-label="Tip">' + tips.map((t) => '<button type="button" class="num" data-do="tip" data-v="' + t + '" aria-pressed="' + (pick === String(t)) + '">' + (t ? t + '%<small>' + usd(tipOf(j, t)) + '</small>' : 'No tip') + '</button>').join('') + '<button type="button" data-do="tip" data-v="custom" aria-pressed="' + (pick === 'custom') + '">Custom</button></div>' +
+          '<div id="tipbox"' + (s.custom ? '' : ' hidden') + '>' + field('Tip in dollars', 'tipc', s, { mode: 'decimal', hint: '0' }) + '</div><div id="bill">' + payBill(j, x, s) + '</div>' + (j.tax.check ? '<p class="hint" style="margin-bottom:14px">Sales tax isn’t added. ' + WHY_TAX[j.tax.check] + (owner() ? '' : ' Ask the owner before you collect.') + '</p>' : '') + (s.more || !on ? '<div class="ways" style="margin-top:14px">' + more().filter((w) => due || w[0] !== 'gift').map((w) => '<button type="button" class="sm" style="min-height:58px" data-do="way" data-v="' + w[0] + '">' + w[1] + '</button>').join('') + '</div>' : link('Other ways to pay', 'more_ways', '', 'plain')),
+          act: '<div class="paytwo">' + (on ? btn('Customer pays on their phone', 'way', { v: 'phone', cls: 'go', icon: 'qr' }) + btn('Cash', 'way', { v: 'cash', cls: 'side', icon: 'cash' }) : btn('Cash', 'way', { v: 'cash', cls: 'go', icon: 'cash' })) + '</div>' };
       }
       return payWay(s, j, x);
     }, closed(s) { clearTimeout(s.poll); dropCode(s); }, drawn(s) { const i = s.node.querySelector('.big input'); if (i) fit(i); } },
@@ -941,7 +944,8 @@ window.Team = (function () {
       return { title: p.void ? 'Payment undone' : 'Payment', body: '<div class="big"><strong class="num">' + usd(p.amountCents + p.tipCents) + '</strong><p>' + esc(cap(method(p.method))) + ', ' + clockTime(p.at) + (p.by ? ', ' + esc(first(p.by)) : '') + '</p></div><div class="list" style="margin-top:12px"><div class="row"><div><b>Job</b></div><span class="end num">' + usd(p.amountCents - ((p.tax && p.tax.cents) || 0)) + '</span></div>' + (p.tax && p.tax.cents ? '<div class="row"><div><b>' + taxName(p.tax.rateBp) + '</b></div><span class="end num">' + usd(p.tax.cents) + '</span></div>' : '') + '<div class="row"><div><b>Tip</b></div><span class="end num">' + usd(p.tipCents) + '</span></div></div><p class="hint">' + (p.proof === 'stripe' ? 'Stripe confirmed this one. Refunds happen in Stripe.' : p.proof === 'paypal' ? 'PayPal confirmed this one. Refunds happen in PayPal.' : 'Recorded by hand.') + '</p>', act: can ? btn('Undo this payment', 'void') : '' };
     } },
     review: { draw(s) {
-      const u = D && D.pay && D.reviewUrl;
+      const u = D && D.pay && D.reviewUrl, j = job(s.ref);
+      if (j && (j.asked === 'page' || j.asked === 'before')) return { title: 'Google review', body: empty('star', ASKED[j.asked], j.asked === 'page' ? 'The question came up after they paid. No need to ask again.' : 'We ask each customer once in six months at most.'), act: btn('Done', 'close', { cls: 'go' }) };
       return { title: 'Google review', body: u ? '<p class="say" style="margin-top:10px">Would you mind leaving an honest Google review? It really helps a student business.</p>' + qrSvg(u) + '<p class="hint" style="text-align:center">Have them scan it with their camera.</p>' : empty('star', 'No review link yet', owner() ? 'Add your Google review link in Settings.' : 'The owner needs to add the Google review link.'), act: btn('Done', 'close', { cls: 'go' }) };
     } },
     note: { draw: (s) => ({ title: 'Note for next time', body: field('What should we know about this car or customer?', 'note', s, { area: true, max: 1000, hint: 'Hidden third row, dog in the yard, prefers texts' }) + '<p class="hint">Whoever does their next detail will see this.</p>', act: btn('Save', 'note_save', { cls: 'go' }) }) },
@@ -1041,23 +1045,20 @@ window.Team = (function () {
     sure: { draw: (s) => ({ title: s.title, body: '<p class="say" style="font-weight:500;font-size:17px;margin:8px 8px 4px">' + s.text + '</p>', act: btn(s.button, 'sure_yes', { cls: 'go', wait: s.wait, off: s.wait }) }) },
     add: { draw: (s) => ({ title: 'Add someone', body: '<div class="seg" role="group" aria-label="Role"><button type="button" data-do="role" data-v="detailer" aria-pressed="' + (s.role === 'detailer') + '">Detailer</button><button type="button" data-do="role" data-v="owner" aria-pressed="' + (s.role === 'owner') + '">Owner</button></div><p class="hint">' + (s.role === 'owner' ? 'Owners see everything: every job, all payments, the team and settings.' : 'Detailers see their own jobs, hours, tips and miles.') + '</p>' + field('Name', 'name', s, { max: 60 }) + field('Gmail address', 'email', s, { type: 'email', raw: 1 }) + (s.role === 'detailer' && team && team.calendars.length ? '<label class="f"><span>Bookings calendar</span><select data-in="cal" id="f-cal"><option value="">Pick later</option>' + team.calendars.map((c) => '<option value="' + esc(c) + '"' + (c === s.cal ? ' selected' : '') + '>' + esc(cap(c)) + '</option>').join('') + '</select></label>' : ''), act: btn('Send the invite', 'invite', { cls: 'go', wait: s.wait, off: s.wait || !s.name || !/^\S+@\S+\.\S+$/.test(s.email || '') }) }) }
   };
-  const reviewed = {};
+  const ASKED = { page: 'Asked on their phone', before: 'Already asked lately', crew: 'You asked them' };
+  /** What the customer is doing with the code, from the server. */
+  const STEPS = { scan: 'Waiting for them to scan', tip: 'They’re choosing a tip', choose: 'They’re choosing how to pay', card: 'They’re paying by card', paypal: 'They’re paying with PayPal', venmo: 'They’re paying with Venmo', declined: 'Declined. They can try another way', working: 'Finishing their payment' };
 
   function payWay(s, j, x) {
     const w = s.way, total = x ? x.total : 0, off = !total;
-    const top = '<div class="big" style="padding-top:2px"><strong class="num">' + usd(w === 'gift' ? x.amount : total) + '</strong></div>' + (w === 'gift' ? '' : payBill(j, x));
+    const top = !total ? '' : '<div class="big" style="padding-top:2px"><strong class="num">' + usd(w === 'gift' ? x.amount : total) + '</strong>' + (w === 'phone' && !s.tipSet ? '<p>They add a tip if they want</p>' : '') + '</div>' + (w === 'gift' || w === 'phone' ? '' : payBill(j, x, s));
     const o = { back: true, title: cap(method(w)), body: top };
     const got = (label) => btn(label, 'paid', { cls: 'go', icon: 'ok', off });
     const url = payUrl(w, total);
-    if (w === 'pp') {
+    if (w === 'phone') {
       if (s.cardErr) { o.body += empty('cloud', s.cardErr.error === 'code_old' ? 'That code ran out' : s.cardErr.error === 'paypal_pending' ? 'Payment pending' : s.cardErr.error === 'paypal_problem' ? 'Check PayPal first' : 'Couldn’t make the code', s.cardErr.error === 'code_old' ? 'Nothing was charged. Make a new one.' : words(s.cardErr)); if (s.cardErr.error !== 'paypal_problem') o.act = btn(s.cardErr.error === 'code_old' ? 'Make a new code' : 'Try again', 'card_again', { cls: 'go' }); }
       else if (!s.url) o.body += '<div class="wait" style="min-height:300px"><span class="spin"></span>Making the code</div>';
-      else o.body += '<p class="say">They scan this with their camera</p>' + qrSvg(s.url) + '<p class="wait" role="status"><span class="spin"></span>Waiting for their payment</p><p class="hint" style="text-align:center">This turns green when it’s paid. Going back turns the code off.</p>';
-    } else if (w === 'card') {
-      if (!D.pay.card) o.body += empty('qr', 'Cards aren’t switched on yet', 'The owner needs to connect Stripe. Pick another way for now.');
-      else if (s.cardErr) { o.body += empty('cloud', 'Couldn’t make the code', words(s.cardErr)); o.act = btn('Try again', 'card_again', { cls: 'go' }); }
-      else if (!s.url) o.body += '<div class="wait" style="min-height:300px"><span class="spin"></span>Making the code</div>';
-      else o.body += '<p class="say">Scan to pay by card, Apple Pay or Google Pay</p>' + qrSvg(s.url) + '<p class="wait" role="status"><span class="spin"></span>Waiting for their payment</p>';
+      else o.body += '<p class="say">They scan this with their camera</p>' + qrSvg(s.url) + '<p class="wait" role="status"><span class="spin"></span><span id="codeStep">' + STEPS[s.step || 'scan'] + '</span></p><p class="hint" style="text-align:center">This turns green when it’s paid. Going back turns the code off.</p>';
     } else if (w === 'tap') {
       o.body += '<div class="center" style="margin:0 0 8px">' + '<button type="button" class="link" data-do="copy" data-v="' + plain(total) + '">Copy ' + usd(total) + '</button></div><div class="card"><ol class="how"><li>Open the <b>Stripe</b> app on this phone.</li><li>Tap <b>+</b>, enter ' + usd(total) + ', then <b>Tap to Pay</b>.</li><li>They hold their card or phone near the top of yours.</li></ol></div>';
       o.act = got('It went through');
@@ -1082,15 +1083,15 @@ window.Team = (function () {
 
   /** A PayPal code nobody paid stops working when it's put away. If the money had already gone through, it says so. */
   async function dropCode(s) {
-    if (s.way !== 'pp' || !s.session || s.done) return;
+    if (s.way !== 'phone' || !s.session || s.done) return;
     const session = s.session; s.session = '';
-    const r = await call({ action: 'paypal_close', ref: s.ref, session });
+    const r = await call({ action: 'checkout_close', ref: s.ref, session });
     if (r.job) keep({ body: {} }, r);
     if (r.paid) { buzz(); toast('That payment went through'); }
     draw();
   }
   /** What was paid, from the record itself: the amount on this screen may have changed since. */
-  const lastPaid = (j) => { const p = j.payments[j.payments.length - 1]; return { total: p.amountCents + p.tipCents, amount: p.amountCents, tip: p.tipCents, method: p.method }; };
+  const lastPaid = (r) => { const p = r.got || r.job.payments[r.job.payments.length - 1]; return { total: p.amountCents + p.tipCents, amount: p.amountCents, tip: p.tipCents, method: p.method }; };
 
   const priceNote = (j, s) => { const n = j.tax.next, c = cents(s.price || ''); return n.rateBp ? (c ? usd(c) + ' + ' + usd(taxOn(c, n.rateBp)) + ' tax (' + pct(n.rateBp) + ') = ' + usd(c + taxOn(c, n.rateBp)) : 'What’s the job, before tax?') : n.why ? 'Price before tax. ' + WHY_TAX[n.why] + ' The owner will be asked.' : 'This booking has no price. What’s the job?'; };
   /** Saves a spreadsheet the server wrote. */
@@ -1102,23 +1103,24 @@ window.Team = (function () {
     over.settings = r.settings; close(1, () => { toast(o.on ? 'Turned on' : 'Turned off'); refresh(); });
   }
 
-  /** A code for their phone: Stripe's (card) or PayPal's (pp). Both turn green by themselves. */
+  /** The code for their phone. They pick the tip and the way to pay there, and this turns green by itself. */
   async function startCode(s) {
-    const x = split(s), w = s.way, kind = w === 'pp' ? 'paypal' : 'card';
-    s.url = ''; s.session = ''; s.cardErr = null; drawSheet(s);
-    const r = await call({ action: kind + '_start', ref: s.ref, amount: plain(x.amount), tip: plain(x.tip) });
-    if (s !== topSheet() || s.way !== w) { if (w === 'pp' && r.session) call({ action: 'paypal_close', ref: s.ref, session: r.session }); return; }
+    const x = split(s) || { amount: 0, tip: 0 }, w = s.way;
+    s.url = ''; s.session = ''; s.step = ''; s.cardErr = null; drawSheet(s);
+    const r = await call({ action: 'checkout_start', ref: s.ref, amount: plain(x.amount), tip: plain(x.tip), tipSet: !!s.tipSet });
+    if (s !== topSheet() || s.way !== w) { if (r.session) call({ action: 'checkout_close', ref: s.ref, session: r.session }); return; }
     if (r.error) { s.cardErr = r; return drawSheet(s); }
     // The code from before was paid after all.
-    if (r.paid) { keep({ body: {} }, r); s.done = lastPaid(r.job); s.moved = true; buzz(); return draw(); }
+    if (r.paid) { keep({ body: {} }, r); s.done = lastPaid(r); s.moved = true; buzz(); return draw(); }
     s.url = r.url; s.session = r.session; drawSheet(s);
     const look = async () => {
       if (!sheets.includes(s) || s.way !== w || s.session !== r.session || s.done) return;
-      const c = await call({ action: kind + '_check', ref: s.ref, session: r.session });
+      const c = await call({ action: 'checkout_check', ref: s.ref, session: r.session });
       if (s.session !== r.session && !c.paid) return;
-      if (c.paid) { keep({ body: {} }, c); if (sheets.includes(s)) { s.done = w === 'pp' ? lastPaid(c.job) : x; s.moved = true; } buzz(); draw(); return; }
-      if (w === 'pp' && c.state && c.state !== 'open' && c.state !== 'working') { keep({ body: {} }, c); s.cardErr = { error: c.state === 'pending' ? 'paypal_pending' : c.state === 'problem' ? 'paypal_problem' : 'code_old' }; s.url = s.session = ''; return draw(); }
-      if (c.expired) { s.cardErr = { error: '' }; s.url = ''; return drawSheet(s); }
+      if (c.paid) { keep({ body: {} }, c); if (sheets.includes(s)) { s.done = lastPaid(c); s.moved = true; } buzz(); draw(); return; }
+      if (c.state && c.state !== 'open' && c.state !== 'working') { keep({ body: {} }, c); s.cardErr = { error: c.state === 'pending' ? 'paypal_pending' : c.state === 'problem' ? 'paypal_problem' : 'code_old' }; s.url = s.session = ''; return draw(); }
+      const step = c.state === 'working' ? 'working' : c.step || s.step;
+      if (step !== s.step) { s.step = step; if (s === topSheet() && $('codeStep')) { $('codeStep').textContent = STEPS[step] || STEPS.scan; s.node.children[1]._was = SHEETS.pay.draw(s).body; } }
       s.poll = setTimeout(look, 3000);
     };
     s.poll = setTimeout(look, 4000);
@@ -1193,17 +1195,17 @@ window.Team = (function () {
     price() { const s = topSheet(); tap({ action: 'set_total', ref: s.ref, total: plain(cents(s.price)) }); s.total = undefined; s.moved = true; draw(); },
     tip(v) {
       const s = topSheet(), j = job(s.ref), due = j.money.due || 0, was = split(s);
-      s.custom = v === 'custom';
+      s.custom = v === 'custom'; s.tipSet = true;
       s.tipc = s.custom && was && was.tip ? plain(was.tip) : '';
       s.total = s.custom ? plain(due + ((was && was.tip) || 0)) : plain(due + tipOf(j, Number(v)));
       drawSheet(s);
       if (s.custom) $('f-tipc').focus();
     },
     more_ways() { const s = topSheet(); s.more = true; drawSheet(s); },
-    way(v) { const s = topSheet(), x = split(s); if (!x || !x.total) { toast('Type how much they’re paying first.', true); $('f-total').focus(); return; } s.way = v; s.moved = true; if (v === 'pp' || (v === 'card' && D.pay.card)) startCode(s); else drawSheet(s); },
+    way(v) { const s = topSheet(), x = split(s), only = v === 'phone' && !job(s.ref).money.due && !s.total; if (!only && (!x || !x.total)) { toast('Type how much they’re paying first.', true); $('f-total').focus(); return; } s.way = v; s.moved = true; if (v === 'phone') startCode(s); else drawSheet(s); },
     card_again() { startCode(topSheet()); },
     paid() { const s = topSheet(), x = split(s); s.payId = tap({ action: 'pay', ref: s.ref, method: s.way, amount: plain(x.amount), tip: plain(x.tip), note: s.what || '' }); s.done = x; s.moved = true; drawSheet(s); },
-    pay_more() { const s = topSheet(); s.done = null; s.payId = null; s.way = ''; s.total = s.keepTip ? plain((job(s.ref).money.due || 0) + s.keepTip) : undefined; s.custom = false; s.keepTip = 0; s.card = null; s.moved = true; drawSheet(s); },
+    pay_more() { const s = topSheet(); s.done = null; s.payId = null; s.way = ''; s.total = s.keepTip ? plain((job(s.ref).money.due || 0) + s.keepTip) : undefined; s.tipSet = !!s.keepTip; s.custom = false; s.keepTip = 0; s.card = null; s.moved = true; drawSheet(s); },
     pay_undo() { const s = topSheet(); tap({ action: 'pay_void', ref: s.ref, id: s.payId }); ACTIONS.pay_more(); toast('Undone'); },
     payment(v) { const [ref, id] = pair(v); openSheet('payment', { ref, id }); },
     void() { const s = topSheet(); close(1, () => { tap({ action: 'pay_void', ref: s.ref, id: s.id }); toast('Payment undone'); }); },
@@ -1214,7 +1216,7 @@ window.Team = (function () {
       if (r.error) { toast(words(r), true); refresh(); } else { keep({ body: {} }, r); s.done = { total: take, amount: take, tip: 0 }; s.keepTip = tip; s.way = 'card'; s.giftId = null; s.moved = true; buzz(); }
       draw();
     },
-    review(v) { reviewed[v] = true; openSheet('review'); },
+    review(v) { if (D.reviewUrl && !job(v).asked) tap({ action: 'review_asked', ref: v }); openSheet('review', { ref: v }); },
     copy(v, e) { navigator.clipboard.writeText(v).then(() => { e.textContent = 'Copied'; }, () => toast('Couldn’t copy. It’s ' + v + '.', true)); },
 
     shoot(v) { const [ref, kind] = pair(v); shot = { ref, kind }; camera.click(); },
@@ -1353,11 +1355,12 @@ window.Team = (function () {
     if (n === 'price') $('split').textContent = priceNote(job(s.ref), s);
     if (n === 'total' || n === 'tipc') {
       const j = job(s.ref);
+      s.tipSet = n === 'tipc' || cents(s.total) > (j.money.due || 0);
       if (n === 'tipc') { const c = cents(s.tipc); s.total = c === null ? '' : plain((j.money.due || 0) + c); $('f-total').value = s.total; fit($('f-total')); paint(s.node.children[2], SHEETS.pay.draw(s).act || ''); }
       else if (s.custom) { s.custom = false; s.tipc = ''; $('tipbox').hidden = true; }
       const x = split(s), pick = tipPick(s, j, x);
-      $('split').textContent = explain(x);
-      $('bill').innerHTML = payBill(j, x);
+      $('split').textContent = explain(x, s);
+      $('bill').innerHTML = payBill(j, x, s);
       s.node.querySelectorAll('.tips button').forEach((c) => c.setAttribute('aria-pressed', c.dataset.v === pick));
     }
     if (e.target.closest('.big')) fit(e.target);
