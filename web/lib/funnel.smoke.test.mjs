@@ -266,13 +266,17 @@ function type(env, attrs, value) {
   (host._on.input || []).forEach((fn) => fn({ target }));
 }
 
-/** The address step, filled by hand, then Continue. It comes before the time. */
+/** The address step, filled by hand. It comes after the time (owner, December 24). */
 function fillWhere(env) {
   type(env, { dataset: { addr: "line1" } }, "1 Main St");
   type(env, { dataset: { addr: "city" } }, "Cincinnati");
   type(env, { dataset: { addr: "zip" } }, "45220");
-  // Round 15: Where and When are on the one checkout page, so there is no
-  // Continue between them.
+}
+/** Past the address, when that is the section open. */
+function pastWhere(env) {
+  if (!/id="bkL1"/.test(env.lookup("bkBody").innerHTML)) return;
+  fillWhere(env);
+  click(env, { id: "bkNext" });
 }
 
 /**
@@ -282,8 +286,6 @@ function fillWhere(env) {
 function toTime(env) {
   type(env, { dataset: { c: "name" } }, "Ada");
   type(env, { dataset: { c: "phone" } }, "5135551212");
-  click(env, { id: "bkNext" });
-  fillWhere(env);
   click(env, { id: "bkNext" });
 }
 function agreeToReview(env) {
@@ -297,6 +299,7 @@ function agreeToReview(env) {
 
 /** "How should we reach you": answered "call or email" wherever it is asked (ad pages don't ask). */
 function answerReach(env) {
+  pastWhere(env);
   if (env.lookup("bkBody").innerHTML.includes('data-reach="no"')) change(env, { dataset: { reach: "no" }, checked: true });
 }
 
@@ -501,8 +504,8 @@ describe("the booking funnel opens", () => {
     expect(nav, "and the extras tab with it").not.toContain("Extras");
     expect(nav, "the summary should say which path they are on").toContain("Help me decide");
 
-    // The address comes before the time: the times offered depend on the
-    // drive there and the weather at that address.
+    // The time comes before the address (owner, December 24): it decides which
+    // detailer does the job, and travel is measured from that detailer.
     // Round 15: the address and the times are on the one checkout page.
     expect(fresh.lookup("bkTitle").textContent).toBe("Checkout");
     toTime(fresh);
@@ -519,6 +522,7 @@ describe("the booking funnel opens", () => {
     // Round 15: picking a time on the checkout selects it and moves down the
     // same page; nothing is sent until Confirm.
     expect(fresh.lookup("bkTitle").textContent).toBe("Checkout");
+    pastWhere(fresh);
     type(fresh, { dataset: { c: "name" } }, "Ada");
     type(fresh, { dataset: { c: "phone" } }, "5135551212");
     // Terms is one required tick box, texts an optional one, and recording a
@@ -1207,6 +1211,71 @@ describe("the review's total is the bar's total", () => {
   });
 });
 
+describe("the time comes before the address, and the drive is the detailer's (owner, December 24)", () => {
+  const DETAILERS = JSON.stringify([{ name: "Kris", does: "interior", availability: "ka@x.com", bookings: "kb@x.com" }, { name: "Elijah", owner: true }]);
+  /** Both free all day two days out, the drive from each one's home, and every drive asked for. */
+  const start = async ({ kris, owner, pick, hours = [8, 22] }) => {
+    const asked = [];
+    const P0 = loadFunnel().window.ACPricing;
+    const day = P0.localDayStart(Date.now() + 3 * 86_400_000, "America/New_York");
+    const env = loadFunnel("", null, {
+      before: (window) => { window.AC_CONFIG = { ...(window.AC_CONFIG || {}), detailers: DETAILERS }; },
+      fetch: (url) => {
+        if (!String(url).startsWith("/api/travel")) return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ busy: [] }) });
+        const q = new URLSearchParams(String(url).split("?")[1]);
+        asked.push({ who: q.get("detailer") || "owner", at: Number(q.get("at")) || 0 });
+        const minutes = q.get("detailer") === "kris" ? kris : owner;
+        return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ minutes, miles: minutes, outboundMin: minutes, returnMin: minutes }) });
+      },
+      patch: (P) => ({ ...P, calendarConfigured: () => true,
+        loadWindow: () => Promise.resolve({ open: [{ start: day + hours[0] * 3_600_000, end: day + hours[1] * 3_600_000 }], busy: [], mode: "calendar" }) }),
+    });
+    env.window.ACFunnel.open();
+    startDetails(env);
+    click(env, { dataset: { size: "small" } });
+    pick(env);
+    click(env, { id: "bkNext" });
+    toTime(env);
+    expect(env.lookup("bkBody").innerHTML).toContain('data-sec="when"');
+    expect(asked, "no drive before the address").toEqual([]);
+    return { env, asked };
+  };
+  const interior = (env) => { click(env, { dataset: { intent: "interior" } }); click(env, { dataset: { pkg: "basic-interior", cat: "interior" } }); };
+
+  it("measures from the home of whoever has the time", async () => {
+    const { env, asked } = await start({ kris: 5, owner: 40, pick: interior });
+    const ms = await pickTime(env);
+    click(env, { id: "bkNext" });
+    expect(env.lookup("bkBody").innerHTML, "the address is next").toContain('id="bkL1"');
+    fillWhere(env); await settle();
+    expect(asked.find((x) => x.at === ms), "the drive the fee is built on").toEqual({ who: "kris", at: ms });
+  });
+
+  it("glass water spots are always Elijah's drive", async () => {
+    const { env, asked } = await start({ kris: 5, owner: 40, pick: (e) => {
+      click(e, { dataset: { intent: "glass" } });
+      change(e, { id: "bkGlass0windows", dataset: { glass: "0|windows" }, value: "4" }, "input");
+    } });
+    const ms = await pickTime(env);
+    click(env, { id: "bkNext" });
+    fillWhere(env); await settle();
+    expect(asked.find((x) => x.at === ms)).toEqual({ who: "owner", at: ms });
+  });
+
+  it("a drive too long for the time picked opens the times again and says why", async () => {
+    // Open for the job and the usual hour each side, not for a long drive.
+    const { env } = await start({ kris: 100, owner: 100, pick: interior, hours: [12, 17] });
+    await pickTime(env);
+    click(env, { id: "bkNext" });
+    fillWhere(env); click(env, { id: "bkNext" });
+    expect(env.lookup("bkBody").innerHTML).toContain('data-sec="agree"');
+    await settle(); await settle();
+    const body = env.lookup("bkBody").innerHTML;
+    expect(body).toContain('data-sec="when"');
+    expect(body).toContain("longer drive than we allowed for");
+  });
+});
+
 describe("the first screen owes nothing to the rest of the page", () => {
   const html = () => fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
   const head = () => html().slice(0, html().indexOf("</head>"));
@@ -1444,7 +1513,7 @@ describe("a day, then one of two times (owner, December 22)", () => {
     click(env, { dataset: { pday: String(dayOf(tue(13))) } });
     click(env, { dataset: { slot: String(tue(13)), via: "top" } });
     expect(slots(env)).toMatch(/We arrive between 1 and 2pm/);
-    expect(slots(env)).toMatch(/<strong>\$[\d,.]+<\/strong> in total/);
+    expect(slots(env)).toMatch(/<strong>\$[\d,.]+<\/strong> before tax and travel/);
     expect(env.lookup("bkNext").hidden).toBe(false);
   });
 
@@ -1548,7 +1617,9 @@ describe("the Friday to Sunday fee: the server charges what the page shows (owne
     const server = priceFromWire(sent[0].cart);
     const fee = server.lines.find((l) => l.kind === "surcharge" || /fee/.test(l.label));
     const total = "$" + (server.totalCents / 100).toLocaleString("en-US", { minimumFractionDigits: server.totalCents % 100 ? 2 : 0 });
-    expect(card, "the chosen time shows the server's total").toContain("<strong>" + total + "</strong> in total");
+    // The address isn't in yet, so neither is the tax, and the card says so.
+    const shown = (server.totalCents - server.lines.filter((l) => l.kind === "tax" || l.kind === "travel" || /tax/i.test(l.label)).reduce((n, l) => n + l.amountCents, 0)) / 100;
+    expect(card, "the chosen time shows the server's total before tax and travel").toContain("<strong>$" + shown.toLocaleString("en-US", { minimumFractionDigits: shown % 1 ? 2 : 0 }) + "</strong> before tax and travel");
     expect(review, "so does the review").toContain(total);
     return { dayButton, part, card, review, server, fee };
   };
@@ -2084,6 +2155,7 @@ describe("an ad page's one offer (config/ad-offers.json)", () => {
     expect(env.lookup("bkSlots").innerHTML).not.toContain("data-slot");
     await pickTime(env);
     if (!env.lookup("bkBody").innerHTML.includes("bkTerms")) click(env, { id: "bkNext" });
+    pastWhere(env);
     return env.lookup("bkBody").innerHTML;
   };
 

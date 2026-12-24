@@ -3018,8 +3018,10 @@ function parseDoes(raw) {
 function busyCalendars(d) {
   return [d.bookingsCalendarId, ...d.alsoBusyIds].filter(Boolean);
 }
+var OWNER_WORK = ["restoration", "correction"];
 function canDo(d, needs) {
-  return d.does.includes("*") || needs.every((n) => d.does.includes(n));
+  if (d.owner) return true;
+  return needs.every((n) => d.does.includes(n) || d.does.includes("*") && !OWNER_WORK.includes(n));
 }
 
 // lib/google/publicCalendar.ts

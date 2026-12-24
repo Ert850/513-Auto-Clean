@@ -210,12 +210,13 @@
     { id: 'package',  tab: 'Package',  title: 'Choose your package',       auto: true,  render: rPackage, valid: vPackage, sum: sPackage, skip: noPackageStep },
     { id: 'addons',   tab: 'Extras',   title: 'Anything extra?',           auto: false, render: rAddons,  valid: vAddons,  sum: sAddons,  skip: noExtrasStep },
     // No Vehicles step: adding a second vehicle is one line at the end of the review.
-    // WHERE BEFORE TIME (owner, November 10): the times offered depend on the
-    // drive there and the weather at that address, so the address comes first.
-    // The fee is measured again for the time picked, because traffic matters.
-    { id: 'location', tab: 'Where',    title: 'Where are we detailing?',   auto: false, render: rLoc,     valid: vLoc },
+    // TIME BEFORE WHERE (owner, December 24): the time decides which detailer
+    // does the job, and the free drive time is measured from that detailer's
+    // home, so we have to know who it is first. Times are offered on the usual
+    // drive allowance; driveTooLong() asks again when the real drive is longer.
     // Not auto as a step: Continue follows the arrival window and the price.
     { id: 'time',     tab: 'Time',     title: 'Pick your time',            auto: false, render: rTime,    valid: vTime },
+    { id: 'location', tab: 'Where',    title: 'Where are we detailing?',   auto: false, render: rLoc,     valid: vLoc },
     { id: 'contact',  tab: 'Accept',   title: 'Your details, and what you agree to', auto: false, render: rDetails, valid: vContact },
     { id: 'pay',      tab: 'Checkout', title: 'Checkout',                  auto: false, render: rPay,     valid: vPay,
       sub: 'A few details and you are booked. You pay on site once your detail is complete.' }
@@ -237,7 +238,7 @@
   var CHECKOUT_IDS = ['location', 'time', 'contact', 'pay'];
   var LAST = STEPS.length - 1;
   function indexOfStep(id) { for (var i = 0; i < STEPS.length; i++) if (STEPS[i].id === id) return i; return -1; }
-  var LOC_I = indexOfStep('location');
+  var LOC_I = indexOfStep('time'); // the first checkout step
   function inCheckout(i) { return i >= 0 && i < STEPS.length && CHECKOUT_IDS.indexOf(STEPS[i].id) > -1; }
   function onCheckout() { return inCheckout(state.step); }
 
@@ -848,9 +849,6 @@
       // The phone number never splits across the two summary lines.
       sum: function () { var c = state.contact; return [c.name, prettyPhone(c.phone).replace(/ /g, '\u00a0').replace(/-/g, '-\u2060'), c.email].filter(Boolean).join(' · '); },
       tabSum: function () { return state.contact.name.split(' ')[0]; } },
-    { id: 'where', title: 'Where are we detailing?', render: function () { return rLoc(); }, valid: function () { return vLoc(); }, all: lLoc,
-      sum: function () { var a = state.address; return [a.line1, a.city].filter(Boolean).join(', ') + (state.covered ? ' · covered spot' : ''); },
-      tabSum: function () { return state.address.city || state.address.zip; } },
     { id: 'when', title: 'Pick your time', render: function () { return rTime(); }, valid: function () { return vTime(); },
       sum: function () {
         // With the hour we arrive in (owner, November 10: a 1 hour arrival
@@ -862,6 +860,9 @@
         return isInquiry() ? preferenceSummary() : '';
       },
       tabSum: function () { return state.slot ? tzDay(state.slot, { month: 'short', day: 'numeric' }) + ', ' + tzTime(state.slot) : isInquiry() ? 'Requested' : ''; } },
+    { id: 'where', title: 'Where are we detailing?', render: function () { return rLoc(); }, valid: function () { return vLoc(); }, all: lLoc,
+      sum: function () { var a = state.address; return [a.line1, a.city].filter(Boolean).join(', ') + (state.covered ? ' · covered spot' : ''); },
+      tabSum: function () { return state.address.city || state.address.zip; } },
     { id: 'agree', title: 'Almost done', render: function () { return rAgree(); }, valid: function () { return state.again ? null : vAgree(); }, all: lAgree,
       sum: function () {
         return 'Terms accepted · Recording: ' + (state.consent.media ? 'yes' : 'no') + (state.consent.sms ? ' · Texts on' : '');
@@ -872,8 +873,8 @@
   /* The top bar's checkout tabs, in a shop's words (owner, November 10). */
   var CK_TABS = [
     { tab: 'Contact', secs: ['details'] },
-    { tab: 'Address', secs: ['where'] },
     { tab: 'Time', secs: ['when'] },
+    { tab: 'Address', secs: ['where'] },
     { tab: 'Review', secs: ['agree', 'review'] }
   ];
   // An ad page has one yes to give, the terms, and it sits on the review.
@@ -907,10 +908,12 @@
    * the open one is the first thing left to do.
    */
   function ckPrefill() {
-    for (var i = 0; i < CK.length - 1; i++) {
+    for (var i = 0, noTime = false; i < CK.length - 1; i++) {
       var c = CK[i];
       if (state.ckDone[c.id]) continue;
-      if (c.valid()) break;
+      // An address already in stays in while they pick a time.
+      if (c.id === 'when' && c.valid()) { noTime = true; continue; }
+      if (c.valid() || (noTime && c.id !== 'where')) break;
       state.ckDone[c.id] = true;
     }
     state.ckOpen = ckNextOpen();
@@ -949,18 +952,22 @@
   }
   /**
    * An ad page is one page (owner, December 22): the next section opens as
-   * the last one is filled. The address
-   * appears under the contact details with nothing moving above it; once the
-   * address is in (`left`: its last box was left, or the ZIP is whole) both
-   * fold to a line and the times open.
+   * the last one is filled. The times appear under the contact details with
+   * nothing moving above them; the time picked, both fold to a line and the
+   * address opens, and it folds once it is in (`left`: its last box was left,
+   * or the ZIP is whole).
    */
   function oneFlow(left) {
     if (!OFFER || state.done || !onCheckout()) return;
     if (ckOpenId() === 'details' && !state.ckDone.details && !vDetails()) {
       state.ckDone.details = true;
-      state.ckOpen = 'where';
+      state.ckOpen = ckNextOpen();
+      if (state.ckOpen !== 'when') return render();
       var sec = el('bkBody').querySelector('[data-sec="details"]');
-      if (sec) sec.insertAdjacentHTML('afterend', ckSection(CK[ckIndex('where')], true));
+      repaintAfterRender = false;
+      if (sec) sec.insertAdjacentHTML('afterend', ckSection(CK[ckIndex('when')], true));
+      if (repaintAfterRender) { repaintAfterRender = false; repaintSlots(); }
+      el('bkNext').hidden = ckNextHidden();
       updateCue();
     }
     if (left && ckOpenId() === 'where' && !state.ckDone.where && !vLoc()) {
@@ -1036,7 +1043,7 @@
   function fineLine(quote) {
     if (OFFER && !quote.travelIsEstimate && !quote.taxIsEstimate) return '';
     return '<p class="bk-fine">' +
-      (quote.travelIsEstimate ? 'Travel is worked out from your address and added when we confirm. ' : 'Travel is the measured drive from us to you at that time. ') +
+      (quote.travelIsEstimate ? 'Travel is worked out from your address and added when we confirm. ' : 'Travel is the measured drive from your detailer to you at that time. ') +
       // No rate: this state's tax is switched off in config/sales-tax.json.
       (quote.taxIsEstimate ? 'Sales tax is added once we have your ZIP.' : quote.taxRateBp ? 'Sales tax is ' + (quote.taxRateBp / 100).toFixed(2) + '%.' : '') + '</p>';
   }
@@ -1050,7 +1057,7 @@
     CK.forEach(function (c) {
       // Already on the panel, or (the yeses) on the review.
       if (state.again && c.id !== open && (c.id === 'agree' || (panel && (c.id === 'details' || c.id === 'where')))) return;
-      if (c.id === open || (OFFER && c.id === 'details' && open === 'where' && !state.ckDone.where)) {
+      if (c.id === open || (OFFER && c.id === 'details' && open === 'when' && !state.ckDone.when)) {
         html += ckSection(c, grew && c.id === open);
       } else if (state.again && (c.id === 'details' || c.id === 'where')) {
         html += againRow('0|' + c.id);
@@ -2906,7 +2913,7 @@
 
   function rLoc() {
     var a = state.address;
-    return (OFFER ? '' : '<p class="bk-sub">We come to you. Travel is worked out from your address, and the first ' + P.RULES.mileage.freeMinutes + ' minutes of drive time are free.</p>') +
+    return (OFFER ? '' : '<p class="bk-sub">We come to you. Travel is measured from your detailer to your address, and the first ' + P.RULES.mileage.freeMinutes + ' minutes of the drive are free.</p>') +
       '<div class="bk-field"><label for="bkL1">Street address <span class="bk-req" aria-hidden="true">*</span></label>' +
       '<input type="text" id="bkL1" data-addr="line1" value="' + esc(a.line1) + '" placeholder="Start typing your address" autocomplete="address-line1" aria-required="true" data-focus />' +
       '<div class="bk-ac" id="bkAc" hidden></div></div>' +
@@ -2921,9 +2928,7 @@
         '<div class="bk-field"><label for="bkZip">ZIP <span class="bk-req" aria-hidden="true">*</span></label>' +
         '<input type="text" id="bkZip" data-addr="zip" value="' + esc(a.zip) + '" inputmode="numeric" maxlength="5" autocomplete="postal-code" aria-required="true" /></div>' +
       '</div>' +
-      (OFFER ? '' : '<label class="bk-check"><input type="checkbox" id="bkCovered"' + (state.covered ? ' checked' : '') + ' />' +
-      '<span><b>There is a garage or covered spot we can work in</b> <em class="bk-opt">Optional</em>' +
-      '<i>It means we can work in the rain and on very hot, sunny days.</i></span></label>' +
+      (OFFER ? '' : (coverFirst() ? '' : coverTick()) +
       '<label class="bk-check"><input type="checkbox" id="bkNoLoc"' + (state.noGoodLocation ? ' checked' : '') + ' />' +
       '<span>I do not have a good location for a detail near me <em class="bk-opt">Optional</em></span></label>') +
       (state.noGoodLocation
@@ -2931,6 +2936,14 @@
           '<textarea data-note="loc" rows="3" maxlength="300" placeholder="e.g. I live in an apartment with no driveway, but there is a big lot behind the Kroger on Ludlow">' + esc(state.locationNote) + '</textarea></div>'
         : '') +
       travelLine();
+  }
+
+  /** The garage tick: beside the times when the forecast can take times away, else with the address. */
+  function coverFirst() { return !OFFER && P.isLive('weatherCheck') && weatherKinds().length > 0; }
+  function coverTick() {
+    return '<label class="bk-check"><input type="checkbox" id="bkCovered"' + (state.covered ? ' checked' : '') + ' />' +
+      '<span><b>There is a garage or covered spot we can work in</b> <em class="bk-opt">Optional</em>' +
+      '<i>It means we can work in the rain and on very hot, sunny days.</i></span></label>';
   }
 
   /** Live travel figure, shown as soon as the ZIP is complete. */
@@ -3075,6 +3088,7 @@
           state.travel = t;
           repaintTravel();
           renderTotal();
+          if (t.source === 'routes') driveTooLong(t.minutes);
         })
         .catch(function () {
           if (state.travel.forKey !== key) return;
@@ -3088,6 +3102,26 @@
           renderTotal();
         });
     }, 500);
+  }
+
+  /**
+   * The time was picked before the address (owner, December 24), on the usual
+   * drive allowance. A drive that needs more room than that is checked against
+   * the calendar of the detailer who has the time. No room for it: the times
+   * open again, now worked out with everyone's real drive.
+   */
+  function driveTooLong(minutes) {
+    if (!onCheckout() || !state.slot) return;
+    var allowed = Math.max(P.travelBufferMin(P.SCHEDULING.driveFallbackMinutes), P.travelBufferMin(state.slotDrive || 0));
+    if (P.travelBufferMin(minutes) <= allowed) return;
+    var key = times().join() + state.travel.forKey;
+    verifySlot().then(function (free) {
+      if (free || !state.slot || key !== times().join() + state.travel.forKey) return;
+      track('time_drive_too_long', { minutes: minutes });
+      dropSlot('Your address is a longer drive than we allowed for, so please pick your time again. These times fit.');
+      lastSlotsKey = '';
+      render();
+    });
   }
 
   function repaintTravel() {
@@ -3199,7 +3233,7 @@
         : '';
 
       return '<div class="bk-travel exact bk-travel-slot"><b>' + $(fee) + ' travel</b>' +
-        '<span>' + driveSummary(t, mins) + ' each way from us, measured from your address' +
+        '<span>' + driveSummary(t, mins) + ' each way, measured from your detailer to your address' +
         (state.slot ? ' for the time you picked' : '') + '. It was just added to your total.' +
         '</span>' + why + '</div>';
     }
@@ -3270,6 +3304,7 @@
       }).join('') + '</div>';
     }
 
+    if (coverFirst()) html += coverTick();
     // No "I need it soon" box: the rush days are marked on the
     // calendar itself, and the fee follows the time that is picked.
     if (hasCorrection()) {
@@ -3314,7 +3349,8 @@
   function scheduleSlotsRefresh() {
     clearTimeout(slotsTimer);
     slotsTimer = setTimeout(function () {
-      if (!onCheckout() || !addressComplete() || slotsKey() === lastSlotsKey) return;
+      // Off the time step nothing is drawn: opening it reads the calendar for the new address.
+      if (!onCheckout() || !el('bkSlots') || !addressComplete() || slotsKey() === lastSlotsKey) return;
       lastSlotsKey = slotsKey();
       weekCache = {};
       lastCalc = null;
@@ -3524,8 +3560,8 @@
    * the config; just Elijah until somebody is added) and keeps what it read,
    * so the next chevron and going back are instant. A reply for a week the
    * customer has already left is kept and never painted over the one they
-   * are looking at. The forecast for the customer's own address is read
-   * alongside, because the address now comes before the time.
+   * are looking at. The forecast is read alongside: for the customer's own
+   * address when it is in, else for Cincinnati.
    *
    * Jobs longer than a day are still a list of runs of days, Elijah only: a
    * three day job does not fit an hour grid, and nobody else does them.
@@ -4297,14 +4333,16 @@
     state.day = P.localDayStart(ms, TZ);
     state.picked = via === 'top' || via === 'more' || via === 'next';
     state.detailer = (lastCalc && lastCalc.who && lastCalc.who.get(ms)) || 'owner';
+    // The drive this time was offered with (driveTooLong).
+    state.slotDrive = driveFor(state.detailer);
     // The rush fee follows the time, so there is no box to tick for it.
     if (!hasCorrection()) state.priority = needsPriority(ms);
     // Minutes into the arrival window this start was planned to arrive, so
     // the booking blocks until the job really ends (computeSlots lateBy).
     var lateMap = lastCalc && lastCalc.late && lastCalc.late[state.detailer];
     state.slotLateMin = (lateMap && lateMap.get(ms)) || 0;
-    // The address came first, so the drive can be measured for this time
-    // (traffic matters) while they carry on.
+    // An address already in (a change of time, a returning customer): the
+    // drive is measured for this time and this detailer while they carry on.
     if (separate()) saveVisit();
     if (addressComplete()) measureTravel();
     if (via) {
@@ -4339,7 +4377,7 @@
       if (reason === 'heat') parts.push('over ' + r.maxSunTempF + '&deg;F in direct sun');
     });
     var season = keys.filter(function (k) { return /:season$/.test(k); }).map(function (k) { return k.split(':')[0]; });
-    var html = parts.length ? 'Some times are not offered because of the forecast for your address: ' + parts.join('; ') + '.' : '';
+    var html = parts.length ? 'Some times are not offered because of the forecast' + (state.address.zip ? ' for your address' : '') + ': ' + parts.join('; ') + '.' : '';
     if (season.length) {
       html += (html ? ' ' : '') + '<b>' + (season.indexOf('exterior') > -1 ? 'Exterior details are back in spring' : 'Paint correction is back in spring') +
         '.</b> Until then we book them as far ahead as the forecast reaches, about a week, whenever it is warm and dry enough.';
@@ -4349,7 +4387,7 @@
         'Past the 7-day forecast, exterior times follow typical Cincinnati temperatures, so they may move if it turns colder.';
     }
     if (!state.covered && !OFFER && keys.some(function (k) { return /:(rain|heat)$/.test(k); })) {
-      html += ' A garage or covered spot lifts the rain and sun limits: tick it on the address step.';
+      html += ' A garage or covered spot lifts the rain and sun limits: tick it above.';
     }
     return '<p class="bk-wk-weather">' + html + '</p>';
   }
@@ -4549,7 +4587,8 @@
       '<span>' + esc((windowMin() ? 'We arrive between ' + arrivalWindow(ms).replace(' to ', ' and ') : 'We arrive at ' + arrivalWindow(ms)) +
         (dur ? '. About ' + fmtDur(dur) + ' of detailing.' : '.')) + '</span>' +
       '<span>' + (stainVisit() ? esc('Stain work ' + rangeText(stainPrice()) + '. ' + stainNext(stainPrice())) : state.advice ? 'Priced once we agree on a package with you.'
-        : '<strong>' + $(quote.totalCents) + '</strong> in total' + (quote.travelIsEstimate ? ', before travel' : '') +
+        : '<strong>' + $(quote.totalCents) + '</strong> ' + (quote.travelIsEstimate || quote.taxIsEstimate
+          ? 'before ' + andList([quote.taxIsEstimate ? 'tax' : '', quote.travelIsEstimate ? 'travel' : ''].filter(Boolean)) : 'in total') +
           (fee ? ', with the ' + esc(fee.slice(1) + ' ' + feeWhy(ms)) + ' in it' : '') + '.') + '</span>' +
       (shortNotice(ms) ? '<span>This is short notice, so it is a request until a detailer accepts it.</span>' : '') +
       coatingNote(ms, dur) + '</div>';
@@ -7310,7 +7349,7 @@
     }
     if (t.id === 'bkNoLoc') { state.noGoodLocation = t.checked; return render(); }
     // In place: nothing on this screen changes, only the times offered next.
-    if (t.id === 'bkCovered') { state.covered = t.checked; state.checkedSlot = null; return; }
+    if (t.id === 'bkCovered') { state.covered = t.checked; state.checkedSlot = null; if (ckOpenId() === 'when') render(); return; }
     if (t.id === 'bkSplit') {
       clearTime();
       forgetVisits();

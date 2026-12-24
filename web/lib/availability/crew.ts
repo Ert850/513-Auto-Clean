@@ -237,9 +237,17 @@ export function busyCalendars(d: Detailer): string[] {
   return [d.bookingsCalendarId, ...d.alsoBusyIds].filter(Boolean);
 }
 
+/**
+ * Glass water spots (etching) and polishing or paint correction are the
+ * owner's (Elijah, December 24). "all" doesn't cover them for anyone else: a
+ * detailer trained for one has it listed by name in their `does`.
+ */
+export const OWNER_WORK: Work[] = ["restoration", "correction"];
+
 /** Can this detailer do every part of the job? `needs` lists the skills it takes. */
 export function canDo(d: Detailer, needs: Work[]): boolean {
-  return d.does.includes("*") || needs.every((n) => d.does.includes(n));
+  if (d.owner) return true;
+  return needs.every((n) => d.does.includes(n) || (d.does.includes("*") && !OWNER_WORK.includes(n)));
 }
 
 /**

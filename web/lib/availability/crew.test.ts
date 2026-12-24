@@ -109,6 +109,10 @@ describe("does: any skills, as a word or a list", () => {
     expect(canDo(b!, ["interior", "correction"])).toBe(true);
     expect(canDo(b!, ["exterior"])).toBe(false);
     expect(canDo(c!, ["coating"]), "no 'does' means everything").toBe(true);
+    // Glass, polishing and correction are Elijah's unless listed by name (December 24).
+    expect(canDo(c!, ["restoration"])).toBe(false);
+    expect(canDo(c!, ["interior", "correction"])).toBe(false);
+    expect(canDo(OWNER, ["restoration", "correction"])).toBe(true);
   });
 
   it("takes a new kind of work without code changes", () => {

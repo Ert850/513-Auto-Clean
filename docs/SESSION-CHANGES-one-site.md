@@ -104,3 +104,14 @@ Everything unmerged, joined: booking (#20), team app (#21, with #18), service pa
 - Area pages can now show jobs (`jobs` in `config/area-pages.json`, `web/scripts/render-areas.mjs`). A single job card no longer stretches across the page.
 - No noindex setting changed. The home gallery test lists the new pairs as skipped.
 - **To test:** `PREVIEW_BUILD=1` or the Deploy Preview; open the three pages on a phone and a computer and look under "Jobs we've done here".
+
+## December 24: glass as one question, and the time before the address
+
+- **Glass booking** (Elijah): one picker, "How many door windows?" as a list, then check marks for the back glass and the front glass. Any mix can be booked: $50 a door window, the back glass $50, the windshield from $195. It still writes `glass-windows` and `glass-windshield`, with four new tiers (`back`, `one-back`, `two-back`, `three-back`). Tiers marked `mix` are left out of written price lists.
+- **Windshield wording**: "we agree it with you" is gone. "Bad spots can cost more, and we'll tell you the exact price before we start."
+- **Time now comes before the address** (Elijah), on the main form and the ad pages. The time decides which detailer does the job, and the free drive time is measured from that detailer's home (`DETAILER_HOMES`).
+- Times are offered on the usual drive allowance. If the measured drive needs more room and the detailer's calendar doesn't have it, Time opens again with the reason (`driveTooLong`). The server still checks before it writes anything.
+- Before the address is in, the time card says "before tax and travel", because neither is known yet.
+- The garage tick sits with the times while the weather check is on, because it changes which times are offered.
+- **Glass, polishing and paint correction are Elijah's** (`OWNER_WORK` in `crew.ts`). "all" in `DETAILERS` doesn't cover them for anyone else; a detailer trained for one has it listed by name.
+- **To test:** on the Deploy Preview, book glass with 3 windows, back and front ($395 before tax). Then book an interior: pick a time, type an address, and check the travel line.
