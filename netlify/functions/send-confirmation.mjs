@@ -8,7 +8,8 @@ import { blockFeeFor, crewFor, detailerFor, homeFor, inTime, slotStatus, timeFee
 import { markBooked } from "./_followup.mjs";
 import { createBookingEvent, findBookingEvent, gcalAuthMode, gcalConfigured } from "./_gcal.mjs";
 import { MASTER_CALENDAR, copyBookingToMaster, masterCalendarId, mwarn } from "./_mastercal.mjs";
-import { GHL_TIMEOUT_MS, feedGhl, ghlOn } from "./_ghl.mjs";
+import { lambdaStore } from "./_store.mjs";
+import { FEED_STORE, GHL_TIMEOUT_MS, allowed, bookingNote, feedGhl, feedNew, ghlOn, leadNote } from "./_ghl.mjs";
 import { addressLine, measureRoundTrip, measuredOneWayMinutes } from "./_routes.mjs";
 import { limited } from "./_ratelimit.mjs";
 import { verifyTurnstile } from "./_turnstile.mjs";
@@ -744,31 +745,46 @@ async function copyToMaster({ calendar, written, detailer }) {
 
 /**
  * THE GOHIGHLEVEL FEED (_ghl.mjs): only while it is switched on, only for a
- * job the calendar has, and only after both emails have gone, so it can't
- * change them or the reply. Nothing retries it, so a failure is one email to
- * Elijah saying to add the job by hand. Never throws.
+ * job the calendar has or a request with no time yet, and only after both
+ * emails have gone, so it can't change them or the reply. What doesn't get
+ * through is kept and tried again (ghl-sync.mjs). Only when it can't even be
+ * kept does Elijah get an email. Never throws.
  */
-async function sendToGhl({ calendar, written, detailer, contact, cart, priced, consent, key, when, mail, emailed }) {
-  if (!ghlOn() || !calendar.ok || !written.length) return;
+async function sendToGhl({ event, noTime, calendar, written, detailer, contact, cart, priced, consent, key, when, mail, emailed }) {
+  if (!ghlOn() || (!noTime && (!calendar.ok || !written.length))) return;
+  const signal = AbortSignal.timeout(GHL_TIMEOUT_MS);
+  const packages = (cart.vehicles ?? []).flatMap((v) => (v.packageIds ?? []).map((id) => findPackage(id)?.name)).filter(Boolean);
+  let note, direct = false;
   try {
-    await feedGhl({
+    // Asked for something without a time: a person answers it, like a quote request.
+    note = noTime ? leadNote({
+      what: "quote", name: contact.name, phone: contact.phone, email: contact.email, consent, bothWays: true, source: "Website booking form",
+      asked: [...(cart.vehicles ?? []).map((v) => v.label).filter(Boolean), ...packages].join(", "),
+    }) : bookingNote({
       contact, address: cart.address, consent, key,
       title: written[0].summary,
       slotMs: cart.slot,
       totalCents: priced.totalCents,
       detailerName: detailer ? detailer.name : "Elijah",
+      calendarId: detailer ? detailer.bookingsCalendarId : "",
       eventId: written[0].id,
       windowMin: detailer?.arrivalWindowMin ?? ARRIVAL_WINDOW_MIN,
-      packages: (cart.vehicles ?? []).flatMap((v) => (v.packageIds ?? []).map((id) => findPackage(id)?.name)).filter(Boolean),
+      packages,
       vehicles: (cart.vehicles ?? []).length || 1,
       // The same test the customer's email uses to say "confirmed" (customerEmail).
       told: emailed && isLive("liveCalendar") && cart.slot - Date.now() >= SHORT_NOTICE_MS && !calendar.unchecked,
-    }, { signal: AbortSignal.timeout(GHL_TIMEOUT_MS) });
-    console.log("[ghl]", JSON.stringify({ action: "fed", key }));
+    });
+    if (!allowed(process.env, note)) return;
+    let store = null;
+    try { store = lambdaStore(FEED_STORE, event); } catch (e) { console.warn("[ghl] no store", String(e?.name || "failed")); }
+    if (store) try { await feedNew(store, process.env, note, { signal }); return; } catch (e) { console.error("[ghl] keep", String(e?.name || "failed")); }
+    // The store is down. A booking still gets one try; a request already reached Elijah by email.
+    direct = !noTime;
+    if (direct) await feedGhl(note, { signal });
   } catch (e) {
     const reason = e?.name === "TimeoutError" || e?.name === "AbortError" ? "timed out" : redact(e?.message || e).slice(0, 120);
     console.warn("[ghl]", JSON.stringify({ action: "failed", key, reason }));
-    if (mail) {
+    if (mail && direct) {
       await send(mail.apiKey, mail.from, mail.owner, {
         subject: `CHECK GOHIGHLEVEL, ${contact.name}, ${when}`,
         html: `<p>This job is booked and on the calendar, but it may not have reached GoHighLevel (${esc(reason)}).</p>
@@ -961,7 +977,7 @@ export async function handler(event) {
     await markBooked(event, contact.email);
     await Promise.all([
       copyToMaster({ calendar, written, detailer }),
-      sendToGhl({ calendar, written, detailer, contact, cart, priced, consent, key, when, mail: apiKey && { apiKey, from, owner }, emailed: mail.customer === "sent" }),
+      sendToGhl({ event, noTime, calendar, written, detailer, contact, cart, priced, consent, key, when, mail: apiKey && { apiKey, from, owner }, emailed: mail.customer === "sent" }),
     ]);
     bookingLine({ key, detailer, written, calendar, noTime, ...mail });
   };

@@ -94,7 +94,9 @@ window.Team = (function () {
     busy: 'Still checking the last payment. Try again in a few seconds.',
     tax_not_ready: 'Answer every question first.', tax_pick: 'Pick where the work is done first.', tax_booked: 'This booking already has its tax.', tax_paid: 'They’ve already paid, so the price can’t change. You can say the tax was already in it.', tax_off: 'Turn on that state in Settings first.',
     bad_code: 'That doesn’t look like a gift card code.', card_not_found: 'No gift card with that code.', card_not_active: 'That card is used up, expired or cancelled.', card_too_low: 'There isn’t that much left on the card.', no_gift: 'Gift cards aren’t set up yet.',
-    already_on_list: 'That address is already on the team.', not_yourself: 'You can’t do that to your own account.', too_big: 'That’s too big to send.'
+    already_on_list: 'That address is already on the team.', not_yourself: 'You can’t do that to your own account.', too_big: 'That’s too big to send.',
+    ghl_off: 'GoHighLevel isn’t switched on.', not_in_yet: 'GoHighLevel hasn’t got this one yet. Try again in a minute.', no_contact: 'GoHighLevel has nobody with that number.', test_list: 'They’re not on the test list, so nothing can go to them yet.', bad_phone: 'Type a 10 digit phone number.',
+    no_offers: 'They didn’t say yes to offers by text, so this can’t go.', asked_lately: 'They got an offer from us lately. Leave it for now.', already_sent: 'That’s already done.', two_jobs: 'They have two jobs booked, and the text could name the wrong day. Call or text them yourself.', not_confirmed: 'Their booking isn’t confirmed yet.', has_job: 'They already have a job booked.', not_found: 'That one is already dealt with.'
   };
   const words = (r) => WORDS[r.error] || 'That didn’t work. Try again.';
 
@@ -486,7 +488,7 @@ window.Team = (function () {
     else if (open) a = btn('', 'break_start', { cls: 'side brk', icon: 'pause' }) + btn('Finish up', 'finish', { v: open.ref, cls: 'go' });
     else if (next) a = btn('', 'break_start', { cls: 'side brk', icon: 'pause' }) + btn('Start ' + esc(first(next.name)) + '’s job', 'job_start', { v: next.ref, cls: 'go' });
     else a = btn('Clock out', 'clock_out_ask', { cls: 'go', icon: 'out' });
-    const way = !open && !rest && next && next.phone && D.texts && !told[next.ref] ? link('Text ' + esc(first(next.name)) + ' that you’re on the way', 'on_way', next.ref) : '';
+    const way = !open && !rest && next && next.phone && D.texts && next.texts !== false && !told[next.ref] ? link('Text ' + esc(first(next.name)) + ' that you’re on the way', 'on_way', next.ref) : '';
     const tip = !s && next && !D.finished.length ? way + '<p class="cap">Clock in when you get to the job</p>' : s ? way : '';
     return a ? '<div class="dock">' + tip + a.replace('data-do="break_start"', 'data-do="break_start" aria-label="Start a break"') + '</div>' : '';
   }
@@ -683,12 +685,16 @@ window.Team = (function () {
 
   // ---- the owner -------------------------------------------------------------
   const where = (p) => { const o = p.shift && p.shift.jobs.find((x) => !x.end), j = o && O.jobs.find((x) => x.ref === o.ref); return !p.shift ? 'Not clocked in' : p.onBreak ? 'On a break' : j ? 'At ' + first(j.name) + '’s, ' + (car(j.vehicles[0] || {}) || 'detail') : 'Between jobs'; };
+  /** What GoHighLevel is waiting on the owner for (netlify/functions/_ghl.mjs feedState). */
+  const feed = () => (O && O.links.ghl.confirm ? O.links.ghl : { mode: 'off', confirm: [], quotes: [], cards: [] });
   function drawOver() {
     if (!O) return loaded.over ? head(longDay(now()), 'Business') + empty('cloud', 'Couldn’t load', words(loaded.over)) + link('Try again', 'retry') : skeleton();
     const t = today(), tm = addDays(t, 1), js = O.jobs.filter((j) => j.day === t), pays = O.jobs.flatMap((j) => live(j)).filter((p) => isoDay(p.at) === t);
     const got = pays.reduce((n, p) => n + p.amountCents, 0), left = js.filter((j) => j.outcome !== 'cant' && j.outcome !== 'owner' && !js.some((x) => j.root && x !== j && (x.ref === j.root || (x.root === j.root && x.day < j.day)))).reduce((n, j) => n + (j.money.due || 0), 0);
     const long = O.team.filter((p) => p.shift && now() - p.shift.in > 14 * 3600000);
     let h = head(longDay(now()), 'Business');
+    const G = feed(), row = (what, id, ic, title, sub) => '<button type="button" class="row" data-do="' + what + '" data-v="' + id + '"><span class="dot warn">' + icon(ic, 22) + '</span><div><b>' + title + '</b><span>' + sub + '</span></div>' + chev + '</button>';
+    if (G.confirm.length || G.quotes.length) h += '<h2 class="sec" style="margin-top:0">Customers waiting</h2><div class="list">' + G.confirm.map((c) => row('text_confirm', c.id, 'days', 'Confirm ' + esc(first(c.name)) + '’s booking', atWhen(c.atMs))).join('') + G.quotes.map((q) => row('quote', q.id, 'text', esc(first(q.name)) + ' wants a quote', ago(q.at))).join('') + '</div><div style="height:14px"></div>';
     const asked = O.changes || [];
     const taxAsk = O.jobs.filter((j) => j.tax.check && j.money.total !== null && !j.root);
     h += (O.reports.length || long.length || asked.length || taxAsk.length ? '<h2 class="sec" style="margin-top:0">Needs you</h2><div class="list">' + taxAsk.map((j) => '<button type="button" class="row" data-do="tax_ask" data-v="' + esc(j.ref) + '"><span class="dot warn">' + icon('cash', 22) + '</span><div><b>Sales tax for ' + esc(first(j.name)) + '’s job</b><span>' + WHY_TAX[j.tax.check] + '</span></div>' + chev + '</button>').join('') + asked.map((c) => '<button type="button" class="row" data-do="see_change" data-v="' + c.id + '"><span class="dot warn">' + icon('days', 22) + '</span><div><b>' + esc(first(c.name)) + ' wants another time</b><span>' + atWhen(c.toMs) + '</span></div>' + chev + '</button>').join('') + long.map((p) => '<button type="button" class="row" data-do="fix" data-v="' + p.shift.id + '"><span class="dot warn">' + icon('today', 22) + '</span><div><b>' + esc(first(p.name)) + ' never clocked out</b><span>Clocked in ' + weekday(p.shift.in) + ' at ' + clockTime(p.shift.in) + '</span></div>' + chev + '</button>').join('') +
@@ -699,7 +705,7 @@ window.Team = (function () {
     if (!O.calendar) h += '<div style="height:14px"></div><button type="button" class="note" data-do="retry">' + icon('warn') + '<span>A calendar didn’t answer, so jobs may be missing. Tap to try again.</span></button>';
     h += '<h2 class="sec">Today<small>' + plural(js.length, 'job') + '</small></h2>' + (js.length ? jobList(js, { who: true }) : empty('days', 'No jobs today', 'Enjoy it.'));
     const later = O.jobs.filter((j) => j.day > t), days = [...new Set(later.map((j) => j.day))];
-    return h + days.map((d) => '<h2 class="sec">' + dayName(d) + '<small>' + (d === tm ? plural(later.filter((j) => j.day === d).length, 'job') : shortDate(noon(d))) + '</small></h2>' + jobList(later.filter((j) => j.day === d), { who: true })).join('');
+    return h + days.map((d) => '<h2 class="sec">' + dayName(d) + '<small>' + (d === tm ? plural(later.filter((j) => j.day === d).length, 'job') : shortDate(noon(d))) + '</small></h2>' + jobList(later.filter((j) => j.day === d), { who: true })).join('') + (G.mode !== 'off' ? link('Text a past customer', 'winback', '', 'plain') : '');
   }
   const atWhen = (ms) => weekday(ms) + ', ' + shortDate(ms) + ' at ' + clockTime(ms);
   const ago = (ms) => { const m = (now() - ms) / 60000; return m < 2 ? 'just now' : m < 60 ? Math.round(m) + ' min ago' : isoDay(ms) === today() ? clockTime(ms) : weekday(ms) + ' ' + clockTime(ms); };
@@ -707,7 +713,7 @@ window.Team = (function () {
   function drawSettings() {
     const s = (O && O.settings) || {}, k = O && O.links;
     const set = (v, blank) => '<span>' + (v ? esc(v) : blank || 'Not set') + '</span>';
-    const state = (x) => (!x.on ? 'Not connected' : x.error ? 'Having trouble. It keeps trying' : x.waiting ? 'Sending ' + x.waiting : 'Connected');
+    const state = (x) => (!x.on ? 'Not connected' : x.error ? 'Having trouble. It keeps trying' : x.waiting ? 'Sending ' + x.waiting : x.mode === 'test' ? 'Testing. Only the people on the test list' : 'Connected');
     return head('513 Auto Clean', 'Settings') + '<h2 class="sec" style="margin-top:0">Team</h2>' + (team ? '<div class="list">' + team.people.map((p) => '<button type="button" class="row" data-do="person" data-v="' + esc(p.email) + '"><span class="dot">' + initials(p.name || p.email) + '</span><div><b>' + esc(p.name || p.email) + '</b><span>' + (p.role === 'owner' ? 'Owner' : 'Detailer') + (p.status === 'active' ? '' : ', hasn’t signed in yet') + '</span>' + (p.role === 'detailer' && !p.detailerId ? '<span class="tag warn">Pick their calendar</span>' : '') + '</div>' + chev + '</button>').join('') + '<button type="button" class="row" data-do="add_person">' + icon('add', 22) + '<div><b>Add someone</b></div></button></div>' : '<div class="sk" style="height:120px"></div>') +
       '<h2 class="sec">Website</h2><div class="list"><button type="button" class="row" data-do="tests"><div><b>Website tests</b><span>What people tap more, and what won</span></div>' + chev + '</button></div>' +
       '<h2 class="sec">Getting paid</h2><div class="list"><button type="button" class="row" data-do="settings"><div><b>Venmo</b>' + set(s.venmo && '@' + s.venmo) + '</div>' + chev + '</button><button type="button" class="row" data-do="settings"><div><b>Zelle, Cash App, PayPal</b>' + set([s.zelle && 'Zelle', s.cashapp && 'Cash App', s.paypal && 'PayPal'].filter(Boolean).join(', ')) + '</div>' + chev + '</button><button type="button" class="row" data-do="settings"><div><b>Google review link</b>' + set(s.reviewUrl && 'Set') + '</div>' + chev + '</button><a class="row" href="gift-admin.html">' + icon('gift', 22) + '<div><b>Gift cards</b><span>Look one up, resend or cancel it</span></div>' + chev + '</a></div>' +
@@ -720,7 +726,7 @@ window.Team = (function () {
     week: { name: 'My week', icon: 'week', draw: drawWeek }, guides: { name: 'Guides', icon: 'book', draw: drawGuides }, help: { name: 'Help', icon: 'help', draw: drawHelp }
   };
   const OWNER = {
-    business: { name: 'Business', icon: 'all', draw: drawOver, count: () => (O ? O.reports.length + (O.changes || []).length : 0) }, today: { name: 'My day', icon: 'today', draw: drawToday },
+    business: { name: 'Business', icon: 'all', draw: drawOver, count: () => (O ? O.reports.length + (O.changes || []).length + feed().confirm.length + feed().quotes.length : 0) }, today: { name: 'My day', icon: 'today', draw: drawToday },
     week: { name: 'Week', icon: 'week', draw: drawWeek }, guides: { name: 'Guides', icon: 'book', draw: drawGuides }, settings: { name: 'Settings', icon: 'gear', draw: drawSettings }
   };
   const TABS = () => (owner() ? OWNER : DETAILER);
@@ -860,14 +866,44 @@ window.Team = (function () {
   }
   const payUrl = (m, c) => { const p = D.pay; return m === 'venmo' && p.venmo ? 'https://venmo.com/' + encodeURIComponent(p.venmo) + '?txn=pay&amount=' + (c / 100).toFixed(2) + '&note=' + encodeURIComponent('513 Auto Clean') : m === 'cashapp' && p.cashapp ? 'https://cash.app/$' + encodeURIComponent(p.cashapp) + '/' + (c / 100).toFixed(2) : m === 'paypal' && p.paypal ? 'https://paypal.me/' + encodeURIComponent(p.paypal) + '/' + (c / 100).toFixed(2) : ''; };
 
+  const eventOf = (j) => { const x = j.root || j.ref; return x.slice(x.indexOf(':') + 1); };
+  const inGhl = (j) => feed().cards.includes(eventOf(j));
+  /** The words first, then Send. Only the owner sees these (netlify/functions/_ownertexts.mjs). */
+  async function textSheet(o) {
+    openSheet('text', o); const s = topSheet();
+    if (o.what !== 'winback') return peek(s);
+  }
+  async function peek(s) {
+    s.wait = 'look'; s.no = ''; drawSheet(s);
+    const r = await call({ action: 'owner_text', what: s.what, id: s.id, phone: s.phone });
+    s.wait = ''; if (r.error) s.no = words(r); else s.got = r;
+    if (topSheet() === s) drawSheet(s);
+  }
+  const TEXTS = {
+    confirm: { title: 'Confirm this booking', send: 'Confirm it', done: 'Confirmed' },
+    quote: { title: 'Quote sent', send: 'I sent the quote', done: 'Noted', hint: 'This doesn’t send the quote. If they haven’t answered in 2 days, this goes out once.' },
+    second: { title: 'Offer a second vehicle', send: 'Send it', done: 'On its way', hint: '20% off, for that day. Check there’s room first.' },
+    gap: { title: 'Offer the open slot', send: 'Send it', done: 'On its way', hint: '25% off. The website won’t take it off by itself, so you do.' },
+    winback: { title: 'Text a past customer', send: 'Send it', done: 'On its way' }
+  };
   const SHEETS = {
+    text: { draw(s) {
+      const T = TEXTS[s.what], g = s.got;
+      const how = g && (g.by === 'text' ? 'They get this text:' : g.by === 'email' ? 'They didn’t say yes to texts, so this goes by email, in about these words:' : 'We can’t text or email them. Call them yourself.');
+      return { title: T.title, body: (T.hint ? '<p class="hint" style="margin-top:4px">' + T.hint + '</p>' : '') + (s.what === 'winback' && !g ? field('Their phone number', 'phone', s, { mode: 'tel', max: 20 }) + '<p class="hint">Only someone who said yes to offers can get this.</p>' : '') + (s.no ? '<div class="note bad">' + icon('warn') + '<span>' + s.no + '</span></div>' : '') + (g ? '<p class="hint">' + (g.name ? esc(g.name) + '. ' : '') + how + '</p>' + (g.by === 'nobody' ? '' : '<div class="card"><p class="pre">' + esc(g.text) + '</p></div>') + (s.what === 'confirm' ? '' : '<p class="hint">Outside texting hours it waits until morning.</p>') : ''),
+        act: g ? btn(T.send, 'text_send', { cls: 'go', wait: s.wait, off: s.wait || (g.by === 'nobody' && s.what !== 'confirm' && s.what !== 'quote') }) : s.what === 'winback' ? btn('See the text', 'text_look', { cls: 'go', wait: s.wait, off: s.wait || String(s.phone || '').replace(/\D/g, '').length < 10 }) : s.no ? btn('Try again', 'text_look', { cls: 'go' }) : btn('Loading', 'text_look', { wait: true, off: true }) };
+    } },
+    quote: { draw(s) {
+      const q = feed().quotes.find((x) => x.id === s.id); if (!q) return null;
+      return { title: 'Quote for ' + esc(first(q.name)), body: '<div class="card"><h3><span>They asked</span><span>' + ago(q.at) + '</span></h3><p class="pre">' + esc(q.asked || 'No details') + '</p></div><p class="hint">' + [q.phone && '<a href="tel:+1' + q.phone + '">' + phone(q.phone) + '</a>', q.email && '<a href="mailto:' + esc(q.email) + '">' + esc(q.email) + '</a>'].filter(Boolean).join(', ') + '</p>', act: btn('I sent the quote', 'quote_sent', { v: q.id, cls: 'go', off: s.wait }) + btn('No quote needed', 'quote_close', { v: q.id, wait: s.wait, off: s.wait }) };
+    } },
     job: { tall: true, draw(s) {
       const j = job(s.ref); if (!j) return null;
       askPast(j.ref);
       const can = canWork(j) && j.status !== 'closed' || owner();
       const start = D && !D.jobs.some((x) => x.ref === j.ref) ? false : j.status !== 'closed' && j.day <= today() && D && D.shift && !openJob() && !resting();
       return { title: dayName(j.day) + ', ' + clockTime(j.startMs), body: '<div class="job">' + hero(j) + '</div>' + (dueTag(j) || j.who ? '<p style="margin:10px 4px 0">' + (j.who ? '<span class="tag">' + esc(j.who) + '</span>' : '') + dueTag(j) + '</p>' : '') + '<div style="height:12px"></div>' + cars(j) + (j.status === 'closed' ? '' : jobGuides(j, !!(openJob() && openJob().ref === j.ref))) + '<div style="height:12px"></div>' + moneyCard(j, can) + '<div style="height:12px"></div>' + photoCard(j) + '<div style="height:12px"></div>' + extras(j) +
-        (owner() && j.status !== 'closed' ? link('Close without finishing', 'owner_close', j.ref, 'plain') : ''),
+        (owner() && j.status !== 'closed' ? (inGhl(j) ? link('Offer a second vehicle', 'offer_second', j.ref) + link('Offer the open slot', 'offer_gap', j.ref) : '') + link('Close without finishing', 'owner_close', j.ref, 'plain') : ''),
         act: owner() && j.status !== 'closed' ? (j.money.due !== 0 ? btn(j.money.due === null ? 'Set the price' : 'Collect ' + usd(j.money.due), 'pay', { v: j.ref, cls: 'go' }) + (start ? link('Start this job', 'job_start', j.ref) : '') : start ? btn('Start this job', 'job_start', { v: j.ref, cls: 'go' }) : btn('Mark complete', 'owner_done', { v: j.ref, cls: 'go' })) : start && j !== nextJob() ? btn('Start this job', 'job_start', { v: j.ref, cls: 'go' }) : '' };
     } },
     finish: { draw(s) {
@@ -908,7 +944,7 @@ window.Team = (function () {
     } },
     note: { draw: (s) => ({ title: 'Note for next time', body: field('What should we know about this car or customer?', 'note', s, { area: true, max: 1000, hint: 'Hidden third row, dog in the yard, prefers texts' }) + '<p class="hint">Whoever does their next detail will see this.</p>', act: btn('Save', 'note_save', { cls: 'go' }) }) },
     past: { draw(s) { return { title: 'Past visits', body: '<div>' + (past[s.ref] || []).map((v) => '<div class="card"><h3><span>' + shortDate(noon(v.day)) + ', ' + v.day.slice(0, 4) + '</span><span>' + esc(v.by) + '</span></h3>' + v.vehicles.map((c) => '<p><b style="font-weight:650">' + esc(car(c) || 'Vehicle') + '</b><br><span class="soft">' + esc(c.work.join(', ')) + '</span></p>').join('') + (v.vehicles.length ? '' : '<p>' + esc(v.title) + '</p>') + (v.note ? '<p class="pre" style="margin-top:8px">' + esc(v.note) + '</p>' : '') + '</div>').join('') + '</div>' }; } },
-    why: { draw: (s) => ({ title: s.title, body: (s.lead ? '<p class="hint" style="margin:4px 4px 0">' + s.lead + '</p>' : '') + (s.quick ? '<div class="ways" style="margin-top:14px">' + s.quick.map((q) => '<button type="button" class="sm" style="min-height:52px;font-size:16px" data-do="quick" data-v="' + esc(q) + '">' + esc(q) + '</button>').join('') + '</div>' : '') + field(s.label || 'What happened?', 'words', s, { area: true, max: 500 }), act: btn(s.button, 'why_send', { cls: 'go', off: !String(s.words || '').trim() }) }) },
+    why: { draw: (s) => ({ title: s.title, body: (s.lead ? '<p class="hint" style="margin:4px 4px 0">' + s.lead + '</p>' : '') + (s.quick ? '<div class="ways" style="margin-top:14px">' + s.quick.map((q) => '<button type="button" class="sm" style="min-height:52px;font-size:16px" data-do="quick" data-v="' + esc(q) + '"' + (s.pick === q ? ' aria-pressed="true"' : '') + '>' + esc(q) + '</button>').join('') + '</div>' : '') + field(s.label || 'What happened?', 'words', s, { area: true, max: 500 }) + (s.says ? '<p class="hint">' + (s.says[s.pick] || s.says.other) + '</p>' : ''), act: btn(s.button, 'why_send', { cls: 'go', off: !String(s.words || '').trim() }) }) },
     report: { draw(s) {
       const open = openJob() || (D && D.jobs.find((j) => j.ref === s.ref));
       const t = REPORTS.find((r) => r[0] === s.type);
@@ -1121,6 +1157,9 @@ window.Team = (function () {
   // ---- what the buttons do ---------------------------------------------------
   const pair = (v) => { const i = v.lastIndexOf('|'); return [v.slice(0, i), v.slice(i + 1)]; };
   const ask = (o) => openSheet('why', o);
+  // Why a job didn't happen: what GoHighLevel is told (crew.mjs missed), and what the customer hears.
+  const KINDS = { 'Customer cancelled': 'cancelled', 'Nobody home': 'not_home', 'We didn’t make it': 'our_fault' };
+  const SAYS = { 'Customer cancelled': 'Their reminders stop. No message goes to them. Take the job off the calendar too, to free the time.', 'Nobody home': 'They get a message: sorry we missed you, what day works better?', 'We didn’t make it': 'They get a message: we’re sorry, let’s find a new time, and we’ll take something off the price.' };
   const ACTIONS = {
     tab(v) { if (v === tab && !gid) { scrollTo({ top: 0, behavior: 'smooth' }); return; } tab = v; history.replaceState(history.state, '', '#' + v); scrollTo(0, 0); draw(); if (v === 'week') loadWeek(today()); if (v === 'settings') loadTeam(); },
     retry() { stale = false; refresh(); send(); },
@@ -1136,9 +1175,13 @@ window.Team = (function () {
     finish(v) { openSheet('finish', { ref: v }); },
     complete(v) { const j = job(v); close(sheets.length, () => { tap({ action: 'job_complete', ref: v }); scrollTo(0, 0); toast(j.part && j.part[0] < j.part[1] ? 'Day ' + j.part[0] + ' is done' : first(j.name) + ' is complete'); }); },
     unpaid(v) { ask({ title: 'Not paid today', lead: 'The owner gets told, and you can still finish the job.', label: 'Why?', quick: ['Owner said it’s fine', 'They’ll pay later'], button: 'Complete without payment', send: (w) => { const j = job(v); close(sheets.length, () => { tap({ action: 'job_complete', ref: v, unpaidReason: w }); scrollTo(0, 0); toast(first(j.name) + ' is complete. The owner knows it’s not paid.'); }); } }); },
-    cant(v) { ask({ title: 'Can’t finish this job', lead: 'This closes the job and tells the owner. You’ll be able to clock out.', quick: ['Customer cancelled', 'Nobody home', 'Ran out of time', 'Weather'], button: 'Close this job', send: (w) => close(sheets.length, () => { tap({ action: 'job_cant', ref: v, reason: w }); scrollTo(0, 0); toast('Closed. The owner knows.'); }) }); },
-    quick(v) { const s = topSheet(); s.words = v; drawSheet(s); },
-    why_send() { const s = topSheet(); s.send(String(s.words).trim()); },
+    cant(v) {
+      const texts = D && D.texts && job(v).texts !== false;
+      ask({ title: 'Can’t finish this job', lead: 'This closes the job and tells the owner. You’ll be able to clock out.', quick: ['Customer cancelled', 'Nobody home', 'We didn’t make it', 'Ran out of time', 'Weather'], button: 'Close this job', says: texts && Object.assign({ other: 'No message goes to them. The owner follows up.' }, SAYS),
+        send: (w, pick) => close(sheets.length, () => { tap({ action: 'job_cant', ref: v, reason: w, kind: KINDS[pick] || '' }); scrollTo(0, 0); toast('Closed. The owner knows.'); }) });
+    },
+    quick(v) { const s = topSheet(); s.words = v; s.pick = v; drawSheet(s); },
+    why_send() { const s = topSheet(); s.send(String(s.words).trim(), s.pick); },
     clock_out_ask() { openSheet('out'); },
     clock_out() { close(1, () => { tap({ action: 'clock_out' }); scrollTo(0, 0); }); },
     overnight() { openSheet('overnight'); },
@@ -1208,7 +1251,22 @@ window.Team = (function () {
     see_report(v) { openSheet('see', { id: v }); },
     async report_done(v) { const s = topSheet(); s.wait = true; drawSheet(s); const r = await call({ action: 'report_done', id: v }); if (r.error) { s.wait = false; toast(words(r), true); return drawSheet(s); } over.reports = over.reports.filter((x) => x.id !== v); close(1); },
     owner_done(v) { close(sheets.length, () => { tap({ action: 'job_close', ref: v, done: true }); toast('Marked complete'); }); },
-    owner_close(v) { ask({ title: 'Close this job', lead: 'For a job that won’t happen or was handled another way. It stops holding up anyone’s clock-out.', label: 'Why?', button: 'Close this job', send: (w) => close(sheets.length, () => { tap({ action: 'job_close', ref: v, reason: w }); toast('Closed'); }) }); },
+    owner_close(v) { ask({ title: 'Close this job', lead: 'For a job that won’t happen or was handled another way. It stops holding up anyone’s clock-out.', label: 'Why?', quick: ['Customer cancelled', 'Nobody home', 'We didn’t make it'], says: feed().mode !== 'off' && job(v).texts !== false && Object.assign({ other: 'No message goes to them.' }, SAYS), button: 'Close this job', send: (w, pick) => close(sheets.length, () => { tap({ action: 'job_close', ref: v, reason: w, kind: KINDS[pick] || '' }); toast('Closed'); }) }); },
+    text_confirm(v) { textSheet({ what: 'confirm', id: v }); },
+    offer_second(v) { textSheet({ what: 'second', id: eventOf(job(v)) }); },
+    offer_gap(v) { textSheet({ what: 'gap', id: eventOf(job(v)) }); },
+    winback() { textSheet({ what: 'winback', phone: '' }); },
+    quote(v) { openSheet('quote', { id: v }); },
+    quote_sent(v) { textSheet({ what: 'quote', id: v }); },
+    async quote_close(v) { const s = topSheet(); s.wait = true; drawSheet(s); const r = await call({ action: 'quote_close', id: v }); if (r.error) { s.wait = false; toast(words(r), true); return drawSheet(s); } over.links.ghl.quotes = over.links.ghl.quotes.filter((x) => x.id !== v); close(1); },
+    text_look() { return peek(topSheet()); },
+    async text_send() {
+      const s = topSheet(); s.wait = 'send'; drawSheet(s);
+      const r = await call({ action: 'owner_text', what: s.what, id: s.id, phone: s.phone, send: true });
+      if (r.error) { s.wait = ''; toast(words(r), true); return drawSheet(s); }
+      const g = over && over.links.ghl; if (g && g.confirm) { g.confirm = g.confirm.filter((x) => x.id !== s.id); g.quotes = g.quotes.filter((x) => x.id !== s.id); }
+      close(sheets.length, () => { toast(TEXTS[s.what].done); refresh(); });
+    },
     fix(v) {
       const p = O && O.team.find((x) => x.shift && x.shift.id === v), x = p ? p.shift : weekData && weekData.shifts && weekData.shifts.find((s) => s.id === v);
       if (x) openSheet('fix', { id: x.id, person: p ? p.key : x.person, day: x.day, name: p ? p.name : x.name, in: toLocal(x.in), out: x.out ? toLocal(x.out) : '' });

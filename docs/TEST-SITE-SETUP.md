@@ -23,6 +23,7 @@
 
 ## What the preview can't do
 
-- **The Contact form:** Web3Forms only accepts the live domain, so it can't submit there.
+- **The Contact form's email:** Web3Forms only accepts the live domain. With `GHL_FEED` = `test` the form still reaches GoHighLevel for people on the test list, and says it was sent.
+- **Schedules:** they don't run on a preview. For GoHighLevel, the open team app does that work.
 - **Real customer texts or payments:** none are set up anyway.
 - **Address suggestions and the map** use the browser Maps key. If its allowed websites don't cover `*--513-auto-clean.netlify.app`, those two fail on the preview; booking still works by typing the address.

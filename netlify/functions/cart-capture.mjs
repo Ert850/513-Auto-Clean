@@ -5,9 +5,9 @@
  * The booking form calls this once, when someone who has typed their name and
  * a phone number or email at the top of the checkout leaves without booking
  * (they close the form, or the page). It emails the owner what they had
- * picked, so nothing is lost while GoHighLevel is not connected. When GHL is
- * connected, its "you did not finish your booking" reminder takes this over;
- * that part is not built yet, because it cannot be tested without the keys.
+ * picked. With the GoHighLevel feed on (_ghl.mjs), the person also gets the
+ * "unfinished booking" tag there, which makes the owner a task. Nothing about
+ * texts or offers is passed on: they never reached Confirm.
  *
  * Disclosed in the privacy policy (capability `checkoutFollowUp`), and the
  * form only calls this while that capability is live.
@@ -23,6 +23,7 @@ import { redact } from "./send-confirmation.mjs";
 import { FOLLOWUP_STORE, holdFollowup, queueFollowup } from "./_followup.mjs";
 import { asRequest, openStore } from "./_store.mjs";
 import { siteUrl, requestHost } from "./_giftcards.mjs";
+import { FEED_STORE, GHL_TIMEOUT_MS, feedNew, ghlOn, leadNote } from "./_ghl.mjs";
 
 function json(statusCode, body) {
   return {
@@ -124,6 +125,14 @@ export async function capture(event) {
   const followup = payload?.noEmail === true ? "not_wanted" : await (async () => queueFollowup(queue(), capture, {
     resume: payload?.resume, site: siteUrl(process.env, requestHost(event)), ip: event.headers?.["x-nf-client-connection-ip"],
   }))().catch(failed);
+
+  // After the reply, so leaving the page is never slower for it.
+  if (ghlOn() && payload?.noEmail !== true) {
+    const lead = (async () => feedNew(openStore(FEED_STORE, { live: event.live }), process.env, leadNote({
+      what: "unfinished", name: capture.name, phone: capture.phone, email: capture.email, asked: capture.picked, source: "Website booking, not finished",
+    }), { signal: AbortSignal.timeout(GHL_TIMEOUT_MS) }))().catch((e) => console.error("[ghl] unfinished", String(e?.name || "failed")));
+    await (event.after ? event.after(lead) : lead);
+  }
 
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) return json(200, { captured: false, reason: "unconfigured" });

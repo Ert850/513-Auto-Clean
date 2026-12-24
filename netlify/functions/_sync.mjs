@@ -4,7 +4,9 @@
  *   GoHighLevel   the job's card in the "Website bookings" pipeline moves to
  *                 In Progress, Completed and Paid. Completed is what starts
  *                 the review request and the 10-week rebooking there. "Can't
- *                 finish" and "On my way" add a tag to the customer there.
+ *                 finish" and "On my way" add a tag to the customer there, and
+ *                 "Customer cancelled" moves the card to Cancelled. Who may be
+ *                 sent at all, and the card's own record: _ghl.mjs.
  *   Google Drive  a copy of each before and after photo. Damage photos stay
  *                 in the app.
  *
@@ -14,26 +16,13 @@
  * three days pass. This code never messages a customer.
  */
 import { savePhoto, photosOn } from "./_photostore.mjs";
+import { GHL_PIPELINE, STAGES, allowed, client, ghlOn, hasTag, noTexts, same } from "./_ghl.mjs";
 
-const GHL = "https://services.leadconnectorhq.com";
-export const PIPELINE = "Website bookings";
-const STAGES = ["booked", "confirmed", "in progress", "completed", "paid"];
+export const PIPELINE = GHL_PIPELINE;
+export { ghlOn };
 const GIVE_UP_MS = 3 * 86_400_000;
-
-export const ghlOn = (env = process.env) => Boolean(env.GHL_PRIVATE_TOKEN && env.GHL_LOCATION_ID);
-
-async function ghl(env, method, path, body) {
-  const r = await fetch(`${GHL}${path}`, {
-    method,
-    headers: { Authorization: `Bearer ${env.GHL_PRIVATE_TOKEN}`, Version: "v3", Accept: "application/json", ...(body ? { "Content-Type": "application/json" } : {}) },
-    body: body ? JSON.stringify(body) : undefined,
-    signal: AbortSignal.timeout(8000),
-  });
-  if (!r.ok) throw new Error(`GoHighLevel ${method} ${path.split("?")[0].replace(/[A-Za-z0-9]{16,}/g, "id")} ${r.status}`);
-  return r.json();
-}
-
-const same = (a, b) => String(a || "").trim().toLowerCase() === b;
+/** Past this, "sorry we missed you" would come out of nowhere: the owner gets a task instead. */
+export const SORRY_MS = 12 * 3_600_000;
 
 /** The one card this job can be, or null. It never guesses between two. */
 export function pickCard(cards, stageName, job) {
@@ -44,27 +33,39 @@ export function pickCard(cards, stageName, job) {
   return unpaid.length === 1 ? unpaid[0] : null;
 }
 
-/** Moves the card forward through each stage it hasn't had, never back. "moved", "there", or why not. */
-export async function moveCard(env, job, want) {
+/** Moves the card forward through each stage it hasn't had, never back. "moved", "there", or why not. `feed`: the store with the bookings' own cards. */
+export async function moveCard(env, job, want, feed) {
   if (!job.phone) return "no phone";
-  const loc = encodeURIComponent(env.GHL_LOCATION_ID);
-  const { contact } = await ghl(env, "GET", `/contacts/search/duplicate?locationId=${loc}&number=${encodeURIComponent(`+1${job.phone}`)}`);
-  if (!contact?.id) return "no contact";
-  const pipe = (await ghl(env, "GET", `/opportunities/pipelines?locationId=${loc}`)).pipelines?.find((p) => same(p.name, PIPELINE.toLowerCase()));
+  if (!allowed(env, job)) return "not on the test list";
+  const gh = client(env);
+  const own = await feed?.get(`job/${job.id}`, { type: "json" });
+  if (own?.gone) return "cancelled";
+  // The booking itself hasn't got through yet: this waits its turn.
+  if (own && !own.made && !own.dead) throw new Error("the card isn't made yet");
+  const pipe = await gh.pipeline(PIPELINE);
   if (!pipe) throw new Error(`no pipeline named ${PIPELINE}`);
-  const stage = (name) => pipe.stages.find((s) => same(s.name, name));
-  const nameOf = (id) => pipe.stages.find((s) => s.id === id)?.name || "";
-  const { opportunities = [] } = await ghl(env, "GET", `/opportunities/search?locationId=${loc}&pipelineId=${encodeURIComponent(pipe.id)}&contactId=${encodeURIComponent(contact.id)}&status=all&limit=50`);
-  const card = pickCard(opportunities, nameOf, job);
-  if (!card) return opportunities.length ? "not sure which card" : "no card";
-  let at = STAGES.indexOf(nameOf(card.pipelineStageId).trim().toLowerCase());
+  const nameOf = (id) => String(pipe.stages.find((s) => s.id === id)?.name || "").trim().toLowerCase();
+  let card;
+  if (own?.made) card = await gh.card(own.cardId);
+  else {
+    const contact = await gh.find({ phone: job.phone });
+    if (!contact) return "no contact";
+    if (!allowed(env, { phone: job.phone, email: contact.email })) return "not on the test list";
+    const cards = await gh.cards(pipe.id, contact.id);
+    card = pickCard(cards, nameOf, job);
+    if (!card) return cards.length ? "not sure which card" : "no card";
+  }
+  const now = nameOf(card.pipelineStageId);
+  if (now === "cancelled") return "cancelled";
+  let at = STAGES.indexOf(now);
+  if (want === "cancelled" && at >= STAGES.indexOf("completed")) return "already done";
   let moved = false;
   // Completed is never skipped on the way to Paid: it starts the review request.
   for (const next of want === "paid" ? ["completed", "paid"] : [want]) {
-    if (at >= STAGES.indexOf(next)) continue;
-    const s = stage(next);
+    if (next !== "cancelled" && at >= STAGES.indexOf(next)) continue;
+    const s = pipe.stages.find((x) => same(x.name, next));
     if (!s) throw new Error(`no stage named ${next}`);
-    await ghl(env, "PUT", `/opportunities/${encodeURIComponent(card.id)}`, { pipelineId: pipe.id, pipelineStageId: s.id });
+    await gh.setCard(own?.made ? own.cardId : card.id, { pipelineId: pipe.id, pipelineStageId: s.id });
     at = STAGES.indexOf(next); moved = true;
   }
   return moved ? "moved" : "there";
@@ -76,27 +77,30 @@ export async function moveCard(env, job, want) {
  * texts: "no texts" and "no contact" mean the detailer should reach them.
  */
 export const NOT_DONE = "job not done", ON_WAY = "on the way";
+/** What the detailer picked under "Can't finish". The first two send the customer a text; anything else is a task for the owner. */
+export const CANT = { not_home: "missed, not home", our_fault: "missed, our fault" };
 export async function tagCustomer(env, job, tag) {
   if (!job.phone) return "no phone";
-  const { contact } = await ghl(env, "GET", `/contacts/search/duplicate?locationId=${encodeURIComponent(env.GHL_LOCATION_ID)}&number=${encodeURIComponent(`+1${job.phone}`)}`);
-  if (!contact?.id) return "no contact";
-  const has = (t) => (contact.tags || []).some((x) => same(x, t));
-  if (tag === ON_WAY && (!has("ok service texts") || has("stopped") || has("no messages") || contact.dnd === true || contact.dndSettings?.SMS?.status === "active")) return "no texts";
-  if (has(tag)) return "there";
-  await ghl(env, "POST", `/contacts/${encodeURIComponent(contact.id)}/tags`, { tags: [tag] });
+  if (!allowed(env, job)) return "not on the test list";
+  const gh = client(env), contact = await gh.find({ phone: job.phone });
+  if (!contact) return "no contact";
+  if (!allowed(env, { phone: job.phone, email: contact.email })) return "not on the test list";
+  if (tag === ON_WAY && (!hasTag(contact, "ok service texts") || noTexts(contact))) return "no texts";
+  if (hasTag(contact, tag)) return "there";
+  await gh.addTags(contact.id, [tag]);
   return "tagged";
 }
 
-/** Leaves a note of what's still to pass on. Only the furthest stage is kept. */
-export async function queueSync(store, change, env, job, { stage = "", photo = null, notDone = false } = {}, now = Date.now()) {
+/** Leaves a note of what's still to pass on. Only the furthest stage is kept. `tag`: which "couldn't do it" tag, for `notDone`. */
+export async function queueSync(store, change, env, job, { stage = "", photo = null, notDone = false, tag = NOT_DONE } = {}, now = Date.now()) {
   const wantStage = stage && ghlOn(env), wantPhoto = photo && photosOn(env), wantTag = notDone && ghlOn(env);
   if (!wantStage && !wantPhoto && !wantTag) return false;
   await change(store, `sync/${job.ref}`, (x) => {
     const n = x || { ref: job.ref, photos: [] };
     n.job = { ref: job.ref, id: job.id, phone: job.phone, day: job.day, vehicles: job.vehicles };
-    if (wantStage && STAGES.indexOf(stage) > STAGES.indexOf(n.stage || "")) { n.stage = stage; n.stageAt = now; }
+    if (wantStage && n.stage !== "cancelled" && (stage === "cancelled" || STAGES.indexOf(stage) > STAGES.indexOf(n.stage || ""))) { n.stage = stage; n.stageAt = now; }
     if (wantPhoto) n.photos.push({ ...photo, at: now });
-    if (wantTag) n.notDoneAt = now;
+    if (wantTag) { n.notDoneAt = now; n.tag = tag; }
     n.next = 0; delete n.emptyAt;
     return n;
   });
@@ -104,19 +108,25 @@ export async function queueSync(store, change, env, job, { stage = "", photo = n
 }
 
 /** One job's waiting work. What fails stays for the next run, further apart each time. */
-export async function syncOne(store, change, env, ref, now = Date.now()) {
+export async function syncOne(store, change, env, ref, now = Date.now(), feed = null) {
   const key = `sync/${ref}`;
   const x = await store.get(key, { type: "json" });
   if (!x || (x.next || 0) > now) return;
   let error = "", result = x.result || "";
   let stageDone = !x.stage;
   if (x.stage) {
-    try { result = await moveCard(env, x.job, x.stage); stageDone = true; } catch (e) { error = String(e?.message || e); }
+    try { result = await moveCard(env, x.job, x.stage, feed); stageDone = true; } catch (e) { error = String(e?.message || e); }
     if (now - x.stageAt > GIVE_UP_MS) stageDone = true;
   }
   let tagDone = !x.notDoneAt;
   if (x.notDoneAt) {
-    try { await tagCustomer(env, x.job, NOT_DONE); tagDone = true; } catch (e) { error ||= String(e?.message || e); }
+    try {
+      // The booking hasn't got through yet, so the customer may not be there to tag.
+      const own = await feed?.get(`job/${x.job.id}`, { type: "json" });
+      if (own && !own.made && !own.dead && !own.gone) throw new Error("the card isn't made yet");
+      await tagCustomer(env, x.job, now - x.notDoneAt > SORRY_MS ? NOT_DONE : x.tag || NOT_DONE);
+      tagDone = true;
+    } catch (e) { error ||= String(e?.message || e); }
     if (now - x.notDoneAt > GIVE_UP_MS) tagDone = true;
   }
   const sent = new Set();
