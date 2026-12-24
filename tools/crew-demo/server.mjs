@@ -6,7 +6,9 @@
  * It runs the real functions (admin.mjs, crew.mjs) against stand-ins for
  * Google Calendar, Stripe, Resend, GoHighLevel and storage. Nothing leaves
  * the computer and nothing is kept after it stops. The address shown for each
- * person signs you in as them. Not part of the site: build-dist never copies it.
+ * person signs you in as them. For PayPal, pick "PayPal or Venmo", then open
+ * /customer in another tab: that's the customer's phone, with a pretend PayPal
+ * (paypal.mjs). /demo?nopaypal=1 shows the app without it. Not part of the site: build-dist never copies it.
  */
 import http from "node:http";
 import fs from "node:fs";
@@ -25,9 +27,11 @@ const SECRET = "demo-only-secret-demo-only-secret-demo";
 Object.assign(process.env, {
   GOOGLE_CLIENT_ID: "demo", ADMIN_SESSION_SECRET: SECRET, ADMIN_OWNER_EMAIL: "owner@example.com", RESEND_API_KEY: "demo", STRIPE_SECRET_KEY: "sk_test_demo",
   GOOGLE_BOOKED_CALENDAR_ID: cal("owner"), GOOGLE_OAUTH_CLIENT_ID: "a", GOOGLE_OAUTH_CLIENT_SECRET: "b", GOOGLE_OAUTH_REFRESH_TOKEN: "c",
+  PAYPAL_CLIENT_ID: "demo", PAYPAL_CLIENT_SECRET: "demo", PAYPAL_ENV: "sandbox",
   GHL_PRIVATE_TOKEN: "demo", GHL_LOCATION_ID: "demo",
   DETAILERS: JSON.stringify(["Alex", "Jordan"].map((name) => ({ name, availability: cal(`${name}-open`), bookings: cal(name) }))),
 });
+const { approve, pretendPaypal, sdk } = await import("./paypal.mjs");
 const { signToken, SESSION_COOKIE } = await import("../../netlify/functions/_admin.mjs");
 const { dayOf, dayStart } = await import("../../netlify/functions/_crew.mjs");
 
@@ -40,11 +44,13 @@ const PEOPLE = {
 };
 const H = 3600_000;
 const at = (add, h) => dayStart(dayOf(Date.now()), add) + h * H;
+/** The booking site's tax line, at Hamilton County's rate: the priced jobs are all in Cincinnati. Drew's ZIP crosses a county line, so the owner is asked. */
+const taxOf = (total) => (Math.round(Number(total) * 7.8) / 100).toFixed(2);
 const ev = (id, start, hours, o) => ({
   id, summary: `${o.work[0][1][0]}, ${o.name}`, start: { dateTime: new Date(start).toISOString() }, end: { dateTime: new Date(start + hours * H).toISOString() },
   description: [`WHO  ${o.name}  ${o.phone}  someone@example.com`, `WHERE  ${o.where}`, "",
     ...o.work.flatMap(([car, w], i) => [`VEHICLE ${i + 1}  ${car}`, ...w.map((x) => `  ${x}`), ""]),
-    ...(o.total === null ? [] : ["PRICE", `  ${o.work[0][1][0]}: $${o.total}`, `  TOTAL: $${o.total}`, `  ${o.paid ? "PAID IN FULL online" : "TO COLLECT on the day"}`, ""]),
+    ...(o.total === null ? [] : ["PRICE", `  ${o.work[0][1][0]}: $${o.total}`, `  Sales tax, 7.80%: $${taxOf(o.total)}`, `  TOTAL: $${(Number(o.total) + Number(taxOf(o.total))).toFixed(2)}`, `  ${o.paid ? "PAID IN FULL online" : "TO COLLECT on the day"}`, ""]),
     "ON ARRIVAL", ...(o.arrival || ["Outdoor tap: Yes", "Power outlet: Yes, in the garage"]).map((x) => `  ${x}`), ""].join("\n"),
 });
 const pat = { name: "Pat Example", phone: "(513) 555-0101", where: "118 Sample Ridge Ln, Cincinnati, OH 45202" };
@@ -54,7 +60,7 @@ const EVENTS = {
     ev("alexone", at(0, 10), 3.5, { ...pat, total: "235", arrival: ["Outdoor tap: Yes", "Power outlet: Yes, in the garage", "Gate code: call when you get here"], work: [["2019 Honda CR-V  [Mid-size]", ["Full Interior", "+ Pet hair, Heavy", "+ Stain removal, back seat"]]] }),
     ev("alextwo", at(0, 15), 4, { name: "Maximiliana Featherstone-Hollingsworth", phone: "(513) 555-0102", where: "4427 North Long Example Boulevard, Apartment 12B, Cincinnati, OH 45208", total: "478", work: [["2022 Toyota Sienna  [Van]", ["Full Interior + Steam", "+ Ozone Odor Reset"]], ["2017 Ford Focus  [Small]", ["Basic Interior"]]] }),
     ev("alexthree", at(1, 9), 3, { name: "Lee Sample", phone: "(513) 555-0103", where: "9 Placeholder Ct, Cincinnati, OH 45230", total: "199", paid: true, work: [["2021 Tesla Model 3  [Small]", ["Full Interior"]]] }),
-    ev("alexfour", at(3, 18), 3, { name: "Drew Testerly", phone: "(513) 555-0104", where: "77 Mockup Ave, Cincinnati, OH 45212", total: null, work: [["2015 Ram 1500  [Large]", ["Full Interior"]]] }),
+    ev("alexfour", at(3, 18), 3, { name: "Drew Testerly", phone: "(513) 555-0104", where: "77 Mockup Ave, Loveland, OH 45140", total: null, work: [["2015 Ram 1500  [Large]", ["Full Interior"]]] }),
   ],
   [cal("Jordan")]: [
     ev("jordanone", at(0, 9), 3, { name: "Sky Fakename", phone: "(513) 555-0105", where: "300 Stand-in St, Cincinnati, OH 45206", total: "145", work: [["2020 Mazda 3  [Small]", ["Interior Refresh"]]] }),
@@ -76,6 +82,7 @@ globalThis.fetch = async (url, init = {}) => {
   const u = new URL(String(url?.url || url));
   const ok = (x) => new Response(JSON.stringify(x));
   if (u.hostname === "localhost") return realFetch(url, init);
+  if (u.host === "api-m.sandbox.paypal.com") return state.paypalDown ? new Response("{}", { status: 500 }) : pretendPaypal(u, init);
   if (u.host === "oauth2.googleapis.com") return ok({ access_token: "t", expires_in: 3600 });
   if (u.host === "api.resend.com") { outside.push(["email to owner", JSON.parse(init.body).subject]); return ok({}); }
   if (u.host === "services.leadconnectorhq.com") {
@@ -111,19 +118,23 @@ async function reset() {
   for (const [v, n] of [["three", { see: 141, click: 19, lead: 5 }], ["one", { see: 137, click: 24, lead: 6 }]]) for (const k in n) for (let i = 0; i < n[k]; i++) await s.set(`e/home-reviews/${v}/${k}/demo-${i}`, "1");
 }
 await reset();
-const fns = { admin: (await import("../../netlify/functions/admin.mjs")).default, crew: (await import("../../netlify/functions/crew.mjs")).default, ab: (await import("../../netlify/functions/ab.mjs")).default };
+const fns = { admin: (await import("../../netlify/functions/admin.mjs")).default, crew: (await import("../../netlify/functions/crew.mjs")).default, pay: (await import("../../netlify/functions/crew-pay.mjs")).default, ab: (await import("../../netlify/functions/ab.mjs")).default };
 
+let customer = ""; // the last code a detailer made
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml", ".webp": "image/webp" };
 
 http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://localhost:${PORT}`);
   const end = (code, body, headers = {}) => { res.writeHead(code, { "Cache-Control": "no-store", ...headers }); res.end(body); };
-  if (url.pathname === "/" ) return end(200, `<meta name=viewport content="width=device-width"><body style="font:18px system-ui;padding:2rem"><h1>Demo</h1>${Object.entries(PEOPLE).map(([k, [, p]]) => `<p><a href="/as/${k}">${p.name} (${p.role})</a>`).join("")}<p><a href="/reset">Start over</a>`, { "Content-Type": "text/html" });
+  if (url.pathname === "/" ) return end(200, `<meta name=viewport content="width=device-width"><body style="font:18px system-ui;padding:2rem"><h1>Demo</h1>${Object.entries(PEOPLE).map(([k, [, p]]) => `<p><a href="/as/${k}">${p.name} (${p.role})</a>`).join("")}<p><a href="/customer">The customer’s phone (after a PayPal or Venmo code)</a><p><a href="/reset">Start over</a>`, { "Content-Type": "text/html" });
   if (url.pathname.startsWith("/as/") && PEOPLE[url.pathname.slice(4)]) {
     return end(302, "", { "Set-Cookie": `${SESSION_COOKIE}=${signToken({ email: PEOPLE[url.pathname.slice(4)][0], sv: "1", exp: Date.now() + 1e9 }, SECRET)}; Path=/; HttpOnly`, Location: "/admin" });
   }
   if (url.pathname === "/reset") { await reset(); return end(302, "", { Location: "/" }); }
-  if (url.pathname === "/demo") { for (const [k, v] of url.searchParams) state[k] = Number(v); return end(200, JSON.stringify({ state, outside, stages: ghl.stage }), { "Content-Type": "application/json" }); }
+  if (url.pathname === "/demo") { for (const [k, v] of url.searchParams) state[k] = Number(v); process.env.PAYPAL_ENV = state.nopaypal ? "" : "sandbox"; return end(200, JSON.stringify({ state, outside, stages: ghl.stage }), { "Content-Type": "application/json" }); }
+  if (url.pathname === "/customer") return customer ? end(302, "", { Location: customer }) : end(200, "Pick PayPal or Venmo on the detailer's screen first.", { "Content-Type": "text/plain" });
+  if (url.pathname === "/demo-paypal.js") return end(200, sdk, { "Content-Type": TYPES[".js"] });
+  if (url.pathname === "/demo-paypal") return end(200, JSON.stringify(approve(url.searchParams.get("order"), url.searchParams.get("do"))), { "Content-Type": "application/json" });
   const fn = fns[url.pathname.replace("/api/", "")];
   if (fn && url.pathname.startsWith("/api/")) {
     if (state.offline) return req.socket.destroy();
@@ -131,11 +142,14 @@ http.createServer(async (req, res) => {
     if (state.delay) await new Promise((r) => setTimeout(r, state.delay));
     const r = await fn(new Request(url, { method: req.method, headers: req.headers, body: Buffer.concat(chunks) }), { ip: "127.0.0.1" });
     const headers = Object.fromEntries(r.headers); if (r.headers.getSetCookie().length) headers["set-cookie"] = r.headers.getSetCookie();
-    return end(r.status, Buffer.from(await r.arrayBuffer()), headers);
+    // The code opens this computer's copy of the pay page, not the real site's.
+    const text = (await r.text()).replace(/https:\/\/[^"/]+(\/pay\?t=[\w-]+)/, (_, x) => `http://${req.headers.host}${customer = x}`);
+    return end(r.status, text, headers);
   }
-  const rel = url.pathname === "/admin" ? "admin.html" : url.pathname.slice(1);
+  const rel = url.pathname === "/admin" ? "admin.html" : url.pathname === "/pay" ? "pay.html" : url.pathname.slice(1);
   const file = path.join(root, rel);
   if (!file.startsWith(root) || !TYPES[path.extname(file)] || !fs.existsSync(file)) return end(404, "not here");
   if (rel === "js/config.js") return end(200, fs.readFileSync(file, "utf8") + `\nwindow.AC_EXPERIMENTS = ${JSON.stringify(resolveTests(checkExperiments({ auto: AB_AUTO, experiments: AB_TESTS }), await getStore({ name: "ab-tests-preview" }).get("state")))};`, { "Content-Type": TYPES[".js"] });
+  if (rel === "js/pay.js") return end(200, fs.readFileSync(file, "utf8").replace("https://www.paypal.com/sdk/js", "/demo-paypal.js"), { "Content-Type": TYPES[".js"] });
   end(200, fs.readFileSync(file), { "Content-Type": TYPES[path.extname(file)] });
 }).listen(PORT, () => console.log(`Team app demo: http://localhost:${PORT}`));

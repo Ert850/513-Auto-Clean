@@ -141,6 +141,8 @@ export function jobFromEvent(ev, cal) {
     else if (vehicles.length && /^ {2}\S/.test(l) && !l.startsWith("  TOTAL") && at("PRICE") > lines.indexOf(l)) vehicles.at(-1).work.push(l.trim());
   }
   const price = block("PRICE");
+  // The booking site's own tax line. It's already inside TOTAL.
+  const tax = price.map((l) => l.match(/^Sales tax, (\d+(?:\.\d+)?)%: \$([\d,]+(?:\.\d{1,2})?)$/)).find(Boolean);
   const total = price.map((l) => l.match(/^TOTAL: \$([\d,]+(?:\.\d{1,2})?)/)?.[1]).find(Boolean);
   const name = who ? who.replace(EMAIL, "").replace(PHONE, "").trim() : (title.includes(",") ? title.split(",").pop().trim() : title);
   const known = Boolean(who);
@@ -152,6 +154,7 @@ export function jobFromEvent(ev, cal) {
     day: dayOf(startMs), name, phone, address, vehicles,
     price: price.filter((l) => /\$/.test(l) && !/^TOTAL/.test(l)),
     totalCents: total ? Math.round(Number(total.replace(/,/g, "")) * 100) : null,
+    ...(tax && total ? { tax: { cents: Math.round(Number(tax[2].replace(/,/g, "")) * 100), rateBp: Math.round(Number(tax[1]) * 100) } } : {}),
     paidOnline: price.some((l) => l.startsWith("PAID IN FULL")),
     arrival: block("ON ARRIVAL"),
     ...(n.length && key ? { part: n, bookingKey: key } : {}),

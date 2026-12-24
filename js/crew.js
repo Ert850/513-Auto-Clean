@@ -90,7 +90,9 @@ window.Team = (function () {
     jobs_left: 'There’s still a job open today.', not_paid: 'This job isn’t paid yet.', say_why: 'Add a few words first.', bad_amount: 'Check the amount.', no_job: 'That job isn’t on the calendar any more.', not_yours: 'That job isn’t on your calendar.',
     fill_all: 'Fill in every box.', bad_photo: 'That photo couldn’t be read.', too_many_photos: 'This job already has 40 photos.', bad_times: 'Check those times. The end has to be after the start, and not in the future.',
     bad_handle: 'That username has a character it can’t have.', bad_review_link: 'Use the review link from your Google profile. It starts with https://g.page or https://search.google.com.', no_stripe: 'Card payments aren’t switched on yet.', stripe_payment: 'A card payment can only be refunded in Stripe.',
+    paypal_payment: 'A PayPal or Venmo payment can only be refunded in PayPal.', no_paypal: 'PayPal isn’t switched on yet.', paypal_pending: 'PayPal is still clearing their payment. It shows as paid here by itself when it’s done. Don’t take it again.', code_old: 'That code ran out. Make a new one.', paypal_problem: 'PayPal has a payment here that doesn’t count yet. Ask the owner to look in PayPal before you take more.',
     busy: 'Still checking the last payment. Try again in a few seconds.',
+    tax_not_ready: 'Answer every question first.', tax_pick: 'Pick where the work is done first.', tax_booked: 'This booking already has its tax.', tax_paid: 'They’ve already paid, so the price can’t change. You can say the tax was already in it.', tax_off: 'Turn on that state in Settings first.',
     bad_code: 'That doesn’t look like a gift card code.', card_not_found: 'No gift card with that code.', card_not_active: 'That card is used up, expired or cancelled.', card_too_low: 'There isn’t that much left on the card.', no_gift: 'Gift cards aren’t set up yet.',
     already_on_list: 'That address is already on the team.', not_yourself: 'You can’t do that to your own account.', too_big: 'That’s too big to send.'
   };
@@ -193,6 +195,7 @@ window.Team = (function () {
   }
 
   const live = (j) => j.payments.filter((p) => !p.void);
+  const taxOn = (c, bp) => Math.round(c * bp / 10000); // the server's own rule (web/lib/pricing/tax.ts)
   function recount(j) {
     const m = j.money;
     m.paid = live(j).reduce((n, p) => n + p.amountCents, 0);
@@ -217,7 +220,7 @@ window.Team = (function () {
     if (A === 'job_complete' || A === 'job_cant' || A === 'job_close') { j.status = 'closed'; j.outcome = A === 'job_cant' ? 'cant' : 'done'; }
     if (A === 'pay' && !j.payments.some((p) => p.id === b.id)) j.payments.push({ id: b.id, method: b.method, amountCents: cents(b.amount), tipCents: cents(b.tip), at: q.at, proof: 'by hand' });
     if (A === 'pay_void') j.payments.forEach((p) => { if (p.id === b.id) p.void = {}; });
-    if (A === 'set_total') j.money.total = cents(b.total);
+    if (A === 'set_total') { const r = j.tax.next.rateBp, c = cents(b.total), t = taxOn(c, r); j.money.total = c + t; j.tax = Object.assign({}, j.tax, { kind: r ? 'app' : 'none', cents: t, rateBp: r, priceCents: c, check: j.tax.next.why }); }
     if (A === 'note') j.note = b.note;
     if (A === 'photo_add' && !j.photos.some((p) => p.id === b.id)) { j.photos.push({ id: b.id, kind: b.kind, at: q.at, waiting: true }); pics[b.id] = 'data:image/jpeg;base64,' + b.data; }
     recount(j);
@@ -382,16 +385,26 @@ window.Team = (function () {
     (j.notes ? '<div class="card"><h3>From the calendar</h3><p class="pre">' + esc(j.notes) + '</p></div>' : '') +
     (j.arrival.length ? '<div class="card"><h3>When you arrive</h3><ul class="lines">' + j.arrival.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul></div>' : '');
 
+  /** Price, tax, tip and total, one to a line. The last one with a third item is the total. */
+  const bill = (rows) => '<dl class="bill num">' + rows.map((r) => '<div' + (r[2] ? ' class="sum"' : '') + '><dt>' + r[0] + '</dt><dd>' + (r[1] < 0 ? '−' + usd(-r[1]) : usd(r[1])) + '</dd></div>').join('') + '</dl>';
+  const pct = (bp) => (bp / 100).toFixed(2) + '%';
+  const taxName = (bp) => 'Sales tax, ' + pct(bp);
+  const WHY_TAX = { split_zip: 'This ZIP crosses a county line, so the rate isn’t certain.', no_zip: 'There’s no ZIP in the address.', unknown_zip: 'We don’t have a rate for this ZIP yet.', outside: 'This address is outside Ohio, Kentucky and Indiana.', state_mismatch: 'The state and the ZIP don’t match.', mixed: 'Only part of this work is taxed here.', no_tax_line: 'This price has no tax on it.', price_changed: 'The price was changed after booking.' };
+  const placed = (t) => (t.county ? cap(t.county) + ' County' : { OH: 'Ohio', KY: 'Kentucky', IN: 'Indiana' }[t.state] || '');
+
   function moneyCard(j, can) {
     const m = j.money, pays = live(j);
     const right = m.due === 0 ? '<span class="tag ok" style="margin:0!important">Paid' + (j.paidOnline ? ' online' : '') + '</span>' : '';
     let h = '<div class="list"><' + (can && m.due !== 0 ? 'button type="button" data-do="pay" data-v="' + esc(j.ref) + '"' : 'div') + ' class="row"><div><b>' + (m.due === 0 ? 'Payment' : 'To collect') + '</b><span>' + (m.total === null ? (j.paidOnline ? 'On the website' : 'No price on this booking') : m.paid && m.due ? usd(m.paid) + ' of ' + usd(m.total) + ' paid' : m.due ? 'Nothing paid yet' : 'Job total ' + usd(m.total)) + '</span></div>' +
       (m.due === 0 ? right : '<span class="end num" style="font-size:19px">' + (m.due === null ? 'Set price' : usd(m.due)) + '</span>' + (can ? chev : '')) + '</' + (can && m.due !== 0 ? 'button' : 'div') + '>';
     h += pays.map((p) => '<button type="button" class="row" data-do="payment" data-v="' + esc(j.ref + '|' + p.id) + '"><div><b>' + usd(p.amountCents + p.tipCents) + ' ' + esc(method(p.method)) + '</b><span>' + clockTime(p.at) + (p.tipCents ? ', ' + usd(p.tipCents) + ' tip' : '') + '</span></div>' + chev + '</button>').join('');
+    if (j.tax.cents) h += '<div class="row">' + bill([['Price', j.tax.priceCents], [taxName(j.tax.rateBp), j.tax.cents], ['Total', m.total, 1]]) + '</div>';
+    if (j.tax.check && m.total !== null) h += '<' + (owner() ? 'button type="button" data-do="tax_ask" data-v="' + esc(j.ref) + '"' : 'div') + ' class="row"><div><b>Sales tax isn’t added</b><span>' + WHY_TAX[j.tax.check] + (owner() ? '' : ' Ask the owner before you collect.') + '</span></div>' + (owner() ? chev : '') + '</' + (owner() ? 'button' : 'div') + '>';
+    if (j.pendingCents) h += '<div class="row"><div><b>' + usd(j.pendingCents) + ' PayPal</b><span>Pending. Not paid until it clears, and it updates here by itself.</span></div><span class="tag warn">Pending</span></div>';
     if (can && m.due === 0) h += '<button type="button" class="row" data-do="pay" data-v="' + esc(j.ref) + '"><div><b>Add a tip</b></div>' + icon('add', 20) + '</button>';
     return h + '</div>';
   }
-  const method = (k) => ({ tap: 'tap to pay', card: 'card', cash: 'cash', other: 'other', check: 'check', gift: 'gift card' })[k] || ((D && D.methods[k]) || k);
+  const method = (k) => ({ tap: 'tap to pay', card: 'card', cash: 'cash', other: 'other', check: 'check', gift: 'gift card', pp: 'PayPal or Venmo' })[k] || ((D && D.methods[k]) || k);
 
   function photoCard(j) {
     const ps = j.photos;
@@ -677,7 +690,8 @@ window.Team = (function () {
     const long = O.team.filter((p) => p.shift && now() - p.shift.in > 14 * 3600000);
     let h = head(longDay(now()), 'Business');
     const asked = O.changes || [];
-    h += (O.reports.length || long.length || asked.length ? '<h2 class="sec" style="margin-top:0">Needs you</h2><div class="list">' + asked.map((c) => '<button type="button" class="row" data-do="see_change" data-v="' + c.id + '"><span class="dot warn">' + icon('days', 22) + '</span><div><b>' + esc(first(c.name)) + ' wants another time</b><span>' + atWhen(c.toMs) + '</span></div>' + chev + '</button>').join('') + long.map((p) => '<button type="button" class="row" data-do="fix" data-v="' + p.shift.id + '"><span class="dot warn">' + icon('today', 22) + '</span><div><b>' + esc(first(p.name)) + ' never clocked out</b><span>Clocked in ' + weekday(p.shift.in) + ' at ' + clockTime(p.shift.in) + '</span></div>' + chev + '</button>').join('') +
+    const taxAsk = O.jobs.filter((j) => j.tax.check && j.money.total !== null && !j.root);
+    h += (O.reports.length || long.length || asked.length || taxAsk.length ? '<h2 class="sec" style="margin-top:0">Needs you</h2><div class="list">' + taxAsk.map((j) => '<button type="button" class="row" data-do="tax_ask" data-v="' + esc(j.ref) + '"><span class="dot warn">' + icon('cash', 22) + '</span><div><b>Sales tax for ' + esc(first(j.name)) + '’s job</b><span>' + WHY_TAX[j.tax.check] + '</span></div>' + chev + '</button>').join('') + asked.map((c) => '<button type="button" class="row" data-do="see_change" data-v="' + c.id + '"><span class="dot warn">' + icon('days', 22) + '</span><div><b>' + esc(first(c.name)) + ' wants another time</b><span>' + atWhen(c.toMs) + '</span></div>' + chev + '</button>').join('') + long.map((p) => '<button type="button" class="row" data-do="fix" data-v="' + p.shift.id + '"><span class="dot warn">' + icon('today', 22) + '</span><div><b>' + esc(first(p.name)) + ' never clocked out</b><span>Clocked in ' + weekday(p.shift.in) + ' at ' + clockTime(p.shift.in) + '</span></div>' + chev + '</button>').join('') +
       O.reports.map((r) => '<button type="button" class="row" data-do="see_report" data-v="' + r.id + '"><span class="dot warn">' + icon(r.type === 'time' ? 'today' : r.type === 'other' ? 'text' : 'warn', 22) + '</span><div><b>' + esc(r.words.length > 84 ? r.words.slice(0, 82) + '…' : r.words) + '</b><span>' + esc(first(r.by)) + ', ' + ago(r.at) + '</span></div>' + chev + '</button>').join('') + '</div><div style="height:14px"></div>' : '');
     h += '<div class="stats"><div><b class="num">' + usd(got) + '</b><span>Collected today</span></div><div><b class="num">' + usd(left) + '</b><span>Still to collect</span></div></div>';
     const people = O.team.filter((p) => p.role === 'detailer' || p.shift);
@@ -697,7 +711,8 @@ window.Team = (function () {
     return head('513 Auto Clean', 'Settings') + '<h2 class="sec" style="margin-top:0">Team</h2>' + (team ? '<div class="list">' + team.people.map((p) => '<button type="button" class="row" data-do="person" data-v="' + esc(p.email) + '"><span class="dot">' + initials(p.name || p.email) + '</span><div><b>' + esc(p.name || p.email) + '</b><span>' + (p.role === 'owner' ? 'Owner' : 'Detailer') + (p.status === 'active' ? '' : ', hasn’t signed in yet') + '</span>' + (p.role === 'detailer' && !p.detailerId ? '<span class="tag warn">Pick their calendar</span>' : '') + '</div>' + chev + '</button>').join('') + '<button type="button" class="row" data-do="add_person">' + icon('add', 22) + '<div><b>Add someone</b></div></button></div>' : '<div class="sk" style="height:120px"></div>') +
       '<h2 class="sec">Website</h2><div class="list"><button type="button" class="row" data-do="tests"><div><b>Website tests</b><span>What people tap more, and what won</span></div>' + chev + '</button></div>' +
       '<h2 class="sec">Getting paid</h2><div class="list"><button type="button" class="row" data-do="settings"><div><b>Venmo</b>' + set(s.venmo && '@' + s.venmo) + '</div>' + chev + '</button><button type="button" class="row" data-do="settings"><div><b>Zelle, Cash App, PayPal</b>' + set([s.zelle && 'Zelle', s.cashapp && 'Cash App', s.paypal && 'PayPal'].filter(Boolean).join(', ')) + '</div>' + chev + '</button><button type="button" class="row" data-do="settings"><div><b>Google review link</b>' + set(s.reviewUrl && 'Set') + '</div>' + chev + '</button><a class="row" href="gift-admin.html">' + icon('gift', 22) + '<div><b>Gift cards</b><span>Look one up, resend or cancel it</span></div>' + chev + '</a></div>' +
-      (k ? '<h2 class="sec">Connections</h2><div class="list"><div class="row"><div><b>Stripe cards</b><span>' + (k.card ? 'Connected' : 'Not connected') + '</span></div></div><div class="row"><div><b>GoHighLevel</b><span>' + state(k.ghl) + '</span></div></div><div class="row"><div><b>Google Drive photos</b><span>' + state(k.photos) + '</span></div></div></div>' : '') + account();
+      (O && O.taxInfo ? '<h2 class="sec">Sales tax</h2><div class="list"><button type="button" class="row" data-do="taxes"><div><b>Tax report</b><span>Each month, by county and way to pay</span></div>' + chev + '</button>' + Object.keys(O.taxInfo.states).map((k2) => { const t = (s.tax || {})[k2]; return '<button type="button" class="row" data-do="tax_state" data-v="' + k2 + '"><div><b>' + O.taxInfo.states[k2].name + '</b><span>' + (t && t.on ? 'On in this app' : 'Off in this app') + '</span></div>' + chev + '</button>'; }).join('') + '</div>' : '') +
+      (k ? '<h2 class="sec">Connections</h2><div class="list"><div class="row"><div><b>Stripe cards</b><span>' + (k.card ? 'Connected' : 'Not connected') + '</span></div></div><div class="row"><div><b>PayPal and Venmo</b><span>' + (k.paypal ? 'Connected' : 'Not connected') + '</span></div></div><div class="row"><div><b>GoHighLevel</b><span>' + state(k.ghl) + '</span></div></div><div class="row"><div><b>Google Drive photos</b><span>' + state(k.photos) + '</span></div></div></div>' : '') + account();
   }
 
   const DETAILER = {
@@ -807,10 +822,34 @@ window.Team = (function () {
 
   const WAYS = [['cash', 'Cash', 'cash'], ['venmo', 'Venmo', 'venmo'], ['tap', 'Tap to pay', 'tap'], ['card', 'Card on their phone', 'qr']];
   const MORE = [['zelle', 'Zelle'], ['cashapp', 'Cash App'], ['paypal', 'PayPal'], ['applecash', 'Apple Cash'], ['check', 'Check'], ['gift', 'Gift card'], ['other', 'Something else']];
+  /** With PayPal connected, its code covers Venmo too and turns green by itself. The saved usernames stay under Other ways. */
+  const ways = () => (D.pay.paypalOn ? [WAYS[0], ['pp', 'PayPal or Venmo', 'qr'], WAYS[2], WAYS[3]] : WAYS);
+  const more = () => (D.pay.paypalOn ? [['venmo', 'Venmo username']].concat(MORE.map((w) => (w[0] === 'paypal' ? ['paypal', 'PayPal username'] : w))) : MORE);
   /** One number: what they paid. Up to what's due is the job; the rest is the tip. */
   function split(s) {
     const j = job(s.ref), due = j.money.due || 0, total = cents(s.total);
     return total === null ? null : { due, total, amount: Math.min(total, due), tip: Math.max(0, total - due) };
+  }
+  /** A tip is a share of the job's price before tax, to the nearest cent (half a cent goes up). */
+  const tipBase = (j) => j.tax.priceCents || 0;
+  const tipOf = (j, p) => Math.round(tipBase(j) * p / 100);
+  /** Which tip button is down: none while they're paying less than the job. */
+  function tipPick(s, j, x) {
+    if (!x || x.total < x.due) return '';
+    if (s.custom) return 'custom';
+    const hit = [0, 15, 20, 25].find((p) => tipOf(j, p) === x.tip && (!p || x.tip));
+    return hit === undefined ? 'custom' : String(hit);
+  }
+  /** Everything in the amount on the screen, with this payment's part of the tax. */
+  function payBill(j, x) {
+    if (!x || !x.total) return '';
+    const t = j.tax, rows = [], left = t.cents - live(j).reduce((n, p) => n + ((p.tax && p.tax.cents) || 0), 0);
+    if (x.amount) {
+      const tax = !t.cents ? 0 : x.amount >= x.due ? Math.max(0, left) : Math.min(x.amount, Math.max(0, Math.round(t.cents * (j.money.paid + x.amount) / j.money.total) - (t.cents - left)));
+      rows.push([x.amount < (j.money.total || 0) ? 'Toward the price' : 'Price', x.amount - tax]);
+      if (tax) rows.push([taxName(t.rateBp), tax]);
+    }
+    return bill(rows.concat([['Tip', x.tip], ['Total', x.total, 1]]));
   }
   function explain(x) {
     if (!x) return 'Type an amount, like 255';
@@ -845,22 +884,23 @@ window.Team = (function () {
       const m = j.money;
       if (s.done) {
         const x = s.done;
-        return { title: 'Paid', body: '<div class="tick">' + icon('ok') + '</div><div class="big"><strong class="num">' + usd(x.total) + '</strong><p>' + (x.tip && x.amount ? usd(x.amount) + ' for the job, ' + usd(x.tip) + ' tip' : x.tip ? 'Tip' : esc(cap(method(s.way)))) + '</p></div>' + (m.due ? '<p class="say" style="margin-top:14px">' + usd(m.due) + ' still to collect</p>' : ''), act: m.due ? btn('Collect the rest', 'pay_more', { cls: 'go' }) : btn('Done', 'close', { cls: 'go' }) + (s.way === 'card' ? '' : '<div class="center" style="margin:0"><button type="button" class="link plain" data-do="pay_undo">Undo</button></div>') };
+        return { title: 'Paid', body: '<div class="tick">' + icon('ok') + '</div><div class="big"><strong class="num">' + usd(x.total) + '</strong><p>' + (x.tip && x.amount ? usd(x.amount) + ' for the job, ' + usd(x.tip) + ' tip' : x.tip ? 'Tip' : esc(cap(method(x.method || s.way)))) + '</p></div>' + (m.due || s.keepTip ? '<p class="say" style="margin-top:14px">' + usd(m.due + (s.keepTip || 0)) + ' still to collect' + (s.keepTip ? (m.due ? ', with the tip' : ' for the tip') : '') + '</p>' : ''), act: m.due || s.keepTip ? btn(m.due ? 'Collect the rest' : 'Collect the tip', 'pay_more', { cls: 'go' }) : btn('Done', 'close', { cls: 'go' }) + (s.way === 'card' || s.way === 'pp' ? '' : '<div class="center" style="margin:0"><button type="button" class="link plain" data-do="pay_undo">Undo</button></div>') };
       }
-      if (m.total === null && !j.paidOnline) return { title: 'Set the price', body: '<div class="big"><label>$<input id="f-price" class="num" data-in="price" inputmode="decimal" autocomplete="off" aria-label="Job price" value="' + esc(s.price || '') + '" placeholder="0"></label><p>This booking has no price. What’s the job?</p></div>', act: btn('Continue', 'price', { cls: 'go', off: !cents(s.price || '') }) };
+      if (m.total === null && !j.paidOnline) return { title: 'Set the price', body: '<div class="big"><label>$<input id="f-price" class="num" data-in="price" inputmode="decimal" autocomplete="off" aria-label="Job price" value="' + esc(s.price || '') + '" placeholder="0"></label><p id="split">' + priceNote(j, s) + '</p></div>', act: btn('Continue', 'price', { cls: 'go', off: !cents(s.price || '') }) };
       if (s.total === undefined) s.total = m.due ? plain(m.due) : '';
       const x = split(s), due = m.due || 0;
       const amount = '<div class="big"><label>$<input id="f-total" class="num" data-in="total" inputmode="decimal" autocomplete="off" aria-label="Amount they paid" value="' + esc(s.total) + '" placeholder="0">' + icon('note', 20) + '</label><p id="split">' + explain(x) + '</p></div>';
       if (!s.way) {
-        const tips = due ? [0, 1000, 2000, 4000] : [1000, 2000, 3000, 5000];
-        return { title: due ? 'Collect from ' + esc(first(j.name)) : 'Tip from ' + esc(first(j.name)), body: amount + '<div class="chips" role="group" aria-label="Tip">' + tips.map((t) => '<button type="button" class="num" data-do="tip" data-v="' + t + '" aria-pressed="' + (!!x && x.total === due + t) + '">' + (t ? (due ? '+' : '') + usd(t) : 'No tip') + '</button>').join('') + '</div><div class="ways">' + WAYS.map((w) => '<button type="button" data-do="way" data-v="' + w[0] + '">' + icon(w[2]) + w[1] + '</button>').join('') + '</div>' + (s.more ? '<div class="ways" style="margin-top:10px">' + MORE.filter((w) => due || w[0] !== 'gift').map((w) => '<button type="button" class="sm" style="min-height:58px" data-do="way" data-v="' + w[0] + '">' + w[1] + '</button>').join('') + '</div>' : link('Other ways to pay', 'more_ways', '', 'plain')) };
+        const pick = tipPick(s, j, x), base = tipBase(j), tips = base ? [0, 15, 20, 25] : [0];
+        return { title: due ? 'Collect from ' + esc(first(j.name)) : 'Tip from ' + esc(first(j.name)), body: amount + (j.pendingCents ? '<p class="hint" style="text-align:center;margin-bottom:12px">' + usd(j.pendingCents) + ' from PayPal is still pending. Taking more now could charge them twice.</p>' : '') + '<h3 class="tiph">Tip<small>' + (base ? 'Of the ' + usd(base) + (j.tax.cents ? ' price, before tax' : ' price') : '') + '</small></h3><div class="chips tips" role="group" aria-label="Tip">' + tips.map((t) => '<button type="button" class="num" data-do="tip" data-v="' + t + '" aria-pressed="' + (pick === String(t)) + '">' + (t ? t + '%<small>' + usd(tipOf(j, t)) + '</small>' : 'No tip') + '</button>').join('') + '<button type="button" data-do="tip" data-v="custom" aria-pressed="' + (pick === 'custom') + '">Custom</button></div>' +
+          '<div id="tipbox"' + (s.custom ? '' : ' hidden') + '>' + field('Tip in dollars', 'tipc', s, { mode: 'decimal', hint: '0' }) + '</div><div id="bill">' + payBill(j, x) + '</div>' + (j.tax.check ? '<p class="hint" style="margin-bottom:14px">Sales tax isn’t added. ' + WHY_TAX[j.tax.check] + (owner() ? '' : ' Ask the owner before you collect.') + '</p>' : '') + '<div class="ways">' + ways().map((w) => '<button type="button" data-do="way" data-v="' + w[0] + '">' + icon(w[2]) + w[1] + '</button>').join('') + '</div>' + (s.more ? '<div class="ways" style="margin-top:10px">' + more().filter((w) => due || w[0] !== 'gift').map((w) => '<button type="button" class="sm" style="min-height:58px" data-do="way" data-v="' + w[0] + '">' + w[1] + '</button>').join('') + '</div>' : link('Other ways to pay', 'more_ways', '', 'plain')) };
       }
       return payWay(s, j, x);
-    }, closed(s) { clearTimeout(s.poll); }, drawn(s) { const i = s.node.querySelector('.big input'); if (i) fit(i); } },
+    }, closed(s) { clearTimeout(s.poll); dropCode(s); }, drawn(s) { const i = s.node.querySelector('.big input'); if (i) fit(i); } },
     payment: { draw(s) {
       const j = job(s.ref), p = j && j.payments.find((x) => x.id === s.id); if (!p) return null;
-      const can = canWork(j) && p.proof !== 'stripe' && !p.void;
-      return { title: p.void ? 'Payment undone' : 'Payment', body: '<div class="big"><strong class="num">' + usd(p.amountCents + p.tipCents) + '</strong><p>' + esc(cap(method(p.method))) + ', ' + clockTime(p.at) + (p.by ? ', ' + esc(first(p.by)) : '') + '</p></div><div class="list" style="margin-top:12px"><div class="row"><div><b>Job</b></div><span class="end num">' + usd(p.amountCents) + '</span></div><div class="row"><div><b>Tip</b></div><span class="end num">' + usd(p.tipCents) + '</span></div></div><p class="hint">' + (p.proof === 'stripe' ? 'Stripe confirmed this one. Refunds happen in Stripe.' : 'Recorded by hand.') + '</p>', act: can ? btn('Undo this payment', 'void') : '' };
+      const can = canWork(j) && p.proof !== 'stripe' && p.proof !== 'paypal' && !p.void;
+      return { title: p.void ? 'Payment undone' : 'Payment', body: '<div class="big"><strong class="num">' + usd(p.amountCents + p.tipCents) + '</strong><p>' + esc(cap(method(p.method))) + ', ' + clockTime(p.at) + (p.by ? ', ' + esc(first(p.by)) : '') + '</p></div><div class="list" style="margin-top:12px"><div class="row"><div><b>Job</b></div><span class="end num">' + usd(p.amountCents - ((p.tax && p.tax.cents) || 0)) + '</span></div>' + (p.tax && p.tax.cents ? '<div class="row"><div><b>' + taxName(p.tax.rateBp) + '</b></div><span class="end num">' + usd(p.tax.cents) + '</span></div>' : '') + '<div class="row"><div><b>Tip</b></div><span class="end num">' + usd(p.tipCents) + '</span></div></div><p class="hint">' + (p.proof === 'stripe' ? 'Stripe confirmed this one. Refunds happen in Stripe.' : p.proof === 'paypal' ? 'PayPal confirmed this one. Refunds happen in PayPal.' : 'Recorded by hand.') + '</p>', act: can ? btn('Undo this payment', 'void') : '' };
     } },
     review: { draw(s) {
       const u = D && D.pay && D.reviewUrl;
@@ -902,6 +942,38 @@ window.Team = (function () {
     } },
     fix: { draw: (s) => ({ title: 'Fix ' + esc(first(s.name)) + '’s times', body: field('Clocked in', 'in', s, { type: 'datetime-local' }) + field('Clocked out', 'out', s, { type: 'datetime-local' }) + field('Why', 'reason', s, { max: 300, hint: 'Forgot to clock out' }) + '<p class="hint">The old times are kept with the shift.</p>', act: btn('Save times', 'fix_save', { cls: 'go', wait: s.wait, off: s.wait || !s.in || !s.out || !String(s.reason || '').trim() }) }) },
     settings: { tall: true, draw: (s) => ({ title: 'Getting paid', body: field('Venmo username', 'venmo', s, { raw: 1, hint: '@your-name', note: 'Your team shows a code that opens Venmo with your name and the amount filled in.' }) + field('Zelle phone or email', 'zelle', s, { raw: 1 }) + field('Cash App $cashtag', 'cashapp', s, { raw: 1 }) + field('PayPal.me name', 'paypal', s, { raw: 1 }) + field('Google review link', 'reviewUrl', s, { raw: 1, mode: 'url', hint: 'https://g.page/r/...', note: 'In your Google Business Profile, tap Ask for reviews and copy the link.' }), act: btn('Save', 'settings_save', { cls: 'go', wait: s.wait, off: s.wait }) }) },
+    /** One state: what its own pages say, then the switch. */
+    taxState: { tall: true, draw(s) {
+      const x = O.taxInfo.states[s.state], t = ((O.settings || {}).tax || {})[s.state], yes = (label, k) => '<h3 class="tiph">' + label + '</h3><div class="seg" role="group" aria-label="' + label + '">' + [['yes', 'Taxed'], ['no', 'Not taxed']].map((o) => '<button type="button" data-do="tax_pick" data-v="' + k + '|' + o[0] + '" aria-pressed="' + (s[k] === o[0]) + '">' + o[1] + '</button>').join('') + '</div>';
+      const site = '<p class="hint">' + (x.website ? 'The booking website already charges ' + x.name + ' tax on every booking there. This switch doesn’t change that.' : 'The booking website charges no ' + x.name + ' tax.') + '</p>';
+      const src = '<div class="card"><p>' + esc(x.says) + '</p><p class="hint" style="margin:10px 0 0"><a href="' + x.lawSource + '" target="_blank" rel="noopener">Read the source</a>. Not tax advice.</p></div>';
+      if (t && t.on) return { title: x.name + ' sales tax', body: src + site + '<div class="list" style="margin-top:14px"><div class="row"><div><b>On since ' + shortDate(t.at) + '</b><span>Inside work ' + (t.interior ? 'taxed' : 'not taxed') + ', outside work ' + (t.exterior ? 'taxed' : 'not taxed') + '</span></div></div></div>', act: btn('Turn it off', 'tax_off', { wait: s.wait, off: s.wait }) };
+      return { title: x.name + ' sales tax', body: src + site + '<p class="hint">Once it’s on, a price typed in this app gets the tax for the job’s address added on top.</p>' + yes('Inside work', 'interior') + yes('Outside work', 'exterior') +
+        '<h3 class="tiph">Registered with ' + x.name + '?</h3><div class="seg" role="group" aria-label="Registered">' + [['yes', 'Yes'], ['no', 'Not yet']].map((o) => '<button type="button" data-do="tax_pick" data-v="reg|' + o[0] + '" aria-pressed="' + (s.reg === o[0]) + '">' + o[1] + '</button>').join('') + '</div><p class="hint">Register before you collect tax. <a href="' + x.register + '" target="_blank" rel="noopener">Where to register</a></p>',
+        act: btn('Turn on ' + x.name, 'tax_on', { cls: 'go', wait: s.wait, off: s.wait || s.reg !== 'yes' || !s.interior || !s.exterior || (s.interior === 'no' && s.exterior === 'no') }) };
+    } },
+    taxAsk: { tall: true, draw(s) {
+      const j = job(s.ref) || s.job; if (!j) return null;
+      const t = j.tax, booked = t.kind === 'booked', list = O.taxInfo.counties.map((c) => [c, cap(c.slice(3)) + ' County, Ohio']).concat([['KY:', 'Kentucky'], ['IN:', 'Indiana']]);
+      return { title: 'Sales tax', body: '<div class="card"><h3><span>' + esc(j.name) + '</span><span class="num">' + usd(j.money.total || 0) + '</span></h3><p>' + esc(j.address) + '</p></div><p class="hint">' + (WHY_TAX[s.why || t.check] || '') + '</p><label class="f"><span>Where the work is done</span><select id="f-place" data-in="place"><option value="">Pick one</option>' + list.map((o) => '<option value="' + o[0] + '"' + (s.place === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select><small>Ohio’s own lookup goes by address: <a href="https://thefinder.tax.ohio.gov" target="_blank" rel="noopener">The Finder</a></small></label>' +
+        (booked ? '<p class="hint">This booking already has ' + usd(t.cents) + ' of tax in it. Picking a county moves it in your report. It doesn’t change what they pay.</p>' : ''),
+        act: booked ? btn('Save', 'tax_send', { v: '', cls: 'go', wait: s.wait, off: s.wait || !s.place }) : btn('Add tax to this price', 'tax_send', { v: 'add', cls: 'go', wait: s.wait, off: s.wait || !s.place || j.money.paid > 0 }) + btn('It’s already in the price', 'tax_send', { v: 'included', off: s.wait || !s.place }) + '<div class="center" style="margin:0"><button type="button" class="link plain" data-do="tax_send" data-v="none">No tax on this job</button></div>' };
+    } },
+    /** A month of tax to copy into a return. Nothing is sent anywhere. */
+    taxes: { tall: true, draw(s) {
+      const r = s.data, m = s.month, label = fmt({ month: 'long', year: 'numeric' })(noon(m + '-15')), way = (k) => (k === 'online' ? 'Paid online' : cap(method(k)));
+      let b = '<div class="weeknav" style="margin-top:4px"><button type="button" class="round" data-do="tax_go" data-v="-1" aria-label="Earlier month">' + icon('back') + '</button><b>' + label + '</b><button type="button" class="round" data-do="tax_go" data-v="1" aria-label="Later month"' + (m >= today().slice(0, 7) ? ' style="visibility:hidden"' : '') + '>' + icon('chev') + '</button></div>';
+      if (s.bad) return { title: 'Tax report', body: b + empty('cloud', 'Couldn’t load it', words(s.bad)) + link('Try again', 'tax_go', '0') };
+      if (!r) return { title: 'Tax report', body: b + '<div class="sk" style="height:220px"></div>' };
+      if (!r.calendar) b += '<button type="button" class="note" data-do="tax_go" data-v="0">' + icon('warn') + '<span>A calendar didn’t answer, so jobs may be missing. Tap to try again.</span></button><div style="height:12px"></div>';
+      b += '<div class="stats"><div><b class="num">' + usd(r.taxCents) + '</b><span>Tax collected</span></div><div><b class="num">' + usd(r.salesCents) + '</b><span>Sales before tax</span></div></div><p class="hint">Set the ' + usd(r.taxCents) + ' aside for the state. Tips (' + usd(r.tipsCents) + ') aren’t in sales.</p>';
+      if (!r.places.length) b += empty('cash', 'No payments this month', 'Payments marked in this app and paid on the website show here.');
+      b += r.places.map((g) => '<h2 class="sec">' + esc(g.name) + (g.county ? ', ' + g.state : '') + '<small>' + g.rates.map(pct).join(', ') + '</small></h2><div class="card">' + bill([['Sales before tax', g.salesCents]].concat(g.untaxedCents ? [['Sales with no tax', g.untaxedCents]] : [], [['Taxed sales', g.taxableCents], ['Tax collected', g.taxCents, 1]])) + '<table class="ways-tax num"><tr><th>Paid by</th><th>Sales</th><th>Tax</th></tr>' + Object.keys(g.methods).map((k) => '<tr><td>' + esc(way(k)) + '</td><td>' + usd(g.methods[k].salesCents) + '</td><td>' + usd(g.methods[k].taxCents) + '</td></tr>').join('') + '</table></div>').join('');
+      if (r.look.length) b += '<h2 class="sec">Check the county</h2><div class="list">' + r.look.map((x) => '<button type="button" class="row" data-do="tax_look" data-v="' + esc(x.ref) + '"><div><b>' + esc(x.customer) + ', ' + shortDate(noon(x.day)) + '</b><span>' + WHY_TAX[x.why] + '</span></div>' + chev + '</button>').join('') + '</div>';
+      if (r.open.length) b += '<h2 class="sec">No payment marked</h2><p class="hint" style="margin:-4px 4px 10px">Booked this month with nothing marked as paid here, so not counted above. If they paid you, this tax was collected too: <b>' + usd(r.open.reduce((n, x) => n + x.tax.cents, 0)) + '</b>.</p><div class="list">' + r.open.map((x) => '<div class="row"><div><b>' + esc(x.customer) + '</b><span>' + shortDate(noon(x.day)) + ', ' + (x.tax.county ? cap(x.tax.county) + ' County' : x.tax.state || 'place not worked out') + '</span></div><span class="end num">' + usd(x.tax.cents) + '<small>of ' + usd(x.amountCents) + '</small></span></div>').join('') + '</div>';
+      b += '<p class="hint">Refunds made in Stripe or PayPal aren’t taken off here. Rates last checked ' + shortDate(noon(r.checked)) + '. Nothing is filed or paid from this app.</p>';
+      return { title: 'Tax report', body: b, act: '<div class="csvs" style="grid-template-columns:1fr 1fr">' + btn('Copy for a return', 'tax_copy', { off: !r.places.length }) + btn('Spreadsheet', 'tax_csv') + '</div>' };
+    } },
     tests: { tall: true, draw(s) {
       const T = s.data, WHY = { clear: 'Clear winner', lean: 'Best of the two, not certain', same: 'No real difference, so the first one stayed', bookings: 'More taps but fewer bookings, so the first one stayed', uneven: 'The split looked wrong, so the first one stayed', owner: 'You picked it' };
       if (!T) return { title: 'Website tests', body: s.bad ? empty('warn', 'Couldn’t load', words(s.bad)) : '<div class="sk" style="height:180px"></div>' };
@@ -935,11 +1007,15 @@ window.Team = (function () {
 
   function payWay(s, j, x) {
     const w = s.way, total = x ? x.total : 0, off = !total;
-    const top = '<div class="big" style="padding-top:2px"><strong class="num">' + usd(total) + '</strong><p>' + explain(x) + '</p></div>';
+    const top = '<div class="big" style="padding-top:2px"><strong class="num">' + usd(w === 'gift' ? x.amount : total) + '</strong></div>' + (w === 'gift' ? '' : payBill(j, x));
     const o = { back: true, title: cap(method(w)), body: top };
     const got = (label) => btn(label, 'paid', { cls: 'go', icon: 'ok', off });
     const url = payUrl(w, total);
-    if (w === 'card') {
+    if (w === 'pp') {
+      if (s.cardErr) { o.body += empty('cloud', s.cardErr.error === 'code_old' ? 'That code ran out' : s.cardErr.error === 'paypal_pending' ? 'Payment pending' : s.cardErr.error === 'paypal_problem' ? 'Check PayPal first' : 'Couldn’t make the code', s.cardErr.error === 'code_old' ? 'Nothing was charged. Make a new one.' : words(s.cardErr)); if (s.cardErr.error !== 'paypal_problem') o.act = btn(s.cardErr.error === 'code_old' ? 'Make a new code' : 'Try again', 'card_again', { cls: 'go' }); }
+      else if (!s.url) o.body += '<div class="wait" style="min-height:300px"><span class="spin"></span>Making the code</div>';
+      else o.body += '<p class="say">They scan this with their camera</p>' + qrSvg(s.url) + '<p class="wait" role="status"><span class="spin"></span>Waiting for their payment</p><p class="hint" style="text-align:center">This turns green when it’s paid. Going back turns the code off.</p>';
+    } else if (w === 'card') {
       if (!D.pay.card) o.body += empty('qr', 'Cards aren’t switched on yet', 'The owner needs to connect Stripe. Pick another way for now.');
       else if (s.cardErr) { o.body += empty('cloud', 'Couldn’t make the code', words(s.cardErr)); o.act = btn('Try again', 'card_again', { cls: 'go' }); }
       else if (!s.url) o.body += '<div class="wait" style="min-height:300px"><span class="spin"></span>Making the code</div>';
@@ -954,7 +1030,7 @@ window.Team = (function () {
       o.body += '<div class="card" style="text-align:center"><h3 style="justify-content:center">Send Zelle to</h3><p class="say" style="overflow-wrap:anywhere">' + esc(D.pay.zelle) + '</p></div>';
       o.act = got('They paid');
     } else if (w === 'gift') {
-      o.body += field('Code on the card', 'code', s, { raw: 1, hint: '513-XXXX-XXXX-XXXX' }) + (s.card ? '<p class="hint"><b>' + usd(s.card.balanceCents) + '</b> is on this card.' + (s.card.balanceCents < (j.money.due || 0) ? ' Collect the rest another way.' : '') + '</p>' : '<p class="hint">Gift cards pay for the job. Take a tip separately.</p>');
+      o.body += field('Code on the card', 'code', s, { raw: 1, hint: '513-XXXX-XXXX-XXXX' }) + (s.card ? '<p class="hint"><b>' + usd(s.card.balanceCents) + '</b> is on this card.' + (s.card.balanceCents < (j.money.due || 0) ? ' Collect the rest another way.' : '') + '</p>' : '<p class="hint">Gift cards pay for the job, tax included.' + (x && x.tip ? ' You’ll collect the ' + usd(x.tip) + ' tip next.' : ' Take a tip separately.') + '</p>');
       const take = s.card ? Math.min(s.card.balanceCents, j.money.due || 0) : 0;
       o.act = s.card ? btn('Use ' + usd(take) + ' from the card', 'gift_use', { cls: 'go', wait: s.wait, off: s.wait || !take }) : btn('Check the card', 'gift_check', { cls: 'go', wait: s.wait, off: s.wait || String(s.code || '').length < 12 });
     } else {
@@ -966,19 +1042,44 @@ window.Team = (function () {
   }
   const fit = (i) => { i.style.width = Math.max(1, (i.value || i.placeholder).length + (/\./.test(i.value) ? -.4 : .15)) + 'ch'; };
 
-  async function startCard(s) {
-    const x = split(s);
-    s.url = ''; s.cardErr = null; drawSheet(s);
-    const r = await call({ action: 'card_start', ref: s.ref, amount: plain(x.amount), tip: plain(x.tip) });
-    if (s !== topSheet() || s.way !== 'card') return;
+  /** A PayPal code nobody paid stops working when it's put away. If the money had already gone through, it says so. */
+  async function dropCode(s) {
+    if (s.way !== 'pp' || !s.session || s.done) return;
+    const session = s.session; s.session = '';
+    const r = await call({ action: 'paypal_close', ref: s.ref, session });
+    if (r.job) keep({ body: {} }, r);
+    if (r.paid) { buzz(); toast('That payment went through'); }
+    draw();
+  }
+  /** What was paid, from the record itself: the amount on this screen may have changed since. */
+  const lastPaid = (j) => { const p = j.payments[j.payments.length - 1]; return { total: p.amountCents + p.tipCents, amount: p.amountCents, tip: p.tipCents, method: p.method }; };
+
+  const priceNote = (j, s) => { const n = j.tax.next, c = cents(s.price || ''); return n.rateBp ? (c ? usd(c) + ' + ' + usd(taxOn(c, n.rateBp)) + ' tax (' + pct(n.rateBp) + ') = ' + usd(c + taxOn(c, n.rateBp)) : 'What’s the job, before tax?') : n.why ? 'Price before tax. ' + WHY_TAX[n.why] + ' The owner will be asked.' : 'This booking has no price. What’s the job?'; };
+  /** Saves a spreadsheet the server wrote. */
+  function save(r) { if (r.error) return toast(words(r), true); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + r.csv], { type: 'text/csv' })); a.download = r.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
+  async function taxSwitch(s, o) {
+    s.wait = true; drawSheet(s);
+    const r = await call(Object.assign({ action: 'tax_save', state: s.state }, o)); s.wait = false;
+    if (r.error) { toast(words(r), true); return drawSheet(s); }
+    over.settings = r.settings; close(1, () => { toast(o.on ? 'Turned on' : 'Turned off'); refresh(); });
+  }
+
+  /** A code for their phone: Stripe's (card) or PayPal's (pp). Both turn green by themselves. */
+  async function startCode(s) {
+    const x = split(s), w = s.way, kind = w === 'pp' ? 'paypal' : 'card';
+    s.url = ''; s.session = ''; s.cardErr = null; drawSheet(s);
+    const r = await call({ action: kind + '_start', ref: s.ref, amount: plain(x.amount), tip: plain(x.tip) });
+    if (s !== topSheet() || s.way !== w) { if (w === 'pp' && r.session) call({ action: 'paypal_close', ref: s.ref, session: r.session }); return; }
     if (r.error) { s.cardErr = r; return drawSheet(s); }
     // The code from before was paid after all.
-    if (r.paid) { keep({ body: {} }, r); const p = r.job.payments[r.job.payments.length - 1]; s.done = { total: p.amountCents + p.tipCents, amount: p.amountCents, tip: p.tipCents }; s.moved = true; buzz(); return draw(); }
+    if (r.paid) { keep({ body: {} }, r); s.done = lastPaid(r.job); s.moved = true; buzz(); return draw(); }
     s.url = r.url; s.session = r.session; drawSheet(s);
     const look = async () => {
-      if (!sheets.includes(s) || s.way !== 'card' || s.session !== r.session || s.done) return;
-      const c = await call({ action: 'card_check', ref: s.ref, session: r.session });
-      if (c.paid) { keep({ body: {} }, c); if (sheets.includes(s)) { s.done = x; s.moved = true; } buzz(); draw(); return; }
+      if (!sheets.includes(s) || s.way !== w || s.session !== r.session || s.done) return;
+      const c = await call({ action: kind + '_check', ref: s.ref, session: r.session });
+      if (s.session !== r.session && !c.paid) return;
+      if (c.paid) { keep({ body: {} }, c); if (sheets.includes(s)) { s.done = w === 'pp' ? lastPaid(c.job) : x; s.moved = true; } buzz(); draw(); return; }
+      if (w === 'pp' && c.state && c.state !== 'open' && c.state !== 'working') { keep({ body: {} }, c); s.cardErr = { error: c.state === 'pending' ? 'paypal_pending' : c.state === 'problem' ? 'paypal_problem' : 'code_old' }; s.url = s.session = ''; return draw(); }
       if (c.expired) { s.cardErr = { error: '' }; s.url = ''; return drawSheet(s); }
       s.poll = setTimeout(look, 3000);
     };
@@ -1024,7 +1125,7 @@ window.Team = (function () {
     tab(v) { if (v === tab && !gid) { scrollTo({ top: 0, behavior: 'smooth' }); return; } tab = v; history.replaceState(history.state, '', '#' + v); scrollTo(0, 0); draw(); if (v === 'week') loadWeek(today()); if (v === 'settings') loadTeam(); },
     retry() { stale = false; refresh(); send(); },
     close() { close(1); },
-    step_back() { const s = topSheet(); clearTimeout(s.poll); s.way = ''; s.card = null; s.moved = true; drawSheet(s); },
+    step_back() { const s = topSheet(); clearTimeout(s.poll); dropCode(s); s.way = ''; s.card = null; s.moved = true; drawSheet(s); },
     job(v) { openSheet('job', { ref: v }); },
     clock() { openSheet('clock'); },
     clock_in() { tap({ action: 'clock_in' }); toast('Clocked in at ' + clockTime(now())); },
@@ -1045,20 +1146,27 @@ window.Team = (function () {
 
     pay(v) { openSheet('pay', { ref: v }); },
     price() { const s = topSheet(); tap({ action: 'set_total', ref: s.ref, total: plain(cents(s.price)) }); s.total = undefined; s.moved = true; draw(); },
-    tip(v) { const s = topSheet(), j = job(s.ref); s.total = plain((j.money.due || 0) + Number(v)); drawSheet(s); },
+    tip(v) {
+      const s = topSheet(), j = job(s.ref), due = j.money.due || 0, was = split(s);
+      s.custom = v === 'custom';
+      s.tipc = s.custom && was && was.tip ? plain(was.tip) : '';
+      s.total = s.custom ? plain(due + ((was && was.tip) || 0)) : plain(due + tipOf(j, Number(v)));
+      drawSheet(s);
+      if (s.custom) $('f-tipc').focus();
+    },
     more_ways() { const s = topSheet(); s.more = true; drawSheet(s); },
-    way(v) { const s = topSheet(), x = split(s); if (!x || !x.total) { toast('Type how much they’re paying first.', true); $('f-total').focus(); return; } s.way = v; s.moved = true; if (v === 'card' && D.pay.card) startCard(s); else drawSheet(s); },
-    card_again() { startCard(topSheet()); },
+    way(v) { const s = topSheet(), x = split(s); if (!x || !x.total) { toast('Type how much they’re paying first.', true); $('f-total').focus(); return; } s.way = v; s.moved = true; if (v === 'pp' || (v === 'card' && D.pay.card)) startCode(s); else drawSheet(s); },
+    card_again() { startCode(topSheet()); },
     paid() { const s = topSheet(), x = split(s); s.payId = tap({ action: 'pay', ref: s.ref, method: s.way, amount: plain(x.amount), tip: plain(x.tip), note: s.what || '' }); s.done = x; s.moved = true; drawSheet(s); },
-    pay_more() { const s = topSheet(); s.done = null; s.payId = null; s.way = ''; s.total = undefined; s.card = null; s.moved = true; drawSheet(s); },
+    pay_more() { const s = topSheet(); s.done = null; s.payId = null; s.way = ''; s.total = s.keepTip ? plain((job(s.ref).money.due || 0) + s.keepTip) : undefined; s.custom = false; s.keepTip = 0; s.card = null; s.moved = true; drawSheet(s); },
     pay_undo() { const s = topSheet(); tap({ action: 'pay_void', ref: s.ref, id: s.payId }); ACTIONS.pay_more(); toast('Undone'); },
     payment(v) { const [ref, id] = pair(v); openSheet('payment', { ref, id }); },
     void() { const s = topSheet(); close(1, () => { tap({ action: 'pay_void', ref: s.ref, id: s.id }); toast('Payment undone'); }); },
     async gift_check() { const s = topSheet(); s.wait = true; drawSheet(s); const r = await call({ action: 'gift_check', ref: s.ref, code: s.code }); s.wait = false; if (r.error) toast(words(r), true); else s.card = r.card; if (sheets.includes(s)) drawSheet(s); },
     async gift_use() {
-      const s = topSheet(), take = Math.min(s.card.balanceCents, job(s.ref).money.due); s.wait = true; s.giftId = s.giftId || newId(); drawSheet(s);
+      const s = topSheet(), take = Math.min(s.card.balanceCents, job(s.ref).money.due), tip = (split(s) || {}).tip || 0; s.wait = true; s.giftId = s.giftId || newId(); drawSheet(s);
       const r = await call({ action: 'gift_use', ref: s.ref, code: s.code, amount: plain(take), id: s.giftId }); s.wait = false;
-      if (r.error) { toast(words(r), true); refresh(); } else { keep({ body: {} }, r); s.done = { total: take, amount: take, tip: 0 }; s.way = 'card'; s.giftId = null; s.moved = true; buzz(); }
+      if (r.error) { toast(words(r), true); refresh(); } else { keep({ body: {} }, r); s.done = { total: take, amount: take, tip: 0 }; s.keepTip = tip; s.way = 'card'; s.giftId = null; s.moved = true; buzz(); }
       draw();
     },
     review(v) { reviewed[v] = true; openSheet('review'); },
@@ -1106,9 +1214,37 @@ window.Team = (function () {
       if (x) openSheet('fix', { id: x.id, person: p ? p.key : x.person, day: x.day, name: p ? p.name : x.name, in: toLocal(x.in), out: x.out ? toLocal(x.out) : '' });
     },
     async fix_save() { const s = topSheet(); s.wait = true; drawSheet(s); const r = await call({ action: 'shift_fix', person: s.person, id: s.id, day: s.day, in: fromLocal(s.in), out: fromLocal(s.out), reason: s.reason }); s.wait = false; if (r.error) { toast(words(r), true); return drawSheet(s); } close(1, () => { toast('Times fixed'); refresh(); loadWeek(); }); },
-    async csv(v) { const r = await call({ action: 'export', what: v, day: weekData.start }); if (r.error) return toast(words(r), true); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + r.csv], { type: 'text/csv' })); a.download = r.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); },
+    async csv(v) { save(await call({ action: 'export', what: v, day: weekData.start })); },
     settings() { openSheet('settings', Object.assign({}, O && O.settings)); },
     async settings_save() { const s = topSheet(); s.wait = true; drawSheet(s); const r = await call({ action: 'settings_save', venmo: s.venmo, cashapp: s.cashapp, paypal: s.paypal, zelle: s.zelle, reviewUrl: s.reviewUrl }); s.wait = false; if (r.error) { toast(words(r), true); return drawSheet(s); } over.settings = r.settings; close(1, () => { toast('Saved'); refresh(); }); },
+    tax_state(v) { openSheet('taxState', { state: v }); },
+    tax_pick(v) { const s = topSheet(), [k, x] = pair(v); s[k] = x; drawSheet(s); },
+    tax_on() { return taxSwitch(topSheet(), { on: true, registered: true, interior: topSheet().interior === 'yes', exterior: topSheet().exterior === 'yes' }); },
+    tax_off() { return taxSwitch(topSheet(), { on: false }); },
+    tax_ask(v) { const j = job(v), t = j.tax; openSheet('taxAsk', { ref: v, place: t.state && t.check !== 'split_zip' ? t.state + ':' + (t.county || '') : '' }); },
+    async tax_look(v) { const x = topSheet().data.look.find((y) => y.ref === v), l = topSheet().data.lines.concat(topSheet().data.open).find((y) => y.ref === v); openSheet('taxAsk', { ref: v, why: x.why, job: { ref: v, name: x.customer, address: l.title, money: { total: l.amountCents, paid: 1 }, tax: { kind: l.tax.kind, cents: l.tax.cents, check: x.why } } }); },
+    async tax_send(v) {
+      const s = topSheet(), [state, county] = String(s.place || ':').split(':'); s.wait = true; drawSheet(s);
+      const r = await call({ action: 'tax_fix', ref: s.ref, state, county, how: v });
+      s.wait = false;
+      if (r.error) { toast(words(r), true); return drawSheet(s); }
+      keep({ body: {} }, r);
+      close(1, () => { toast('Saved'); refresh(); const t = topSheet(); if (t && t.kind === 'taxes') ACTIONS.tax_go('0'); });
+    },
+    taxes() { openSheet('taxes', { month: today().slice(0, 7) }); ACTIONS.tax_go('0'); },
+    async tax_go(v) {
+      const s = topSheet(), d = new Date(noon(s.month + '-15')); d.setUTCMonth(d.getUTCMonth() + Number(v));
+      const want = s.month = d.toISOString().slice(0, 7); if (Number(v)) s.data = null; s.bad = null; drawSheet(s);
+      const r = await call({ action: 'tax_month', month: want });
+      if (s.month !== want || !sheets.includes(s)) return;
+      if (r.error) s.bad = r; else s.data = r;
+      drawSheet(s);
+    },
+    tax_copy(v, e) {
+      const r = topSheet().data, d = (c) => (c / 100).toFixed(2), rows = [['State', 'County', 'Rate', 'Sales before tax', 'Taxed sales', 'Sales with no tax', 'Tax collected']].concat(r.places.map((g) => [g.state, g.county ? cap(g.county) : 'Whole state', g.rates.map(pct).join(' and '), d(g.salesCents), d(g.taxableCents), d(g.untaxedCents), d(g.taxCents)]));
+      navigator.clipboard.writeText(rows.map((x) => x.join('\t')).join('\n')).then(() => { e.textContent = 'Copied'; }, () => toast('Couldn’t copy. Use the spreadsheet.', true));
+    },
+    async tax_csv() { save(await call({ action: 'export', what: 'tax', month: topSheet().month })); },
     async tests() { const s = openSheet('tests'); const r = await host.api({ action: 'tests' }); if (r.error) s.bad = r; else s.data = r; if (topSheet() === s) drawSheet(s); },
     async tests_pause() { const s = topSheet(); s.wait = true; drawSheet(s); const r = await host.api({ action: 'tests_pause', paused: !s.data.paused }); s.wait = false; if (r.error) toast(words(r), true); else { s.data = r; toast(r.paused ? 'Tests paused' : 'Tests are on'); } drawSheet(s); },
     test_pick(v) {
@@ -1152,7 +1288,16 @@ window.Team = (function () {
     // Only what depends on the box is drawn again, never the box being typed in.
     const b = SHEETS[s.kind].draw(s);
     if (b) paint(s.node.children[2], b.act || '');
-    if (n === 'total') { $('split').textContent = explain(split(s)); s.node.querySelectorAll('.chips button').forEach((c) => { const x = split(s); c.setAttribute('aria-pressed', !!x && x.total === (job(s.ref).money.due || 0) + Number(c.dataset.v)); }); }
+    if (n === 'price') $('split').textContent = priceNote(job(s.ref), s);
+    if (n === 'total' || n === 'tipc') {
+      const j = job(s.ref);
+      if (n === 'tipc') { const c = cents(s.tipc); s.total = c === null ? '' : plain((j.money.due || 0) + c); $('f-total').value = s.total; fit($('f-total')); paint(s.node.children[2], SHEETS.pay.draw(s).act || ''); }
+      else if (s.custom) { s.custom = false; s.tipc = ''; $('tipbox').hidden = true; }
+      const x = split(s), pick = tipPick(s, j, x);
+      $('split').textContent = explain(x);
+      $('bill').innerHTML = payBill(j, x);
+      s.node.querySelectorAll('.tips button').forEach((c) => c.setAttribute('aria-pressed', c.dataset.v === pick));
+    }
     if (e.target.closest('.big')) fit(e.target);
     s.node.children[1]._was = b ? b.body : '';
   };
